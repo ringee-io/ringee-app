@@ -1,0 +1,61 @@
+/*
+ * The signal that runs through the example workflow on the n8n page: a soft
+ * emerald highlight sliding along the wire, left to right on wide screens and
+ * top to bottom when the nodes stack. It is the only motion on the page and it
+ * stops for anyone who asks for reduced motion.
+ */
+.wire,
+.wireVertical {
+  background-repeat: no-repeat;
+  animation-duration: 3.4s;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  animation-iteration-count: infinite;
+}
+
+.wire {
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    rgb(16 185 129 / 0.9),
+    transparent
+  );
+  background-size: 22% 100%;
+  animation-name: signal-across;
+}
+
+.wireVertical {
+  background-image: linear-gradient(
+    180deg,
+    transparent,
+    rgb(16 185 129 / 0.9),
+    transparent
+  );
+  background-size: 100% 22%;
+  animation-name: signal-down;
+}
+
+@keyframes signal-across {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}
+
+@keyframes signal-down {
+  from {
+    background-position: 0 -40%;
+  }
+  to {
+    background-position: 0 140%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire,
+  .wireVertical {
+    animation: none;
+    background-image: none;
+  }
+}

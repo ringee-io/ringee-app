@@ -80,6 +80,7 @@ the build system — a provisioning step, not wired here.
 | `credit_checkout_started`                    | Stripe checkout/intent creation (`entry_point` bounded)                         | session / intent id                                                     |
 | `credit_topup_confirmed`                     | projector: completed `CreditTopup` (`is_first_paid_topup`)                      | topup id                                                                |
 | `human_call_connected`                       | hangup hook (`InboxTimelineService.recordEndedCall`), CALL-012 answered, not AI | call id                                                                 |
+| `ai_call_connected`                          | same hangup hook, CALL-012 answered, AI source only; technical AI identity      | call id                                                                 |
 | `call_outcome_recorded`                      | `PendingActionService.recordHumanOutcome` (manual + campaign)                   | call id + outcome revision                                              |
 | `number_lookup_completed`                    | `NumberPurchasedService.lookupInventory`                                        | per lookup                                                              |
 | `line_acquired`                              | projector: number bought / caller ID verified                                   | number id                                                               |
@@ -109,6 +110,38 @@ Exposure and interaction only: `followup_invitation_shown/dismissed`,
 `test_call_intent`, `test_call_dial_attempted`, `number_search_recovery_clicked`,
 `credit_topup_opened`, plus `$pageview`/`$pageleave`. Autocapture, heatmaps,
 dead clicks, replay, surveys and flags are off.
+
+Public integration pages use `integration_action_clicked` (`integration`,
+`action`, `placement`, optional `template_id`) and
+`integration_access_request_submitted` (`integration`, `intent`). These carry
+only static codes, never destinations, form values, phone numbers or credentials.
+The submitted event follows a successful access-request response; a CTA click
+is only intent. A template download click records the browser's download action,
+not proof that the file finished downloading.
+
+### n8n acquisition
+
+`/integrations/n8n` reuses the root pageview owner and the existing account
+request. Its account links retain `utm_*` and `ref` (bounded to 80 characters)
+and add `integration=n8n`; the agency link adds `interest=agency`. The access
+form preselects the editable referral source `n8n` / `n8n agency inquiry`, so the
+existing stored request and review flow retain the channel without a new API.
+
+Build a person cohort from landing-page views or n8n integration interactions,
+then measure `integration_access_request_submitted` → `signup_completed`.
+Use the resulting person's workspace membership / `workspace_created` to join
+activation and payment by the `workspace` group: `ai_call_connected`
+(`is_first_for_workspace = true`) or `human_call_connected`, and
+`credit_topup_confirmed` (`is_first_paid_topup = true`). AI results use technical
+identities, so they must not be joined to human distinct IDs as a person funnel.
+The paid-credit ledger event is confirmed revenue, not a subscription checkout
+or proof of an Organization subscription payment. No subscription-paid event is
+introduced by the landing page.
+
+Anonymous-to-signup attribution is supported when the same browser later signs
+in and the existing identity hook links it. Approval by email on another browser
+does not create a deterministic cross-device join. Referral source stays on the
+access request; do not send email or phone to analytics to bridge that gap.
 
 The first test call is measured in four separate steps, so an automatic
 exposure is never read as somebody's intent:

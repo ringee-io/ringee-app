@@ -258,37 +258,44 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
   // failures and do nothing while analytics is off.
 
   /**
-   * A human call that ended connected (CALL-012): `human_call_connected`, once
-   * per call, with whether it is the workspace's first. An AI agent's leg is
-   * never human activity. A greeting that stamped the pickup and is recorded
+   * A call that ended connected (CALL-012), once per call, with whether it is
+   * the workspace's first for that operator. AI calls have their own fact and
+   * technical identity; they are never human activity. A greeting recorded
    * as voicemail only later still counts here; the outcome fact carries the
    * corrected `conversation`.
    */
   async callEnded(call: Call): Promise<void> {
     if (!this.provider.enabled) return;
     try {
-      if (call.source === AI_VOICE_AGENT_CALL_SOURCE) return;
       if (!call.answeredAt || !isAnsweredCall(call)) return;
       const workspace = workspaceOfCall(call);
       if (!workspace) return;
-      const earlier = await this.repo.hadEarlierConnectedHumanCall({
-        id: call.id,
-        userId: call.userId,
-        organizationId: call.organizationId,
-        answeredAt: call.answeredAt,
-      });
+      const isAi = call.source === AI_VOICE_AGENT_CALL_SOURCE;
+      const earlier = await this.repo.hadEarlierConnectedCall(
+        {
+          id: call.id,
+          userId: call.userId,
+          organizationId: call.organizationId,
+          answeredAt: call.answeredAt,
+        },
+        isAi ? "ai" : "human",
+      );
       await this.record({
-        event: "human_call_connected",
+        event: isAi ? "ai_call_connected" : "human_call_connected",
         key: call.id,
         occurredAt: call.answeredAt,
         workspace,
-        humanUserId: call.userId,
+        ...(isAi ? {} : { humanUserId: call.userId }),
         properties: {
           direction: callDirection(call.direction),
-          call_surface: call.source ?? "web",
           is_first_for_workspace: !earlier,
           duration_bucket: durationBucket(call.durationSeconds),
-          caller_id_kind: callerIdKind(call),
+          ...(isAi
+            ? {}
+            : {
+                call_surface: call.source ?? "web",
+                caller_id_kind: callerIdKind(call),
+              }),
         },
       });
     } catch (error) {

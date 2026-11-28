@@ -92,6 +92,11 @@ export const BACKEND_ANALYTICS_FACTS = {
       "caller_id_kind",
     ],
   },
+  ai_call_connected: {
+    actor: "ai",
+    scoped: true,
+    properties: ["direction", "is_first_for_workspace", "duration_bucket"],
+  },
   call_outcome_recorded: {
     actor: "human",
     scoped: true,

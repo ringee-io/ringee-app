@@ -10,6 +10,8 @@
  *
  * A page shows only a video in its own language: English pages use the files
  * in `/videos` and `/videos/en`, the Spanish editions those in `/videos/es`.
+ * The one exception is the n8n page: it offers both editions of its demo
+ * behind a language switch, opening on the visitor's language.
  * Every claim a video makes must be true in the product today, the same rule
  * as the page copy around it.
  */
@@ -125,6 +127,24 @@ export const MARKETING_VIDEOS = {
     version: '2026-09-26',
     label:
       'Tu operador conectado a Ringee, con marcador progresivo, agentes de voz con IA y llamadas desde la web, el móvil y Chrome'
+  },
+
+  // The n8n page's demo, both editions (`N8nDemoVideo`). Screen recordings of
+  // a real n8n editor running the published `n8n-nodes-ringee` node against
+  // real Ringee data, with the captions burned in. The kit, the shot list and
+  // the narration are in n8n-nodes-ringee/docs/n8n-marketing-demo; re-render
+  // there when the node or a template it shows changes.
+  'ringee-for-n8n': {
+    src: '/videos/en/ringee-for-n8n',
+    version: '2026-11-27',
+    label:
+      'Ringee for n8n in 60 seconds: an n8n workflow starting a real AI phone call, the Ringee node and its AI voice agents, templates for appointment reminders, lead qualification and follow-ups, call transcripts and AI analysis, an n8n AI Agent using Ringee as a tool, and a template imported from GitHub'
+  },
+  'ringee-para-n8n': {
+    src: '/videos/es/ringee-para-n8n',
+    version: '2026-11-27',
+    label:
+      'Ringee para n8n en 60 segundos: un flujo de n8n que inicia una llamada real con IA, el nodo de Ringee y sus agentes de voz, plantillas de recordatorios de citas, calificación de prospectos y seguimientos, transcripciones y análisis con IA de las llamadas, un agente de IA de n8n que usa Ringee como herramienta y una plantilla importada desde GitHub'
   }
 } satisfies Record<string, MarketingVideo>;
 

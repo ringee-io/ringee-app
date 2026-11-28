@@ -1,0 +1,461 @@
+{
+  "name": "Follow up on missed meetings with an AI voice call and HubSpot",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Missed meeting follow-up\nWhen a prospect does not show up, an AI voice agent phones them within minutes, apologises, and offers a new time. If a new meeting is booked, HubSpot is updated.\n\n**What starts it:** a webhook. Ringee has no “no-show” event, so send one from your scheduling tool (Calendly, Cal.com, Zoom, your CRM) with this JSON:\n`{ \"name\": \"Ada Lovelace\", \"phone\": \"+14155550123\", \"email\": \"ada@example.com\", \"meeting\": \"Product demo\", \"meetingId\": \"mtg_123\" }`\n\n*Depends on a no-show signal from another tool.* [Ringee](https://ringee.io) · [Docs](https://docs.ringee.io)",
+        "height": 320,
+        "width": 500,
+        "color": 4
+      },
+      "id": "bc5bb8be-0415-5908-a06d-adc1598c4114",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-260, -360]
+    },
+    {
+      "parameters": {
+        "content": "**Before you run this**\n1. In Ringee, create a **Custom Integration** (Integrations → Custom Integrations) and copy its **API key** and **Signing Secret**.\n2. In n8n, create a **Ringee API** credential with both.\n3. Pick your AI voice agent in the Ringee node.\n4. Activate the workflow, then paste the **Ringee Trigger's Production URL** into the integration's **Outbound URL** and tick *Meeting Created*.\n\nUse an **Appointment Booking** agent: it can offer slots from your Ringee calendar and book the new meeting itself. Connect **HubSpot** on the last node.\n\n**Protect the webhook.** The *Meeting was missed* node starts a paid call for whatever number it receives, so it requires authentication and will not activate until you choose a credential. In n8n create a **Header Auth** credential (any header name, for example `X-Webhook-Secret`, and a long random value), select it on that node, and make your scheduling tool send the same header. Never share the URL without it.",
+        "height": 480,
+        "width": 500,
+        "color": 5
+      },
+      "id": "cd7906c0-3055-598e-a803-bdd359498f70",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-260, 0]
+    },
+    {
+      "parameters": {
+        "content": "**Consent and calling hours**\nOnly call people who agreed to be called, and only at reasonable hours. Ringee blocks numbers on your Do-Not-Call list and respects your plan's limits, but you are responsible for the permission to call. Every phone number in this template is fictional.",
+        "height": 190,
+        "width": 360,
+        "color": 3
+      },
+      "id": "e0f47a00-68ab-5efa-a90b-c1d01b90e3a0",
+      "name": "Consent",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [270, -360]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ringee-missed-meeting",
+        "responseMode": "onReceived",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "292643aa-2393-5858-a003-c912f6541a41",
+      "name": "Meeting was missed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [270, -100],
+      "webhookId": "ec2cc406-7e66-521a-b41c-2da5cdb3eea5"
+    },
+    {
+      "parameters": {
+        "amount": 10,
+        "unit": "minutes"
+      },
+      "id": "3b5df867-1836-5d54-98b0-416320bacf9d",
+      "name": "Wait 10 minutes",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [510, -100],
+      "webhookId": "0eb6b1c8-da51-53c9-ae4f-7f81aa9098bf"
+    },
+    {
+      "parameters": {
+        "resource": "aiAgent",
+        "operation": "startCall",
+        "agentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "phoneNumber": "={{ $json.body.phone }}",
+        "variables": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "first_name": "={{ String($json.body.name || '').split(' ')[0] }}",
+            "last_name": "={{ String($json.body.name || '').split(' ').slice(1).join(' ') }}",
+            "email": "={{ $json.body.email || \"\" }}",
+            "reason": "={{ \"You missed \" + $json.body.meeting + \". Offer to book a new time.\" }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "externalId": "={{ 'noshow-' + $json.body.meetingId }}",
+          "idempotencyKey": "={{ 'noshow-' + $json.body.meetingId }}"
+        }
+      },
+      "id": "cff63be6-2db3-5956-ac86-3825f118f9c6",
+      "name": "Offer a new time by phone",
+      "type": "n8n-nodes-ringee.ringee",
+      "typeVersion": 1,
+      "position": [750, -100]
+    },
+    {
+      "parameters": {
+        "events": ["meeting.created"],
+        "options": {
+          "onlyAiAgentCalls": true
+        }
+      },
+      "id": "6ec40a9f-8fe1-5e90-ba17-2adb44ed3cda",
+      "name": "New meeting booked",
+      "type": "n8n-nodes-ringee.ringeeTrigger",
+      "typeVersion": 1,
+      "position": [270, 240],
+      "webhookId": "cc7271f8-0e7a-5ff1-b906-7f6444cb6fed"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "contact",
+        "operation": "search",
+        "returnAll": false,
+        "limit": 1,
+        "filterGroupsUi": {
+          "filterGroupsValues": [
+            {
+              "filtersUi": {
+                "filterValues": [
+                  {
+                    "propertyName": "phone|string",
+                    "operator": "EQ",
+                    "value": "={{ $json.data.call?.contact?.phoneNumber || $json.data.toNumber }}"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "id": "19a7c9b2-b422-54e1-95df-730b0e019c0a",
+      "name": "Find the contact in HubSpot",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [510, 240]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "engagement",
+        "operation": "create",
+        "type": "meeting",
+        "metadata": {
+          "body": "={{ 'Rescheduled by Ringee AI voice agent: ' + ($('New meeting booked').item.json.data.title || 'meeting') }}",
+          "startTime": "={{ $('New meeting booked').item.json.data.scheduledAt }}"
+        },
+        "additionalFields": {
+          "associations": {
+            "contactIds": "={{ $json.id }}"
+          }
+        }
+      },
+      "id": "f30f52dc-9d68-5796-bad5-5cc3d0b499e2",
+      "name": "Log the new meeting in HubSpot",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [750, 240]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "36bb9fbe-fb8a-4edd-a899-a7a418507710",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "queued",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a0b6955a-6bc7-40d5-9a87-074db514fb24",
+      "name": "Was the operation queued?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [260, 600]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8f6c6cbd-b258-4244-98c8-4376deccf4e8",
+              "name": "call_id",
+              "value": "={{ $json.call_id }}",
+              "type": "string"
+            },
+            {
+              "id": "4448ae62-482e-46b5-9b7f-eeadc6f848f4",
+              "name": "expires_at",
+              "value": "={{ $json.expires_at || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a226eba9-22e4-4c91-9c1a-7b396b723413",
+      "name": "Remember queued operation",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [480, 600]
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.max(1, Math.min(86401, Math.ceil((Math.max(Date.now(), ...$input.all().map(item => Date.parse(item.json.expires_at || '') || Date.now())) - Date.now()) / 1000) + 1)) }}",
+        "unit": "seconds"
+      },
+      "id": "2a603ae3-6da7-4338-bc72-1252d703ff77",
+      "name": "Wait until queue deadline",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [700, 600],
+      "webhookId": "a9a2c666-b99e-4867-ae28-cf5aaa125268"
+    },
+    {
+      "parameters": {
+        "resource": "aiAgent",
+        "operation": "getCallStatus",
+        "callId": "={{ $json.call_id }}"
+      },
+      "id": "eccbcb78-271a-46b5-ab6e-9074b3b179af",
+      "name": "Check queued call status",
+      "type": "n8n-nodes-ringee.ringee",
+      "typeVersion": 1,
+      "position": [920, 600],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f06cdf2e-3946-48bf-b508-1719b8f6902f",
+              "name": "call_id",
+              "value": "={{ $json.call_id || $('Remember queued operation').item.json.call_id }}",
+              "type": "string"
+            },
+            {
+              "id": "52cf80cc-f5a8-4486-ac7d-aaa3afeac95a",
+              "name": "expires_at",
+              "value": "={{ $('Remember queued operation').item.json.expires_at }}",
+              "type": "string"
+            },
+            {
+              "id": "a18ffa6c-f630-4141-a9ea-dedbc604caa2",
+              "name": "status",
+              "value": "={{ $json.status || 'unresolved' }}",
+              "type": "string"
+            },
+            {
+              "id": "81e7d201-4242-4c41-93b6-f76656854b72",
+              "name": "queue_check",
+              "value": "={{ ['cancelled', 'expired'].includes($json.status) ? 'never_dialed' : $json.status === 'failed' ? 'failed' : ['completed', 'no_answer', 'busy', 'voicemail'].includes($json.status) ? 'ended_see_result_or_event' : 'unresolved_inspect_ringee' }}",
+              "type": "string"
+            },
+            {
+              "id": "0d9a8903-011e-40e9-929c-dc46d6bd98d6",
+              "name": "needs_attention",
+              "value": "={{ !['completed', 'no_answer', 'busy', 'voicemail'].includes($json.status) }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a263e22e-0130-4c39-9524-7d7e076be157",
+      "name": "Queue check: inspect attention items",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [1140, 600]
+    },
+    {
+      "parameters": {
+        "content": "## Queued calls need a status path\nSelect your Ringee credential on **Check queued call status** too. This branch saves the operation ID and deadline in execution data, waits until the latest deadline in this batch (at most 24 hours plus one second) and reads status once, with bounded read retries. Expired/cancelled calls never dial; failed or unresolved operations need inspection. **Queue check: inspect attention items** retains the ID and marks `needs_attention`. Connect that output to your own idempotent follow-up if required. It does not create a call, retry Start Call, or write a second CRM result. The existing event/result branch still handles dialed calls. No event is expected for an operation that never dialed. Preserve n8n execution/Wait data and configure error notifications before production use.\n\n[Queue documentation](https://github.com/ringee-io/n8n-nodes-ringee/blob/main/docs/queue-and-capacity.md)",
+        "height": 360,
+        "width": 590,
+        "color": 5
+      },
+      "id": "244c6dda-8146-4b1d-a097-2020d3e76569",
+      "name": "Queued operations can end without an event",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-380, 600]
+    }
+  ],
+  "connections": {
+    "Meeting was missed": {
+      "main": [
+        [
+          {
+            "node": "Wait 10 minutes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 10 minutes": {
+      "main": [
+        [
+          {
+            "node": "Offer a new time by phone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New meeting booked": {
+      "main": [
+        [
+          {
+            "node": "Find the contact in HubSpot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find the contact in HubSpot": {
+      "main": [
+        [
+          {
+            "node": "Log the new meeting in HubSpot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Offer a new time by phone": {
+      "main": [
+        [
+          {
+            "node": "Was the operation queued?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Was the operation queued?": {
+      "main": [
+        [
+          {
+            "node": "Remember queued operation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Remember queued operation": {
+      "main": [
+        [
+          {
+            "node": "Wait until queue deadline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait until queue deadline": {
+      "main": [
+        [
+          {
+            "node": "Check queued call status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check queued call status": {
+      "main": [
+        [
+          {
+            "node": "Queue check: inspect attention items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Queue check: inspect attention items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {
+    "New meeting booked": [
+      {
+        "json": {
+          "event": "meeting.created",
+          "eventId": "evt_sample_0002",
+          "occurredAt": "2026-11-24T15:03:00.000Z",
+          "workspaceId": "org_sample",
+          "integrationId": "ci_sample",
+          "data": {
+            "meetingId": "m_sample",
+            "scheduledAt": "2026-11-27T16:00:00.000Z",
+            "status": "scheduled",
+            "title": "Product demo (rescheduled)",
+            "duration": 30,
+            "externalId": "noshow-mtg_123",
+            "toNumber": "+14155550123",
+            "agent": {
+              "id": "8b3e4f50-0000-4000-8000-000000000003",
+              "name": "Sofia"
+            },
+            "call": {
+              "toNumber": "+14155550123",
+              "contact": {
+                "phoneNumber": "+14155550123",
+                "fullName": "Ada Lovelace"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a2f36194-e264-54ba-9d22-f5e831299085",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "ringee-n8n-template"
+  },
+  "tags": []
+}

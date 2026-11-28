@@ -1010,6 +1010,35 @@
             }
           }
         },
+        "n8n": {
+          "title": "Real phone calls from n8n",
+          "useCase": "A new lead, a missed call or tomorrow’s meeting starts the call, and the outcome comes back to your workflow.",
+          "points": {
+            "node": {
+              "label": "Native node",
+              "text": "Start AI calls and read the outcome."
+            },
+            "agent": {
+              "label": "AI Agent tool",
+              "text": "Your n8n agent can start the call."
+            },
+            "templates": {
+              "label": "{templates} templates",
+              "text": "Reminders, lead qualification and more."
+            }
+          },
+          "visual": {
+            "workflow": "New lead → AI call",
+            "nodes": {
+              "trigger": "New lead",
+              "call": "Start call",
+              "result": "Call result",
+              "crm": "Update CRM"
+            },
+            "output": "Call result",
+            "summary": "Wants a demo on Tuesday."
+          }
+        },
         "insights": {
           "title": "Recordings, transcripts and AI analysis",
           "useCase": "Read any call in seconds, and see which objection keeps coming up and how to answer it.",

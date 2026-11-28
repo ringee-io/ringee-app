@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 
 import type { Faq } from '../components/faq';
+import { N8N, N8N_FAQS, N8N_METADATA } from './n8n';
 import {
   DOCS_API_URL,
   DOCS_CLI_URL,
@@ -75,12 +76,46 @@ export const INTEGRATION_CATEGORIES: IntegrationCategoryMeta[] = [
   },
   {
     name: 'AI tools',
-    blurb: 'Drive outbound from ChatGPT, Claude, MCP agents, and the CLI.',
+    blurb: 'Drive calling from n8n, ChatGPT, Claude, MCP agents, and the CLI.',
     icon: Sparkles
   }
 ];
 
 export const INTEGRATIONS: IntegrationContent[] = [
+  {
+    slug: 'n8n',
+    name: 'n8n',
+    category: 'AI tools',
+    icon: Workflow,
+    tagline:
+      'Automate real phone calls, qualify leads, and act on conversation results.',
+    metaTitle: N8N_METADATA.title,
+    metaDescription: N8N_METADATA.description,
+    h1: 'Give your n8n workflows the power to make real phone calls.',
+    intro: [
+      'Ringee brings calling infrastructure for human teams and AI voice agents to n8n workflows.'
+    ],
+    enables: [
+      'Start configured AI voice agent calls',
+      'Manage contacts and retrieve call results',
+      'Receive signed call events and use Ringee as an AI Agent Tool'
+    ],
+    workflow: [
+      'Install n8n-nodes-ringee on compatible self-hosted n8n.',
+      'Connect your Ringee Custom Integration credentials.',
+      'Import a repository workflow and test with your own phone.'
+    ],
+    benefits: [
+      'Connect business automation to real telephone conversations',
+      'Keep human and AI calling in one shared history'
+    ],
+    related: ['attio', 'google-calendar', 'mcp'],
+    docs: {
+      href: N8N.docsUrl,
+      description: 'Install the Ringee community node and make your first call.'
+    },
+    faqs: N8N_FAQS
+  },
   {
     slug: 'apollo',
     name: 'Apollo',

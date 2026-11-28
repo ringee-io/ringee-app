@@ -46,6 +46,7 @@
 
 ## Integrations
 
+- [n8n voice automation](https://www.ringee.io/integrations/n8n): Automate real AI phone calls, contacts, call results, recordings, and transcripts. Includes 12 repository workflow downloads and native n8n AI Agent tools. Available for compatible self-hosted n8n; native n8n Cloud verification is pending. AI voice agents require Organization plus usage charges.
 - [Apollo](https://www.ringee.io/integrations/apollo): Pull and enrich Apollo leads.
 - [Prospeo](https://www.ringee.io/integrations/prospeo): Enrich contacts with Prospeo.
 - [Attio](https://www.ringee.io/integrations/attio): Two-way Attio CRM sync.

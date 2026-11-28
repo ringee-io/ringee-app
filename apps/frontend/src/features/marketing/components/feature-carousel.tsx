@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 
 import { cn } from '@ringee/frontend-shared/lib/utils';
+import { N8N_TEMPLATES } from '../content/n8n';
 import {
   CALL_RATE_FROM,
   PHONE_NUMBER_COUNTRIES
@@ -54,6 +55,7 @@ type CardId =
   | 'appointments'
   | 'reminders'
   | 'customize'
+  | 'n8n'
   | 'insights'
   | 'assistants'
   | 'prospecting'
@@ -180,6 +182,20 @@ const SLIDES: {
     ]
   },
   {
+    // Wide between the agents' pair and the insights card, so no two
+    // neighbouring slides share a shape.
+    kind: 'wide',
+    group: 'ai',
+    cards: [
+      {
+        id: 'n8n',
+        href: '/integrations/n8n',
+        points: ['node', 'agent', 'templates'],
+        visual: 'n8n'
+      }
+    ]
+  },
+  {
     kind: 'tall',
     group: 'ai',
     cards: [
@@ -235,10 +251,14 @@ const SLIDES: {
   }
 ];
 
-/** Values the copy quotes, from the same sources the pricing pages use. */
+/**
+ * Values the copy quotes, from the same sources the pricing pages and the
+ * n8n page use.
+ */
 const COPY_VALUES = {
   rate: CALL_RATE_FROM,
-  countries: PHONE_NUMBER_COUNTRIES.length
+  countries: PHONE_NUMBER_COUNTRIES.length,
+  templates: N8N_TEMPLATES.length
 };
 
 type CardProps = {

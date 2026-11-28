@@ -57,6 +57,10 @@ country counts come from the same constants as the pricing pages.
 
 - A card's scene (`feature-carousel-visuals.tsx`) is markup with sample data:
   demo names and numbers from fictional ranges, never a result or a metric.
+- A partner appears through its official logo, as on the n8n card
+  (`N8nLogo`, from `n8n-logo.tsx`); the scene around it keeps Ringee's
+  colours. Counts a card quotes, like the n8n templates, come from the
+  content that owns them.
 - Every claim is something the product does today. The ChatGPT/Claude card
   says "compare the calls that close with the ones that don't", not "see what
   your best rep does": the MCP `list_calls` result does not name the member
