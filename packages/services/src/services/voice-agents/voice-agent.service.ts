@@ -47,6 +47,7 @@ import { VoiceAgentHandoffService } from "./automations/voice-agent-handoff.serv
 import {
   composeVoiceAgentInstructions,
   readVoiceAgentConversationSettings,
+  VOICE_AGENT_DELIVERY_INSTRUCTIONS,
   voiceAgentRuntimeVariables,
 } from "./voice-agent-conversation";
 import {
@@ -1103,9 +1104,10 @@ export class VoiceAgentService {
   /**
    * Makes sure the agent has the current set of webhook tools, that all of them
    * still call this backend, and that its prompt consumes Ringee's call-time
-   * clock before it dials — and, around a handoff (AGENT-021), that the
-   * handoff names the current destination with the current voice and that a
-   * scheduling agent holds its blueprint's leading section.
+   * clock and holds its current delivery rules (AGENT-024) before it dials —
+   * and, around a handoff (AGENT-021), that the handoff names the current
+   * destination with the current voice and that a scheduling agent holds its
+   * blueprint's leading section.
    *
    * Tool definitions are written when the agent is saved and otherwise outlive
    * the code that created them. A new required tool (such as human support) is
@@ -1184,6 +1186,16 @@ export class VoiceAgentService {
       !leading ||
       assistant.instructions === undefined ||
       (assistant.instructions ?? "").includes(leading);
+    // Ringee's delivery rules (AGENT-024) are composed into every prompt, and
+    // an assistant saved before them, or before their current wording, keeps
+    // speaking the old way until it is re-synced. Outbound agents are only
+    // re-synced on a save or right here, so this is how a change to how agents
+    // sound reaches the ones nobody edits.
+    const deliverySynced =
+      assistant.instructions === undefined ||
+      (assistant.instructions ?? "").includes(
+        VOICE_AGENT_DELIVERY_INSTRUCTIONS,
+      );
     const matches =
       assistant.runtimeContextConfigured &&
       actual.length === expected.length &&
@@ -1192,7 +1204,8 @@ export class VoiceAgentService {
       actualTargets.every((id, index) => id === expectedTargets[index]) &&
       namesMatch &&
       voiceMatches &&
-      leadingSynced;
+      leadingSynced &&
+      deliverySynced;
     if (matches) {
       await this.ensureHandoffDestinations(ctx, agent, handoffTargets);
       return true;

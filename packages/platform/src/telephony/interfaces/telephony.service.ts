@@ -6,6 +6,22 @@ import { TelephonyRateService } from "./telephony.rate.service";
 import { TelephonyNumbersService } from "./telephony.numbers.service";
 import { TelephonyCallerIdService } from "./telephony.caller.id.service";
 
+/**
+ * A finished call recording to fetch. The link a provider announces it with
+ * can be short-lived, so the request also says which recording it is: when
+ * the link no longer opens, the adapter asks the provider for a new one.
+ */
+export interface RecordingDownload {
+  /** The link the recording was announced with. */
+  url?: string | null;
+  /** The leg it was recorded on. */
+  callControlId: string;
+  /** The provider's own id for it, when the announcement carried one. */
+  providerRecordingId?: string | null;
+  /** When it ended (ISO 8601): tells one recording of a leg from another. */
+  endedAt?: string | null;
+}
+
 export type TelephonyService = {
   /**
    * Ring a desk phone with an inbound call that is waiting on the Call Control
@@ -68,7 +84,11 @@ export type TelephonyService = {
     track?: "both_tracks" | "inbound_track" | "outbound_track",
   ): Promise<void>;
   stopStreaming(callControlId: string): Promise<void>;
-  downloadRecording(url: string): Promise<ArrayBuffer>;
+  /**
+   * The recording's audio. Throws a 404 `HttpException` when the provider no
+   * longer holds it, which no retry can change.
+   */
+  downloadRecording(recording: RecordingDownload): Promise<ArrayBuffer>;
   playbackStart(
     callControlId: string,
     audioUrl: string,

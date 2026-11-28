@@ -149,3 +149,178 @@ describe("TelnyxService.getNumberListPrices", () => {
     await expect(service.getNumberListPrices()).resolves.toEqual([]);
   });
 });
+
+describe("TelnyxService.downloadRecording", () => {
+  const audio = Uint8Array.from([1, 2, 3]).buffer as ArrayBuffer;
+  /** What the storage answers a link whose ten-minute signature ran out. */
+  const expired = () => new HttpException("HTTP error! status: 403", 403);
+  const announced = "https://storage.example/rec.mp3?X-Amz-Expires=600";
+  const fresh = "https://storage.example/rec.mp3?X-Amz-Date=now";
+
+  function build(options: {
+    download: (url: string) => Promise<ArrayBuffer>;
+    get?: (path: string) => Promise<unknown>;
+  }) {
+    const download = vi.fn(options.download);
+    const get = vi.fn(
+      options.get ?? (() => Promise.reject(new Error("no lookup expected"))),
+    );
+    const service = new TelnyxService({
+      download,
+      get,
+    } as unknown as TelnyxClient);
+    return { service, download, get };
+  }
+
+  it("downloads the announced link while it still opens", async () => {
+    const { service, download, get } = build({
+      download: () => Promise.resolve(audio),
+    });
+
+    await expect(
+      service.downloadRecording({
+        url: announced,
+        callControlId: "v3:cc-1",
+        providerRecordingId: "rec-1",
+      }),
+    ).resolves.toBe(audio);
+    expect(download).toHaveBeenCalledWith(announced);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("asks for a fresh link by id once the announced one expired", async () => {
+    const { service, download, get } = build({
+      download: (url) =>
+        url === fresh ? Promise.resolve(audio) : Promise.reject(expired()),
+      get: () =>
+        Promise.resolve({
+          data: { id: "rec-1", download_urls: { mp3: fresh } },
+        }),
+    });
+
+    await expect(
+      service.downloadRecording({
+        url: announced,
+        callControlId: "v3:cc-1",
+        providerRecordingId: "rec-1",
+        endedAt: "2026-10-09T19:34:08.424695Z",
+      }),
+    ).resolves.toBe(audio);
+    expect(get).toHaveBeenCalledWith("/recordings/rec-1");
+    expect(download).toHaveBeenLastCalledWith(fresh);
+  });
+
+  it("without an id, takes the leg's recording that ended at the same time", async () => {
+    const { service, download, get } = build({
+      download: (url) =>
+        url === fresh ? Promise.resolve(audio) : Promise.reject(expired()),
+      get: () =>
+        Promise.resolve({
+          data: [
+            // Another call's recording, as an ignored filter would return it.
+            {
+              call_control_id: "v3:someone-else",
+              recording_ended_at: "2026-10-09T19:34:08Z",
+              download_urls: { mp3: "https://storage.example/other.mp3" },
+            },
+            // An earlier recording of the same leg.
+            {
+              call_control_id: "v3:cc-1",
+              recording_ended_at: "2026-10-09T19:20:00Z",
+              download_urls: { mp3: "https://storage.example/earlier.mp3" },
+            },
+            {
+              call_control_id: "v3:cc-1",
+              recording_ended_at: "2026-10-09T19:34:08.424Z",
+              download_urls: { mp3: fresh },
+            },
+          ],
+        }),
+    });
+
+    await expect(
+      service.downloadRecording({
+        url: announced,
+        callControlId: "v3:cc-1",
+        endedAt: "2026-10-09T19:34:08.424695Z",
+      }),
+    ).resolves.toBe(audio);
+    expect(get).toHaveBeenCalledWith(
+      "/recordings?filter%5Bcall_control_id%5D=v3%3Acc-1",
+    );
+    expect(download).toHaveBeenLastCalledWith(fresh);
+  });
+
+  it("never takes another call's recording for this one", async () => {
+    const { service, download } = build({
+      download: () => Promise.reject(expired()),
+      get: () =>
+        Promise.resolve({
+          data: [
+            {
+              call_control_id: "v3:someone-else",
+              recording_ended_at: "2026-10-09T19:34:08Z",
+              download_urls: { mp3: fresh },
+            },
+          ],
+        }),
+    });
+
+    await expect(
+      service.downloadRecording({
+        url: announced,
+        callControlId: "v3:cc-1",
+        endedAt: "2026-10-09T19:34:08Z",
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the recording is gone when the provider no longer holds it", async () => {
+    const { service } = build({
+      download: () => Promise.reject(expired()),
+      get: () => Promise.reject(new HttpException({ errors: [] }, 404)),
+    });
+
+    await expect(
+      service.downloadRecording({
+        url: announced,
+        callControlId: "v3:cc-1",
+        providerRecordingId: "rec-1",
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("leaves a storage outage to the caller's retry", async () => {
+    const outage = new HttpException("HTTP error! status: 503", 503);
+    const { service, get } = build({
+      download: () => Promise.reject(outage),
+    });
+
+    await expect(
+      service.downloadRecording({
+        url: announced,
+        callControlId: "v3:cc-1",
+        providerRecordingId: "rec-1",
+      }),
+    ).rejects.toBe(outage);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("looks the recording up when it was announced without a link", async () => {
+    const { service, download, get } = build({
+      download: () => Promise.resolve(audio),
+      get: () => Promise.resolve({ data: { download_urls: { mp3: fresh } } }),
+    });
+
+    await expect(
+      service.downloadRecording({
+        url: undefined,
+        callControlId: "v3:cc-1",
+        providerRecordingId: "rec-1",
+      }),
+    ).resolves.toBe(audio);
+    expect(get).toHaveBeenCalledWith("/recordings/rec-1");
+    expect(download).toHaveBeenCalledWith(fresh);
+  });
+});

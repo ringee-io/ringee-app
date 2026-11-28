@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { VoiceAgentConfig } from "../interfaces/voice-agent.provider";
 import {
   toAssistantPayload,
+  toCallVoiceSettings,
   toCallingAppPatch,
   toInsightDelivery,
   toInsightGroupPayload,
@@ -48,6 +49,8 @@ describe("toAssistantPayload", () => {
     expect(payload.llm_api_key_ref).toBe("agent-7-key");
   });
 
+  const typing = { type: "predefined_media", value: "typing", volume: 0.5 };
+
   it("enables expressive delivery for an Ultra voice", () => {
     const payload = toAssistantPayload(
       config({ voiceId: "Telnyx.Ultra.Clara" }),
@@ -56,6 +59,7 @@ describe("toAssistantPayload", () => {
     expect(payload.voice_settings).toEqual({
       voice: "Telnyx.Ultra.Clara",
       expressive_mode: true,
+      tool_call_audio: typing,
     });
   });
 
@@ -65,9 +69,28 @@ describe("toAssistantPayload", () => {
       const payload = toAssistantPayload(config({ voiceId }), {
         unauthenticatedWebCalls: false,
       });
-      expect(payload.voice_settings).toEqual({ voice: voiceId });
+      // The typing sound is not a property of the voice: every agent's tool
+      // calls get it, whichever voice speaks.
+      expect(payload.voice_settings).toEqual({
+        voice: voiceId,
+        tool_call_audio: typing,
+      });
     },
   );
+
+  it("overrides a call with only the voice fields the command documents", () => {
+    const payload = toAssistantPayload(
+      config({ voiceId: "Telnyx.Ultra.Clara" }),
+      { unauthenticatedWebCalls: false },
+    );
+    expect(toCallVoiceSettings(payload.voice_settings!)).toEqual({
+      voice: "Telnyx.Ultra.Clara",
+      expressive_mode: true,
+    });
+    expect(toCallVoiceSettings({ voice: "Azure.en-US-JennyNeural" })).toEqual({
+      voice: "Azure.en-US-JennyNeural",
+    });
+  });
 
   it.each([undefined, null, ""])(
     "leaves the provider voice default intact for %s",

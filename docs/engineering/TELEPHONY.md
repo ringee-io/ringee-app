@@ -1215,6 +1215,23 @@ creation and updates. Ultra voices (`Telnyx.Ultra.*`) enable `expressive_mode`;
 other tiers and an unset voice keep their existing behavior. Telnyx documents
 Ultra's expressive delivery in its [voice assistant guide](https://developers.telnyx.com/docs/inference/ai-assistants/no-code-voice-assistant).
 
+Every voice also gets `tool_call_audio` — Telnyx's predefined `typing` sound at
+volume `0.5` — so the caller hears someone looking something up instead of dead
+air while a tool runs. The [assistant reference](https://developers.telnyx.com/api-reference/assistants/create-an-assistant)
+documents it on the assistant; the `ai_assistant_start` command's voice settings
+do not list it, and that override replaces the stored object whole. An inbound
+receptionist call therefore sends `toCallVoiceSettings` (voice and expressive
+mode only) and plays no tool sound, until a staging call proves the command
+accepts the field. `background_audio` (`office`) and `noise_suppression` are
+deliberately not set: the first is a product choice, the second is a separate
+per-leg-minute charge on Telnyx's price list, and nothing shows it lands in the
+three usage record types the agent settlement sums (BILL-013) — verify that
+before turning it on.
+
+How an agent _speaks_ — short turns, varied acknowledgements, a line before a
+lookup, words written for the ear — is a prompt section Ringee composes into
+every agent, `VOICE_AGENT_DELIVERY_INSTRUCTIONS` (AGENT-024).
+
 Flux receives an explicit starting profile: `eager_eot_threshold: 0.3`,
 `eot_threshold: 0.7`, `eot_timeout_ms: 3000`. Eager processing prepares a reply
 before the final turn decision and can increase inference usage. The timeout
@@ -1237,7 +1254,13 @@ receive the profile on save or through `VoiceAgentService.resync`; starting a
 browser test alone only changes test access and variables. Reverting code also
 requires a resync: explicitly restore the prior `voice_settings` and
 `transcription.settings` values, since omitting an optional field on a provider
-update is not proof that it was reset.
+update is not proof that it was reset — `tool_call_audio` is cleared only by an
+explicit `null`. One exception reaches outbound agents on its own: a stored
+prompt without the exact current delivery section is drift to
+`ensureToolEndpoints`, so the next dial re-syncs the whole assistant (voice
+settings included) first. A reworded section therefore re-syncs every outbound
+agent on its next call; a re-sync that fails still blocks durable dials
+(AGENT-019), which is why a change here is proven on staging first.
 
 Before expanding a rollout, compare the same voice, model, prompt and test script
 on browser and telephone calls. Measure end-of-speech to first audible response
@@ -1253,6 +1276,17 @@ A finished recording is downloaded, stored as a public mp3 **and** an encrypted
 private copy keyed to the workspace (`REC-002`), linked to the `Call`, then fed
 to CRM sync and optional auto-transcription — all inside a retryable Temporal
 activity that guards its own duplication (`REC-003`).
+
+**The announced link expires; the recording does not.** The URLs in
+`call.recording.saved` are signed for ten minutes, and the workflow can run
+later than that: the worker was down, a backlog, a retry. From then on the
+storage answers `403` to every attempt. `TelnyxService.downloadRecording` reads
+a refused link as stale and fetches the recording again: by
+`providerRecordingId` (`GET /recordings/{id}`) when the announcement carried
+one, otherwise among the leg's recordings by `call_control_id` and end time,
+accepting an exact control-id match only. It fails for good (404) only when
+Telnyx no longer holds the recording. A signed link is logged without its query
+string, which is where its credential is.
 
 **Who decides to record.** Every other call surface asks the workspace: the
 `recordAllCalls` preference resolved by `CallRecordingSettingsService`

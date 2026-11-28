@@ -4,6 +4,7 @@ import type { VoiceAgentConversationSettings } from "./voice-agent.types";
 import {
   composeVoiceAgentInstructions,
   readVoiceAgentConversationSettings,
+  VOICE_AGENT_DELIVERY_INSTRUCTIONS,
   voiceAgentRuntimeVariables,
 } from "./voice-agent-conversation";
 
@@ -102,6 +103,45 @@ describe("voice agent conversation settings", () => {
     assert.equal(
       composeVoiceAgentInstructions(defaults, defaults, "safety", null),
       composeVoiceAgentInstructions(defaults, defaults, "safety"),
+    );
+  });
+
+  // AGENT-024: how an agent sounds is Ringee's, edited prompt or not, and it
+  // comes after the prompt so the owner's own tone and length win.
+  it("gives every prompt Ringee's delivery rules, after the prompt itself", () => {
+    for (const settings of [
+      defaults,
+      { ...defaults, instructions: "## Rol\n\nHabla con un tono formal." },
+    ]) {
+      const instructions = composeVoiceAgentInstructions(
+        {
+          ...settings,
+          postConversationEnabled: true,
+          postConversationInstructions: "Send the summary to the CRM tool.",
+        },
+        defaults,
+        "## Ringee safety rules",
+        "## When a call is handed to you",
+      );
+      const delivery = instructions.indexOf(VOICE_AGENT_DELIVERY_INSTRUCTIONS);
+      assert.equal(
+        instructions.split(VOICE_AGENT_DELIVERY_INSTRUCTIONS).length,
+        2,
+      );
+      assert.ok(delivery > instructions.indexOf(settings.instructions));
+      assert.ok(
+        delivery < instructions.indexOf("Post-conversation processing"),
+      );
+      assert.ok(delivery < instructions.indexOf("{{current_datetime}}"));
+    }
+    // The one rule a prompt cannot override.
+    assert.match(
+      VOICE_AGENT_DELIVERY_INSTRUCTIONS,
+      /except for the last rule,\s+which\s+always applies/,
+    );
+    assert.match(
+      VOICE_AGENT_DELIVERY_INSTRUCTIONS.split("\n- ").at(-1)!,
+      /^Never claim to be a human\.[\s\S]*say plainly that you are an AI assistant/,
     );
   });
 

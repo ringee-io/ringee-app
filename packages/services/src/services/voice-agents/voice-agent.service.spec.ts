@@ -6,6 +6,7 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { apiConfiguration } from "@ringee/configuration";
 import { VoiceAgentService } from "./voice-agent.service";
 import { handoffTargetName } from "./automations/voice-agent-handoff.service";
+import { VOICE_AGENT_DELIVERY_INSTRUCTIONS } from "./voice-agent-conversation";
 
 const CTX = { userId: "user-1", organizationId: "org-1" };
 const AGENT = {
@@ -19,7 +20,15 @@ function supportToolUrl(): string {
   return `${base}/api/ai-voice-agents/tools/agent-1/request-human-support`;
 }
 
-function build(currentWebhookUrls: string[], runtimeContextConfigured = true) {
+/**
+ * `instructions` is the prompt the provider reports for the assistant;
+ * undefined is a provider that reports none, which is unknown, not stale.
+ */
+function build(
+  currentWebhookUrls: string[],
+  runtimeContextConfigured = true,
+  instructions?: string | null,
+) {
   const syncs: string[] = [];
   const service = new VoiceAgentService(
     {} as never,
@@ -56,6 +65,7 @@ function build(currentWebhookUrls: string[], runtimeContextConfigured = true) {
         runtimeContextConfigured,
         toolWebhookUrls: currentWebhookUrls,
         handoffAssistantIds: [],
+        ...(instructions !== undefined ? { instructions } : {}),
       }),
     } as never,
     {} as never,
@@ -129,6 +139,30 @@ describe("VoiceAgentService tool delivery", () => {
     await service.ensureToolEndpoints(CTX, AGENT as never);
 
     assert.deepEqual(syncs, ["agent-1"]);
+  });
+
+  // AGENT-024: nothing else re-syncs an outbound agent nobody edits, so its
+  // next dial is what brings a change to how agents sound to it.
+  it("re-syncs an assistant saved before Ringee's current delivery rules", async () => {
+    for (const instructions of [
+      "## Role\n\nSpeak the way a person does on the phone.",
+      // An older wording of the section is as stale as none at all.
+      VOICE_AGENT_DELIVERY_INSTRUCTIONS.replace("warm", "friendly"),
+      null,
+    ]) {
+      const { service, syncs } = build([supportToolUrl()], true, instructions);
+      await service.ensureToolEndpoints(CTX, AGENT as never);
+      assert.deepEqual(syncs, ["agent-1"], String(instructions));
+    }
+
+    for (const instructions of [
+      `## Role\n\nBook a meeting.\n\n${VOICE_AGENT_DELIVERY_INSTRUCTIONS}\n\n## Ringee runtime context`,
+      undefined,
+    ]) {
+      const { service, syncs } = build([supportToolUrl()], true, instructions);
+      await service.ensureToolEndpoints(CTX, AGENT as never);
+      assert.deepEqual(syncs, [], String(instructions));
+    }
   });
 });
 
@@ -335,7 +369,7 @@ describe("VoiceAgentService handoff destinations (AGENT-021)", () => {
     }
 
     for (const destinationInstructions of [
-      `${leadingFor("Carmen")}\n\n## Rol\n\nEres {{agent_name}}.`,
+      `${leadingFor("Carmen")}\n\n## Rol\n\nEres {{agent_name}}.\n\n${VOICE_AGENT_DELIVERY_INSTRUCTIONS}`,
       undefined,
     ]) {
       const current = handoffBuild({

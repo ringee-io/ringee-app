@@ -15,6 +15,12 @@ export interface ProcessCallRecordingInput {
     privateUrl: string;
     recordingStartedAt: string;
     recordingEndedAt: string;
+    /**
+     * The provider's id for the recording. The announced URLs expire within
+     * minutes, and this is how a late run asks for new ones. Runs started
+     * before it was kept find the recording by `callControlId` and end time.
+     */
+    providerRecordingId?: string;
   };
 }
 

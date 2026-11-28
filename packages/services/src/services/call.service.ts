@@ -2452,6 +2452,7 @@ export class CallService implements OnModuleDestroy {
               privateUrl: savedPayload.recording_urls?.mp3,
               recordingStartedAt: savedPayload.recording_started_at,
               recordingEndedAt: savedPayload.recording_ended_at,
+              providerRecordingId: savedPayload.recording_id,
             },
           });
 

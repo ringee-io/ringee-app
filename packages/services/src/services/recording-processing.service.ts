@@ -90,9 +90,14 @@ export class RecordingProcessingService {
         return;
       }
 
-      const arrayBuffer = await this.telephonyService.downloadRecording(
-        data.recording.publicUrl || data.recording.privateUrl,
-      );
+      // The announced URL may have expired by now; the adapter gets a fresh
+      // one from these handles when it has.
+      const arrayBuffer = await this.telephonyService.downloadRecording({
+        url: data.recording.publicUrl || data.recording.privateUrl,
+        callControlId: data.callControlId,
+        providerRecordingId: data.recording.providerRecordingId,
+        endedAt: data.recording.recordingEndedAt,
+      });
 
       if (!arrayBuffer) {
         this.logger.error("Failed to download recording");
