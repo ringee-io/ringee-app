@@ -16,8 +16,8 @@
     },
     {
       "parameters": {
-        "content": "**Before you run this**\n1. In Ringee, create a **Custom Integration** (Integrations → Custom Integrations) and copy its **API key** and **Signing Secret**.\n2. In n8n, create a **Ringee API** credential with both.\n3. Pick your AI voice agent in the Ringee node.\n4. Activate the workflow, then paste the **Ringee Trigger's Production URL** into the integration's **Outbound URL** and tick *Call Completed* and *Call Failed*.\n\nChoose your **Facebook page and form** in the trigger. Your form must ask for a phone number (field `phone_number`) and ask people to agree to be called. Connect **Facebook Lead Ads** and **HubSpot**.",
-        "height": 340,
+        "content": "**Before you run this**\n1. In Ringee, create a **Custom Integration** (Integrations → Custom Integrations) and copy its **API key** and **Signing Secret**.\n2. In n8n, create a **Ringee API** credential with both.\n3. Pick your AI voice agent in the Ringee node.\n4. Activate the workflow, then paste the **Ringee Trigger's Production URL** into the integration's **Outbound URL** and tick *Call Completed* and *Call Failed*.\n\nChoose your **Facebook page and form** in the trigger. Your form must ask for a phone number (field `phone_number`) and ask people to agree to be called, in a question whose field key is `consent_to_call` (or change that key in *Prepare lead*). Only an explicit yes is called: a missing, empty or negative answer is skipped. Connect **Facebook Lead Ads** and **HubSpot**.",
+        "height": 400,
         "width": 470,
         "color": 5
       },
@@ -70,25 +70,31 @@
             {
               "id": "d8323019-fba2-5bcf-b36a-8df089200732",
               "name": "phone",
-              "value": "={{ String($json.phone_number || $json.phone || '').trim() }}",
+              "value": "={{ String($json.data?.phone_number || $json.data?.phone || '').trim() }}",
               "type": "string"
             },
             {
               "id": "59554569-260f-50bd-8c38-1bf457f290d4",
               "name": "fullName",
-              "value": "={{ $json.full_name || ((($json.first_name || '') + ' ' + ($json.last_name || '')).trim()) }}",
+              "value": "={{ $json.data?.full_name || ((($json.data?.first_name || '') + ' ' + ($json.data?.last_name || '')).trim()) }}",
               "type": "string"
             },
             {
               "id": "7138ac10-bd32-57aa-88af-952ade08571c",
               "name": "email",
-              "value": "={{ $json.email || '' }}",
+              "value": "={{ $json.data?.email || '' }}",
               "type": "string"
             },
             {
               "id": "652d51f4-4d3d-5396-90ee-212f9be19cd4",
               "name": "leadId",
-              "value": "={{ $json.id || $json.lead_id }}",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "598a0891-e283-5557-9f69-cb1b2554d83b",
+              "name": "consent",
+              "value": "={{ String($json.data?.consent_to_call ?? '').trim().toLowerCase() }}",
               "type": "string"
             }
           ]
@@ -120,6 +126,16 @@
                 "operation": "notEmpty",
                 "singleValue": true
               }
+            },
+            {
+              "id": "20722fef-29eb-5886-a291-233f07c87e59",
+              "leftValue": "={{ ['yes', 'y', 'true', '1', 'si', 'sí', 'agree', 'i agree', 'i_agree'].includes($json.consent) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ],
           "combinator": "and"
@@ -127,7 +143,7 @@
         "options": {}
       },
       "id": "377140b4-712f-5857-89e8-b2f9280e422f",
-      "name": "Has a phone number?",
+      "name": "Phone and consent to call?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [740, -100]
@@ -168,7 +184,7 @@
     {
       "parameters": {},
       "id": "3b639185-bc0e-545a-b383-6fc87c3090c6",
-      "name": "No phone number: skipped",
+      "name": "Skipped: no phone or no consent",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [980, 0]
@@ -401,25 +417,7 @@
       "main": [
         [
           {
-            "node": "Has a phone number?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Has a phone number?": {
-      "main": [
-        [
-          {
-            "node": "Start the first call",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "No phone number: skipped",
+            "node": "Phone and consent to call?",
             "type": "main",
             "index": 0
           }
@@ -512,6 +510,24 @@
         [
           {
             "node": "Queue check: inspect attention items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Phone and consent to call?": {
+      "main": [
+        [
+          {
+            "node": "Start the first call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skipped: no phone or no consent",
             "type": "main",
             "index": 0
           }

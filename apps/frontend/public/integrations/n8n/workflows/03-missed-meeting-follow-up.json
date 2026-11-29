@@ -16,8 +16,8 @@
     },
     {
       "parameters": {
-        "content": "**Before you run this**\n1. In Ringee, create a **Custom Integration** (Integrations → Custom Integrations) and copy its **API key** and **Signing Secret**.\n2. In n8n, create a **Ringee API** credential with both.\n3. Pick your AI voice agent in the Ringee node.\n4. Activate the workflow, then paste the **Ringee Trigger's Production URL** into the integration's **Outbound URL** and tick *Meeting Created*.\n\nUse an **Appointment Booking** agent: it can offer slots from your Ringee calendar and book the new meeting itself. Connect **HubSpot** on the last node.\n\n**Protect the webhook.** The *Meeting was missed* node starts a paid call for whatever number it receives, so it requires authentication and will not activate until you choose a credential. In n8n create a **Header Auth** credential (any header name, for example `X-Webhook-Secret`, and a long random value), select it on that node, and make your scheduling tool send the same header. Never share the URL without it.",
-        "height": 480,
+        "content": "**Before you run this**\n1. In Ringee, create a **Custom Integration** (Integrations → Custom Integrations) and copy its **API key** and **Signing Secret**.\n2. In n8n, create a **Ringee API** credential with both.\n3. Pick your AI voice agent in the Ringee node.\n4. Activate the workflow, then paste the **Ringee Trigger's Production URL** into the integration's **Outbound URL** and tick *Meeting Created*.\n\nUse an **Appointment Booking** agent: it can offer slots from your Ringee calendar and book the new meeting itself. Connect **HubSpot** on the three HubSpot nodes. The meeting is logged on the contact with the attendee's email when Ringee has it, otherwise their phone, and only when exactly one HubSpot contact matches.\n\n**Protect the webhook.** The *Meeting was missed* node starts a paid call for whatever number it receives, so it requires authentication and will not activate until you choose a credential. In n8n create a **Header Auth** credential (any header name, for example `X-Webhook-Secret`, and a long random value), select it on that node, and make your scheduling tool send the same header. Never share the URL without it. A request without `meetingId` and `phone` is refused with a 400 and places no call.",
+        "height": 560,
         "width": 500,
         "color": 5
       },
@@ -44,7 +44,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "ringee-missed-meeting",
-        "responseMode": "onReceived",
+        "responseMode": "responseNode",
         "options": {},
         "authentication": "headerAuth"
       },
@@ -57,6 +57,75 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "91fad4f7-fff0-5cb2-bff1-9e30c0b42c64",
+              "leftValue": "={{ String($json.body?.meetingId ?? '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "1869dd65-a869-5710-a76a-3b6de0e2f888",
+              "leftValue": "={{ String($json.body?.phone ?? '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2916c0ff-d9cd-545e-a720-919bd16961c1",
+      "name": "Has a meeting ID and a phone?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [510, -100]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"received\": true\n}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "b9565fa5-dc31-5365-9cf4-f87b7dd59146",
+      "name": "Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [750, -180]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"received\": false,\n  \"error\": \"meetingId and phone are required\"\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "29ea3be3-bfcc-54dd-97ff-155b3cb80184",
+      "name": "Refused: meetingId and phone are required",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [750, -20]
+    },
+    {
+      "parameters": {
         "amount": 10,
         "unit": "minutes"
       },
@@ -64,7 +133,7 @@
       "name": "Wait 10 minutes",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [510, -100],
+      "position": [990, -180],
       "webhookId": "0eb6b1c8-da51-53c9-ae4f-7f81aa9098bf"
     },
     {
@@ -99,13 +168,14 @@
       "name": "Offer a new time by phone",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [750, -100]
+      "position": [1230, -180]
     },
     {
       "parameters": {
         "events": ["meeting.created"],
         "options": {
-          "onlyAiAgentCalls": true
+          "onlyAiAgentCalls": true,
+          "externalIdPrefix": "noshow-"
         }
       },
       "id": "6ec40a9f-8fe1-5e90-ba17-2adb44ed3cda",
@@ -117,11 +187,72 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5948d972-db6a-500c-aef5-c59517331ab2",
+              "leftValue": "={{ String($json.data.contact?.email || $json.data.call?.contact?.email || '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "94984836-162b-5ae2-9fdc-1f3bb5f8ddff",
+      "name": "Ringee has their email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [510, 240]
+    },
+    {
+      "parameters": {
         "authentication": "oAuth2",
         "resource": "contact",
         "operation": "search",
         "returnAll": false,
-        "limit": 1,
+        "limit": 2,
+        "filterGroupsUi": {
+          "filterGroupsValues": [
+            {
+              "filtersUi": {
+                "filterValues": [
+                  {
+                    "propertyName": "email|string",
+                    "operator": "EQ",
+                    "value": "={{ $json.data.contact?.email || $json.data.call?.contact?.email }}"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "id": "069f60db-be3a-5286-9ca1-f251f2aba3f9",
+      "name": "Find the contact by email",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.3,
+      "position": [750, 160]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "contact",
+        "operation": "search",
+        "returnAll": false,
+        "limit": 2,
         "filterGroupsUi": {
           "filterGroupsValues": [
             {
@@ -130,7 +261,7 @@
                   {
                     "propertyName": "phone|string",
                     "operator": "EQ",
-                    "value": "={{ $json.data.call?.contact?.phoneNumber || $json.data.toNumber }}"
+                    "value": "={{ $json.data.contact?.phoneNumber || $json.data.call?.contact?.phoneNumber || $json.data.toNumber }}"
                   }
                 ]
               }
@@ -140,10 +271,48 @@
         "additionalFields": {}
       },
       "id": "19a7c9b2-b422-54e1-95df-730b0e019c0a",
-      "name": "Find the contact in HubSpot",
+      "name": "Find the contact by phone",
       "type": "n8n-nodes-base.hubspot",
       "typeVersion": 2.3,
-      "position": [510, 240]
+      "position": [750, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dc8daf40-2a01-5cc4-9045-31a01b72733a",
+              "leftValue": "={{ $input.all().length }}",
+              "rightValue": 1,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6756423a-7156-571b-94a4-5989e6c09c48",
+      "name": "Exactly one contact?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [990, 240]
+    },
+    {
+      "parameters": {},
+      "id": "e2c9a1ef-bea9-57b9-b1af-bef88b51fc49",
+      "name": "No single contact matched: log it by hand",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1230, 320]
     },
     {
       "parameters": {
@@ -165,7 +334,7 @@
       "name": "Log the new meeting in HubSpot",
       "type": "n8n-nodes-base.hubspot",
       "typeVersion": 2.3,
-      "position": [750, 240]
+      "position": [1230, 160]
     },
     {
       "parameters": {
@@ -311,7 +480,7 @@
       "main": [
         [
           {
-            "node": "Wait 10 minutes",
+            "node": "Has a meeting ID and a phone?",
             "type": "main",
             "index": 0
           }
@@ -333,18 +502,7 @@
       "main": [
         [
           {
-            "node": "Find the contact in HubSpot",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Find the contact in HubSpot": {
-      "main": [
-        [
-          {
-            "node": "Log the new meeting in HubSpot",
+            "node": "Ringee has their email?",
             "type": "main",
             "index": 0
           }
@@ -413,6 +571,93 @@
           }
         ]
       ]
+    },
+    "Has a meeting ID and a phone?": {
+      "main": [
+        [
+          {
+            "node": "Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refused: meetingId and phone are required",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accepted": {
+      "main": [
+        [
+          {
+            "node": "Wait 10 minutes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find the contact by phone": {
+      "main": [
+        [
+          {
+            "node": "Exactly one contact?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ringee has their email?": {
+      "main": [
+        [
+          {
+            "node": "Find the contact by email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Find the contact by phone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find the contact by email": {
+      "main": [
+        [
+          {
+            "node": "Exactly one contact?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exactly one contact?": {
+      "main": [
+        [
+          {
+            "node": "Log the new meeting in HubSpot",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No single contact matched: log it by hand",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "pinData": {
@@ -442,6 +687,11 @@
                 "phoneNumber": "+14155550123",
                 "fullName": "Ada Lovelace"
               }
+            },
+            "contact": {
+              "phoneNumber": "+14155550123",
+              "fullName": "Ada Lovelace",
+              "email": "ada@example.com"
             }
           }
         }

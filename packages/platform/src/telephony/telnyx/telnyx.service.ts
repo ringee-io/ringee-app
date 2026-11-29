@@ -144,6 +144,17 @@ interface TelnyxRecording {
  */
 const SAME_RECORDING_END_MS = 1_000;
 
+/** Recordings asked for per page: the most Telnyx returns at once. */
+const RECORDINGS_PAGE_SIZE = 250;
+
+/**
+ * Pages read before the lookup gives up. A leg holds a handful of recordings,
+ * so the first page is the whole answer. The bound is for a filter Telnyx
+ * might ignore: the listing would then be the whole account, and reading all
+ * of it inside one activity attempt is worse than failing the lookup.
+ */
+const MAX_RECORDING_PAGES = 10;
+
 /**
  * The storage answered and refused the link: an expired signature (403), or a
  * file no longer at that address. No answer, or a 5xx, says nothing about the
@@ -1704,18 +1715,28 @@ export class TelnyxService implements TelephonyService {
       }
     }
 
-    // The same lookup that finds an agent leg's recording (TELEPHONY.md).
-    const params = new URLSearchParams({
-      "filter[call_control_id]": recording.callControlId,
-    });
-    const listed = await this.telnyxClient.get<{ data?: TelnyxRecording[] }>(
-      `/recordings?${params.toString()}`,
-    );
-    const ofThisLeg = (listed?.data ?? []).filter(
-      (row) =>
-        row.call_control_id === recording.callControlId &&
-        row.download_urls?.mp3,
-    );
+    // The same lookup that finds an agent leg's recording (TELEPHONY.md),
+    // read to its last page.
+    const ofThisLeg: TelnyxRecording[] = [];
+    for (let page = 1; page <= MAX_RECORDING_PAGES; page++) {
+      const params = new URLSearchParams({
+        "filter[call_control_id]": recording.callControlId,
+        "page[number]": String(page),
+        "page[size]": String(RECORDINGS_PAGE_SIZE),
+      });
+      const listed = await this.telnyxClient.get<{
+        data?: TelnyxRecording[];
+        meta?: { total_pages?: number };
+      }>(`/recordings?${params.toString()}`);
+      ofThisLeg.push(
+        ...(listed?.data ?? []).filter(
+          (row) =>
+            row.call_control_id === recording.callControlId &&
+            row.download_urls?.mp3,
+        ),
+      );
+      if (page >= (listed?.meta?.total_pages ?? 1)) break;
+    }
     const endedAt = Date.parse(recording.endedAt ?? "");
     const match = Number.isNaN(endedAt)
       ? ofThisLeg.length === 1

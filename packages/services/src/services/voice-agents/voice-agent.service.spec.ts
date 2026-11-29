@@ -30,6 +30,7 @@ function build(
   instructions?: string | null,
 ) {
   const syncs: string[] = [];
+  const syncOptions: unknown[] = [];
   const service = new VoiceAgentService(
     {} as never,
     {
@@ -96,14 +97,80 @@ function build(
       syncToProvider: (
         ctx: typeof CTX,
         agentId: string,
+        options?: unknown,
       ) => Promise<typeof AGENT>;
     }
-  ).syncToProvider = async (_ctx, agentId) => {
+  ).syncToProvider = async (_ctx, agentId, options) => {
     syncs.push(agentId);
+    syncOptions.push(options);
     return AGENT;
   };
 
-  return { service, syncs };
+  return { service, syncs, syncOptions };
+}
+
+/**
+ * The real `syncToProvider`, with the provider and the row stubbed and the
+ * calling application refusing to be configured.
+ */
+function buildSyncWithFailingCallingApp() {
+  const row = {
+    id: "agent-1",
+    type: "reminders_notifications",
+    status: "active",
+    modelProvider: "ringee",
+    llmApiKeyRef: null,
+    providerAssistantId: "assistant-1",
+    providerInsightGroupId: "group-1",
+    analysisSettings: null,
+    knowledgeSources: [],
+  };
+  const writes: Array<Record<string, unknown>> = [];
+  const service = new VoiceAgentService(
+    {
+      update: async (_id: string, data: Record<string, unknown>) => {
+        writes.push(data);
+        return { ...row, ...data };
+      },
+    } as never,
+    { require: () => ({ requiresCalendar: false }) } as never,
+    {} as never,
+    {
+      updateInsightGroup: async () => undefined,
+      updateAssistant: async () => ({
+        assistantId: "assistant-1",
+        callingAppId: "calling-app-1",
+      }),
+      configureCallingApp: async () => {
+        throw new Error("provider timeout");
+      },
+    } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  const internals = service as unknown as {
+    require: () => Promise<typeof row>;
+    syncInsights: () => Promise<object>;
+    composeConfig: () => Promise<object>;
+    syncToProvider: (
+      ctx: typeof CTX,
+      agentId: string,
+      options?: { callingAppBestEffort?: boolean },
+    ) => Promise<{ status: string }>;
+  };
+  internals.require = async () => row;
+  internals.syncInsights = async () => ({});
+  internals.composeConfig = async () => ({});
+  return {
+    sync: (options?: { callingAppBestEffort?: boolean }) =>
+      internals.syncToProvider(CTX, "agent-1", options),
+    writes,
+  };
 }
 
 describe("VoiceAgentService tool delivery", () => {
@@ -163,6 +230,33 @@ describe("VoiceAgentService tool delivery", () => {
       await service.ensureToolEndpoints(CTX, AGENT as never);
       assert.deepEqual(syncs, [], String(instructions));
     }
+  });
+
+  // The dial configures the calling application itself and calls anyway when
+  // it cannot, so the re-sync before it must not stop the agent over it.
+  it("re-syncs before a dial with the calling application left to the dial", async () => {
+    const { service, syncOptions } = build([]);
+
+    await service.ensureToolEndpoints(CTX, AGENT as never);
+
+    assert.deepEqual(syncOptions, [{ callingAppBestEffort: true }]);
+  });
+
+  it("keeps a re-synced agent active when only its calling application failed", async () => {
+    const { sync, writes } = buildSyncWithFailingCallingApp();
+
+    const synced = await sync({ callingAppBestEffort: true });
+
+    assert.equal(synced.status, "active");
+    assert.ok(writes.every((data) => data.status !== "error"));
+  });
+
+  it("still reports a calling application failure on a save, where it can be retried", async () => {
+    const { sync } = buildSyncWithFailingCallingApp();
+
+    const saved = await sync();
+
+    assert.equal(saved.status, "error");
   });
 });
 

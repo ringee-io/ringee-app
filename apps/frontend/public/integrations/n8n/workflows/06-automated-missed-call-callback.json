@@ -3,8 +3,8 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Missed call callback\nWhen someone calls your Ringee number and nobody answers, an AI voice agent calls them back a few minutes later, and every callback is logged in a Google Sheet.\n\nThe callback is placed **once per missed call**: the missed call's ID is the Idempotency Key.\n\n[Ringee](https://ringee.io) · [Docs](https://docs.ringee.io)",
-        "height": 230,
+        "content": "## Missed call callback\nWhen someone calls your Ringee number and nobody answers, an AI voice agent calls them back a few minutes later, and every callback is logged in a Google Sheet.\n\nA caller is called back **once per four-hour window**: the Idempotency Key is their number and the window their missed call fell in, so a repeated or late-retried event never calls twice.\n\n[Ringee](https://ringee.io) · [Docs](https://docs.ringee.io)",
+        "height": 250,
         "width": 470,
         "color": 4
       },
@@ -16,8 +16,8 @@
     },
     {
       "parameters": {
-        "content": "**Before you run this**\n1. In Ringee, create a **Custom Integration** (Integrations → Custom Integrations) and copy its **API key** and **Signing Secret**.\n2. In n8n, create a **Ringee API** credential with both.\n3. Pick your AI voice agent in the Ringee node.\n4. Activate the workflow, then paste the **Ringee Trigger's Production URL** into the integration's **Outbound URL** and tick *Call Missed*.\n\nUse an **Appointment Booking** agent. Create a sheet **Callback log** with columns `Time`, `Caller`, `Our number`, `Callback call`, `Reason`.\n\n**Callbacks are limited.** Each number is called back at most once every four hours, so a caller who rings ten times is not called ten times, and two Ringee numbers running this workflow cannot call each other back forever.",
-        "height": 410,
+        "content": "**Before you run this**\n1. In Ringee, create a **Custom Integration** (Integrations → Custom Integrations) and copy its **API key** and **Signing Secret**.\n2. In n8n, create a **Ringee API** credential with both.\n3. Pick your AI voice agent in the Ringee node.\n4. Activate the workflow, then paste the **Ringee Trigger's Production URL** into the integration's **Outbound URL** and tick *Call Missed*.\n\nUse an **Appointment Booking** agent. Create a sheet **Callback log** with columns `Time`, `Caller`, `Our number`, `Callback call`, `Reason`, `Status`. Each callback has one row, found again by `Callback call`; `Status` says whether Ringee placed it or queued it for when there is capacity.\n\n**Callbacks are limited.** Each number is called back at most once in each four-hour window, counted from when the missed call happened, so a caller who rings ten times is not called ten times, and two Ringee numbers running this workflow cannot call each other back forever.",
+        "height": 470,
         "width": 470,
         "color": 5
       },
@@ -87,7 +87,7 @@
         },
         "options": {
           "externalId": "={{ 'callback-' + $('Missed call').item.json.data.callId }}",
-          "idempotencyKey": "={{ 'callback-' + String($('Missed call').item.json.data.fromNumber).replace(/[^\\d+]/g, '') + '-' + Math.floor($now.toMillis() / 14400000) }}"
+          "idempotencyKey": "={{ 'callback-' + String($('Missed call').item.json.data.fromNumber).replace(/[^\\d+]/g, '') + '-' + Math.floor((Date.parse($('Missed call').item.json.data.occurredAt || $('Missed call').item.json.occurredAt) || $now.toMillis()) / 14400000) }}"
         }
       },
       "id": "e2056cae-eb4a-503f-9ee9-5c4af730f995",
@@ -99,7 +99,7 @@
     {
       "parameters": {
         "resource": "sheet",
-        "operation": "append",
+        "operation": "appendOrUpdate",
         "documentId": {
           "__rl": true,
           "value": "",
@@ -117,9 +117,10 @@
             "Caller": "={{ $('Missed call').item.json.data.fromNumber }}",
             "Our number": "={{ $('Missed call').item.json.data.toNumber }}",
             "Callback call": "={{ $json.call_id }}",
-            "Reason": "={{ $('Missed call').item.json.data.reason || 'Not answered' }}"
+            "Reason": "={{ $('Missed call').item.json.data.reason || 'Not answered' }}",
+            "Status": "={{ $json.status === 'queued' ? 'Queued' : 'Placed' }}"
           },
-          "matchingColumns": [],
+          "matchingColumns": ["Callback call"],
           "schema": [],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false

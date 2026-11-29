@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## GoHighLevel → AI call → opportunity\nA GoHighLevel workflow sends each new lead to n8n. An AI voice agent calls them and, when the call ends, the opportunity is marked **lost** if the person is not interested, or kept **open** with the AI's note.\n\n**Send leads here:** in GoHighLevel add a *Webhook* action that POSTs `{ \"name\": \"Ada Lovelace\", \"phone\": \"+14155550123\", \"email\": \"ada@example.com\", \"opportunityId\": \"opp_123\" }` to this workflow's webhook URL.\n\n[Ringee](https://ringee.io) · [Docs](https://docs.ringee.io)",
+        "content": "## GoHighLevel → AI call → opportunity\nA GoHighLevel workflow sends each new lead to n8n. An AI voice agent calls them and, when the call ends, the opportunity is marked **lost** if the person is not interested, or kept **open**. The AI's summary stays on the call in Ringee.\n\n**Send leads here:** in GoHighLevel add a *Webhook* action that POSTs `{ \"name\": \"Ada Lovelace\", \"phone\": \"+14155550123\", \"email\": \"ada@example.com\", \"opportunityId\": \"opp_123\" }` to this workflow's webhook URL.\n\n[Ringee](https://ringee.io) · [Docs](https://docs.ringee.io)",
         "height": 300,
         "width": 500,
         "color": 4
@@ -141,7 +141,7 @@
       "name": "Update the opportunity",
       "type": "n8n-nodes-base.highLevel",
       "typeVersion": 2,
-      "position": [990, 240]
+      "position": [1710, 240]
     },
     {
       "parameters": {

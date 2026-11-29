@@ -246,9 +246,78 @@ describe("TelnyxService.downloadRecording", () => {
       }),
     ).resolves.toBe(audio);
     expect(get).toHaveBeenCalledWith(
-      "/recordings?filter%5Bcall_control_id%5D=v3%3Acc-1",
+      "/recordings?filter%5Bcall_control_id%5D=v3%3Acc-1&page%5Bnumber%5D=1&page%5Bsize%5D=250",
     );
     expect(download).toHaveBeenLastCalledWith(fresh);
+  });
+
+  it("reads the leg's recordings to the last page", async () => {
+    const { service, download, get } = build({
+      download: (url) =>
+        url === fresh ? Promise.resolve(audio) : Promise.reject(expired()),
+      get: (path) =>
+        Promise.resolve(
+          path.includes("page%5Bnumber%5D=1&")
+            ? {
+                data: [
+                  {
+                    call_control_id: "v3:cc-1",
+                    recording_ended_at: "2026-10-09T19:20:00Z",
+                    download_urls: {
+                      mp3: "https://storage.example/earlier.mp3",
+                    },
+                  },
+                ],
+                meta: { page_number: 1, total_pages: 2 },
+              }
+            : {
+                data: [
+                  {
+                    call_control_id: "v3:cc-1",
+                    recording_ended_at: "2026-10-09T19:34:08Z",
+                    download_urls: { mp3: fresh },
+                  },
+                ],
+                meta: { page_number: 2, total_pages: 2 },
+              },
+        ),
+    });
+
+    await expect(
+      service.downloadRecording({
+        url: announced,
+        callControlId: "v3:cc-1",
+        endedAt: "2026-10-09T19:34:08Z",
+      }),
+    ).resolves.toBe(audio);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(download).toHaveBeenLastCalledWith(fresh);
+  });
+
+  it("stops reading pages at its bound when the listing is the whole account", async () => {
+    const { service, get } = build({
+      download: () => Promise.reject(expired()),
+      get: () =>
+        Promise.resolve({
+          data: [
+            {
+              call_control_id: "v3:someone-else",
+              recording_ended_at: "2026-10-09T19:34:08Z",
+              download_urls: { mp3: fresh },
+            },
+          ],
+          meta: { total_pages: 5_000 },
+        }),
+    });
+
+    await expect(
+      service.downloadRecording({
+        url: announced,
+        callControlId: "v3:cc-1",
+        endedAt: "2026-10-09T19:34:08Z",
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(get).toHaveBeenCalledTimes(10);
   });
 
   it("never takes another call's recording for this one", async () => {

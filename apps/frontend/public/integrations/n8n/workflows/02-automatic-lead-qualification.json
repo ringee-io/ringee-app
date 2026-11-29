@@ -3,8 +3,8 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Automatic lead qualification\nEvery new row in your leads sheet gets a phone call from an AI voice agent that asks your qualifying questions. When the call ends, the row is updated with the outcome, a summary and what the person said.\n\n**Sheet columns:** `Name`, `Phone`, `Company`, `Status`, `Outcome`, `Summary`, `Sentiment`. Leave `Status` empty on new rows.\n\n[Ringee](https://ringee.io) · [Docs](https://docs.ringee.io)",
-        "height": 300,
+        "content": "## Automatic lead qualification\nEvery new row in your leads sheet gets a phone call from an AI voice agent that asks your qualifying questions. When the call ends, the row is updated with the outcome, a summary and what the person said.\n\n**Sheet columns:** `Lead ID`, `Name`, `Phone`, `Company`, `Status`, `Outcome`, `Summary`, `Sentiment`. Leave `Status` empty on new rows. `Lead ID` must be unique and never change (your form's submission ID, for example): the call and its result find the row by it, so sorting or inserting rows never moves a result onto another lead.\n\n[Ringee](https://ringee.io) · [Docs](https://docs.ringee.io)",
+        "height": 360,
         "width": 470,
         "color": 4
       },
@@ -93,9 +93,9 @@
             },
             {
               "id": "874aa3c4-f11f-59b3-8bf9-88416825f971",
-              "name": "rowNumber",
-              "value": "={{ $json.row_number }}",
-              "type": "number"
+              "name": "leadId",
+              "value": "={{ String($json['Lead ID'] || '').trim() }}",
+              "type": "string"
             }
           ]
         },
@@ -117,6 +117,16 @@
             "version": 2
           },
           "conditions": [
+            {
+              "id": "bf4e188c-ef74-5ba2-af1e-c47a91322662",
+              "leftValue": "={{ $json.leadId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
             {
               "id": "573dbe31-ea9d-5120-b4df-6600aa71ed5d",
               "leftValue": "={{ $json.phone }}",
@@ -143,7 +153,7 @@
         "options": {}
       },
       "id": "1f550330-e291-57d4-8f98-685c95a12b9d",
-      "name": "Phone filled in and not yet contacted?",
+      "name": "Lead ID and phone filled in, not yet contacted?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [740, -80]
@@ -170,8 +180,8 @@
           "convertFieldsToString": false
         },
         "options": {
-          "externalId": "={{ 'lead-' + $json.rowNumber }}",
-          "idempotencyKey": "={{ 'lead-' + $json.rowNumber + '-' + String($json.phone).replace(/[^\\d+]/g, '') }}"
+          "externalId": "={{ 'lead-' + $json.leadId }}",
+          "idempotencyKey": "={{ 'lead-' + $json.leadId }}"
         }
       },
       "id": "c685a0b8-aed7-5f27-a5c8-b3041253d764",
@@ -198,10 +208,10 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_number": "={{ $('Prepare lead').item.json.rowNumber }}",
+            "Lead ID": "={{ $('Prepare lead').item.json.leadId }}",
             "Status": "={{ $json.status === 'queued' ? 'Queued' : 'Calling' }}"
           },
-          "matchingColumns": ["row_number"],
+          "matchingColumns": ["Lead ID"],
           "schema": [],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
@@ -260,7 +270,8 @@
       "name": "Get call result",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [740, 260]
+      "position": [740, 260],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -279,13 +290,13 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_number": "={{ Number($('Qualification call ended').item.json.data.externalId.replace('lead-', '')) }}",
-            "Status": "={{ $json.outcome ? ($json.outcome === 'no_answer' ? 'No answer' : 'Call done') : ($json.status === 'failed' ? 'Call failed' : 'Analysis pending') }}",
+            "Lead ID": "={{ $('Qualification call ended').item.json.data.externalId.replace('lead-', '') }}",
+            "Status": "={{ $json.outcome ? ($json.outcome === 'no_answer' ? 'No answer' : 'Call done') : ($json.status === 'failed' ? 'Call failed' : 'Needs review: check the call in Ringee') }}",
             "Outcome": "={{ $json.outcome || $json.status }}",
             "Summary": "={{ $json.summary || '' }}",
             "Sentiment": "={{ $json.sentiment || '' }}"
           },
-          "matchingColumns": ["row_number"],
+          "matchingColumns": ["Lead ID"],
           "schema": [],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
@@ -296,7 +307,7 @@
       "name": "Write result to the sheet",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [980, 260]
+      "position": [1460, 260]
     },
     {
       "parameters": {},
@@ -368,7 +379,8 @@
       "name": "Get call result (second try)",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [1220, 480]
+      "position": [1220, 480],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -533,25 +545,7 @@
       "main": [
         [
           {
-            "node": "Phone filled in and not yet contacted?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Phone filled in and not yet contacted?": {
-      "main": [
-        [
-          {
-            "node": "Start qualification call",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Skipped",
+            "node": "Lead ID and phone filled in, not yet contacted?",
             "type": "main",
             "index": 0
           }
@@ -611,6 +605,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Wait 5 more minutes",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -645,6 +646,13 @@
     },
     "Get call result (second try)": {
       "main": [
+        [
+          {
+            "node": "Write result to the sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Write result to the sheet",
@@ -717,6 +725,24 @@
           }
         ]
       ]
+    },
+    "Lead ID and phone filled in, not yet contacted?": {
+      "main": [
+        [
+          {
+            "node": "Start qualification call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "pinData": {
@@ -730,7 +756,7 @@
           "integrationId": "ci_sample",
           "data": {
             "callId": "6f1c2d3e-0000-4000-8000-000000000001",
-            "externalId": "lead-2",
+            "externalId": "lead-L-1042",
             "fromNumber": "+14155550100",
             "toNumber": "+14155550123",
             "status": "completed",

@@ -16,8 +16,8 @@
     },
     {
       "parameters": {
-        "content": "**Before you run this**\n1. In Ringee, create a **Custom Integration** (Integrations → Custom Integrations) and copy its **API key** and **Signing Secret**.\n2. In n8n, create a **Ringee API** credential with both.\n3. Pick your AI voice agent in the Ringee node.\n4. Activate the workflow, then paste the **Ringee Trigger's Production URL** into the integration's **Outbound URL** and tick *Recording Ready*.\n\nConnect **Slack** and pick the channel. Recordings and transcripts are sensitive: post them only to a private channel your team is allowed to see, and follow your recording-consent rules.",
-        "height": 340,
+        "content": "**Before you run this**\n1. In Ringee, create a **Custom Integration** (Integrations → Custom Integrations) and copy its **API key** and **Signing Secret**.\n2. In n8n, create a **Ringee API** credential with both.\n3. Pick your AI voice agent in the Ringee node.\n4. Activate the workflow, then paste the **Ringee Trigger's Production URL** into the integration's **Outbound URL** and tick *Recording Ready*.\n\nConnect **Slack** and pick the channel. The message links to the call on www.ringee.io; on a self-hosted Ringee, change that address in *Post to Slack*. Recordings and transcripts are sensitive: post them only to a private channel your team is allowed to see, and follow your recording-consent rules.",
+        "height": 380,
         "width": 470,
         "color": 5
       },
@@ -170,7 +170,7 @@
           "value": "#call-notes",
           "mode": "name"
         },
-        "text": "={{ ':studio_microphone: *Call recorded*' + ($('Recording ready').item.json.data.call?.toNumber ? ' with ' + $('Recording ready').item.json.data.call.toNumber : '') + '\\n' + ($json.summary ? '*Summary:* ' + $json.summary + '\\n' : '') + '*Transcript:* ' + ($json.text ? $json.text.slice(0, 700) + ($json.text.length > 700 ? '…' : '') : '_not available yet_') }}",
+        "text": "={{ ':studio_microphone: *Call recorded*' + ($('Recording ready').item.json.data.call?.toNumber ? ' with ' + $('Recording ready').item.json.data.call.toNumber : '') + '\\n' + ($json.summary ? '*Summary:* ' + $json.summary + '\\n' : '') + '*Transcript:* ' + ($json.text ? $json.text.slice(0, 700) + ($json.text.length > 700 ? '…' : '') : '_not available yet_') + '\\n<https://www.ringee.io/dashboard/call/' + $('Recording ready').item.json.data.callId + '|Open the call in Ringee>' }}",
         "otherOptions": {}
       },
       "id": "7406c7c1-adfb-5f40-9acf-1baacb6675c9",

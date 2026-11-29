@@ -49,8 +49,9 @@ written to `Call.lastEventType` and the event log — that is the string an
 operator correlates against the carrier dashboard.
 
 Event **bodies** are still provider-shaped, reached via `event.payload` with a
-cast (cost parts, recording URLs, transcription segments). When you need a new
-common field, lift it into `TelephonyEvent` rather than adding another cast.
+cast (cost parts, transcription segments). A saved recording is the exception:
+`CallService` reads it from `event.recording`. When you need a new common field,
+lift it into `TelephonyEvent` rather than adding another cast.
 
 The **browser** side has its own normalization: `state-map.ts` in
 `@ringee/dialer-core` maps Telnyx call states to Ringee states.

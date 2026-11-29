@@ -241,7 +241,8 @@ export const N8N_TEMPLATES = [
     trigger: 'A signed Ringee Call Missed event.',
     action:
       'Wait five minutes and start an AI callback for an eligible caller.',
-    result: 'The callback attempt and its call ID are logged in Google Sheets.',
+    result:
+      'The callback, its call ID and whether it was placed or queued are logged in Google Sheets.',
     requires:
       'Google Sheets credentials, the callback-log columns, and your consent and calling-hours checks before activation.'
   },
@@ -292,7 +293,8 @@ export const N8N_TEMPLATES = [
     connects: ['Ringee Trigger', 'Slack'],
     trigger: 'A signed Recording Ready event.',
     action: 'Retrieve the available transcript and AI summary.',
-    result: 'A summary and a short transcript excerpt are posted to Slack.',
+    result:
+      'A summary, a short transcript excerpt and a link to the call are posted to Slack.',
     requires:
       'Recording enabled, applicable recording consent, Slack credentials, and a private channel. There is no separate Transcript Ready event.'
   },

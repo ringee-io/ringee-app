@@ -237,7 +237,8 @@
       "name": "Get call result",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [740, 240]
+      "position": [740, 240],
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -262,7 +263,7 @@
       "name": "Log the call in HubSpot",
       "type": "n8n-nodes-base.hubspot",
       "typeVersion": 2.3,
-      "position": [980, 240]
+      "position": [1700, 240]
     },
     {
       "parameters": {},
@@ -334,7 +335,80 @@
       "name": "Get call result (second try)",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [1220, 460]
+      "position": [1220, 460],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e6bffdbc-2c67-5596-a86c-1b9472d1b65c",
+              "leftValue": "={{ $json.outcome }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "066693db-4471-55cf-a046-40bac57dcae6",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "29f9a5c2-7bb9-5acc-ba3f-7bfdd0e8e385",
+      "name": "Ready now?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [1460, 460]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3f7c7caf-7197-5d9a-98b7-de0a6bc9778a",
+              "name": "call_id",
+              "value": "={{ $('Call ended').item.json.data.call?.voiceAgentCall?.id || $('Call ended').item.json.data.agentCallId || $('Call ended').item.json.data.callId }}",
+              "type": "string"
+            },
+            {
+              "id": "13e7eab5-5401-5d4b-ad2a-b7aa4facd5c0",
+              "name": "external_id",
+              "value": "={{ $('Call ended').item.json.data.externalId || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "547f3024-4a99-53e4-906d-67ab3a8e0192",
+              "name": "reason",
+              "value": "={{ $json.error ? 'The call result could not be read' : 'The AI analysis was not ready after seven minutes' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1ce2055a-8d0f-5ba6-8384-c1828a859610",
+      "name": "Gave up: check the call in Ringee",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [1700, 540]
     },
     {
       "parameters": {
@@ -557,6 +631,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Wait 5 more minutes",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -611,7 +692,14 @@
       "main": [
         [
           {
-            "node": "Log the call in HubSpot",
+            "node": "Ready now?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gave up: check the call in Ringee",
             "type": "main",
             "index": 0
           }
@@ -664,6 +752,24 @@
         [
           {
             "node": "Queue check: inspect attention items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ready now?": {
+      "main": [
+        [
+          {
+            "node": "Log the call in HubSpot",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gave up: check the call in Ringee",
             "type": "main",
             "index": 0
           }

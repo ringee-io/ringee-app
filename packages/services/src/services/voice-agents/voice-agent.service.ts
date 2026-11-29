@@ -949,6 +949,13 @@ export class VoiceAgentService {
        * one whose continuation tool could not be verified is handed nothing.
        */
       withoutHandoff?: boolean;
+      /**
+       * A re-sync on the way to a dial. The dial configures the calling
+       * application again itself (`ensureCallingApp`) and places the call
+       * even when that fails, so once the assistant is synced a failure here
+       * is logged, not written onto the agent as an error that stops it.
+       */
+      callingAppBestEffort?: boolean;
     },
   ): Promise<AiVoiceAgent> {
     const agent = await this.require(ctx, agentId);
@@ -1018,7 +1025,19 @@ export class VoiceAgentService {
         lastError: null,
       });
 
-      await this.configureCallingApp(assistant.callingAppId);
+      if (options?.callingAppBestEffort) {
+        await this.configureCallingApp(assistant.callingAppId).catch(
+          (error: unknown) =>
+            this.logger.warn(
+              `Agent ${agent.id} is synced, but its calling application was not configured: ${describeTelnyxError(
+                error,
+                "the provider did not answer",
+              )}`,
+            ),
+        );
+      } else {
+        await this.configureCallingApp(assistant.callingAppId);
+      }
       return synced;
     } catch (error) {
       // The provider's own failures arrive as `HttpException`s whose `.message`
@@ -1214,7 +1233,9 @@ export class VoiceAgentService {
     this.logger.warn(
       `Agent ${agent.id} has stale tools, handoff or instructions; re-syncing against its current blueprint`,
     );
-    const synced = await this.syncToProvider(ctx, agent.id);
+    const synced = await this.syncToProvider(ctx, agent.id, {
+      callingAppBestEffort: true,
+    });
     await this.ensureHandoffDestinations(ctx, agent, handoffTargets);
     return synced.status !== AiVoiceAgentStatus.error;
   }
@@ -1257,7 +1278,10 @@ export class VoiceAgentService {
     this.logger.warn(
       `Handoff destination ${destination.agent.id} is unverified; agent ${agent.id} is re-synced without the handoff`,
     );
-    await this.syncToProvider(ctx, agent.id, { withoutHandoff: true });
+    await this.syncToProvider(ctx, agent.id, {
+      withoutHandoff: true,
+      callingAppBestEffort: true,
+    });
   }
 
   /**
