@@ -57,6 +57,12 @@ describe("Telnyx inbound assistant on the existing caller leg", () => {
     });
     // Telnyx documents no top-level voice on this command.
     expect(post.mock.calls[1][1]).not.toHaveProperty("voice");
+    // Nor a tool-call sound in its voice settings, which replace the
+    // assistant's own: the answered call is sent only what it always was.
+    expect(post.mock.calls[1][1].assistant.voice_settings).toEqual({
+      voice: config.voiceId,
+      expressive_mode: true,
+    });
     expect(
       post.mock.calls.some(
         ([path]) => path.includes("texml") || path === "/ai/assistants",

@@ -73,6 +73,14 @@ function providerAnswered(error: unknown): boolean {
   return typeof status === "number" && status >= 400 && status < 500;
 }
 
+/**
+ * A URL without its query string or fragment. A signed download link carries
+ * its credential there (`X-Amz-Signature`), and a log is no place for one.
+ */
+function withoutQuery(url: string): string {
+  return url.split(/[?#]/, 1)[0];
+}
+
 @Injectable()
 export class TelnyxClient {
   private readonly client: AxiosInstance;
@@ -368,19 +376,28 @@ export class TelnyxClient {
     return json;
   }
 
+  /**
+   * Fetches a download link the provider handed out: a signed URL, not an API
+   * path. A refusal keeps its own status (a 403 there is an expired signature,
+   * which the caller can recover from), and only where the link points is
+   * logged, never its signature.
+   */
   async download(path: string): Promise<ArrayBuffer> {
     try {
       const fetchResponse = await fetch(path);
 
       if (!fetchResponse.ok) {
-        throw new Error(`HTTP error! status: ${fetchResponse.status}`);
+        throw Object.assign(
+          new Error(`HTTP error! status: ${fetchResponse.status}`),
+          { response: { status: fetchResponse.status } },
+        );
       }
 
       const blob = await fetchResponse.arrayBuffer();
 
       return blob;
     } catch (error) {
-      this.handleError(error, "GET", path);
+      this.handleError(error, "GET", withoutQuery(path));
     }
   }
 }

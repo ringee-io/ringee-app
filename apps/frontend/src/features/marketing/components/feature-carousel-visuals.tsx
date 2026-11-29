@@ -8,16 +8,20 @@ import {
   CalendarCheck,
   Check,
   Clock,
+  Database,
   Phone,
   PhoneIncoming,
   RotateCcw,
   Search,
   ShieldCheck,
-  Snowflake
+  Snowflake,
+  Zap
 } from 'lucide-react';
 
+import { RingeeMark } from '@ringee/frontend-shared/components/ringee-mark';
 import { cn } from '@ringee/frontend-shared/lib/utils';
 import { ChatGptLogo, ClaudeLogo } from './agent-logos';
+import { N8nLogo } from './n8n-logo';
 import styles from './feature-carousel.module.css';
 
 /*
@@ -631,6 +635,106 @@ function AssistantsVisual() {
   );
 }
 
+type N8nNode = {
+  key: 'trigger' | 'call' | 'result' | 'crm';
+  /** Ringee's own nodes carry its mark; the others an icon. */
+  ringee?: boolean;
+  icon?: ReactNode;
+};
+
+const N8N_NODES: N8nNode[] = [
+  { key: 'trigger', icon: <Zap aria-hidden className='h-4 w-4' /> },
+  { key: 'call', ringee: true },
+  { key: 'result', ringee: true },
+  { key: 'crm', icon: <Database aria-hidden className='h-4 w-4' /> }
+];
+
+/**
+ * An n8n workflow with Ringee's two nodes in it, drawn like n8n's canvas (the
+ * trigger's rounded left side, a wire through every node), then what Get Call
+ * Result hands the next node. The logo is n8n's own.
+ */
+function N8nVisual() {
+  const t = useTranslations('marketing.home.features.cards.n8n.visual');
+  return (
+    <Panel className='max-w-[20.5rem]'>
+      <div className='flex items-center gap-2'>
+        <N8nLogo className='h-3.5 shrink-0' />
+        <span className={cn(MUTED, 'flex-1 truncate text-[11px]')}>
+          {t('workflow')}
+        </span>
+        <LiveDot />
+      </div>
+      <div className='relative mt-4 grid grid-cols-4'>
+        <span className='absolute top-[19px] right-[12.5%] left-[12.5%] h-px bg-neutral-200 dark:bg-white/10' />
+        <span
+          style={at(150, { '--w': '75%' })}
+          className={cn(
+            styles.fill,
+            'absolute top-[19px] left-[12.5%] h-px bg-emerald-500'
+          )}
+        />
+        {N8N_NODES.map((node, index) => (
+          <div
+            key={node.key}
+            style={at(index * 220)}
+            className={cn(
+              styles.step,
+              'relative flex flex-col items-center gap-1.5 px-0.5 text-center'
+            )}
+          >
+            <span
+              className={cn(
+                'flex h-[38px] w-[38px] items-center justify-center border bg-white dark:bg-neutral-900',
+                node.key === 'trigger'
+                  ? 'rounded-l-full rounded-r-lg'
+                  : 'rounded-lg',
+                node.ringee
+                  ? 'border-emerald-500/50 text-emerald-600 dark:text-emerald-400'
+                  : 'border-black/10 text-neutral-600 dark:border-white/15 dark:text-neutral-300'
+              )}
+            >
+              {node.ringee ? (
+                <RingeeMark className='h-[18px] w-[18px]' />
+              ) : (
+                node.icon
+              )}
+            </span>
+            <span className='text-[10.5px] leading-tight font-medium'>
+              {t(`nodes.${node.key}`)}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div
+        style={at(1100)}
+        className={cn(styles.step, DIVIDER, 'mt-3.5 pt-2.5')}
+      >
+        <p className={cn(MUTED, 'flex items-center gap-1.5 text-[11px]')}>
+          <RingeeMark className='h-3 w-3 text-emerald-600 dark:text-emerald-400' />
+          {t('output')}
+        </p>
+        <dl className={cn(MONO, 'mt-1.5 space-y-1 text-[11.5px]')}>
+          <div className='flex items-baseline justify-between gap-3'>
+            <dt className={MUTED}>outcome</dt>
+            <dd className='text-emerald-700 dark:text-emerald-300'>
+              {'"interested"'}
+            </dd>
+          </div>
+          <div className='flex items-baseline justify-between gap-3'>
+            <dt className={MUTED}>sentiment</dt>
+            <dd>{'"positive"'}</dd>
+          </div>
+          <div className='flex items-baseline justify-between gap-3'>
+            <dt className={MUTED}>summary</dt>
+            <dd className='truncate'>{`"${t('summary')}"`}</dd>
+          </div>
+        </dl>
+      </div>
+    </Panel>
+  );
+}
+
 /* ---------------------------------------------------------------- */
 /* Prospecting and CRM                                               */
 /* ---------------------------------------------------------------- */
@@ -698,6 +802,7 @@ export const FEATURE_VISUALS = {
   receptionist: ReceptionistVisual,
   insights: InsightsVisual,
   assistants: AssistantsVisual,
+  n8n: N8nVisual,
   prospecting: ProspectingVisual
 } as const;
 

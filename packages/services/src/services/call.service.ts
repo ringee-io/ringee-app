@@ -44,7 +44,6 @@ import type {
   TelephonyEvent,
   CallTranscriptionPayload,
   CallRecordingErrorPayload,
-  CallRecordingSavedPayload,
   CallMachineDetectionPayload,
   CallHangupPayload,
   CallCostPayload,
@@ -2440,18 +2439,21 @@ export class CallService implements OnModuleDestroy {
       }
 
       case "call.recording.saved": {
+        // Not the payload itself: its link carries a signature that opens the
+        // recording to anyone holding it.
+        const recording = event.recording;
         this.logger.debug(
-          `💾 Recording saved payload: ${JSON.stringify(payload)}`,
+          `💾 Recording saved for ${callControlId} (recording ${recording?.providerRecordingId ?? "without an id"})`,
         );
-        const savedPayload = payload as CallRecordingSavedPayload;
         try {
           await this.orchestratorService.processCallRecording({
             callControlId,
             recording: {
-              publicUrl: savedPayload.recording_urls?.mp3,
-              privateUrl: savedPayload.recording_urls?.mp3,
-              recordingStartedAt: savedPayload.recording_started_at,
-              recordingEndedAt: savedPayload.recording_ended_at,
+              publicUrl: recording?.url ?? "",
+              privateUrl: recording?.url ?? "",
+              recordingStartedAt: recording?.startedAt ?? "",
+              recordingEndedAt: recording?.endedAt ?? "",
+              providerRecordingId: recording?.providerRecordingId ?? undefined,
             },
           });
 

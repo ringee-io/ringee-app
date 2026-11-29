@@ -1,4 +1,5 @@
 import { useLocale, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 
 import { cn } from '@ringee/frontend-shared/lib/utils';
@@ -24,6 +25,7 @@ export function CtaSection({
   primaryLabel,
   secondaryHref,
   secondaryLabel,
+  actions,
   ai = false,
   placement = 'page'
 }: {
@@ -34,6 +36,8 @@ export function CtaSection({
   /** A second destination specific to the page, such as its npm package. */
   secondaryHref?: string;
   secondaryLabel?: string;
+  /** Optional page-specific links using the same closing CTA composition. */
+  actions?: ReactNode;
   /** Adds the note that AI voice agents need the team plan. */
   ai?: boolean;
   placement?: 'page' | 'footer';
@@ -60,15 +64,19 @@ export function CtaSection({
           {description ?? t('description')}
         </p>
         <div className='mt-8 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row sm:gap-4'>
-          <ButtonLink href={primaryHref} size='lg'>
-            {primaryLabel ?? labels.primaryLabel}
-            <ArrowRight className='h-4 w-4' aria-hidden />
-          </ButtonLink>
-          {secondaryHref && secondaryLabel ? (
-            <ButtonLink href={secondaryHref} variant='secondary' size='lg'>
-              {secondaryLabel}
-            </ButtonLink>
-          ) : null}
+          {actions ?? (
+            <>
+              <ButtonLink href={primaryHref} size='lg'>
+                {primaryLabel ?? labels.primaryLabel}
+                <ArrowRight className='h-4 w-4' aria-hidden />
+              </ButtonLink>
+              {secondaryHref && secondaryLabel ? (
+                <ButtonLink href={secondaryHref} variant='secondary' size='lg'>
+                  {secondaryLabel}
+                </ButtonLink>
+              ) : null}
+            </>
+          )}
         </div>
         {ai ? <TeamPlanNote ai className='mt-5' /> : null}
       </Container>

@@ -149,6 +149,7 @@ This release does not include a public Ringee URL that can be dropped into an `<
 
 ## Integrations
 
+- n8n: https://www.ringee.io/integrations/n8n — connect calling infrastructure to n8n workflows. The published `n8n-nodes-ringee` community node starts configured AI voice-agent calls, manages contacts, reads caller numbers, creates human dialer links, retrieves call history, recordings, transcripts and analysis, and receives signed Ringee events. It also works as a native n8n AI Agent Tool. Agent creation, calendar/booking configuration, receptionist operation and carrier setup happen in Ringee, not in the node. Twelve repository JSON workflows cover first calls, appointment reminders, lead qualification, speed to lead, no-show follow-ups, missed-call callbacks, CRM updates, receptionist notifications, transcripts and AI tools; these are not official n8n library listings. The native node is available for compatible self-hosted n8n and is awaiting n8n Cloud verification. AI calling requires Organization ($20/month, unlimited users), calling credit, and separate telephony and voice/model usage. Package: https://www.npmjs.com/package/n8n-nodes-ringee · Source and setup: https://github.com/ringee-io/n8n-nodes-ringee
 - Lead sources: Apollo (pull and enrich leads), Prospeo (enrich contacts).
 - CRMs: Attio (two-way sync), Odoo.
 - Calendar: Google Calendar (book and sync meetings).

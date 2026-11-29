@@ -16,9 +16,9 @@ import {
 } from '@/features/marketing/content/integrations';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Integrations — Apollo, Attio, ChatGPT & Claude | Ringee',
+  title: 'Integrations — n8n, Apollo, Attio & AI Tools | Ringee',
   description:
-    'Connect Ringee to your lead sources, CRMs, and AI tools. Integrations for Apollo, Prospeo, Attio, Odoo, ChatGPT, Claude, MCP-compatible agents, and CLI workflows.',
+    'Connect Ringee to n8n, lead sources, CRMs, and AI tools. Automate real phone calls, qualify leads, and sync conversation results with your business workflows.',
   path: '/integrations'
 });
 

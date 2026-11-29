@@ -30,6 +30,14 @@ export function isFollowUpEntrySource(
 }
 
 export const CLIENT_ANALYTICS_EVENTS = {
+  // Public integration acquisition. Bounded codes only, never link URLs or form data.
+  integration_action_clicked: [
+    "integration",
+    "action",
+    "placement",
+    "template_id",
+  ],
+  integration_access_request_submitted: ["integration", "intent"],
   // Automatic follow-up (Stage 4C)
   followup_invitation_shown: ["entry_source", "follow_up_state"],
   followup_invitation_dismissed: ["entry_source"],

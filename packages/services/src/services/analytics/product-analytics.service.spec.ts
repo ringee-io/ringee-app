@@ -79,7 +79,7 @@ function build(
     },
     skipDue: async () => 7,
     pruneSettled: async () => 0,
-    hadEarlierConnectedHumanCall: async () => options.earlierConnected ?? false,
+    hadEarlierConnectedCall: async () => options.earlierConnected ?? false,
     ...options.repo,
   } as unknown as ProductAnalyticsRepository;
   const service = new ProductAnalyticsService(
@@ -210,9 +210,53 @@ describe("ProductAnalyticsService — producers", () => {
     assert.equal(recorded[0]!.properties.duration_bucket, "30s-2m");
   });
 
-  it("skips AI legs, unanswered calls and voicemail outcomes", async () => {
-    const { service, recorded } = build();
+  it("records AI activation with a technical identity and a stable replay key", async () => {
+    const queries: Row[] = [];
+    const { service, recorded } = build({
+      repo: {
+        hadEarlierConnectedCall: async (input: Row, operator: string) => {
+          queries.push({ ...input, operator });
+          return false;
+        },
+      },
+    });
+    const aiCall = call({ source: "ai_voice_agent", ...ORG });
+    await service.callEnded(aiCall);
+    await service.callEnded(aiCall);
+    assert.equal(recorded[0]!.event, "ai_call_connected");
+    assert.equal(recorded[0]!.eventKey, recorded[1]!.eventKey);
+    assert.equal(recorded[0]!.id, recorded[1]!.id);
+    assert.equal(
+      recorded[0]!.distinctId,
+      `ai:organization:${ORG.organizationId}`,
+    );
+    assert.equal(recorded[0]!.properties.actor_type, "ai");
+    assert.equal(recorded[0]!.properties.is_first_for_workspace, true);
+    assert.equal(recorded[0]!.properties.call_surface, undefined);
+    assert.equal(recorded[0]!.properties.toNumber, undefined);
+    assert.equal(queries[0]!.operator, "ai");
+    assert.equal(queries[0]!.organizationId, ORG.organizationId);
+  });
+
+  it("does not mark subsequent AI calls as first or count unconnected AI attempts", async () => {
+    const { service, recorded } = build({ earlierConnected: true });
     await service.callEnded(call({ source: "ai_voice_agent" }));
+    assert.equal(recorded[0]!.properties.is_first_for_workspace, false);
+    assert.equal(recorded[0]!.distinctId, `ai:personal:${PERSONAL.userId}`);
+    await service.callEnded(
+      call({ source: "ai_voice_agent", answeredAt: null }),
+    );
+    await service.callEnded(
+      call({ source: "ai_voice_agent", outcome: "voicemail" }),
+    );
+    await service.callEnded(
+      call({ source: "ai_voice_agent", outcome: "no_answer" }),
+    );
+    assert.equal(recorded.length, 1);
+  });
+
+  it("skips unanswered calls and voicemail outcomes", async () => {
+    const { service, recorded } = build();
     await service.callEnded(call({ answeredAt: null }));
     await service.callEnded(call({ outcome: "voicemail" }));
     assert.equal(recorded.length, 0);

@@ -6,7 +6,10 @@ import {
 } from "./interfaces/carrier-connection";
 import { Injectable } from "@nestjs/common";
 import { TelephonyCountryRate } from "./interfaces/telephony.rate";
-import { TelephonyService as TelephonyServiceInterface } from "./interfaces/telephony.service";
+import {
+  RecordingDownload,
+  TelephonyService as TelephonyServiceInterface,
+} from "./interfaces/telephony.service";
 import { TelnyxService } from "./telnyx";
 import {
   AddressValidationInput,
@@ -315,8 +318,8 @@ export class TelephonyService implements TelephonyServiceInterface {
     return this.getServiceProvider().stopStreaming(callControlId);
   }
 
-  downloadRecording(url: string): Promise<ArrayBuffer> {
-    return this.getServiceProvider().downloadRecording(url);
+  downloadRecording(recording: RecordingDownload): Promise<ArrayBuffer> {
+    return this.getServiceProvider().downloadRecording(recording);
   }
 
   playbackStart(

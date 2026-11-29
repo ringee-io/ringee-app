@@ -217,6 +217,11 @@ export const PRODUCT_MENU: ProductMenuGroup[] = [
         description: 'Automate human-led and AI-led workflows'
       },
       {
+        label: 'n8n voice automation',
+        href: '/integrations/n8n',
+        description: 'Connect real phone calls to n8n workflows'
+      },
+      {
         label: 'ChatGPT workflows',
         href: '/integrations/chatgpt',
         description: 'Dial straight from ChatGPT'
@@ -356,6 +361,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
   {
     title: 'Integrations',
     links: [
+      { label: 'n8n', href: '/integrations/n8n' },
       { label: 'Apollo', href: '/integrations/apollo' },
       { label: 'Prospeo', href: '/integrations/prospeo' },
       { label: 'Attio', href: '/integrations/attio' },
@@ -499,6 +505,9 @@ const SITE_TEXT_ES: Record<string, string> = {
     'Organiza llamadas salientes y conversaciones telefónicas con IA.',
   'Agents that place calls and hold conversations':
     'Agentes que llaman y mantienen conversaciones',
+  'n8n voice automation': 'Automatización de voz con n8n',
+  'Connect real phone calls to n8n workflows':
+    'Conecta llamadas reales a tus flujos de n8n',
   'AI outbound calling': 'Llamadas salientes con IA',
   'Agents that place your outbound calls':
     'Agentes que hacen tus llamadas salientes',

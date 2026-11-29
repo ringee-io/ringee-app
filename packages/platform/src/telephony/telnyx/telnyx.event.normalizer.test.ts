@@ -161,4 +161,29 @@ describe("TelnyxEventNormalizer", () => {
     expect((e?.payload as { total_cost: string }).total_cost).toBe("0.03");
     expect(e?.provider).toBe("telnyx");
   });
+
+  it("lifts a saved recording out of the payload, its times untouched", () => {
+    const e = evt("call.recording.saved", {
+      recording_id: "rec-1",
+      recording_started_at: "2026-10-09T19:33:45.875167Z",
+      recording_ended_at: "2026-10-09T19:34:08.424695Z",
+      recording_urls: { mp3: "https://storage.example/rec.mp3?sig=1" },
+      public_recording_urls: {},
+    });
+    // The workflow id is built from `endedAt`: a reformatted time would make
+    // a redelivery look like a new recording.
+    expect(e?.recording).toEqual({
+      providerRecordingId: "rec-1",
+      url: "https://storage.example/rec.mp3?sig=1",
+      startedAt: "2026-10-09T19:33:45.875167Z",
+      endedAt: "2026-10-09T19:34:08.424695Z",
+    });
+    expect(evt("call.recording.saved")?.recording).toEqual({
+      providerRecordingId: null,
+      url: null,
+      startedAt: null,
+      endedAt: null,
+    });
+    expect(evt("call.hangup")?.recording).toBeNull();
+  });
 });

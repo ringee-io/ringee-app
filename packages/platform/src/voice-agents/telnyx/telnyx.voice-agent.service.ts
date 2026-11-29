@@ -29,6 +29,7 @@ import { limitVoiceCloneSample } from "../voice-clone-audio";
 import { curateVoices, type RawProviderVoice } from "../voices.catalog";
 import {
   toAssistantPayload,
+  toCallVoiceSettings,
   toCallingAppPatch,
   toInsightDelivery,
   toInsightGroupPayload,
@@ -157,7 +158,7 @@ export class TelnyxVoiceAgentService implements VoiceAgentProvider {
         tools: config.tools,
         dynamic_variables: config.dynamic_variables,
         ...(config.voice_settings
-          ? { voice_settings: config.voice_settings }
+          ? { voice_settings: toCallVoiceSettings(config.voice_settings) }
           : {}),
       },
       greeting: config.greeting,

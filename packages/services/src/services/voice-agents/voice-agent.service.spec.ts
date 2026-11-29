@@ -6,6 +6,7 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { apiConfiguration } from "@ringee/configuration";
 import { VoiceAgentService } from "./voice-agent.service";
 import { handoffTargetName } from "./automations/voice-agent-handoff.service";
+import { VOICE_AGENT_DELIVERY_INSTRUCTIONS } from "./voice-agent-conversation";
 
 const CTX = { userId: "user-1", organizationId: "org-1" };
 const AGENT = {
@@ -19,8 +20,17 @@ function supportToolUrl(): string {
   return `${base}/api/ai-voice-agents/tools/agent-1/request-human-support`;
 }
 
-function build(currentWebhookUrls: string[], runtimeContextConfigured = true) {
+/**
+ * `instructions` is the prompt the provider reports for the assistant;
+ * undefined is a provider that reports none, which is unknown, not stale.
+ */
+function build(
+  currentWebhookUrls: string[],
+  runtimeContextConfigured = true,
+  instructions?: string | null,
+) {
   const syncs: string[] = [];
+  const syncOptions: unknown[] = [];
   const service = new VoiceAgentService(
     {} as never,
     {
@@ -56,6 +66,7 @@ function build(currentWebhookUrls: string[], runtimeContextConfigured = true) {
         runtimeContextConfigured,
         toolWebhookUrls: currentWebhookUrls,
         handoffAssistantIds: [],
+        ...(instructions !== undefined ? { instructions } : {}),
       }),
     } as never,
     {} as never,
@@ -86,14 +97,80 @@ function build(currentWebhookUrls: string[], runtimeContextConfigured = true) {
       syncToProvider: (
         ctx: typeof CTX,
         agentId: string,
+        options?: unknown,
       ) => Promise<typeof AGENT>;
     }
-  ).syncToProvider = async (_ctx, agentId) => {
+  ).syncToProvider = async (_ctx, agentId, options) => {
     syncs.push(agentId);
+    syncOptions.push(options);
     return AGENT;
   };
 
-  return { service, syncs };
+  return { service, syncs, syncOptions };
+}
+
+/**
+ * The real `syncToProvider`, with the provider and the row stubbed and the
+ * calling application refusing to be configured.
+ */
+function buildSyncWithFailingCallingApp() {
+  const row = {
+    id: "agent-1",
+    type: "reminders_notifications",
+    status: "active",
+    modelProvider: "ringee",
+    llmApiKeyRef: null,
+    providerAssistantId: "assistant-1",
+    providerInsightGroupId: "group-1",
+    analysisSettings: null,
+    knowledgeSources: [],
+  };
+  const writes: Array<Record<string, unknown>> = [];
+  const service = new VoiceAgentService(
+    {
+      update: async (_id: string, data: Record<string, unknown>) => {
+        writes.push(data);
+        return { ...row, ...data };
+      },
+    } as never,
+    { require: () => ({ requiresCalendar: false }) } as never,
+    {} as never,
+    {
+      updateInsightGroup: async () => undefined,
+      updateAssistant: async () => ({
+        assistantId: "assistant-1",
+        callingAppId: "calling-app-1",
+      }),
+      configureCallingApp: async () => {
+        throw new Error("provider timeout");
+      },
+    } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  const internals = service as unknown as {
+    require: () => Promise<typeof row>;
+    syncInsights: () => Promise<object>;
+    composeConfig: () => Promise<object>;
+    syncToProvider: (
+      ctx: typeof CTX,
+      agentId: string,
+      options?: { callingAppBestEffort?: boolean },
+    ) => Promise<{ status: string }>;
+  };
+  internals.require = async () => row;
+  internals.syncInsights = async () => ({});
+  internals.composeConfig = async () => ({});
+  return {
+    sync: (options?: { callingAppBestEffort?: boolean }) =>
+      internals.syncToProvider(CTX, "agent-1", options),
+    writes,
+  };
 }
 
 describe("VoiceAgentService tool delivery", () => {
@@ -129,6 +206,57 @@ describe("VoiceAgentService tool delivery", () => {
     await service.ensureToolEndpoints(CTX, AGENT as never);
 
     assert.deepEqual(syncs, ["agent-1"]);
+  });
+
+  // AGENT-024: nothing else re-syncs an outbound agent nobody edits, so its
+  // next dial is what brings a change to how agents sound to it.
+  it("re-syncs an assistant saved before Ringee's current delivery rules", async () => {
+    for (const instructions of [
+      "## Role\n\nSpeak the way a person does on the phone.",
+      // An older wording of the section is as stale as none at all.
+      VOICE_AGENT_DELIVERY_INSTRUCTIONS.replace("warm", "friendly"),
+      null,
+    ]) {
+      const { service, syncs } = build([supportToolUrl()], true, instructions);
+      await service.ensureToolEndpoints(CTX, AGENT as never);
+      assert.deepEqual(syncs, ["agent-1"], String(instructions));
+    }
+
+    for (const instructions of [
+      `## Role\n\nBook a meeting.\n\n${VOICE_AGENT_DELIVERY_INSTRUCTIONS}\n\n## Ringee runtime context`,
+      undefined,
+    ]) {
+      const { service, syncs } = build([supportToolUrl()], true, instructions);
+      await service.ensureToolEndpoints(CTX, AGENT as never);
+      assert.deepEqual(syncs, [], String(instructions));
+    }
+  });
+
+  // The dial configures the calling application itself and calls anyway when
+  // it cannot, so the re-sync before it must not stop the agent over it.
+  it("re-syncs before a dial with the calling application left to the dial", async () => {
+    const { service, syncOptions } = build([]);
+
+    await service.ensureToolEndpoints(CTX, AGENT as never);
+
+    assert.deepEqual(syncOptions, [{ callingAppBestEffort: true }]);
+  });
+
+  it("keeps a re-synced agent active when only its calling application failed", async () => {
+    const { sync, writes } = buildSyncWithFailingCallingApp();
+
+    const synced = await sync({ callingAppBestEffort: true });
+
+    assert.equal(synced.status, "active");
+    assert.ok(writes.every((data) => data.status !== "error"));
+  });
+
+  it("still reports a calling application failure on a save, where it can be retried", async () => {
+    const { sync } = buildSyncWithFailingCallingApp();
+
+    const saved = await sync();
+
+    assert.equal(saved.status, "error");
   });
 });
 
@@ -335,7 +463,7 @@ describe("VoiceAgentService handoff destinations (AGENT-021)", () => {
     }
 
     for (const destinationInstructions of [
-      `${leadingFor("Carmen")}\n\n## Rol\n\nEres {{agent_name}}.`,
+      `${leadingFor("Carmen")}\n\n## Rol\n\nEres {{agent_name}}.\n\n${VOICE_AGENT_DELIVERY_INSTRUCTIONS}`,
       undefined,
     ]) {
       const current = handoffBuild({

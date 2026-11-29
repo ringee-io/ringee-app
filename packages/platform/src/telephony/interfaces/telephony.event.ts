@@ -83,11 +83,29 @@ export interface TelephonyConversationDetails {
 }
 
 /**
+ * A saved recording, lifted out of the provider payload so the domain never
+ * reads the provider's field names to start processing it.
+ */
+export interface TelephonyRecordingDetails {
+  /** The provider's id for the recording: how a stale link is replaced. */
+  providerRecordingId: string | null;
+  /** The mp3 link it was announced with. Short-lived: Telnyx signs it for ten minutes. */
+  url: string | null;
+  /**
+   * When it started and ended, exactly as the provider wrote them. Kept as
+   * text: the recording workflow's id is built from `endedAt`, so reformatting
+   * it would turn a redelivery into a second run.
+   */
+  startedAt: string | null;
+  endedAt: string | null;
+}
+
+/**
  * A provider event, normalized.
  *
  * `payload` is the untouched provider body. It is still here because event
- * bodies differ far more than event names do (cost parts, recording URLs,
- * transcription segments), and normalizing all of that at once would be a
+ * bodies differ far more than event names do (cost parts, transcription
+ * segments), and normalizing all of that at once would be a
  * rewrite of the call lifecycle rather than a boundary. Read the normalized
  * fields where they exist; reach into `payload` only for the provider-shaped
  * details a handler genuinely needs.
@@ -127,6 +145,8 @@ export interface TelephonyEvent<TPayload = unknown> {
     total: string | number | null;
     parts: TelephonyCostPart[];
   } | null;
+  /** Set on `call.recording.saved`, null on every other event. */
+  recording?: TelephonyRecordingDetails | null;
   /** Untouched provider body. */
   payload: TPayload;
 }
