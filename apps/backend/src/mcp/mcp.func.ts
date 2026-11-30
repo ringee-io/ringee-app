@@ -1605,6 +1605,9 @@ export class McpFunc {
         nextCallAt: lead.nextCallAt,
         deadAt: lead.deadAt,
         assignedUserId: lead.userId,
+        ...("callingSchedule" in lead
+          ? { callingSchedule: lead.callingSchedule }
+          : {}),
         contact: lead.contact
           ? {
               id: lead.contact.id,
@@ -2253,6 +2256,7 @@ export class McpFunc {
       dialerMode: string;
       maxAttempts: number;
       timezone: string;
+      respectLeadTimezone: boolean;
       workStartMin: number;
       workEndMin: number;
       workDays: number[];
@@ -2281,7 +2285,8 @@ export class McpFunc {
       wrapUpTimeSec: campaign.wrapUpTimeSec ?? null,
       workingHours: {
         timezone: campaign.timezone ?? null,
-        // Stored as minutes from midnight in the campaign's timezone.
+        respectLeadTimezone: campaign.respectLeadTimezone ?? false,
+        // Wall-clock minutes in the campaign zone, or each lead's estimated zone.
         start: this.formatMinutesOfDay(campaign.workStartMin),
         end: this.formatMinutesOfDay(campaign.workEndMin),
         // 0=Sunday … 6=Saturday.

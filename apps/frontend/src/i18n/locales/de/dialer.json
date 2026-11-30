@@ -151,7 +151,9 @@
     "no_eligible_leads": "Derzeit keine geeigneten Leads",
     "no_eligible_leadsDescription": "Leads können für später geplant, ausgeschöpft, ausgeschlossen oder von einer anderen Sitzung reserviert sein.",
     "agent_busy": "Warten auf Ihren laufenden Anruf",
-    "agent_busyDescription": "Beenden Sie Ihren aktuellen Anruf, bevor diese Sitzung einen weiteren Lead erhält."
+    "agent_busyDescription": "Beenden Sie Ihren aktuellen Anruf, bevor diese Sitzung einen weiteren Lead erhält.",
+    "lead_local_schedule": "Warten auf lokale Anrufzeiten",
+    "lead_local_scheduleDescription": "Leads liegen außerhalb ihrer lokalen Anrufzeiten oder ihre Zeitzone ist ungeklärt. Anrufe werden automatisch fortgesetzt, sobald ein Lead berechtigt ist."
   },
   "softphone": {
     "dialFailed": "Der Anruf konnte nicht gestartet werden.",

@@ -85,7 +85,8 @@
       "everyDay": "Todos los días",
       "attempts": "{count, plural, one {# intento} other {# intentos}}",
       "edit": "Editar",
-      "editLong": "Editar ajustes"
+      "editLong": "Editar ajustes",
+      "leadLocalTimezone": "Zona horaria local estimada del prospecto"
     },
     "loadError": {
       "title": "No pudimos cargar esta campaña",
@@ -223,7 +224,17 @@
     "timezone": "Zona horaria",
     "startTime": "Hora de inicio",
     "endTime": "Hora de fin",
-    "workingDays": "Días laborables"
+    "workingDays": "Días laborables",
+    "respectLeadTimezone": "Respetar la zona horaria local del prospecto",
+    "respectLeadTimezoneDescription": "Aplica automáticamente el horario de llamadas de la campaña según la zona horaria local de cada prospecto, detectada a partir de su número de teléfono.",
+    "deferred": {
+      "outside_lead_calling_window": "Fuera del horario local de llamadas. Se reanudará automáticamente.",
+      "invalid_phone_number": "Número de teléfono no válido. Corrige el destino para continuar.",
+      "non_geographic_number": "Este número no geográfico no permite identificar una zona horaria local fiable. Prospecto aplazado.",
+      "ambiguous_timezone": "Este número coincide con varias zonas horarias. Prospecto aplazado.",
+      "unknown_timezone": "No se encontró una zona horaria fiable para este número. Prospecto aplazado."
+    },
+    "timezoneEstimateNote": "Los números de teléfono estiman su origen geográfico, que puede diferir de la ubicación actual del prospecto."
   },
   "card": {
     "leads": "{count} leads",

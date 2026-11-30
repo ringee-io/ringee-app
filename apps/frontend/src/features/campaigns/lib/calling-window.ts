@@ -15,7 +15,11 @@ function minutesToTime(min: number): string {
 
 type CallingWindowFields = Pick<
   Campaign,
-  'workDays' | 'workStartMin' | 'workEndMin' | 'timezone'
+  | 'workDays'
+  | 'workStartMin'
+  | 'workEndMin'
+  | 'timezone'
+  | 'respectLeadTimezone'
 >;
 
 /**
@@ -48,7 +52,9 @@ export function useCallingWindowText() {
               campaign.workEndMin
             )}`
           : null,
-        timezone: campaign.timezone.replace(/_/g, ' ')
+        timezone: campaign.respectLeadTimezone
+          ? t('leadLocalTimezone')
+          : campaign.timezone.replace(/_/g, ' ')
       };
     },
     [t, tCommon]

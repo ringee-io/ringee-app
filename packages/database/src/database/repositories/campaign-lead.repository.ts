@@ -112,6 +112,14 @@ export interface CampaignLeadWithFullContact extends CampaignLead {
   contact: CampaignLeadContact;
 }
 
+/** Service-computed eligibility, applied while taking the existing lead lock. */
+export interface LeadTimezoneSelection {
+  version: string;
+  eligibleTimezones: readonly string[];
+  /** False once the campaign's resolution budget for this tick is exhausted. */
+  resolveUnclassified?: boolean;
+}
+
 /** One definition of {@link CampaignLeadContactSummary}, several queries. */
 const LEAD_CONTACT_SUMMARY_SELECT = {
   id: true,
@@ -406,28 +414,47 @@ export class CampaignLeadRepository {
     agentSessionId: string,
     maxAttempts: number,
     organizationId: string,
+    localSchedule?: LeadTimezoneSelection,
   ): Promise<CampaignLeadWithFullContact | null> {
+    const timezoneFilter = localSchedule
+      ? Prisma.sql`
+      AND ((cl2."phoneTimezoneVersion" = ${localSchedule.version}
+        AND cl2."phoneTimezonePhone" = c."phoneNumber"
+        AND cl2."phoneTimezone" IN (${
+          localSchedule.eligibleTimezones.length
+            ? Prisma.join(localSchedule.eligibleTimezones)
+            : Prisma.sql`NULL`
+        }))
+        ${
+          localSchedule.resolveUnclassified !== false
+            ? Prisma.sql`OR (cl2."phoneTimezoneVersion" IS DISTINCT FROM ${localSchedule.version}
+            OR cl2."phoneTimezonePhone" IS DISTINCT FROM c."phoneNumber")`
+            : Prisma.empty
+        })`
+      : Prisma.empty;
     const result = await this.prisma.$queryRaw<{ id: string }[]>`
       UPDATE "CampaignLead" cl
       SET "lockedBy" = ${agentSessionId}::uuid,
-          "lockedAt" = NOW(),
+          "lockedAt" = (NOW() AT TIME ZONE 'UTC'),
           "status" = 'locked'::"CampaignLeadStatus",
-          "updatedAt" = NOW()
+          "updatedAt" = (NOW() AT TIME ZONE 'UTC')
       FROM (
         SELECT cl2.id FROM "CampaignLead" cl2
         JOIN "Contact" c ON c.id = cl2."contactId"
         LEFT JOIN "DNCEntry" dnc ON dnc."phoneNumber" = c."phoneNumber"
           AND dnc."organizationId" = ${organizationId}::uuid
         WHERE cl2."campaignId" = ${campaignId}::uuid
+          AND c."deletedAt" IS NULL
           AND cl2."status" = 'queued'::"CampaignLeadStatus"
           AND cl2."lockedBy" IS NULL
+          ${timezoneFilter}
           AND dnc.id IS NULL
           AND NOT EXISTS (
             SELECT 1 FROM "PendingActionFollowUp" f JOIN "PendingAction" a ON a.id = f."pendingActionId"
             WHERE a."organizationId" = ${organizationId}::uuid AND a."contactId" = c.id
               AND f.state NOT IN ('resolved', 'closed')
           )
-          AND (cl2."nextCallAt" IS NULL OR cl2."nextCallAt" <= NOW())
+          AND (cl2."nextCallAt" IS NULL OR cl2."nextCallAt" <= (NOW() AT TIME ZONE 'UTC'))
           AND cl2."attempts" < ${maxAttempts}
         ORDER BY cl2."priority" DESC, cl2."nextCallAt" ASC NULLS FIRST, cl2."createdAt" ASC
         LIMIT 1
@@ -448,6 +475,31 @@ export class CampaignLeadRepository {
     });
 
     return lead as CampaignLeadWithFullContact | null;
+  }
+
+  /** Persist a resolution only for this assignment and the destination read. */
+  async cachePhoneTimezone(
+    lead: Pick<CampaignLead, "id" | "campaignId" | "lockedBy" | "lockedAt">,
+    phoneNumber: string,
+    timezone: string | null,
+    version: string,
+  ): Promise<boolean> {
+    const result = await this.prisma.campaignLead.updateMany({
+      where: {
+        id: lead.id,
+        campaignId: lead.campaignId,
+        lockedBy: lead.lockedBy,
+        lockedAt: lead.lockedAt,
+        status: "locked",
+        contact: { phoneNumber },
+      },
+      data: {
+        phoneTimezone: timezone,
+        phoneTimezonePhone: phoneNumber,
+        phoneTimezoneVersion: version,
+      },
+    });
+    return result.count === 1;
   }
 
   /**

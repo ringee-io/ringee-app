@@ -85,7 +85,8 @@
       "everyDay": "Elke dag",
       "attempts": "{count, plural, one {# poging} other {# pogingen}}",
       "edit": "Bewerken",
-      "editLong": "Instellingen bewerken"
+      "editLong": "Instellingen bewerken",
+      "leadLocalTimezone": "Geschatte lokale tijdzone van de lead"
     },
     "loadError": {
       "title": "Deze campagne kon niet worden geladen",
@@ -223,7 +224,17 @@
     "timezone": "Tijdzone",
     "startTime": "Starttijd",
     "endTime": "Eindtijd",
-    "workingDays": "Werkdagen"
+    "workingDays": "Werkdagen",
+    "respectLeadTimezone": "Lokale tijdzone van de lead respecteren",
+    "respectLeadTimezoneDescription": "Past het belschema van de campagne automatisch toe op basis van de lokale tijdzone van elke lead, bepaald aan de hand van het telefoonnummer.",
+    "deferred": {
+      "outside_lead_calling_window": "Buiten de lokale beltijden. Wordt automatisch hervat.",
+      "invalid_phone_number": "Ongeldig telefoonnummer. Corrigeer het nummer om door te gaan.",
+      "non_geographic_number": "Dit niet-geografische nummer geeft geen betrouwbare lokale tijdzone. Lead uitgesteld.",
+      "ambiguous_timezone": "Dit telefoonnummer komt overeen met meerdere tijdzones. Lead uitgesteld.",
+      "unknown_timezone": "Geen betrouwbare tijdzone gevonden voor dit telefoonnummer. Lead uitgesteld."
+    },
+    "timezoneEstimateNote": "Het telefoonnummer geeft een schatting van de geografische herkomst, die kan afwijken van de huidige locatie van de lead."
   },
   "card": {
     "leads": "{count} leads",

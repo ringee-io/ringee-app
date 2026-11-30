@@ -1833,10 +1833,11 @@ model Campaign {
   maxAttempts       Int        @default(3)
 
   // Working hours (minutes from midnight in campaign timezone)
-  timezone     String @default("America/New_York")
-  workStartMin Int    @default(480) // 08:00
-  workEndMin   Int    @default(1260) // 21:00
-  workDays     Int[]  @default([0, 1, 2, 3, 4, 5, 6]) // 0=Sun..6=Sat
+  timezone            String  @default("America/New_York")
+  respectLeadTimezone Boolean @default(false)
+  workStartMin        Int     @default(480) // 08:00
+  workEndMin          Int     @default(1260) // 21:00
+  workDays            Int[]   @default([0, 1, 2, 3, 4, 5, 6]) // 0=Sun..6=Sat
 
   // Timing configuration
   wrapUpTimeSec Int @default(30)
@@ -1887,6 +1888,12 @@ model CampaignLead {
   nextCallAt DateTime?
   deadAt     DateTime?
 
+  // Phone-derived geographic estimate, separate from nextCallAt (retries and
+  // callbacks). A changed destination or dataset invalidates this cache.
+  phoneTimezone        String?
+  phoneTimezonePhone   String?
+  phoneTimezoneVersion String?
+
   // Dialer locking
   lockedBy String?   @db.Uuid // AgentSession ID
   lockedAt DateTime?
@@ -1910,6 +1917,7 @@ model CampaignLead {
   @@index([nextCallAt])
   @@index([status])
   @@index([campaignId, status, priority, nextCallAt])
+  // Cached local-window selection has a partial index in the manual concurrent migration.
   @@index([lockedBy])
 }
 

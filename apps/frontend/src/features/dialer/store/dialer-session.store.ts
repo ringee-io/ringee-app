@@ -30,6 +30,7 @@ interface DialerSessionState {
   dialBlocked: { reason: string; message: string } | null;
   waitingReason:
     | 'outside_calling_window'
+    | 'lead_local_schedule'
     | 'no_eligible_leads'
     | 'agent_busy'
     | null;

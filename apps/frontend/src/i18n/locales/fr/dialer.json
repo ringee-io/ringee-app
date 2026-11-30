@@ -151,7 +151,9 @@
     "no_eligible_leads": "Aucun prospect éligible pour le moment",
     "no_eligible_leadsDescription": "Les prospects peuvent être programmés plus tard, épuisés, exclus ou réservés par une autre session.",
     "agent_busy": "En attente de votre appel en cours",
-    "agent_busyDescription": "Terminez votre appel actuel pour recevoir un autre prospect."
+    "agent_busyDescription": "Terminez votre appel actuel pour recevoir un autre prospect.",
+    "lead_local_schedule": "En attente des horaires d’appel locaux",
+    "lead_local_scheduleDescription": "Les prospects sont hors de leurs horaires d’appel locaux ou leur fuseau horaire est indéterminé. Les appels reprennent automatiquement dès qu’un prospect est éligible."
   },
   "softphone": {
     "dialFailed": "Impossible de lancer l'appel.",

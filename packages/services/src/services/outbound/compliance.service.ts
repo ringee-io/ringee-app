@@ -8,6 +8,97 @@ import {
 } from "@ringee/database";
 import { CustomIntegrationOutboundService } from "../custom-integrations/custom-integration-outbound.service";
 import { buildDncEventData } from "../custom-integrations/custom-integration-event-builders";
+import {
+  PHONE_TIMEZONES,
+  resolvePhoneTimezone,
+  type PhoneTimezoneReason,
+} from "@ringee/platform";
+import {
+  isWithinCallingWindow,
+  zonedClock,
+} from "../reminders/reminder-call-schedule";
+
+export interface CampaignCallingWindow {
+  timezone: string;
+  workStartMin: number;
+  workEndMin: number;
+  workDays: number[];
+  respectLeadTimezone?: boolean;
+}
+
+export interface LeadCallingEligibility {
+  eligible: boolean;
+  timezone: string | null;
+  reason: PhoneTimezoneReason | "outside_lead_calling_window" | null;
+}
+
+/** The same hours/days, evaluated in the destination's estimated IANA zone. */
+export function evaluateLeadCallingWindow(
+  campaign: CampaignCallingWindow,
+  phoneNumber: string,
+  now = new Date(),
+): LeadCallingEligibility {
+  const resolved = resolvePhoneTimezone(phoneNumber);
+  if (!resolved.timezone)
+    return { eligible: false, timezone: null, reason: resolved.reason };
+  const eligible = isWithinCallingWindow(
+    now,
+    {
+      startMinute: campaign.workStartMin,
+      endMinute: campaign.workEndMin,
+      days: campaign.workDays,
+    },
+    resolved.timezone,
+  );
+  return {
+    eligible,
+    timezone: resolved.timezone,
+    reason: eligible ? null : "outside_lead_calling_window",
+  };
+}
+
+const openZonesCache = new Map<string, { minute: number; zones: string[] }>();
+let clockMinute = -1;
+const zoneClocks = new Map<string, ReturnType<typeof zonedClock>>();
+
+/**
+ * Eligibility is a service decision; the repository only filters by these
+ * zones inside its existing atomic claim. No per-lead retry dates are changed.
+ * Minute-granularity schedules share a bounded cache across campaigns/ticks.
+ */
+export function eligibleLeadTimezones(
+  campaign: CampaignCallingWindow,
+  now = new Date(),
+): string[] {
+  const key = JSON.stringify([
+    campaign.workStartMin,
+    campaign.workEndMin,
+    campaign.workDays,
+  ]);
+  const minute = Math.floor(now.getTime() / 60_000);
+  const cached = openZonesCache.get(key);
+  if (cached?.minute === minute) return cached.zones;
+  if (clockMinute !== minute) {
+    zoneClocks.clear();
+    clockMinute = minute;
+  }
+  const zones = PHONE_TIMEZONES.filter((timezone) => {
+    let clock = zoneClocks.get(timezone);
+    if (!clock) {
+      clock = zonedClock(now, timezone);
+      zoneClocks.set(timezone, clock);
+    }
+    return (
+      campaign.workDays.includes(clock.weekday) &&
+      clock.minute >= campaign.workStartMin &&
+      clock.minute < campaign.workEndMin
+    );
+  });
+  if (openZonesCache.size >= 256)
+    openZonesCache.delete(openZonesCache.keys().next().value!);
+  openZonesCache.set(key, { minute, zones });
+  return zones;
+}
 
 @Injectable()
 export class ComplianceService {
@@ -80,14 +171,15 @@ export class ComplianceService {
   /**
    * Check if the current time is within the campaign's allowed calling window.
    */
-  isWithinCallingWindow(campaign: {
-    timezone: string;
-    workStartMin: number;
-    workEndMin: number;
-    workDays: number[];
-  }): boolean {
-    const now = new Date();
-
+  isWithinCallingWindow(
+    campaign: {
+      timezone: string;
+      workStartMin: number;
+      workEndMin: number;
+      workDays: number[];
+    },
+    now = new Date(),
+  ): boolean {
     const formatter = new Intl.DateTimeFormat("en-US", {
       timeZone: campaign.timezone,
       hour: "numeric",

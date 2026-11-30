@@ -151,7 +151,9 @@
     "no_eligible_leads": "Nenhum lead elegível no momento",
     "no_eligible_leadsDescription": "Os leads podem estar agendados para depois, esgotados, excluídos ou reservados por outra sessão.",
     "agent_busy": "Aguardando sua chamada ativa",
-    "agent_busyDescription": "Termine sua chamada atual antes de esta sessão receber outro lead."
+    "agent_busyDescription": "Termine sua chamada atual antes de esta sessão receber outro lead.",
+    "lead_local_schedule": "Aguardando o horário local de chamadas",
+    "lead_local_scheduleDescription": "Os leads estão fora do horário local de chamadas ou têm um fuso horário não identificado. As chamadas são retomadas automaticamente quando um lead estiver elegível."
   },
   "softphone": {
     "dialFailed": "Não foi possível iniciar a chamada.",

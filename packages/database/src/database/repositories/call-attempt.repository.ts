@@ -3,9 +3,37 @@ import { PrismaService } from "../prisma.service";
 import {
   CallAttempt,
   CallAttemptStatus,
+  Campaign,
+  AgentSessionStatus,
   CallOutcome,
   Prisma,
 } from "@prisma/client";
+import type { OwnershipContext } from "@ringee/platform";
+import { workspaceOwnershipSql } from "./workspace-scope";
+
+export interface CampaignDialScheduleRead {
+  /** Null only while validating a newly reserved preview before creating an attempt. */
+  attemptId: string | null;
+  campaignId: string;
+  campaignLeadId: string;
+  agentSessionId: string;
+  sessionStartedAt: Date;
+  reservedAt: Date | null;
+  leadLockedAt: Date | null;
+  states: readonly AgentSessionStatus[];
+}
+
+export type CampaignDialScheduleSnapshot = Pick<
+  Campaign,
+  | "id"
+  | "organizationId"
+  | "status"
+  | "timezone"
+  | "respectLeadTimezone"
+  | "workStartMin"
+  | "workEndMin"
+  | "workDays"
+> & { phoneNumber: string };
 
 export const DIAL_DISPATCH_TIMEOUT_MS = 90_000;
 
@@ -310,6 +338,79 @@ export class CallAttemptRepository {
       data: { status: CallAttemptStatus.dialing, initiatedAt: new Date() },
     });
     return result.count === 1;
+  }
+
+  /** One statement snapshot of settings, destination and the still-live assignment. */
+  async findDialScheduleSnapshot(
+    ctx: OwnershipContext,
+    expected: CampaignDialScheduleRead,
+  ): Promise<CampaignDialScheduleSnapshot | null> {
+    return this.readDialScheduleSnapshot(this.prisma, ctx, expected);
+  }
+
+  /**
+   * Cancellation/recovery takes this same session lock. The service callback is
+   * synchronous: validate and publish only, never await a provider or network.
+   * Whichever writer wins the fence decides whether dispatch can still happen.
+   */
+  async withDialDispatchFence(
+    ctx: OwnershipContext,
+    expected: CampaignDialScheduleRead,
+    dispatch: (snapshot: CampaignDialScheduleSnapshot) => boolean,
+  ): Promise<boolean> {
+    if (!ctx.organizationId || !expected.states.length || !expected.attemptId)
+      return false;
+    return this.prisma.$transaction(async (tx) => {
+      const sessions = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT session.id FROM "AgentSession" session
+        WHERE session.id = ${expected.agentSessionId}::uuid
+          AND session."userId" = ${ctx.userId}::uuid
+          AND ${workspaceOwnershipSql(ctx, "session")} FOR UPDATE`;
+      if (!sessions.length) return false;
+      const snapshot = await this.readDialScheduleSnapshot(tx, ctx, expected);
+      return snapshot ? dispatch(snapshot) : false;
+    });
+  }
+
+  private async readDialScheduleSnapshot(
+    client: Pick<Prisma.TransactionClient, "$queryRaw">,
+    ctx: OwnershipContext,
+    expected: CampaignDialScheduleRead,
+  ): Promise<CampaignDialScheduleSnapshot | null> {
+    if (!ctx.organizationId || !expected.states.length) return null;
+    const [snapshot] = await client.$queryRaw<CampaignDialScheduleSnapshot[]>`
+      SELECT campaign.id, campaign."organizationId", campaign.status,
+        campaign.timezone, campaign."respectLeadTimezone", campaign."workStartMin",
+        campaign."workEndMin", campaign."workDays", contact."phoneNumber"
+      FROM "Campaign" campaign
+      JOIN "CampaignLead" lead ON lead."campaignId" = campaign.id
+      JOIN "Contact" contact ON contact.id = lead."contactId"
+      JOIN "AgentSession" session ON session."currentLeadId" = lead.id
+        AND session."campaignId" = campaign.id AND session."organizationId" = campaign."organizationId"
+      LEFT JOIN "CallAttempt" attempt ON attempt.id = ${expected.attemptId}::uuid
+        AND attempt."campaignId" = campaign.id AND attempt."campaignLeadId" = lead.id
+        AND attempt."agentSessionId" = session.id
+      WHERE campaign.id = ${expected.campaignId}::uuid
+        AND lead.id = ${expected.campaignLeadId}::uuid
+        AND session.id = ${expected.agentSessionId}::uuid
+        AND session."userId" = ${ctx.userId}::uuid
+        AND ${workspaceOwnershipSql(ctx, "campaign")}
+        AND ${workspaceOwnershipSql(ctx, "contact")} AND contact."deletedAt" IS NULL
+        AND lead.status IN ('locked', 'dialing') AND lead."lockedBy" = session.id
+        AND lead."lockedAt" IS NOT DISTINCT FROM (${expected.leadLockedAt}::timestamptz AT TIME ZONE 'UTC')
+        AND session."currentLeadId" = lead.id AND session.status::text IN (${Prisma.join(expected.states)})
+        AND session."startedAt" = (${expected.sessionStartedAt}::timestamptz AT TIME ZONE 'UTC')
+        AND session."reservedAt" IS NOT DISTINCT FROM (${expected.reservedAt}::timestamptz AT TIME ZONE 'UTC')
+        ${
+          expected.attemptId
+            ? Prisma.sql`AND attempt.id IS NOT NULL
+          AND attempt."agentUserId" = ${ctx.userId}::uuid
+          AND attempt."callId" IS NULL AND attempt.status IN ('created', 'dialing')
+          AND attempt."sessionStartedAt" IS NOT DISTINCT FROM session."startedAt"
+          AND attempt."sessionReservedAt" IS NOT DISTINCT FROM session."reservedAt"`
+            : Prisma.empty
+        }`;
+    return snapshot ?? null;
   }
 
   /** Bind the provider leg. Only an attempt that has no leg yet accepts one. */
