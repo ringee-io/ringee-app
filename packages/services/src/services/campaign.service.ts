@@ -26,6 +26,7 @@ import {
 } from "@ringee/platform";
 import { CampaignLeadWriteService } from "./campaign-lead-write.service";
 import { ContactService } from "./contact.service";
+import { evaluateLeadCallingWindow } from "./outbound/compliance.service";
 
 export interface CampaignLeadsImportResult {
   success: boolean;
@@ -210,9 +211,24 @@ export class CampaignService {
     },
   ) {
     const { requireMembershipForUserId, ...query } = options ?? {};
-    await this.getCampaignById(ctx, campaignId, { requireMembershipForUserId });
-
-    return this.campaignLeadRepo.findByCampaign(campaignId, query);
+    const campaign = await this.getCampaignById(ctx, campaignId, {
+      requireMembershipForUserId,
+    });
+    const result = await this.campaignLeadRepo.findByCampaign(
+      campaignId,
+      query,
+    );
+    if (!campaign.respectLeadTimezone) return result;
+    const now = new Date();
+    return {
+      ...result,
+      data: result.data.map((lead) => ({
+        ...lead,
+        callingSchedule: ["pending", "queued"].includes(lead.status)
+          ? evaluateLeadCallingWindow(campaign, lead.contact.phoneNumber, now)
+          : null,
+      })),
+    };
   }
 
   /**

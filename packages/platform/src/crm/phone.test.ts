@@ -4,7 +4,92 @@ import {
   phoneMatchesSuffix,
   phoneNationalNumber,
   phoneSuffix,
+  resolvePhoneTimezone,
+  PHONE_TIMEZONES,
 } from "./phone";
+
+describe("resolvePhoneTimezone", () => {
+  it.each([
+    ["+1 212 555 1234", "America/New_York"],
+    ["+1 312 555 1234", "America/Chicago"],
+    ["+1 303 555 1234", "America/Denver"],
+    ["+1 213 555 1234", "America/Los_Angeles"],
+    ["+1 809 555 1234", "America/Santo_Domingo"],
+    ["+1 407 555 1234", "America/New_York"],
+    ["+1 689 555 1234", "America/New_York"],
+    ["+1 907 581 2833", "America/Anchorage"],
+    ["+1 808 555 1234", "Pacific/Honolulu"],
+    ["+44 20 7946 0123", "Europe/London"],
+    ["+33 1 42 34 56 78", "Europe/Paris"],
+    ["+213 21 12 34 56", "Africa/Algiers"],
+    ["+211 912 345 678", "Africa/Juba"],
+    ["+218 21 234 5678", "Africa/Tripoli"],
+    ["+44 7911 123456", "Europe/Guernsey"],
+    ["+81 3 1234 5678", "Asia/Tokyo"],
+    ["+91 98765 43210", "Asia/Calcutta"],
+    ["+61 2 9374 4000", "Australia/Sydney"],
+    ["+55 11 91234 5678", "America/Sao_Paulo"],
+  ])("resolves %s to the geographic estimate %s", (phone, expected) => {
+    const result = resolvePhoneTimezone(phone);
+    expect(result.timezone).toBe(expected);
+    expect(result.reason).toBeNull();
+    expect(result.phoneNumber).toMatch(/^\+[1-9]\d{6,14}$/);
+    expect(PHONE_TIMEZONES).toContain(expected);
+  });
+
+  it("uses geographic prefixes within an area code instead of choosing the country's zone", () => {
+    expect(resolvePhoneTimezone("+12082531234").timezone).toBe(
+      "America/Denver",
+    );
+    expect(resolvePhoneTimezone("+12085551234").reason).toBe(
+      "ambiguous_timezone",
+    );
+    expect(resolvePhoneTimezone("+61412345678").reason).toBe(
+      "ambiguous_timezone",
+    );
+    expect(resolvePhoneTimezone("+541143211234").reason).toBe(
+      "ambiguous_timezone",
+    );
+  });
+
+  it.each(["+18005551234", "+448001234567", "+445612345678"])(
+    "defers a non-geographic destination %s",
+    (phone) => {
+      expect(resolvePhoneTimezone(phone).timezone).toBeNull();
+      expect(resolvePhoneTimezone(phone).reason).toBe("non_geographic_number");
+    },
+  );
+
+  it.each([
+    "",
+    "garbage",
+    "123456",
+    "+999123456789",
+    "+1212555",
+    "1".repeat(1000),
+  ])("fails closed for an invalid destination %s", (phone) => {
+    expect(resolvePhoneTimezone(phone).timezone).toBeNull();
+    expect(resolvePhoneTimezone(phone).reason).toBe("invalid_phone_number");
+  });
+
+  it("caches by destination, and a changed number gets a new resolution", () => {
+    const ny = resolvePhoneTimezone("+12125551234");
+    expect(resolvePhoneTimezone("+12125551234")).toBe(ny);
+    expect(resolvePhoneTimezone("+12135551234").timezone).toBe(
+      "America/Los_Angeles",
+    );
+    expect(resolvePhoneTimezone("+1 212 555 1234 ext 22").phoneNumber).toBe(
+      "+12125551234",
+    );
+  });
+
+  it("only exposes time zones understood by the runtime's IANA data", () => {
+    for (const timezone of PHONE_TIMEZONES)
+      expect(
+        () => new Intl.DateTimeFormat("en", { timeZone: timezone }),
+      ).not.toThrow();
+  });
+});
 
 describe("normalizePhoneE164", () => {
   it("keeps a valid international number as-is", () => {

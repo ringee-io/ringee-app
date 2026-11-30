@@ -512,6 +512,16 @@ export function CampaignLeadsTab({
                           >
                             {t(`leadStatus.${lead.status}`)}
                           </Badge>
+                          {lead.callingSchedule?.reason && (
+                            <p className='text-muted-foreground mt-1 max-w-56 text-xs'>
+                              {t(
+                                `schedule.deferred.${lead.callingSchedule.reason}`
+                              )}
+                              {lead.callingSchedule.timezone
+                                ? ` · ${lead.callingSchedule.timezone.replace(/_/g, ' ')}`
+                                : ''}
+                            </p>
+                          )}
                         </TableCell>
                         <TableCell className='hidden sm:table-cell'>
                           <LastOutcome

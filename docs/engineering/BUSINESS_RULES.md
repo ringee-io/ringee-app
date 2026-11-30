@@ -870,6 +870,18 @@ need a `CampaignMember` row.
 `workEndMin` and `workDays` (defaults 08:00–21:00, all days,
 `America/New_York`). Outside the window the tick returns without dialing.
 
+`respectLeadTimezone` is optional and defaults to `false`, preserving that
+campaign-wide check. When enabled, the same hours and weekdays are evaluated
+in each destination phone's estimated IANA time zone; the campaign's zone is
+not a second hours restriction. An unresolved/ambiguous/non-geographic number
+is deferred, never guessed into a country-wide zone. The lead stays queued,
+with no attempt or credit consumption. Cached estimates are keyed by the
+destination and dataset version; eligibility is computed per campaign and
+rechecked before dispatch in both progressive and preview modes. Existing
+retry/callback `nextCallAt`, DNC and follow-up exclusions still apply.
+
+- **Implementation/operations:** [campaign local time zones](CAMPAIGN_LOCAL_TIMEZONES.md)
+
 - **Why:** telemarketing hour compliance
 - **Risk if violated:** regulatory exposure
 

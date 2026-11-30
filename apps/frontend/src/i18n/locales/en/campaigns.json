@@ -85,7 +85,8 @@
       "everyDay": "Every day",
       "attempts": "{count, plural, one {# attempt} other {# attempts}}",
       "edit": "Edit",
-      "editLong": "Edit settings"
+      "editLong": "Edit settings",
+      "leadLocalTimezone": "Lead's estimated local time zone"
     },
     "loadError": {
       "title": "We couldn't load this campaign",
@@ -223,7 +224,17 @@
     "timezone": "Timezone",
     "startTime": "Start Time",
     "endTime": "End Time",
-    "workingDays": "Working Days"
+    "workingDays": "Working Days",
+    "respectLeadTimezone": "Respect lead's local time zone",
+    "respectLeadTimezoneDescription": "Automatically apply the campaign's calling schedule based on each lead's local time zone, detected from their phone number.",
+    "deferred": {
+      "outside_lead_calling_window": "Outside the lead's local calling hours. Resumes automatically.",
+      "invalid_phone_number": "Invalid phone number. Correct the destination to continue.",
+      "non_geographic_number": "This non-geographic number cannot reliably identify a local time zone. Lead deferred.",
+      "ambiguous_timezone": "More than one time zone matches this phone number. Lead deferred.",
+      "unknown_timezone": "No reliable time zone was found for this phone number. Lead deferred."
+    },
+    "timezoneEstimateNote": "Phone numbers estimate the number’s geographic origin, which may differ from the lead’s current location."
   },
   "card": {
     "leads": "{count} leads",

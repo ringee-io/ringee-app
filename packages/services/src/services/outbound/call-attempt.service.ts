@@ -32,6 +32,7 @@ import { ConcurrentCallGuardService } from "../security";
 import { CustomIntegrationOutboundService } from "../custom-integrations/custom-integration-outbound.service";
 import { PendingActionService } from "../ai-pipeline/pending-action.service";
 import { ContactService } from "../contact.service";
+import type { OwnershipContext } from "@ringee/platform";
 
 /**
  * The device a campaign session dials from, as the one-call-at-a-time lease
@@ -114,6 +115,21 @@ export class CallAttemptService {
   /** The browser is being told to place this attempt's call. */
   async markDialing(attemptId: string): Promise<boolean> {
     return this.attemptRepo.markDialing(attemptId);
+  }
+
+  getDialScheduleSnapshot(
+    ctx: OwnershipContext,
+    expected: Parameters<CallAttemptRepository["findDialScheduleSnapshot"]>[1],
+  ) {
+    return this.attemptRepo.findDialScheduleSnapshot(ctx, expected);
+  }
+
+  withDialDispatchFence(
+    ctx: OwnershipContext,
+    expected: Parameters<CallAttemptRepository["withDialDispatchFence"]>[1],
+    dispatch: Parameters<CallAttemptRepository["withDialDispatchFence"]>[2],
+  ) {
+    return this.attemptRepo.withDialDispatchFence(ctx, expected, dispatch);
   }
 
   async findUndialedForSession(agentSessionId: string, campaignLeadId: string) {

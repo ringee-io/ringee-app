@@ -33,12 +33,13 @@ export class CampaignRepository {
   async create(
     userId: string,
     organizationId: string,
-    data: { name: string; description?: string },
+    data: { name: string; description?: string; respectLeadTimezone?: boolean },
   ): Promise<Campaign> {
     return this.prisma.campaign.create({
       data: {
         name: data.name,
         description: data.description,
+        respectLeadTimezone: data.respectLeadTimezone,
         status: "draft",
         user: { connect: { id: userId } },
         organization: { connect: { id: organizationId } },
@@ -225,6 +226,7 @@ export class CampaignRepository {
         | "rotationNumberIds"
         | "maxAttempts"
         | "timezone"
+        | "respectLeadTimezone"
         | "workStartMin"
         | "workEndMin"
         | "workDays"

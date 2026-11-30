@@ -36,6 +36,7 @@ export interface Campaign {
   rotationNumberIds: string[];
   maxAttempts: number;
   timezone: string;
+  respectLeadTimezone?: boolean;
   workStartMin: number;
   workEndMin: number;
   workDays: number[];
@@ -64,6 +65,17 @@ export interface CampaignLead {
   deadAt: string | null;
   createdAt: string;
   /** How the most recent attempt ended; null until the lead is first dialed. */
+  callingSchedule?: {
+    eligible: boolean;
+    timezone: string | null;
+    reason:
+      | 'outside_lead_calling_window'
+      | 'invalid_phone_number'
+      | 'non_geographic_number'
+      | 'ambiguous_timezone'
+      | 'unknown_timezone'
+      | null;
+  } | null;
   lastAttempt?: CampaignLeadLastAttempt | null;
   contact: {
     id: string;
@@ -113,6 +125,7 @@ export interface CreateCampaignDto {
   rotationNumberIds?: string[];
   maxAttempts?: number;
   timezone?: string;
+  respectLeadTimezone?: boolean;
   workStartMin?: number;
   workEndMin?: number;
   workDays?: number[];

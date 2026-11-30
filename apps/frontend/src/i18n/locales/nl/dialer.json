@@ -151,7 +151,9 @@
     "no_eligible_leads": "Momenteel geen geschikte leads",
     "no_eligible_leadsDescription": "Leads kunnen voor later gepland, uitgeput, uitgesloten of door een andere sessie gereserveerd zijn.",
     "agent_busy": "Wachten op je actieve gesprek",
-    "agent_busyDescription": "Beëindig je huidige gesprek voordat deze sessie een nieuwe lead ontvangt."
+    "agent_busyDescription": "Beëindig je huidige gesprek voordat deze sessie een nieuwe lead ontvangt.",
+    "lead_local_schedule": "Wachten op lokale beltijden",
+    "lead_local_scheduleDescription": "Leads vallen buiten hun lokale beltijden of hun tijdzone is onbekend. Bellen wordt automatisch hervat zodra een lead in aanmerking komt."
   },
   "softphone": {
     "dialFailed": "Het gesprek kon niet worden gestart.",

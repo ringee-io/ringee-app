@@ -130,6 +130,7 @@ describe("rotation across dial surfaces", () => {
       {
         logger: { warn() {}, log() {}, error() {} },
         cooldownUntil: new Map(),
+        complianceService: { isWithinCallingWindow: () => true },
         agentSessionService: {
           getById: async () => ({
             id: "session",
@@ -180,6 +181,25 @@ describe("rotation across dial surfaces", () => {
         creditService: { getBalance: async () => 100 },
         callService: { issueDialAuthorization: () => "dial-token" },
         callAttemptService: {
+          withDialDispatchFence: async (
+            _ctx: unknown,
+            _expected: unknown,
+            dispatch: (snapshot: unknown) => boolean,
+          ) =>
+            dispatch({
+              id: "campaign",
+              organizationId: ctx.organizationId,
+              status: "active",
+              phoneNumber: "+12125550123",
+              respectLeadTimezone: false,
+            }),
+          getDialScheduleSnapshot: async () => ({
+            id: "campaign",
+            organizationId: ctx.organizationId,
+            status: "active",
+            phoneNumber: "+12125550123",
+            respectLeadTimezone: false,
+          }),
           findUndialedForSession: async () => ({ id: "attempt" }),
           markDialing: async () => true,
           releaseUndialed: async (input: {

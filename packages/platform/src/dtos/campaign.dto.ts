@@ -14,6 +14,7 @@ import {
   Max,
   IsUUID,
   ArrayMaxSize,
+  IsBoolean,
 } from "class-validator";
 import { Type } from "class-transformer";
 
@@ -85,6 +86,10 @@ export class CreateCampaignDto {
   @IsOptional()
   @IsString()
   timezone?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  respectLeadTimezone?: boolean;
 
   @IsOptional()
   @IsInt()

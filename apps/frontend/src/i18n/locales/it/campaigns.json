@@ -85,7 +85,8 @@
       "everyDay": "Tutti i giorni",
       "attempts": "{count, plural, one {# tentativo} other {# tentativi}}",
       "edit": "Modifica",
-      "editLong": "Modifica impostazioni"
+      "editLong": "Modifica impostazioni",
+      "leadLocalTimezone": "Fuso orario locale stimato del lead"
     },
     "loadError": {
       "title": "Impossibile caricare questa campagna",
@@ -223,7 +224,17 @@
     "timezone": "Fuso orario",
     "startTime": "Ora di inizio",
     "endTime": "Ora di fine",
-    "workingDays": "Giorni lavorativi"
+    "workingDays": "Giorni lavorativi",
+    "respectLeadTimezone": "Rispetta il fuso orario locale del lead",
+    "respectLeadTimezoneDescription": "Applica automaticamente l’orario di chiamata della campagna in base al fuso orario locale di ogni lead, rilevato dal numero di telefono.",
+    "deferred": {
+      "outside_lead_calling_window": "Fuori dall’orario locale di chiamata. Ripresa automatica.",
+      "invalid_phone_number": "Numero di telefono non valido. Correggi il destinatario per continuare.",
+      "non_geographic_number": "Questo numero non geografico non permette di identificare un fuso orario locale affidabile. Lead rinviato.",
+      "ambiguous_timezone": "Più fusi orari corrispondono a questo numero. Lead rinviato.",
+      "unknown_timezone": "Nessun fuso orario affidabile trovato per questo numero. Lead rinviato."
+    },
+    "timezoneEstimateNote": "Il numero di telefono stima l’origine geografica, che può differire dalla posizione attuale del lead."
   },
   "card": {
     "leads": "{count} lead",

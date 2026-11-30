@@ -22,6 +22,7 @@ import {
   SelectValue
 } from '@ringee/frontend-shared/components/ui/select';
 import { Switch } from '@ringee/frontend-shared/components/ui/switch';
+import { Checkbox } from '@ringee/frontend-shared/components/ui/checkbox';
 import { Loader2, Phone, Shuffle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
@@ -95,6 +96,7 @@ export function CampaignCreateForm() {
     dialerMode: 'progressive',
     maxAttempts: 3,
     timezone: 'America/New_York',
+    respectLeadTimezone: false,
     workStartMin: 480,
     workEndMin: 1260,
     workDays: [0, 1, 2, 3, 4, 5, 6],
@@ -438,6 +440,30 @@ export function CampaignCreateForm() {
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className='flex items-start gap-3'>
+            <Checkbox
+              id='respectLeadTimezone'
+              checked={form.respectLeadTimezone ?? false}
+              onCheckedChange={(checked) =>
+                updateForm({ respectLeadTimezone: checked === true })
+              }
+              aria-describedby='respectLeadTimezoneDescription'
+            />
+            <div className='space-y-1'>
+              <Label htmlFor='respectLeadTimezone' className='cursor-pointer'>
+                {tc('schedule.respectLeadTimezone')}
+              </Label>
+              <p
+                id='respectLeadTimezoneDescription'
+                className='text-muted-foreground text-sm'
+              >
+                {tc('schedule.respectLeadTimezoneDescription')}
+                <span className='mt-1 block text-xs'>
+                  {tc('schedule.timezoneEstimateNote')}
+                </span>
+              </p>
+            </div>
           </div>
           <div className='grid gap-4 sm:grid-cols-2'>
             <div className='space-y-2'>

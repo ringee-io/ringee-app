@@ -7,6 +7,7 @@
     "prebuild": "pnpm run clean",
     "build": "nest build",
     "test": "vitest run",
+    "phone-timezones:update": "node scripts/update-phone-timezones.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {
