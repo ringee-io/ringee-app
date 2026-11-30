@@ -48,12 +48,16 @@ Research compared the existing parser, Google's mapper/data, the international
 `@phonecheck/phone-number-validator-js` wrapper and `phone-number-to-timezone`
 (whose area-code coverage is US/Canada). Reusing the installed parser with a
 pinned upstream dataset avoids another runtime dependency and a hand-maintained
-international mapping. Three sourced upstream errors are corrected by the generator:
+international mapping. Sourced upstream errors are corrected by the generator:
 NANPA PL-519 places Florida's 689 overlay with 407 in Eastern time; upstream
 currently labels it Chicago. Unalaska's 907-581 prefix uses Alaska standard/DST
 rules (`America/Anchorage`) rather than fixed-offset Hawaii time. Dawson Creek's
-250-782 and 250-784 exchanges use fixed UTC-7 (`America/Dawson_Creek`) rather
-than Edmonton's time rules; other Edmonton mappings are unchanged. Native ICU
+250-782 and 250-784 exchanges, Fort St. John's 250-785 and 250-787, and
+Chetwynd's 250-788 use fixed UTC-7 (`America/Dawson_Creek`) rather than
+Edmonton's time rules; Alberta's Edmonton mappings are unchanged. Australia's
+verified 07 49 prefix uses `Australia/Brisbane`; the broad 07 prefix is ambiguous
+between Queensland and the NSW border, so only verified longer prefixes resolve.
+Native ICU
 country data also avoids upstream's
 approximate cross-country substitutions: Algeria uses `Africa/Algiers`, South
 Sudan `Africa/Juba`, and Libya `Africa/Tripoli`, with their own current DST rules.
@@ -70,12 +74,14 @@ Relevant primary sources:
 - [City of Unalaska: local clock and 907-581 numbering](https://www.unalaska.gov/community/page/frequently-asked-questions)
 - [Canadian Numbering Administrator: 250 exchange assignments](https://cnac.ca/data/COCodeStatus_NPA250.htm)
 - [IANA North American time zone rules](https://data.iana.org/time-zones/tzdb/northamerica)
+- [ACMA Australian numbering plan, ITU bulletin 985](https://www.ituob.org/issues/985-en/)
+- [IANA Australian time zone rules](https://data.iana.org/time-zones/tzdb/australasia)
 - [ECMA-402 Locale Info: country-to-IANA time zones](https://tc39.es/proposal-intl-locale-info/)
 - [IANA Africa time zone rules](https://github.com/eggert/tz/blob/2026c/africa)
 
 The generated data and upstream geographical-mobile calling-code policy are
 pinned to commit `befcd5e5539f992e3919d3eb1061ee3b63896b09` (2026-11-27),
-3,240 prefixes, Apache-2.0. The full license is included in
+3,241 prefixes including local corrections, Apache-2.0. The full license is included in
 `packages/platform/third-party/libphonenumber-LICENSE.txt`.
 
 Refresh intentionally when upgrading phone metadata or addressing an upstream
@@ -92,7 +98,9 @@ The generator also accepts downloaded map, Java utility and license file paths
 after the commit for offline generation. Review generated changes and run type
 checks/builds before release. Keep the parser's metadata, dataset and runtime
 ICU/tzdata current. Changing the data version automatically invalidates stored
-estimates; change its behavior revision when changing resolution policy. Stored
+estimates. The version includes a SHA-256 digest of the effective prefix map and
+geographic-mobile policy after local corrections, identical for online and offline
+inputs; change its behavior revision when changing resolution policy. Stored
 resolution versions also include the installed parser version and runtime ICU/tzdata
 version, so metadata/type/zone-alias changes cannot strand an older estimate.
 

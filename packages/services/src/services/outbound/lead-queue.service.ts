@@ -41,7 +41,8 @@ export class LeadQueueService {
     budget: LeadTimezoneResolutionBudget = {
       remaining: MAX_CAMPAIGN_TIMEZONE_RESOLUTIONS_PER_TICK,
     },
-  ): Promise<CampaignLeadWithFullContact | null> {
+  ): Promise<CampaignLeadWithFullContact | "lead_local_schedule" | null> {
+    let blockedByLocalSchedule = false;
     if (
       schedule?.respectLeadTimezone &&
       budget.remaining <= 0 &&
@@ -111,7 +112,7 @@ export class LeadQueueService {
               until,
             });
         }
-        return null;
+        return blockedByLocalSchedule ? "lead_local_schedule" : null;
       }
       if (schedule?.respectLeadTimezone) {
         const eligibility = evaluateLeadCallingWindow(
@@ -143,11 +144,12 @@ export class LeadQueueService {
           });
           throw error;
         }
-        if (
-          !current ||
-          !evaluateLeadCallingWindow(schedule, lead.contact.phoneNumber)
-            .eligible
-        ) {
+        const eligible = evaluateLeadCallingWindow(
+          schedule,
+          lead.contact.phoneNumber,
+        ).eligible;
+        if (!current || !eligible) {
+          if (current && !eligible) blockedByLocalSchedule = true;
           await this.releaseLead(lead.id, {
             lockedBy: agentSessionId,
             lockedAt: lead.lockedAt,
@@ -160,7 +162,7 @@ export class LeadQueueService {
       );
       return lead;
     }
-    return null;
+    return blockedByLocalSchedule ? "lead_local_schedule" : null;
   }
 
   /**

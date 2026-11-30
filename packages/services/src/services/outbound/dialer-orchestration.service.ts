@@ -506,7 +506,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
     }
 
     // Select and lock next lead
-    const lead = await this.leadQueueService.selectAndLockNext(
+    const selected = await this.leadQueueService.selectAndLockNext(
       campaign.id,
       agent.id,
       campaign.maxAttempts,
@@ -515,19 +515,14 @@ export class DialerOrchestrationService implements OnModuleDestroy {
       timezoneBudget,
     );
 
-    if (!lead) {
-      this.emitWaiting(
-        agent,
-        campaign.id,
-        campaign.respectLeadTimezone
-          ? "lead_local_schedule"
-          : "no_eligible_leads",
-      );
+    if (!selected || selected === "lead_local_schedule") {
+      this.emitWaiting(agent, campaign.id, selected ?? "no_eligible_leads");
       this.logger.debug(
         `No eligible leads for agent ${agent.userId} in campaign ${campaign.id}`,
       );
       return;
     }
+    const lead = selected;
 
     // Claim the agent. Reading them as `ready` above proves nothing by now —
     // another tick or another API instance may have claimed them since — so
@@ -1070,6 +1065,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
     let callerIdNumber: string;
     let carrierRoute: CarrierRoute | undefined;
     let dispatched = false;
+    let ownsDispatch = false;
     try {
       if (
         !(await this.revalidateDialSchedule(campaign, agent, lead, attemptId))
@@ -1109,6 +1105,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
       // Only the created -> dialing winner owns dispatch and its cleanup.
       // A repeated preview request must not release or delete that winner.
       if (!marked) return;
+      ownsDispatch = true;
       const moved = await this.agentSessionService.transitionIf(
         agent.id,
         {
@@ -1220,7 +1217,16 @@ export class DialerOrchestrationService implements OnModuleDestroy {
           waitingReason ?? "no_eligible_leads",
         );
     } catch (error) {
-      if (!dispatched)
+      // Before claiming, cleanup must win the same created -> dialing CAS.
+      // A competing request may already own this assignment even while its
+      // session is still reserved. Never release that request's attempt/lease.
+      if (
+        !dispatched &&
+        (ownsDispatch ||
+          (await this.callAttemptService
+            .markDialing(attemptId)
+            .catch(() => false)))
+      )
         await this.releaseForSchedule(
           campaign,
           agent,

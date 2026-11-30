@@ -1412,6 +1412,24 @@ describe("DialerOrchestrationService", () => {
       assert.equal(w.of("call.initiate")[0].data.phoneNumber, "invalid");
     });
 
+    for (const state of ["empty", "retry_not_due", "completed"] as const) {
+      it(`reports no eligible leads for an opted-in ${state} queue`, async (t) => {
+        const w = localWorld(t, "2026-11-30T15:00:00Z", {
+          leads: state === "empty" ? 0 : 1,
+        });
+        if (state === "retry_not_due")
+          w.lead("lead-1").nextCallAt = new Date("2026-11-30T16:00:00Z");
+        if (state === "completed") w.lead("lead-1").status = "completed";
+        await w.runTick();
+        assert.equal(
+          w.of("session.waiting").at(-1)?.data.reason,
+          "no_eligible_leads",
+        );
+        assert.equal(w.attempts.size, 0);
+        assert.equal(w.session().status, "ready");
+      });
+    }
+
     it("waits with no attempts or completion and resumes at the exact local opening", async (t) => {
       const w = localWorld(t, "2026-11-30T13:59:59Z", { leads: 1 });
       const claims = t.mock.method(w.leadRepo, "lockNextLead");
@@ -1866,16 +1884,19 @@ describe("DialerOrchestrationService", () => {
       const together = new Promise<void>((resolve) => {
         bothEntered = resolve;
       });
+      let enteredFence!: () => void;
+      const entered = new Promise<void>((resolve) => {
+        enteredFence = resolve;
+      });
       let entries = 0;
       const mark = w.attemptRepo.markDialing;
       t.mock.method(w.attemptRepo, "markDialing", async (id: string) => {
         if (++entries === 2) bothEntered();
         await together;
-        return mark(id);
-      });
-      let enteredFence!: () => void;
-      const entered = new Promise<void>((resolve) => {
-        enteredFence = resolve;
+        const claimed = await mark(id);
+        // Observe the losing return while the winner holds the dispatch fence.
+        if (!claimed) await entered;
+        return claimed;
       });
       let publish!: () => void;
       const publication = new Promise<void>((resolve) => {
@@ -1899,9 +1920,20 @@ describe("DialerOrchestrationService", () => {
           "campaign-1",
         ),
       );
-      await entered;
       try {
-        await Promise.race(requests);
+        await within(
+          Promise.race([
+            entered,
+            ...requests.map((request) =>
+              request.then(() => {
+                throw new Error(
+                  "Dial settled before entering the dispatch fence",
+                );
+              }),
+            ),
+          ]),
+        );
+        await within(Promise.race(requests));
         assert.equal(w.session().status, "dialing");
         assert.equal(
           w.attempts.size,
@@ -1911,12 +1943,135 @@ describe("DialerOrchestrationService", () => {
         assert.equal(discard.mock.callCount(), 0);
         assert.equal(w.of("call.initiate").length, 0);
       } finally {
+        bothEntered();
+        enteredFence();
         publish();
+        await Promise.allSettled(requests);
       }
       await Promise.all(requests);
       assert.equal(w.of("call.initiate").length, 1);
       assert.equal(w.session().status, "dialing");
       assert.equal(w.attempts.size, 1);
+    });
+
+    for (const winnerState of ["reserved", "dialing"] as const) {
+      it(`keeps the dispatch winner's ${winnerState} assignment when an overlapping request fails`, async (t) => {
+        const w = localWorld(t, "2026-11-30T15:00:00Z", {
+          dialerMode: "preview",
+          leads: 1,
+        });
+        await w.runTick();
+        let secondEntered!: () => void;
+        const together = new Promise<void>((resolve) => {
+          secondEntered = resolve;
+        });
+        let winnerEntered!: () => void;
+        const entered = new Promise<void>((resolve) => {
+          winnerEntered = resolve;
+        });
+        let releaseWinner!: () => void;
+        const resume = new Promise<void>((resolve) => {
+          releaseWinner = resolve;
+        });
+        let entries = 0;
+        const failure = new Error("overlapping claim failed");
+        const mark = w.attemptRepo.markDialing;
+        t.mock.method(w.attemptRepo, "markDialing", async (id: string) => {
+          const entry = ++entries;
+          if (entry === 1) {
+            await together;
+            const claimed = await mark(id);
+            if (winnerState === "reserved") {
+              winnerEntered();
+              await resume;
+            }
+            return claimed;
+          }
+          if (entry === 2) {
+            secondEntered();
+            await entered;
+            throw failure;
+          }
+          return mark(id);
+        });
+        const fence = w.attemptRepo.withDialDispatchFence;
+        t.mock.method(
+          w.attemptRepo,
+          "withDialDispatchFence",
+          async (...args: Parameters<typeof fence>) => {
+            if (winnerState === "dialing") {
+              winnerEntered();
+              await resume;
+            }
+            return fence(...args);
+          },
+        );
+        const requests = [1, 2].map(() =>
+          w.orchestrator.manualDial(
+            { userId: "user-1", organizationId: "org-1" },
+            "session-1",
+            "campaign-1",
+          ),
+        );
+        try {
+          await within(
+            Promise.race([
+              entered,
+              ...requests.map((request) =>
+                request.then(() => {
+                  throw new Error("Dial settled before the competing claim");
+                }),
+              ),
+            ]),
+          );
+          await within(assert.rejects(requests[1], failure));
+          assert.equal(w.session().status, winnerState);
+          assert.equal(w.session().currentLeadId, "lead-1");
+          assert.equal(w.attempts.size, 1);
+          assert.equal([...w.attempts.values()][0].status, "dialing");
+          assert.equal(w.lead("lead-1").lockedBy, "session-1");
+          assert.equal(w.leaseReleases.length, 0);
+        } finally {
+          secondEntered();
+          winnerEntered();
+          releaseWinner();
+          await Promise.allSettled(requests);
+        }
+        await requests[0];
+        assert.equal(w.of("call.initiate").length, 1);
+      });
+    }
+
+    it("returns a lone failed Dial request's unclaimed reservation", async (t) => {
+      const w = localWorld(t, "2026-11-30T15:00:00Z", {
+        dialerMode: "preview",
+        leads: 1,
+      });
+      await w.runTick();
+      const mark = w.attemptRepo.markDialing;
+      const failure = new Error("claim failed before it was stored");
+      let first = true;
+      t.mock.method(w.attemptRepo, "markDialing", async (id: string) => {
+        if (first) {
+          first = false;
+          throw failure;
+        }
+        return mark(id);
+      });
+      await assert.rejects(
+        w.orchestrator.manualDial(
+          { userId: "user-1", organizationId: "org-1" },
+          "session-1",
+          "campaign-1",
+        ),
+        failure,
+      );
+      assert.equal(w.session().status, "ready");
+      assert.equal(w.session().currentLeadId, null);
+      assert.equal(w.lead("lead-1").status, "queued");
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.leaseReleases.length, 1);
     });
 
     it("reports a changed destination without claiming open campaign hours are closed", async (t) => {

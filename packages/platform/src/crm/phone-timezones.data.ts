@@ -2,10 +2,11 @@
  * Copyright (C) 2012 The Libphonenumber Authors. Apache-2.0.
  * See packages/platform/third-party/libphonenumber-LICENSE.txt.
  * Generated from google/libphonenumber befcd5e5539f992e3919d3eb1061ee3b63896b09; do not edit mappings.
+ * Ringee applied local mapping corrections; see scripts/update-phone-timezones.mjs.
  * Source: https://raw.githubusercontent.com/google/libphonenumber/befcd5e5539f992e3919d3eb1061ee3b63896b09/resources/timezones/map_data.txt
  */
 export const PHONE_TIMEZONE_DATA_VERSION =
-  "befcd5e5539f992e3919d3eb1061ee3b63896b09:6";
+  "befcd5e5539f992e3919d3eb1061ee3b63896b09:6:5a1cbed485989589c6f552b49a36cff8c91610b8136ced932f7c89c81ef69d71";
 export const PHONE_GEO_MOBILE_CALLING_CODES: readonly string[] = [
   "52",
   "54",
@@ -316,7 +317,7 @@ export const PHONE_TIMEZONE_PREFIXES: Readonly<
   "612": ["Australia/Sydney"],
   "613": ["Australia/Sydney"],
   "614": ["Australia/Sydney"],
-  "617": ["Australia/Sydney"],
+  "617": ["Australia/Brisbane", "Australia/Sydney"],
   "621": ["Asia/Jakarta", "Asia/Makassar"],
   "622": ["Asia/Jakarta"],
   "624": ["Asia/Makassar"],
@@ -1102,6 +1103,7 @@ export const PHONE_TIMEZONE_PREFIXES: Readonly<
   "55819": ["America/Noronha"],
   "59352": ["America/Guayaquil", "Pacific/Galapagos"],
   "61731": ["Australia/Brisbane"],
+  "61749": ["Australia/Brisbane"],
   "61855": ["Australia/Adelaide", "Australia/Perth"],
   "62007": ["Asia/Jakarta", "Asia/Makassar"],
   "62379": ["Asia/Jakarta", "Asia/Makassar"],
@@ -1693,9 +1695,9 @@ export const PHONE_TIMEZONE_PREFIXES: Readonly<
   "1250774": ["America/Edmonton"],
   "1250782": ["America/Dawson_Creek"],
   "1250784": ["America/Dawson_Creek"],
-  "1250785": ["America/Edmonton"],
-  "1250787": ["America/Edmonton"],
-  "1250788": ["America/Edmonton"],
+  "1250785": ["America/Dawson_Creek"],
+  "1250787": ["America/Dawson_Creek"],
+  "1250788": ["America/Dawson_Creek"],
   "1270202": ["America/Chicago"],
   "1270230": ["America/Chicago"],
   "1270236": ["America/Chicago"],

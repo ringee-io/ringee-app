@@ -20,6 +20,9 @@ describe("resolvePhoneTimezone", () => {
     ["+1 907 581 2833", "America/Anchorage"],
     ["+1 250 782 1234", "America/Dawson_Creek"],
     ["+1 250 784 1234", "America/Dawson_Creek"],
+    ["+1 250 785 1234", "America/Dawson_Creek"],
+    ["+1 250 787 1234", "America/Dawson_Creek"],
+    ["+1 250 788 1234", "America/Dawson_Creek"],
     ["+1 780 555 1234", "America/Edmonton"],
     ["+1 808 555 1234", "Pacific/Honolulu"],
     ["+44 20 7946 0123", "Europe/London"],
@@ -31,6 +34,9 @@ describe("resolvePhoneTimezone", () => {
     ["+81 3 1234 5678", "Asia/Tokyo"],
     ["+91 98765 43210", "Asia/Calcutta"],
     ["+61 2 9374 4000", "Australia/Sydney"],
+    ["+61 7 4922 1234", "Australia/Brisbane"],
+    ["+61 7 3100 1234", "Australia/Brisbane"],
+    ["+61 7 3030 1234", "Australia/Brisbane"],
     ["+55 11 91234 5678", "America/Sao_Paulo"],
   ])("resolves %s to the geographic estimate %s", (phone, expected) => {
     const result = resolvePhoneTimezone(phone);
@@ -53,6 +59,13 @@ describe("resolvePhoneTimezone", () => {
     expect(resolvePhoneTimezone("+541143211234").reason).toBe(
       "ambiguous_timezone",
     );
+  });
+
+  it("defers unverified 07 prefixes instead of falling back to Sydney", () => {
+    expect(resolvePhoneTimezone("+61755501234")).toMatchObject({
+      timezone: null,
+      reason: "ambiguous_timezone",
+    });
   });
 
   it.each(["+18005551234", "+448001234567", "+445612345678"])(

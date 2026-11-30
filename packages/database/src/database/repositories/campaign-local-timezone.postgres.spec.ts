@@ -29,6 +29,23 @@ function gate<T>() {
   return { wait, release };
 }
 
+async function waitForGate<T>(signal: Promise<T>, actor: Promise<unknown>) {
+  let timer!: ReturnType<typeof setTimeout>;
+  try {
+    return await Promise.race([
+      signal,
+      actor.then(() => {
+        throw new Error("Actor settled before signaling its gate");
+      }),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("Gate timed out")), 2_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function waitForBlocker(
   prisma: PrismaClient,
   waiter: number,
@@ -49,19 +66,8 @@ async function waitForBlocker(
 
 async function database(
   run: (fixture: Awaited<ReturnType<typeof setup>>) => Promise<void>,
+  beforeMigration?: Parameters<typeof setup>[2],
 ) {
-  const fixture = await setup();
-  try {
-    await run(fixture);
-  } finally {
-    await fixture.prisma.$executeRawUnsafe(
-      `DROP SCHEMA "${fixture.schema}" CASCADE`,
-    );
-    await fixture.prisma.$disconnect();
-  }
-}
-
-async function setup() {
   assert.ok(
     socket &&
       (socket.startsWith("/private/tmp/") || socket.startsWith("/tmp/")),
@@ -70,6 +76,28 @@ async function setup() {
   const prisma = new PrismaClient({
     datasourceUrl: `postgresql://${userInfo().username}@localhost:55445/postgres?host=${encodeURIComponent(socket)}&schema=${schema}`,
   });
+  try {
+    await run(await setup(prisma, schema, beforeMigration));
+  } finally {
+    try {
+      await prisma.$executeRawUnsafe(
+        `DROP SCHEMA IF EXISTS "${schema}" CASCADE`,
+      );
+    } finally {
+      await prisma.$disconnect();
+    }
+  }
+}
+
+async function setup(
+  prisma: PrismaClient,
+  schema: string,
+  beforeMigration?: (
+    prisma: PrismaClient,
+    campaignId: string,
+    organizationId: string,
+  ) => Promise<void>,
+) {
   await prisma.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
   const campaignId = randomUUID();
   const organizationId = randomUUID();
@@ -88,6 +116,7 @@ async function setup() {
     await prisma.$executeRawUnsafe(sql);
   // An existing campaign before the real migration gets the default false.
   await prisma.$executeRaw`INSERT INTO "Campaign" (id, "organizationId") VALUES (${campaignId}::uuid, ${organizationId}::uuid)`;
+  await beforeMigration?.(prisma, campaignId, organizationId);
   const migration = readFileSync(
     resolve(
       __dirname,
@@ -180,6 +209,40 @@ async function setup() {
 }
 
 describe("campaign local schedule — real PostgreSQL claims and migration", () => {
+  it(
+    "removes the schema and disconnects when a migration fails",
+    options,
+    async () =>
+      database(async ({ prisma: observer }) => {
+        let failedSchema: string | undefined;
+        let disconnects = 0;
+        await assert.rejects(
+          database(
+            async () =>
+              assert.fail("a failed migration cannot return a fixture"),
+            async (prisma) => {
+              const [row] = await prisma.$queryRaw<Array<{ schema: string }>>`
+              SELECT current_schema() AS schema`;
+              failedSchema = row.schema;
+              const disconnect = prisma.$disconnect.bind(prisma);
+              prisma.$disconnect = async () => {
+                disconnects++;
+                await disconnect();
+              };
+              // Force the real migration's ADD COLUMN to fail after allocation.
+              await prisma.$executeRaw`ALTER TABLE "Campaign" ADD COLUMN "respectLeadTimezone" boolean`;
+            },
+          ),
+          /already exists/,
+        );
+        assert.ok(failedSchema);
+        assert.equal(disconnects, 1);
+        const [remaining] = await observer.$queryRaw<Array<{ count: number }>>`
+        SELECT count(*)::int AS count FROM pg_namespace WHERE nspname=${failedSchema}`;
+        assert.equal(remaining.count, 0);
+      }),
+  );
+
   it(
     "reads current schedule and destination together for only the authorized live assignment",
     options,
@@ -340,7 +403,6 @@ describe("campaign local schedule — real PostgreSQL claims and migration", () 
           locked.release(backend.pid);
           await unlock.wait;
         });
-        const blockerPid = await locked.wait;
         const fenced = new CallAttemptRepository({
           $transaction: (
             run: (tx: Prisma.TransactionClient) => Promise<boolean>,
@@ -354,21 +416,24 @@ describe("campaign local schedule — real PostgreSQL claims and migration", () 
             }),
         } as never);
         let status: string | undefined;
-        const dispatch = fenced.withDialDispatchFence(
-          ctx,
-          expected,
-          (snapshot) => {
+        let dispatch: Promise<boolean> | undefined;
+        try {
+          const blockerPid = await waitForGate(locked.wait, blocker);
+          dispatch = fenced.withDialDispatchFence(ctx, expected, (snapshot) => {
             status = snapshot.status;
             return snapshot.status === "active";
-          },
-        );
-        try {
-          await waitForBlocker(prisma, await started.wait, blockerPid);
+          });
+          await waitForBlocker(
+            prisma,
+            await waitForGate(started.wait, dispatch),
+            blockerPid,
+          );
           await prisma.$executeRaw`UPDATE "Campaign" SET status='paused' WHERE id=${expected.campaignId}::uuid`;
         } finally {
           unlock.release(undefined);
-          await blocker;
+          await Promise.allSettled([blocker, dispatch]);
         }
+        await blocker;
         assert.equal(await dispatch, false);
         assert.equal(
           status,
@@ -398,7 +463,6 @@ describe("campaign local schedule — real PostgreSQL claims and migration", () 
           cancelled.release(backend.pid);
           await finishCancellation.wait;
         });
-        const blocker = await cancelled.wait;
         const fenced = new CallAttemptRepository({
           $transaction: (
             run: (tx: Prisma.TransactionClient) => Promise<boolean>,
@@ -412,16 +476,23 @@ describe("campaign local schedule — real PostgreSQL claims and migration", () 
             }),
         } as never);
         let dispatched = false;
-        const dispatch = fenced.withDialDispatchFence(ctx, expected, () => {
-          dispatched = true;
-          return true;
-        });
+        let dispatch: Promise<boolean> | undefined;
         try {
-          await waitForBlocker(prisma, await fenceStarted.wait, blocker);
+          const blocker = await waitForGate(cancelled.wait, cancellation);
+          dispatch = fenced.withDialDispatchFence(ctx, expected, () => {
+            dispatched = true;
+            return true;
+          });
+          await waitForBlocker(
+            prisma,
+            await waitForGate(fenceStarted.wait, dispatch),
+            blocker,
+          );
         } finally {
           finishCancellation.release(undefined);
-          await cancellation;
+          await Promise.allSettled([cancellation, dispatch]);
         }
+        await cancellation;
         assert.equal(await dispatch, false);
         assert.equal(
           dispatched,
@@ -468,18 +539,23 @@ describe("campaign local schedule — real PostgreSQL claims and migration", () 
           events.push("dispatch");
           return true;
         });
-        const blocker = await snapshotCaptured.wait;
-        const cancellation = prisma.$transaction(async (tx) => {
-          const [backend] = await tx.$queryRaw<
-            Array<{ pid: number }>
-          >`SELECT pg_backend_pid() AS pid`;
-          cancellationStarted.release(backend.pid);
-          await tx.$queryRaw`SELECT id FROM "AgentSession" WHERE id=${expected.agentSessionId}::uuid FOR UPDATE`;
-          events.push("cancel");
-          await tx.$executeRaw`UPDATE "AgentSession" SET status='paused',"currentLeadId"=NULL WHERE id=${expected.agentSessionId}::uuid`;
-        });
+        let cancellation: Promise<void> | undefined;
         try {
-          await waitForBlocker(prisma, await cancellationStarted.wait, blocker);
+          const blocker = await waitForGate(snapshotCaptured.wait, dispatch);
+          cancellation = prisma.$transaction(async (tx) => {
+            const [backend] = await tx.$queryRaw<
+              Array<{ pid: number }>
+            >`SELECT pg_backend_pid() AS pid`;
+            cancellationStarted.release(backend.pid);
+            await tx.$queryRaw`SELECT id FROM "AgentSession" WHERE id=${expected.agentSessionId}::uuid FOR UPDATE`;
+            events.push("cancel");
+            await tx.$executeRaw`UPDATE "AgentSession" SET status='paused',"currentLeadId"=NULL WHERE id=${expected.agentSessionId}::uuid`;
+          });
+          await waitForBlocker(
+            prisma,
+            await waitForGate(cancellationStarted.wait, cancellation),
+            blocker,
+          );
           assert.deepEqual(
             events,
             [],
@@ -487,6 +563,7 @@ describe("campaign local schedule — real PostgreSQL claims and migration", () 
           );
         } finally {
           publish.release(undefined);
+          await Promise.allSettled([dispatch, cancellation]);
         }
         assert.equal(await dispatch, true);
         await cancellation;
@@ -661,18 +738,34 @@ describe("campaign local schedule — real PostgreSQL claims and migration", () 
   it(
     "migrates existing campaigns to disabled with nullable phone caches",
     options,
-    async () =>
-      database(async ({ prisma, lead }) => {
-        const [campaign] = await prisma.$queryRaw<
-          Array<{ respectLeadTimezone: boolean }>
-        >`SELECT "respectLeadTimezone" FROM "Campaign"`;
-        assert.equal(campaign.respectLeadTimezone, false);
-        const row = await lead("+12125551234", { version: null });
-        const [cache] = await prisma.$queryRaw<
-          Array<{ phoneTimezoneVersion: string | null }>
-        >`SELECT "phoneTimezoneVersion" FROM "CampaignLead" WHERE id=${row.id}::uuid`;
-        assert.equal(cache.phoneTimezoneVersion, null);
-      }),
+    async () => {
+      const leadId = randomUUID();
+      await database(
+        async ({ prisma }) => {
+          const [campaign] = await prisma.$queryRaw<
+            Array<{ respectLeadTimezone: boolean }>
+          >`SELECT "respectLeadTimezone" FROM "Campaign"`;
+          assert.equal(campaign.respectLeadTimezone, false);
+          const [cache] = await prisma.$queryRaw<
+            Array<{
+              phoneTimezone: string | null;
+              phoneTimezonePhone: string | null;
+              phoneTimezoneVersion: string | null;
+            }>
+          >`SELECT "phoneTimezone", "phoneTimezonePhone", "phoneTimezoneVersion" FROM "CampaignLead" WHERE id=${leadId}::uuid`;
+          assert.deepEqual(cache, {
+            phoneTimezone: null,
+            phoneTimezonePhone: null,
+            phoneTimezoneVersion: null,
+          });
+        },
+        async (prisma, campaignId, organizationId) => {
+          const contactId = randomUUID();
+          await prisma.$executeRaw`INSERT INTO "Contact" (id,"phoneNumber","organizationId") VALUES (${contactId}::uuid,'+12125551234',${organizationId}::uuid)`;
+          await prisma.$executeRaw`INSERT INTO "CampaignLead" (id,"campaignId","contactId") VALUES (${leadId}::uuid,${campaignId}::uuid,${contactId}::uuid)`;
+        },
+      );
+    },
   );
 
   it(

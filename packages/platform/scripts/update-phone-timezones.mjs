@@ -1,4 +1,5 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 // Pin an upstream commit so updates are reproducible and reviewable. The optional
@@ -61,12 +62,12 @@ if (
   throw new Error("Review the upstream Unalaska correction before updating");
 }
 prefixes["1907581"] = ["America/Anchorage"];
-// CNA assigns 250-782 and 250-784 to Dawson Creek, which uses fixed UTC-7
-// (America/Dawson_Creek), rather than Edmonton's time rules. Correct only
-// these exchanges; leave the other Edmonton mappings unchanged.
+// CNA assigns these exchanges to Dawson Creek, Fort St. John and Chetwynd,
+// which use fixed UTC-7 (America/Dawson_Creek), rather than Edmonton's rules.
+// Correct only these exchanges; leave Alberta's Edmonton mappings unchanged.
 // https://cnac.ca/data/COCodeStatus_NPA250.htm
 // https://data.iana.org/time-zones/tzdb/northamerica (America/Dawson_Creek)
-for (const prefix of ["1250782", "1250784"]) {
+for (const prefix of ["1250782", "1250784", "1250785", "1250787", "1250788"]) {
   if (
     !prefixes[prefix] ||
     prefixes[prefix].length !== 1 ||
@@ -78,6 +79,23 @@ for (const prefix of ["1250782", "1250784"]) {
   }
   prefixes[prefix] = ["America/Dawson_Creek"];
 }
+// Australia's 07 area spans Queensland and the NSW border. Its broad upstream
+// Sydney fallback is unsafe; retain longer verified entries and add 07 49 for
+// Biloela, Emerald, Gladstone, Mackay and Rockhampton (Queensland, UTC+10).
+// https://www.ituob.org/issues/985-en/ (ACMA's Australian numbering plan)
+// https://data.iana.org/time-zones/tzdb/australasia (Australia/Brisbane)
+if (
+  !prefixes["617"] ||
+  prefixes["617"].length !== 1 ||
+  prefixes["617"][0] !== "Australia/Sydney" ||
+  (prefixes["61749"] &&
+    (prefixes["61749"].length !== 1 ||
+      prefixes["61749"][0] !== "Australia/Brisbane"))
+) {
+  throw new Error("Review the upstream Queensland correction before updating");
+}
+prefixes["617"] = ["Australia/Brisbane", "Australia/Sydney"];
+prefixes["61749"] = ["Australia/Brisbane"];
 // Follow upstream's isNumberGeographical policy for mobile numbers; do not
 // mistake a mobile network prefix for a geographic area code.
 const geoMobileCodes = [
@@ -87,6 +105,19 @@ const geoMobileCodes = [
 ].map((match) => match[1]);
 if (geoMobileCodes.length < 4)
   throw new Error("Upstream mobile policy changed");
+const geographicMobileCodes = [...new Set(geoMobileCodes)].sort();
+// Hash effective inputs after local corrections. Source formatting, ordering
+// and online/offline loading must not change the cache version.
+const digest = createHash("sha256")
+  .update(
+    JSON.stringify([
+      Object.entries(prefixes)
+        .sort(([a], [b]) => a.localeCompare(b, "en"))
+        .map(([prefix, zones]) => [prefix, [...new Set(zones)].sort()]),
+      geographicMobileCodes,
+    ]),
+  )
+  .digest("hex");
 const output = fileURLToPath(
   new URL("../src/crm/phone-timezones.data.ts", import.meta.url),
 );
@@ -99,10 +130,11 @@ await writeFile(
  * Copyright (C) 2012 The Libphonenumber Authors. Apache-2.0.
  * See packages/platform/third-party/libphonenumber-LICENSE.txt.
  * Generated from google/libphonenumber ${revision}; do not edit mappings.
+ * Ringee applied local mapping corrections; see scripts/update-phone-timezones.mjs.
  * Source: ${base}/resources/timezones/map_data.txt
  */
-export const PHONE_TIMEZONE_DATA_VERSION = ${JSON.stringify(revision + ":6")};
-export const PHONE_GEO_MOBILE_CALLING_CODES: readonly string[] = ${JSON.stringify([...new Set(geoMobileCodes)].sort())};
+export const PHONE_TIMEZONE_DATA_VERSION = ${JSON.stringify(revision + ":6:" + digest)};
+export const PHONE_GEO_MOBILE_CALLING_CODES: readonly string[] = ${JSON.stringify(geographicMobileCodes)};
 export const PHONE_TIMEZONE_PREFIXES: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(prefixes, null, 2)};
 `,
 );
