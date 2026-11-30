@@ -14,13 +14,18 @@ import {
   CallAttemptStatus,
   CampaignRepository,
   NumberPurchasedRepository,
+  type CampaignDialScheduleSnapshot,
 } from "@ringee/database";
 import {
   ProviderDispatchService,
   TelephonyService,
   type OwnershipContext,
 } from "@ringee/platform";
-import { LeadQueueService } from "./lead-queue.service";
+import {
+  LeadQueueService,
+  MAX_CAMPAIGN_TIMEZONE_RESOLUTIONS_PER_TICK,
+  type LeadTimezoneResolutionBudget,
+} from "./lead-queue.service";
 import {
   AgentSessionService,
   DIAL_DISPATCH_TIMEOUT_MS,
@@ -30,7 +35,11 @@ import {
   campaignDialDeviceId,
   type UndialedOutcome,
 } from "./call-attempt.service";
-import { ComplianceService } from "./compliance.service";
+import {
+  ComplianceService,
+  evaluateLeadCallingWindow,
+  type CampaignCallingWindow,
+} from "./compliance.service";
 import { SSEBridgeService } from "./sse-bridge.service";
 import { DispositionService } from "./disposition.service";
 import {
@@ -136,7 +145,7 @@ interface CarrierRoute {
   callToken: string;
 }
 
-interface DialerCampaign {
+interface DialerCampaign extends CampaignCallingWindow {
   id: string;
   organizationId: string | null;
   callerIdId: string | null;
@@ -390,18 +399,12 @@ export class DialerOrchestrationService implements OnModuleDestroy {
   /**
    * Process a single campaign: find ready agents, assign leads, initiate calls.
    */
-  async processCampaign(
-    campaign: DialerCampaign & {
-      timezone: string;
-      workStartMin: number;
-      workEndMin: number;
-      workDays: number[];
-    },
-  ): Promise<void> {
+  async processCampaign(campaign: DialerCampaign): Promise<void> {
     if (!campaign.organizationId) return;
 
     // Check calling window — log but don't silently skip
     if (
+      !campaign.respectLeadTimezone &&
       !this.complianceService.isWithinCallingWindow({
         timezone: campaign.timezone,
         workStartMin: campaign.workStartMin,
@@ -438,10 +441,13 @@ export class DialerOrchestrationService implements OnModuleDestroy {
       campaign.id,
     );
 
+    const timezoneBudget = {
+      remaining: MAX_CAMPAIGN_TIMEZONE_RESOLUTIONS_PER_TICK,
+    };
     for (const agent of readyAgents) {
       if (this.isCoolingDown(agent.id)) continue;
       try {
-        await this.assignLeadToAgent(campaign, agent);
+        await this.assignLeadToAgent(campaign, agent, timezoneBudget);
       } catch (err) {
         this.logger.error({
           event: "dialer.lead_assignment_failed",
@@ -459,6 +465,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
   private async assignLeadToAgent(
     campaign: DialerCampaign,
     agent: DialerAgent,
+    timezoneBudget: LeadTimezoneResolutionBudget,
   ): Promise<void> {
     const progressive = campaign.dialerMode === "progressive";
 
@@ -504,10 +511,18 @@ export class DialerOrchestrationService implements OnModuleDestroy {
       agent.id,
       campaign.maxAttempts,
       agent.organizationId,
+      campaign.respectLeadTimezone ? campaign : undefined,
+      timezoneBudget,
     );
 
     if (!lead) {
-      this.emitWaiting(agent, campaign.id, "no_eligible_leads");
+      this.emitWaiting(
+        agent,
+        campaign.id,
+        campaign.respectLeadTimezone
+          ? "lead_local_schedule"
+          : "no_eligible_leads",
+      );
       this.logger.debug(
         `No eligible leads for agent ${agent.userId} in campaign ${campaign.id}`,
       );
@@ -552,8 +567,21 @@ export class DialerOrchestrationService implements OnModuleDestroy {
     try {
       if (!progressive) {
         // Preview mode — the agent reads the lead and presses Dial.
+        if (
+          !(await this.revalidateDialSchedule(
+            campaign,
+            agent,
+            lead,
+            null,
+            false,
+          ))
+        )
+          return;
         attemptId = (await this.createAttempt(campaign, agent, lead)).id;
-        await this.emitLeadAssigned(campaign, agent, lead, attemptId);
+        if (
+          !(await this.emitLeadAssigned(campaign, agent, lead, attemptId, true))
+        )
+          return;
         this.sseBridge.emit(`agent:${agent.id}`, "session.state", {
           status: "reserved",
           attemptId,
@@ -656,7 +684,8 @@ export class DialerOrchestrationService implements OnModuleDestroy {
     agent: DialerAgent,
     lead: DialerLead,
     attemptId: string,
-  ): Promise<void> {
+    revalidateSchedule = false,
+  ): Promise<boolean> {
     this.waitingReasons.delete(agent.id);
     // Get attempt history for this lead
     const history = await this.callAttemptService.getAttemptHistory(lead.id);
@@ -665,6 +694,17 @@ export class DialerOrchestrationService implements OnModuleDestroy {
     const dispositions = await this.dispositionService.listByCampaign(
       campaign.id,
     );
+    if (
+      revalidateSchedule &&
+      !(await this.revalidateDialSchedule(
+        campaign,
+        agent,
+        lead,
+        attemptId,
+        false,
+      ))
+    )
+      return false;
 
     // Emit lead.assigned event via SSE bridge. `contact` carries the full
     // briefing (CampaignLeadContact) and `metadata` whatever the import or the
@@ -698,6 +738,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
         automaticFollowUp: d.automaticFollowUp,
       })),
     });
+    return true;
   }
 
   /**
@@ -1028,31 +1069,47 @@ export class DialerOrchestrationService implements OnModuleDestroy {
   ): Promise<void> {
     let callerIdNumber: string;
     let carrierRoute: CarrierRoute | undefined;
-    if ("externalNumberId" in from) {
-      const prepared = await this.prepareCarrierDial(
-        campaign,
-        agent,
-        lead,
-        attemptId,
-        from.externalNumberId,
-      );
-      if (!prepared) return;
-      ({ callerIdNumber, carrierRoute } = prepared);
-    } else {
-      callerIdNumber = from.callerIdNumber;
-    }
-
-    const marked = await this.callAttemptService
-      .markDialing(attemptId)
-      .catch((err) => {
-        this.logger.error(
-          `Could not mark attempt ${attemptId} dialing: ${err}`,
+    let dispatched = false;
+    try {
+      if (
+        !(await this.revalidateDialSchedule(campaign, agent, lead, attemptId))
+      )
+        return;
+      if ("externalNumberId" in from) {
+        const prepared = await this.prepareCarrierDial(
+          campaign,
+          agent,
+          lead,
+          attemptId,
+          from.externalNumberId,
         );
-        return false;
-      });
-    const moved =
-      marked &&
-      (await this.agentSessionService.transitionIf(
+        if (!prepared) return;
+        ({ callerIdNumber, carrierRoute } = prepared);
+        // Carrier preparation can wait on I/O. Check current settings/destination
+        // again before anything is dispatched, and release its unused pre-dial.
+        const preparedSchedule = await this.revalidateDialSchedule(
+          campaign,
+          agent,
+          lead,
+          attemptId,
+        );
+        if (!preparedSchedule) return;
+      } else {
+        callerIdNumber = from.callerIdNumber;
+      }
+
+      const marked = await this.callAttemptService
+        .markDialing(attemptId)
+        .catch((err) => {
+          this.logger.error(
+            `Could not mark attempt ${attemptId} dialing: ${err}`,
+          );
+          throw err;
+        });
+      // Only the created -> dialing winner owns dispatch and its cleanup.
+      // A repeated preview request must not release or delete that winner.
+      if (!marked) return;
+      const moved = await this.agentSessionService.transitionIf(
         agent.id,
         {
           from: [AgentSessionStatus.reserved],
@@ -1061,71 +1118,123 @@ export class DialerOrchestrationService implements OnModuleDestroy {
           reservedAt: agent.reservedAt,
         },
         AgentSessionStatus.dialing,
-      ));
-
-    if (!moved) {
-      this.logger.warn(
-        `Agent ${agent.id} is no longer reserved for lead ${lead.id} — not placing the call`,
       );
-      if (carrierRoute)
-        await this.abandonCarrierDial(campaign, agent, carrierRoute.callToken);
-      const released = await this.callAttemptService.releaseUndialed({
-        agentSessionId: agent.id,
-        agentUserId: agent.userId,
-        campaignLeadId: lead.id,
-        leadLockedAt: lead.lockedAt,
-        reservedAt: agent.reservedAt,
-        attemptId,
-        from: [AgentSessionStatus.reserved],
-        to: AgentSessionStatus.ready,
-        releaseLease: true,
-        sessionStartedAt: agent.startedAt,
-      });
-      if (!released) {
-        // The session left on its own; the lease this dial took and the
-        // attempt nobody will dial are still ours to clean up.
-        await this.releaseLease(agent);
-        await this.callAttemptService
-          .discardUndialed(attemptId)
-          .catch(() => false);
+
+      if (!moved) {
+        this.logger.warn(
+          `Agent ${agent.id} is no longer reserved for lead ${lead.id} — not placing the call`,
+        );
+        const released = await this.callAttemptService.releaseUndialed({
+          agentSessionId: agent.id,
+          agentUserId: agent.userId,
+          campaignLeadId: lead.id,
+          leadLockedAt: lead.lockedAt,
+          reservedAt: agent.reservedAt,
+          attemptId,
+          from: [AgentSessionStatus.reserved],
+          to: AgentSessionStatus.ready,
+          releaseLease: true,
+          sessionStartedAt: agent.startedAt,
+        });
+        if (!released) {
+          // The session left on its own; the lease this dial took and the
+          // attempt nobody will dial are still ours to clean up.
+          await this.releaseLease(agent);
+          await this.callAttemptService
+            .discardUndialed(attemptId)
+            .catch(() => false);
+        }
+        this.startCooldown(agent.id);
+        return;
       }
-      this.startCooldown(agent.id);
-      return;
+
+      // Publish while holding the same assignment fence as cancellation. This
+      // callback must remain synchronous; carrier preparation already finished.
+      let waitingReason: string | null = "no_eligible_leads";
+      const published = await this.callAttemptService.withDialDispatchFence(
+        { userId: agent.userId, organizationId: agent.organizationId },
+        {
+          attemptId,
+          campaignId: campaign.id,
+          campaignLeadId: lead.id,
+          agentSessionId: agent.id,
+          sessionStartedAt: agent.startedAt,
+          reservedAt: agent.reservedAt,
+          leadLockedAt: lead.lockedAt,
+          states: [AgentSessionStatus.dialing],
+        },
+        (snapshot) => {
+          waitingReason = this.dialSnapshotWaitingReason(snapshot, agent, lead);
+          if (waitingReason) return false;
+          this.sseBridge.emit(`agent:${agent.id}`, "session.state", {
+            status: "dialing",
+            attemptId,
+            sessionStartedAt: agent.startedAt?.toISOString(),
+            assignmentVersion: agent.reservedAt?.toISOString(),
+          });
+          // Emit call.initiate event — frontend uses this to place the WebRTC call.
+          // A carrier dial also carries where to send the leg and its signed token.
+          const instruction = {
+            attemptId,
+            sessionStartedAt: agent.startedAt?.toISOString(),
+            assignmentVersion: agent.reservedAt?.toISOString(),
+            phoneNumber: lead.contact.phoneNumber,
+            callerIdNumber,
+            ...(carrierRoute
+              ? { carrierRoute }
+              : {
+                  // The campaign's workspace pays for the leg; the browser carries
+                  // this back so the server need not trust its own headers.
+                  dialToken: this.callService.issueDialAuthorization(
+                    {
+                      userId: agent.userId,
+                      organizationId:
+                        campaign.organizationId ?? agent.organizationId,
+                    },
+                    lead.contact.phoneNumber,
+                    callerIdNumber,
+                  ),
+                }),
+          };
+          dispatched = true;
+          this.sseBridge.emit(
+            `agent:${agent.id}`,
+            "call.initiate",
+            instruction,
+          );
+
+          this.logger.log(
+            `Call initiated for lead ${lead.id} in campaign ${campaign.id} (session: ${agent.id}, attempt: ${attemptId}${carrierRoute ? ", external carrier" : ""})`,
+          );
+          return true;
+        },
+      );
+      if (!published)
+        await this.releaseForSchedule(
+          campaign,
+          agent,
+          lead,
+          attemptId,
+          [AgentSessionStatus.dialing],
+          true,
+          waitingReason ?? "no_eligible_leads",
+        );
+    } catch (error) {
+      if (!dispatched)
+        await this.releaseForSchedule(
+          campaign,
+          agent,
+          lead,
+          attemptId,
+          [AgentSessionStatus.reserved, AgentSessionStatus.dialing],
+          true,
+          null,
+        );
+      throw error;
+    } finally {
+      if (carrierRoute && !dispatched)
+        await this.abandonCarrierDial(campaign, agent, carrierRoute.callToken);
     }
-
-    this.sseBridge.emit(`agent:${agent.id}`, "session.state", {
-      status: "dialing",
-      attemptId,
-      sessionStartedAt: agent.startedAt?.toISOString(),
-      assignmentVersion: agent.reservedAt?.toISOString(),
-    });
-    // Emit call.initiate event — frontend uses this to place the WebRTC call.
-    // A carrier dial also carries where to send the leg and its signed token.
-    this.sseBridge.emit(`agent:${agent.id}`, "call.initiate", {
-      attemptId,
-      sessionStartedAt: agent.startedAt?.toISOString(),
-      assignmentVersion: agent.reservedAt?.toISOString(),
-      phoneNumber: lead.contact.phoneNumber,
-      callerIdNumber,
-      ...(carrierRoute
-        ? { carrierRoute }
-        : {
-            // The campaign's workspace pays for the leg; the browser carries
-            // this back so the server need not trust its own headers.
-            dialToken: this.callService.issueDialAuthorization(
-              {
-                userId: agent.userId,
-                organizationId: campaign.organizationId ?? agent.organizationId,
-              },
-              lead.contact.phoneNumber,
-              callerIdNumber,
-            ),
-          }),
-    });
-
-    this.logger.log(
-      `Call initiated for lead ${lead.id} in campaign ${campaign.id} (session: ${agent.id}, attempt: ${attemptId}${carrierRoute ? ", external carrier" : ""})`,
-    );
   }
 
   /**
@@ -1139,12 +1248,122 @@ export class DialerOrchestrationService implements OnModuleDestroy {
     lead: DialerLead,
     attemptId: string,
   ): Promise<void> {
+    if (
+      !(await this.revalidateDialSchedule(
+        campaign,
+        agent,
+        lead,
+        attemptId,
+        false,
+      ))
+    )
+      return;
     const gate = await this.checkDialGates(campaign, agent, lead);
     if (!gate.allowed) {
       await this.refuseDial(agent, lead, gate.refusal, attemptId);
       return;
     }
     await this.startDial(campaign, agent, lead, attemptId, gate.from);
+  }
+
+  private isScheduleEligible(
+    schedule: CampaignCallingWindow,
+    phoneNumber: string,
+  ): boolean {
+    return schedule.respectLeadTimezone
+      ? evaluateLeadCallingWindow(schedule, phoneNumber).eligible
+      : this.complianceService.isWithinCallingWindow(schedule);
+  }
+
+  private dialSnapshotWaitingReason(
+    snapshot: CampaignDialScheduleSnapshot,
+    agent: DialerAgent,
+    lead: DialerLead,
+  ): string | null {
+    if (
+      snapshot.status !== "active" ||
+      snapshot.organizationId !== agent.organizationId ||
+      snapshot.phoneNumber !== lead.contact.phoneNumber
+    )
+      return "no_eligible_leads";
+    if (this.isScheduleEligible(snapshot, snapshot.phoneNumber)) return null;
+    return snapshot.respectLeadTimezone
+      ? "lead_local_schedule"
+      : "outside_calling_window";
+  }
+
+  /** Re-read mutable settings and the destination before dispatching a dial. */
+  private async revalidateDialSchedule(
+    campaign: DialerCampaign,
+    agent: DialerAgent,
+    lead: DialerLead,
+    attemptId: string | null,
+    releaseLease = true,
+    from: AgentSessionStatus[] = [AgentSessionStatus.reserved],
+  ): Promise<CampaignCallingWindow | null> {
+    const current = await this.callAttemptService.getDialScheduleSnapshot(
+      { userId: agent.userId, organizationId: agent.organizationId },
+      {
+        attemptId,
+        campaignId: campaign.id,
+        campaignLeadId: lead.id,
+        agentSessionId: agent.id,
+        sessionStartedAt: agent.startedAt,
+        reservedAt: agent.reservedAt,
+        leadLockedAt: lead.lockedAt,
+        states: from,
+      },
+    );
+    const reason = current
+      ? this.dialSnapshotWaitingReason(current, agent, lead)
+      : "no_eligible_leads";
+    if (current && reason === null) {
+      return current;
+    }
+    await this.releaseForSchedule(
+      current ? { ...campaign, ...current } : campaign,
+      agent,
+      lead,
+      attemptId,
+      from,
+      releaseLease,
+      reason,
+    );
+    return null;
+  }
+
+  private async releaseForSchedule(
+    campaign: DialerCampaign,
+    agent: DialerAgent,
+    lead: DialerLead,
+    attemptId: string | null,
+    from: AgentSessionStatus[],
+    releaseLease = true,
+    waitingReason: string | null = campaign.respectLeadTimezone
+      ? "lead_local_schedule"
+      : "outside_calling_window",
+  ): Promise<void> {
+    const released = await this.callAttemptService.releaseUndialed({
+      agentSessionId: agent.id,
+      agentUserId: agent.userId,
+      campaignLeadId: lead.id,
+      leadLockedAt: lead.lockedAt,
+      reservedAt: agent.reservedAt,
+      attemptId,
+      from,
+      to: AgentSessionStatus.ready,
+      releaseLease,
+      sessionStartedAt: agent.startedAt,
+      blocked:
+        waitingReason !== null
+          ? undefined
+          : {
+              reason: "DISPATCH_FAILED",
+              message: "The next call could not be prepared.",
+            },
+    });
+    if (released && waitingReason)
+      this.emitWaiting(agent, campaign.id, waitingReason);
   }
 
   /**

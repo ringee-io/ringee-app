@@ -33,6 +33,7 @@ export interface CreateCampaignFullDto {
   rotationNumberIds?: string[];
   maxAttempts?: number;
   timezone?: string;
+  respectLeadTimezone?: boolean;
   workStartMin?: number;
   workEndMin?: number;
   workDays?: number[];
@@ -57,6 +58,7 @@ export interface UpdateCampaignSettingsDto {
   rotationNumberIds?: string[];
   maxAttempts?: number;
   timezone?: string;
+  respectLeadTimezone?: boolean;
   workStartMin?: number;
   workEndMin?: number;
   workDays?: number[];
@@ -80,6 +82,7 @@ const CAMPAIGN_SETTINGS_FIELDS = [
   "rotationNumberIds",
   "maxAttempts",
   "timezone",
+  "respectLeadTimezone",
   "workStartMin",
   "workEndMin",
   "workDays",
@@ -182,6 +185,7 @@ export class CampaignConfigService {
     dto: CreateCampaignFullDto,
   ): Promise<Campaign> {
     this.ensureOrganization(ctx);
+    this.validateLeadTimezoneSetting(dto);
     await this.ensureNumberPurchasedOwnership(ctx, dto.numberPurchasedId);
     await this.ensureExternalNumberUsable(ctx, dto.externalNumberId);
     await this.ensureNumbersOwnership(ctx, dto.rotationNumberIds);
@@ -192,29 +196,19 @@ export class CampaignConfigService {
     const campaign = await this.campaignRepo.create(
       ctx.userId,
       ctx.organizationId!,
-      { name: dto.name, description: dto.description },
+      {
+        name: dto.name,
+        description: dto.description,
+        respectLeadTimezone: dto.respectLeadTimezone,
+      },
     );
 
-    // Apply additional settings if provided
-    if (
-      dto.dialerMode ||
-      dto.callerIdId ||
-      dto.numberPurchasedId ||
-      dto.externalNumberId ||
-      dto.rotationNumberIds ||
-      dto.maxAttempts ||
-      dto.timezone ||
-      dto.workStartMin !== undefined ||
-      dto.workEndMin !== undefined ||
-      dto.workDays ||
-      dto.wrapUpTimeSec !== undefined ||
-      dto.retryDelayMin !== undefined
-    ) {
-      await this.campaignRepo.update(
-        campaign.id,
-        pickCampaignSettings(dto, CAMPAIGN_SETTINGS_FIELDS),
-      );
-    }
+    // The checkbox is part of the initial insert; do not add a second write for
+    // an otherwise name-only create. Other settings retain the existing flow.
+    const settings = pickCampaignSettings(dto, CAMPAIGN_SETTINGS_FIELDS);
+    delete settings.respectLeadTimezone;
+    if (Object.keys(settings).length)
+      await this.campaignRepo.update(campaign.id, settings);
 
     // A campaign no longer gets its own copy of every disposition: with no
     // pick it shows the workspace's default set (DISP-004).
@@ -235,6 +229,7 @@ export class CampaignConfigService {
     dto: UpdateCampaignSettingsDto,
   ): Promise<Campaign> {
     this.ensureOrganization(ctx);
+    this.validateLeadTimezoneSetting(dto);
     const campaign = await this.getCampaignWithAuth(ctx, campaignId);
     await this.ensureNumberPurchasedOwnership(ctx, dto.numberPurchasedId);
     await this.ensureExternalNumberUsable(ctx, dto.externalNumberId);
@@ -252,6 +247,7 @@ export class CampaignConfigService {
         "wrapUpTimeSec",
         "maxAttempts",
         "timezone",
+        "respectLeadTimezone",
         "workStartMin",
         "workEndMin",
         "workDays",
@@ -276,6 +272,17 @@ export class CampaignConfigService {
         ...CAMPAIGN_SETTINGS_FIELDS,
       ]),
     );
+  }
+
+  private validateLeadTimezoneSetting(dto: {
+    respectLeadTimezone?: boolean;
+  }): void {
+    if (
+      dto.respectLeadTimezone !== undefined &&
+      typeof dto.respectLeadTimezone !== "boolean"
+    ) {
+      throw new BadRequestException("respectLeadTimezone must be a boolean");
+    }
   }
 
   /**

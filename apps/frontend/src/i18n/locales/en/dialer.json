@@ -151,7 +151,9 @@
     "no_eligible_leads": "No eligible leads right now",
     "no_eligible_leadsDescription": "Leads may be scheduled for later, exhausted, excluded, or reserved by another session.",
     "agent_busy": "Waiting for your active call",
-    "agent_busyDescription": "Finish your current call before this session receives another lead."
+    "agent_busyDescription": "Finish your current call before this session receives another lead.",
+    "lead_local_schedule": "Waiting for local calling hours",
+    "lead_local_scheduleDescription": "Leads are outside their local calling hours or have an unresolved phone time zone. Dialing resumes automatically when a lead is eligible."
   },
   "softphone": {
     "dialFailed": "Could not start the call.",

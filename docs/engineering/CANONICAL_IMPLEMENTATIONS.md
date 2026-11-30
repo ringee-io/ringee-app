@@ -219,6 +219,7 @@ new source values into the existing bag and ignore blank cells.
 | Finding numbers in page text               | `packages/dialer-core/src/phone/detect.ts`                                                                                                               |
 | Country calling code for a keypad          | `countryCallingCode` — `normalize.ts`                                                                                                                    |
 | Server-side normalize + CRM matching       | `normalizePhoneE164`, `phoneSuffix`, `phoneMatchesSuffix`, `phoneNationalNumber` — `platform/src/crm/phone.ts` (libphonenumber, with a lenient fallback) |
+| Phone-derived time zone estimate           | `resolvePhoneTimezone` — same file; pinned upstream prefix data, fail closed on ambiguity/non-geographic numbers                                         |
 | E.164 validation in agent schemas          | `E164_REGEX` — `packages/agent/src/schemas/common.ts`                                                                                                    |
 
 Two normalizers exist because they run in different places; both are

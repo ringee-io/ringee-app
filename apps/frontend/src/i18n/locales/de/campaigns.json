@@ -85,7 +85,8 @@
       "everyDay": "Jeden Tag",
       "attempts": "{count, plural, one {# Versuch} other {# Versuche}}",
       "edit": "Bearbeiten",
-      "editLong": "Einstellungen bearbeiten"
+      "editLong": "Einstellungen bearbeiten",
+      "leadLocalTimezone": "Geschätzte lokale Zeitzone des Leads"
     },
     "loadError": {
       "title": "Diese Kampagne konnte nicht geladen werden",
@@ -223,7 +224,17 @@
     "timezone": "Zeitzone",
     "startTime": "Startzeit",
     "endTime": "Endzeit",
-    "workingDays": "Arbeitstage"
+    "workingDays": "Arbeitstage",
+    "respectLeadTimezone": "Lokale Zeitzone des Leads berücksichtigen",
+    "respectLeadTimezoneDescription": "Wendet den Anrufplan der Kampagne automatisch anhand der lokalen Zeitzone jedes Leads an, die aus seiner Telefonnummer ermittelt wird.",
+    "deferred": {
+      "outside_lead_calling_window": "Außerhalb der lokalen Anrufzeiten. Automatische Fortsetzung.",
+      "invalid_phone_number": "Ungültige Telefonnummer. Korrigieren Sie die Zielnummer, um fortzufahren.",
+      "non_geographic_number": "Diese nicht geografische Nummer erlaubt keine zuverlässige lokale Zeitzone. Lead zurückgestellt.",
+      "ambiguous_timezone": "Diese Telefonnummer passt zu mehreren Zeitzonen. Lead zurückgestellt.",
+      "unknown_timezone": "Keine zuverlässige Zeitzone für diese Telefonnummer gefunden. Lead zurückgestellt."
+    },
+    "timezoneEstimateNote": "Telefonnummern lassen auf ihre geografische Herkunft schließen, die vom aktuellen Standort des Leads abweichen kann."
   },
   "card": {
     "leads": "{count} Leads",

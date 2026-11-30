@@ -1,4 +1,176 @@
-import { parsePhoneNumberFromString } from "libphonenumber-js/max";
+import {
+  getCountries,
+  parsePhoneNumberFromString,
+} from "libphonenumber-js/max";
+import { createRequire } from "node:module";
+import {
+  PHONE_GEO_MOBILE_CALLING_CODES,
+  PHONE_TIMEZONE_DATA_VERSION,
+  PHONE_TIMEZONE_PREFIXES,
+} from "./phone-timezones.data";
+
+export { PHONE_TIMEZONE_DATA_VERSION } from "./phone-timezones.data";
+
+const { version: parserVersion } = createRequire(__filename)(
+  "libphonenumber-js/package.json",
+) as { version: string };
+// A parser or ICU upgrade may change validity/type/zone aliases even when the
+// prefix snapshot is unchanged. Never leave those old resolutions stranded.
+export const PHONE_TIMEZONE_RESOLUTION_VERSION = `${PHONE_TIMEZONE_DATA_VERSION}:${parserVersion}:${process.versions.icu ?? process.versions.node}:${process.versions.tz ?? "unknown"}`;
+
+export type PhoneTimezoneReason =
+  | "invalid_phone_number"
+  | "non_geographic_number"
+  | "ambiguous_timezone"
+  | "unknown_timezone";
+
+export interface PhoneTimezoneResolution {
+  readonly phoneNumber: string | null;
+  readonly timezone: string | null;
+  readonly reason: PhoneTimezoneReason | null;
+}
+
+// CLDR aliases from upstream are valid IANA identifiers. Canonicalize them
+// once so resolution, the selection filter and Intl use exactly the same IDs.
+const canonicalZones = new Map<string, string | null>();
+function canonicalTimezone(zone: string): string | null {
+  if (!canonicalZones.has(zone)) {
+    try {
+      canonicalZones.set(
+        zone,
+        new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions()
+          .timeZone,
+      );
+    } catch {
+      canonicalZones.set(zone, null);
+    }
+  }
+  return canonicalZones.get(zone) ?? null;
+}
+for (const zones of Object.values(PHONE_TIMEZONE_PREFIXES)) {
+  for (const zone of zones) canonicalTimezone(zone);
+}
+
+// The runtime's maintained ICU country/IANA data is authoritative for countries
+// with exactly one zone, and guards against stale approximate country entries
+// in phone metadata (e.g. Juba/Nairobi or Tripoli/Bucharest). Node 22 exposes the
+// original getter; newer runtimes also expose getTimeZones(). No country-only
+// inference is allowed when ICU lists multiple zones.
+type LocaleZoneInfo = {
+  getTimeZones?: () => string[] | undefined;
+  timeZones?: string[];
+};
+const LocaleInfo = (
+  Intl as unknown as { Locale?: new (tag: string) => LocaleZoneInfo }
+).Locale;
+const countryZones = new Map<string, readonly string[]>();
+for (const country of getCountries()) {
+  try {
+    const locale = LocaleInfo ? new LocaleInfo(`und-${country}`) : undefined;
+    const zones = locale?.getTimeZones?.() ?? locale?.timeZones;
+    if (!zones?.length) continue;
+    const normalized = zones.map(canonicalTimezone);
+    if (normalized.some((zone) => zone === null)) continue;
+    countryZones.set(country, [...new Set(normalized as string[])]);
+  } catch {
+    /* Unsupported country data fails closed for the opt-in. */
+  }
+}
+export const PHONE_TIMEZONES: readonly string[] = Object.freeze([
+  ...new Set(
+    [...canonicalZones.values()].filter(
+      (zone): zone is string => zone !== null,
+    ),
+  ),
+]);
+
+const timezoneCache = new Map<string, PhoneTimezoneResolution>();
+const TIMEZONE_CACHE_SIZE = 10_000;
+
+/**
+ * Geographic estimate from the destination's numbering plan, never its current
+ * location. Longest-prefix lookup over Google's timezone metadata (with the
+ * sourced upstream corrections recorded in the data generator).
+ * No country-wide guess when the data offers multiple zones. Toll-free, VoIP,
+ * premium and other non-geographic services cannot identify a lead's location.
+ */
+export function resolvePhoneTimezone(raw: string): PhoneTimezoneResolution {
+  if (!raw || raw.length > 128) {
+    return {
+      phoneNumber: null,
+      timezone: null,
+      reason: "invalid_phone_number",
+    };
+  }
+  const cached = timezoneCache.get(raw);
+  if (cached) return cached;
+  const phoneNumber = normalizePhoneE164(raw);
+  const parsed = phoneNumber
+    ? parsePhoneNumberFromString(phoneNumber)
+    : undefined;
+  let timezone: string | null = null;
+  let reason: PhoneTimezoneReason | null = null;
+  if (!parsed?.isValid()) {
+    reason = "invalid_phone_number";
+  } else {
+    const type = parsed.getType();
+    if (
+      type !== "FIXED_LINE" &&
+      type !== "FIXED_LINE_OR_MOBILE" &&
+      type !== "MOBILE"
+    ) {
+      reason = "non_geographic_number";
+    } else {
+      const regionalZones = parsed.country
+        ? countryZones.get(parsed.country)
+        : undefined;
+      if (!regionalZones?.length) {
+        reason = "unknown_timezone";
+      } else if (regionalZones.length === 1) {
+        timezone = regionalZones[0];
+      } else {
+        const geographic =
+          type !== "MOBILE" ||
+          PHONE_GEO_MOBILE_CALLING_CODES.includes(parsed.countryCallingCode);
+        const digits = geographic
+          ? parsed.number.slice(1)
+          : parsed.countryCallingCode;
+        let matches: readonly string[] = [];
+        let matchedLength = 0;
+        for (let length = digits.length; length > 0; length--) {
+          const entry = PHONE_TIMEZONE_PREFIXES[digits.slice(0, length)];
+          if (entry) {
+            matches = entry;
+            matchedLength = length;
+            break;
+          }
+        }
+        const zones = [
+          ...new Set(matches.map((zone) => canonicalZones.get(zone))),
+        ];
+        if (!zones.length || zones.some((zone) => !zone))
+          reason = "unknown_timezone";
+        else if (
+          matchedLength <= parsed.countryCallingCode.length ||
+          zones.length !== 1
+        )
+          reason = "ambiguous_timezone";
+        else if (!regionalZones.includes(zones[0]!))
+          reason = "unknown_timezone";
+        else timezone = zones[0] ?? null;
+      }
+    }
+  }
+  const result = Object.freeze({
+    phoneNumber: parsed?.isValid() ? parsed.number : null,
+    timezone,
+    reason,
+  });
+  if (timezoneCache.size >= TIMEZONE_CACHE_SIZE)
+    timezoneCache.delete(timezoneCache.keys().next().value!);
+  timezoneCache.set(raw, result);
+  return result;
+}
 
 /**
  * Server-side E.164 normalization, used for CRM matching and any place the

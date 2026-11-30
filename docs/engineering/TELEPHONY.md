@@ -363,7 +363,9 @@ the locked user row shows calling has been enabled again.
 `DialerOrchestrationService` polls every 500 ms **in the API process**
 (`CMP-010`), one tick at a time (`CMP-012`). Per tick, per active campaign:
 
-1. Calling-window check (`CMP-004`) — outside it, nothing is dialed.
+1. Calling-window check (`CMP-004`) — outside it, nothing is dialed. Campaigns
+   opting into `respectLeadTimezone` apply this check per lead during selection
+   and immediately before dispatch instead of gating on the campaign's zone.
 2. Find `ready` agent sessions, skipping any still cooling down after a refused
    dial (`CMP-013`).
 3. Progressive mode: skip agents already on a call (`CMP-007`).

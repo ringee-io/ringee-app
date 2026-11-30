@@ -33,6 +33,7 @@ import {
   AlertDialogTrigger
 } from '@ringee/frontend-shared/components/ui/alert-dialog';
 import { Switch } from '@ringee/frontend-shared/components/ui/switch';
+import { Checkbox } from '@ringee/frontend-shared/components/ui/checkbox';
 import { Loader2, Phone, Shuffle, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
@@ -111,6 +112,7 @@ export function CampaignSettingsTab({ campaign, onUpdated }: Props) {
     rotationNumberIds: campaign.rotationNumberIds || [],
     maxAttempts: campaign.maxAttempts,
     timezone: campaign.timezone,
+    respectLeadTimezone: campaign.respectLeadTimezone ?? false,
     workStartMin: campaign.workStartMin,
     workEndMin: campaign.workEndMin,
     workDays: campaign.workDays,
@@ -441,6 +443,30 @@ export function CampaignSettingsTab({ campaign, onUpdated }: Props) {
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className='flex items-start gap-3'>
+            <Checkbox
+              id='respectLeadTimezone'
+              checked={form.respectLeadTimezone}
+              onCheckedChange={(checked) =>
+                updateForm({ respectLeadTimezone: checked === true })
+              }
+              aria-describedby='respectLeadTimezoneDescription'
+            />
+            <div className='space-y-1'>
+              <Label htmlFor='respectLeadTimezone' className='cursor-pointer'>
+                {tc('schedule.respectLeadTimezone')}
+              </Label>
+              <p
+                id='respectLeadTimezoneDescription'
+                className='text-muted-foreground text-sm'
+              >
+                {tc('schedule.respectLeadTimezoneDescription')}
+                <span className='mt-1 block text-xs'>
+                  {tc('schedule.timezoneEstimateNote')}
+                </span>
+              </p>
+            </div>
           </div>
           <div className='grid gap-4 sm:grid-cols-2'>
             <div className='space-y-2'>

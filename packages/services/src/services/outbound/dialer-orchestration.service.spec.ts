@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, type TestContext } from "node:test";
 import {
   ConflictException,
   BadRequestException,
@@ -11,7 +11,13 @@ import { CallAttemptService } from "./call-attempt.service";
 import { DialerOrchestrationService } from "./dialer-orchestration.service";
 import { LeadQueueService } from "./lead-queue.service";
 import { RetryEngine } from "./retry-engine.service";
-import type { NumberPurchased, PoolMemberWithNumber } from "@ringee/database";
+import type {
+  NumberPurchased,
+  PoolMemberWithNumber,
+  LeadTimezoneSelection,
+  CampaignDialScheduleRead,
+} from "@ringee/database";
+import { PHONE_TIMEZONE_RESOLUTION_VERSION } from "@ringee/platform";
 import {
   CampaignAssignmentChangedError,
   type CampaignAttemptAssignment,
@@ -70,6 +76,9 @@ interface LeadRow {
   lastCallAt: Date | null;
   createdAt: Date;
   metadata: null;
+  phoneTimezone?: string | null;
+  phoneTimezonePhone?: string | null;
+  phoneTimezoneVersion?: string | null;
   contact: { id: string; name: string; phoneNumber: string };
 }
 
@@ -127,6 +136,7 @@ function createWorld(
     maxAttempts: 3,
     retryDelayMin: 60,
     timezone: "UTC",
+    respectLeadTimezone: false,
     workStartMin: 0,
     workEndMin: 1440,
     workDays: [0, 1, 2, 3, 4, 5, 6],
@@ -779,6 +789,8 @@ function createWorld(
       campaignId: string,
       sessionId: string,
       max: number,
+      _organizationId?: string,
+      localSchedule?: LeadTimezoneSelection,
     ) => {
       await roundTrip();
       const now = Date.now();
@@ -789,6 +801,14 @@ function createWorld(
             l.status === "queued" &&
             !l.lockedBy &&
             (!l.nextCallAt || l.nextCallAt.getTime() <= now) &&
+            (!localSchedule ||
+              (localSchedule.resolveUnclassified !== false &&
+                (l.phoneTimezoneVersion !== localSchedule.version ||
+                  l.phoneTimezonePhone !== l.contact.phoneNumber)) ||
+              (l.phoneTimezoneVersion === localSchedule.version &&
+                l.phoneTimezonePhone === l.contact.phoneNumber &&
+                l.phoneTimezone != null &&
+                localSchedule.eligibleTimezones.includes(l.phoneTimezone))) &&
             l.attempts < max,
         )
         .sort((a, b) => {
@@ -805,6 +825,29 @@ function createWorld(
         lockedAt: new Date(),
       });
       return copyLead(lead);
+    },
+    cachePhoneTimezone: async (
+      expected: LeadRow,
+      phone: string,
+      timezone: string | null,
+      version: string,
+    ) => {
+      await roundTrip();
+      const lead = leads.get(expected.id);
+      if (
+        !lead ||
+        lead.lockedBy !== expected.lockedBy ||
+        lead.lockedAt?.getTime() !== expected.lockedAt?.getTime() ||
+        lead.status !== "locked" ||
+        lead.contact.phoneNumber !== phone
+      )
+        return false;
+      Object.assign(lead, {
+        phoneTimezone: timezone,
+        phoneTimezonePhone: phone,
+        phoneTimezoneVersion: version,
+      });
+      return true;
     },
     findByIdWithContact: async (id: string) => {
       await roundTrip();
@@ -875,7 +918,68 @@ function createWorld(
 
   const copyAttempt = (a: AttemptRow) => ({ ...a });
   const failures = { createAttempt: false };
+  const readDialScheduleSnapshot = (
+    ctx: { userId: string; organizationId?: string | null },
+    expected: CampaignDialScheduleRead,
+  ) => {
+    const attempt = expected.attemptId
+      ? attempts.get(expected.attemptId)
+      : null;
+    const lead = leads.get(expected.campaignLeadId);
+    const session = sessions.get(expected.agentSessionId);
+    if (
+      !lead ||
+      !session ||
+      (expected.attemptId !== null &&
+        (!attempt ||
+          attempt.callId ||
+          !UNDIALED_ATTEMPT.includes(attempt.status) ||
+          attempt.campaignId !== campaign.id ||
+          attempt.campaignLeadId !== lead.id ||
+          attempt.agentSessionId !== session.id ||
+          attempt.agentUserId !== ctx.userId ||
+          attempt.sessionStartedAt?.getTime() !== session.startedAt.getTime() ||
+          attempt.sessionReservedAt?.getTime() !==
+            session.reservedAt?.getTime())) ||
+      campaign.id !== expected.campaignId ||
+      campaign.organizationId !== ctx.organizationId ||
+      session.userId !== ctx.userId ||
+      session.campaignId !== campaign.id ||
+      session.organizationId !== ctx.organizationId ||
+      !expected.states.includes(session.status as never) ||
+      session.currentLeadId !== lead.id ||
+      lead.lockedBy !== session.id ||
+      !["locked", "dialing"].includes(lead.status) ||
+      lead.lockedAt?.getTime() !== expected.leadLockedAt?.getTime() ||
+      session.startedAt.getTime() !== expected.sessionStartedAt.getTime() ||
+      session.reservedAt?.getTime() !== expected.reservedAt?.getTime()
+    )
+      return null;
+    return {
+      ...campaign,
+      workDays: [...campaign.workDays],
+      phoneNumber: lead.contact.phoneNumber,
+    };
+  };
   const attemptRepo = {
+    findDialScheduleSnapshot: async (
+      ctx: Parameters<typeof readDialScheduleSnapshot>[0],
+      expected: CampaignDialScheduleRead,
+    ) => {
+      await roundTrip();
+      return readDialScheduleSnapshot(ctx, expected);
+    },
+    withDialDispatchFence: async (
+      ctx: Parameters<typeof readDialScheduleSnapshot>[0],
+      expected: CampaignDialScheduleRead,
+      dispatch: (
+        snapshot: NonNullable<ReturnType<typeof readDialScheduleSnapshot>>,
+      ) => boolean,
+    ) => {
+      await roundTrip();
+      const snapshot = readDialScheduleSnapshot(ctx, expected);
+      return snapshot ? dispatch(snapshot) : false;
+    },
     findUnconfirmedDialForSession: async (id: string) => {
       await roundTrip();
       const pending = [...attempts.values()]
@@ -1183,11 +1287,14 @@ function createWorld(
       },
     } as never,
   );
+  const campaignRepo = {
+    findActiveForDialer: async () => [
+      { ...campaign, workDays: [...campaign.workDays] },
+    ],
+    findById: async () => ({ ...campaign, workDays: [...campaign.workDays] }),
+  };
   const orchestrator = new DialerOrchestrationService(
-    {
-      findActiveForDialer: async () => [campaign],
-      findById: async () => campaign,
-    } as never,
+    campaignRepo as never,
     {
       findById: async (id: string) => ({
         phoneNumber: id === "new-number" ? "+14155559998" : "+12125559998",
@@ -1219,6 +1326,7 @@ function createWorld(
     callbackService,
     campaignCallbacks,
     campaign,
+    campaignRepo,
     failures,
     outcomeWrites,
     dncWrites,
@@ -1254,6 +1362,762 @@ function createWorld(
 }
 
 describe("DialerOrchestrationService", () => {
+  describe("optional lead-local calling schedule", () => {
+    const localWorld = (
+      t: TestContext,
+      instant: string,
+      options: Parameters<typeof createWorld>[0] = {},
+    ) => {
+      t.mock.timers.enable({ apis: ["Date"], now: new Date(instant) });
+      const world = createWorld(options);
+      Object.assign(world.campaign, {
+        respectLeadTimezone: true,
+        timezone: "America/New_York",
+        workStartMin: 540,
+        workEndMin: 1020,
+        workDays: [1, 2, 3, 4, 5],
+      });
+      return world;
+    };
+
+    it("skips a closed New York lead and dials an open Los Angeles lead in the same campaign", async (t) => {
+      const w = localWorld(t, "2026-11-30T23:00:00Z");
+      w.lead("lead-2").contact.phoneNumber = "+12135551234";
+      w.complianceService.isWithinCallingWindow = () => false;
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 1);
+      assert.equal(w.of("call.initiate")[0].data.phoneNumber, "+12135551234");
+      assert.equal(w.lead("lead-1").status, "queued");
+      assert.equal(w.lead("lead-1").attempts, 0);
+      assert.equal(w.lead("lead-1").nextCallAt, null);
+      assert.equal(w.lead("lead-1").phoneTimezone, "America/New_York");
+      assert.equal(w.attempts.size, 1);
+    });
+
+    it("keeps the default campaign-zone behavior, including unresolved destinations", async (t) => {
+      const w = localWorld(t, "2026-11-30T23:00:00Z", { leads: 1 });
+      w.campaign.respectLeadTimezone = false;
+      w.lead("lead-1").contact.phoneNumber = "invalid";
+      w.complianceService.isWithinCallingWindow = () => false;
+      await w.runTick();
+      assert.equal(w.attempts.size, 0);
+      w.complianceService.isWithinCallingWindow = () => true;
+      await w.runTick();
+      assert.equal(
+        w.of("call.initiate").length,
+        1,
+        "disabled mode adds no phone time zone restriction",
+      );
+      assert.equal(w.lead("lead-1").phoneTimezoneVersion, undefined);
+      assert.equal(w.of("call.initiate")[0].data.phoneNumber, "invalid");
+    });
+
+    it("waits with no attempts or completion and resumes at the exact local opening", async (t) => {
+      const w = localWorld(t, "2026-11-30T13:59:59Z", { leads: 1 });
+      const claims = t.mock.method(w.leadRepo, "lockNextLead");
+      await w.runTick();
+      const count = claims.mock.callCount();
+      await w.runTick();
+      assert.equal(
+        claims.mock.callCount(),
+        count,
+        "an idle local queue is not queried every 500ms",
+      );
+      assert.equal(w.session().status, "ready");
+      assert.equal(w.lead("lead-1").status, "queued");
+      assert.equal(w.lead("lead-1").lockedBy, null);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.session().callsAttempted, 0);
+      assert.equal(w.campaign.status, "active");
+      assert.equal(
+        w.of("session.waiting")[0].data.reason,
+        "lead_local_schedule",
+      );
+      t.mock.timers.setTime(new Date("2026-11-30T14:00:00Z").getTime());
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 1);
+    });
+
+    it("does not cache an empty full scan across the eligibility boundary used by its query", async (t) => {
+      const w = localWorld(t, "2026-11-30T13:59:59Z", { leads: 1 });
+      Object.assign(w.lead("lead-1"), {
+        phoneTimezone: "America/New_York",
+        phoneTimezonePhone: w.lead("lead-1").contact.phoneNumber,
+        phoneTimezoneVersion: PHONE_TIMEZONE_RESOLUTION_VERSION,
+      });
+      const claim = w.leadRepo.lockNextLead;
+      const claims = t.mock.method(
+        w.leadRepo,
+        "lockNextLead",
+        async (...args: Parameters<typeof claim>) => {
+          const result = await claim(...args);
+          if (args[4]?.resolveUnclassified === true && !result)
+            t.mock.timers.setTime(new Date("2026-11-30T14:00:00Z").getTime());
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.attempts.size, 0);
+      assert.deepEqual(
+        claims.mock.calls.map((call) => call.arguments[4]?.resolveUnclassified),
+        [false, true],
+      );
+      await w.runTick();
+      assert.equal(
+        w.of("call.initiate").length,
+        1,
+        "the previous minute's empty result cannot postpone an open zone",
+      );
+    });
+
+    it("retries within the same tick when a cached-only empty scan crosses the opening boundary", async (t) => {
+      const w = localWorld(t, "2026-11-30T13:59:59Z", { leads: 1 });
+      Object.assign(w.lead("lead-1"), {
+        phoneTimezone: "America/New_York",
+        phoneTimezonePhone: w.lead("lead-1").contact.phoneNumber,
+        phoneTimezoneVersion: PHONE_TIMEZONE_RESOLUTION_VERSION,
+      });
+      const claim = w.leadRepo.lockNextLead;
+      const claims = t.mock.method(
+        w.leadRepo,
+        "lockNextLead",
+        async (...args: Parameters<typeof claim>) => {
+          const result = await claim(...args);
+          if (args[4]?.resolveUnclassified === false && !result)
+            t.mock.timers.setTime(new Date("2026-11-30T14:00:00Z").getTime());
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.deepEqual(
+        claims.mock.calls.map((call) => call.arguments[4]?.resolveUnclassified),
+        [false, true],
+      );
+      assert.equal(w.of("call.initiate").length, 1);
+      assert.equal(w.attempts.size, 1);
+    });
+
+    it("expires cached-only exhaustion at the original minute without replenishing the resolution budget", async (t) => {
+      const w = localWorld(t, "2026-11-30T13:59:59Z", { leads: 26 });
+      for (let index = 1; index <= 25; index++)
+        w.lead(`lead-${index}`).contact.phoneNumber = "+18005551234";
+      Object.assign(w.lead("lead-26"), {
+        priority: -1,
+        phoneTimezone: "America/New_York",
+        phoneTimezonePhone: "+12125551234",
+        phoneTimezoneVersion: PHONE_TIMEZONE_RESOLUTION_VERSION,
+      });
+      w.lead("lead-26").contact.phoneNumber = "+12125551234";
+      w.sessions.set("session-2", {
+        ...w.session(),
+        id: "session-2",
+        userId: "user-2",
+      });
+      const claim = w.leadRepo.lockNextLead;
+      t.mock.method(
+        w.leadRepo,
+        "lockNextLead",
+        async (...args: Parameters<typeof claim>) => {
+          const result = await claim(...args);
+          if (args[4]?.resolveUnclassified === false && !result)
+            t.mock.timers.setTime(new Date("2026-11-30T14:00:00Z").getTime());
+          return result;
+        },
+      );
+      const classify = t.mock.method(w.leadRepo, "cachePhoneTimezone");
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 1);
+      assert.equal(classify.mock.callCount(), 25);
+    });
+
+    it("defers invalid, ambiguous, mobile and toll-free numbers and continues to another lead", async (t) => {
+      const w = localWorld(t, "2026-11-30T16:00:00Z", { leads: 5 });
+      [
+        "bad",
+        "+12085551234",
+        "+61412345678",
+        "+18005551234",
+        "+442079460123",
+      ].forEach((phone, index) => {
+        w.lead(`lead-${index + 1}`).contact.phoneNumber = phone;
+      });
+      await w.runTick();
+      assert.equal(w.of("call.initiate")[0].data.phoneNumber, "+442079460123");
+      assert.equal(w.attempts.size, 1);
+      for (let index = 1; index <= 4; index++) {
+        assert.equal(w.lead(`lead-${index}`).status, "queued");
+        assert.equal(w.lead(`lead-${index}`).attempts, 0);
+        assert.equal(
+          w.lead(`lead-${index}`).phoneTimezoneVersion,
+          PHONE_TIMEZONE_RESOLUTION_VERSION,
+        );
+      }
+    });
+
+    it("recalculates a changed phone with the current dataset without touching retries", async (t) => {
+      const w = localWorld(t, "2026-11-30T16:00:00Z", { leads: 1 });
+      w.lead("lead-1").contact.phoneNumber = "+18005551234";
+      await w.runTick();
+      assert.equal(w.attempts.size, 0);
+      w.lead("lead-1").contact.phoneNumber = "+442079460123";
+      assert.equal(
+        w.lead("lead-1").phoneTimezoneVersion,
+        PHONE_TIMEZONE_RESOLUTION_VERSION,
+      );
+      t.mock.timers.setTime(Date.now() + 5_001);
+      await w.runTick();
+      assert.equal(w.of("call.initiate")[0].data.phoneNumber, "+442079460123");
+      assert.equal(w.lead("lead-1").phoneTimezone, "Europe/London");
+      assert.equal(w.lead("lead-1").nextCallAt, null);
+    });
+
+    it("invalidates an old dataset independently of a phone change", async (t) => {
+      const w = localWorld(t, "2026-11-30T16:00:00Z", { leads: 1 });
+      Object.assign(w.lead("lead-1"), {
+        phoneTimezone: null,
+        phoneTimezonePhone: w.lead("lead-1").contact.phoneNumber,
+        phoneTimezoneVersion: "outdated",
+      });
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 1);
+      assert.equal(w.lead("lead-1").phoneTimezone, "America/New_York");
+      assert.equal(
+        w.lead("lead-1").phoneTimezoneVersion,
+        PHONE_TIMEZONE_RESOLUTION_VERSION,
+      );
+    });
+
+    it("honors retry/callback not-before times even when local hours are open", async (t) => {
+      const w = localWorld(t, "2026-11-30T16:00:00Z", { leads: 1 });
+      const retry = new Date("2026-11-30T17:00:00Z");
+      w.lead("lead-1").nextCallAt = retry;
+      await w.runTick();
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.lead("lead-1").nextCallAt, retry);
+      t.mock.timers.setTime(retry.getTime());
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 1);
+    });
+
+    it("applies campaign edits immediately without clearing cached geographic estimates", async (t) => {
+      const w = localWorld(t, "2026-11-30T14:00:00Z", { leads: 1 });
+      w.campaign.workStartMin = 600;
+      await w.runTick();
+      assert.equal(w.attempts.size, 0);
+      w.campaign.workStartMin = 540;
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 1);
+    });
+
+    it("revalidates preview calls after the lead's local window has closed", async (t) => {
+      const w = localWorld(t, "2026-11-30T21:59:59Z", {
+        dialerMode: "preview",
+        leads: 1,
+      });
+      await w.runTick();
+      assert.equal(w.session().status, "reserved");
+      t.mock.timers.setTime(new Date("2026-11-30T22:00:00Z").getTime());
+      await w.orchestrator.manualDial(
+        { userId: "user-1", organizationId: "org-1" },
+        "session-1",
+        "campaign-1",
+      );
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.session().status, "ready");
+      assert.equal(w.lead("lead-1").attempts, 0);
+    });
+
+    it("discards an undialed attempt if time closes during dial gates", async (t) => {
+      const w = localWorld(t, "2026-11-30T21:59:59Z", { leads: 1 });
+      t.mock.method(w.credit, "getBalance", async () => {
+        t.mock.timers.setTime(new Date("2026-11-30T22:00:00Z").getTime());
+        return 100;
+      });
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.session().status, "ready");
+      assert.equal(w.session().callsAttempted, 0);
+      assert.equal(w.lead("lead-1").attempts, 0);
+      assert.equal(w.leaseReleases.length, 1);
+    });
+
+    it("revalidates settings enabled during preparation and a changed destination", async (t) => {
+      const w = localWorld(t, "2026-11-30T23:00:00Z", { leads: 1 });
+      w.campaign.respectLeadTimezone = false;
+      t.mock.method(w.credit, "getBalance", async () => {
+        w.campaign.respectLeadTimezone = true;
+        return 100;
+      });
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.attempts.size, 0);
+      w.campaign.respectLeadTimezone = true;
+      w.lead("lead-1").contact.phoneNumber = "+12135551234";
+      t.mock.method(w.credit, "getBalance", async () => {
+        w.lead("lead-1").contact.phoneNumber = "+18095551234";
+        return 100;
+      });
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.attempts.size, 0);
+    });
+
+    it("cancels an unused carrier pre-dial when the window closes while it is prepared", async (t) => {
+      const w = localWorld(t, "2026-11-30T21:59:59Z", { leads: 1 });
+      w.campaign.externalNumberId = "external-1";
+      const prepare = w.carrier.prepareExternalOutbound;
+      t.mock.method(
+        w.carrier,
+        "prepareExternalOutbound",
+        async (...args: Parameters<typeof prepare>) => {
+          const result = await prepare(...args);
+          t.mock.timers.setTime(new Date("2026-11-30T22:00:00Z").getTime());
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.deepEqual(w.carrier.abandoned, ["token-1"]);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.lead("lead-1").status, "queued");
+    });
+
+    it("discards the undialed assignment and carrier token if post-preparation validation fails", async (t) => {
+      const w = localWorld(t, "2026-11-30T16:00:00Z", { leads: 1 });
+      w.campaign.externalNumberId = "external-1";
+      const find = w.attemptRepo.findDialScheduleSnapshot;
+      t.mock.method(
+        w.attemptRepo,
+        "findDialScheduleSnapshot",
+        async (...args: Parameters<typeof find>) => {
+          if (w.carrier.prepared.length)
+            throw new Error("schedule lookup unavailable");
+          return find(...args);
+        },
+      );
+      await w.runTick();
+      assert.deepEqual(w.carrier.abandoned, ["token-1"]);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.session().status, "ready");
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.leaseReleases.length, 1);
+    });
+
+    it("rereads settings after the dialing transition instead of using its earlier snapshot", async (t) => {
+      const w = localWorld(t, "2026-11-30T15:00:00Z", { leads: 1 });
+      const transition = w.agentSessionService.transitionIf.bind(
+        w.agentSessionService,
+      );
+      t.mock.method(
+        w.agentSessionService,
+        "transitionIf",
+        async (...args: Parameters<typeof transition>) => {
+          const result = await transition(...args);
+          if (args[2] === "dialing") w.campaign.workStartMin = 660;
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.session().status, "ready");
+      assert.equal(w.lead("lead-1").attempts, 0);
+    });
+
+    it("rereads the destination after the dialing transition and releases the old preparation", async (t) => {
+      const w = localWorld(t, "2026-11-30T15:00:00Z", { leads: 1 });
+      const transition = w.agentSessionService.transitionIf.bind(
+        w.agentSessionService,
+      );
+      t.mock.method(
+        w.agentSessionService,
+        "transitionIf",
+        async (...args: Parameters<typeof transition>) => {
+          const result = await transition(...args);
+          if (args[2] === "dialing")
+            w.lead("lead-1").contact.phoneNumber = "+18095551234";
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.session().status, "ready");
+    });
+
+    it("cannot dispatch after cancellation wins between a captured snapshot and the dispatch fence", async (t) => {
+      const w = localWorld(t, "2026-11-30T15:00:00Z", { leads: 1 });
+      const read = w.attemptRepo.findDialScheduleSnapshot;
+      const fence = w.attemptRepo.withDialDispatchFence;
+      let captured: Awaited<ReturnType<typeof read>> | undefined;
+      let cancellationWon = false;
+      t.mock.method(
+        w.attemptRepo,
+        "withDialDispatchFence",
+        async (...args: Parameters<typeof fence>) => {
+          captured = await read(args[0], args[1]);
+          cancellationWon = await w.callAttemptService.releaseUndialed({
+            agentSessionId: "session-1",
+            agentUserId: "user-1",
+            campaignLeadId: "lead-1",
+            attemptId: args[1].attemptId,
+            from: ["dialing"],
+            to: "ready",
+            sessionStartedAt: w.session().startedAt,
+            reservedAt: w.session().reservedAt,
+            leadLockedAt: w.lead("lead-1").lockedAt,
+            releaseLease: true,
+          });
+          return fence(...args);
+        },
+      );
+      await w.runTick();
+      assert.ok(captured, "the old snapshot was eligible before cancellation");
+      assert.equal(cancellationWon, true, "cancellation won before the fence");
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.lead("lead-1").status, "queued");
+    });
+
+    it("releases a preview reservation if the local window closes while reserving", async (t) => {
+      const w = localWorld(t, "2026-11-30T21:59:59Z", {
+        dialerMode: "preview",
+        leads: 1,
+      });
+      const reserve = w.agentSessionService.reserveForLead.bind(
+        w.agentSessionService,
+      );
+      t.mock.method(
+        w.agentSessionService,
+        "reserveForLead",
+        async (...args: Parameters<typeof reserve>) => {
+          const result = await reserve(...args);
+          t.mock.timers.setTime(new Date("2026-11-30T22:00:00Z").getTime());
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.equal(w.of("lead.assigned").length, 0);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.session().status, "ready");
+      assert.equal(w.lead("lead-1").status, "queued");
+      assert.equal(w.lead("lead-1").nextCallAt, null);
+    });
+
+    it("rereads preview settings after reservation before creating an attempt", async (t) => {
+      const w = localWorld(t, "2026-11-30T15:00:00Z", {
+        dialerMode: "preview",
+        leads: 1,
+      });
+      const reserve = w.agentSessionService.reserveForLead.bind(
+        w.agentSessionService,
+      );
+      t.mock.method(
+        w.agentSessionService,
+        "reserveForLead",
+        async (...args: Parameters<typeof reserve>) => {
+          const result = await reserve(...args);
+          w.campaign.workStartMin = 660;
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.equal(w.of("lead.assigned").length, 0);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.session().status, "ready");
+      assert.equal(w.lead("lead-1").status, "queued");
+    });
+
+    it("does not publish a preview whose window closes while its history loads", async (t) => {
+      const w = localWorld(t, "2026-11-30T21:59:59Z", {
+        dialerMode: "preview",
+        leads: 1,
+      });
+      const history = w.callAttemptService.getAttemptHistory.bind(
+        w.callAttemptService,
+      );
+      t.mock.method(
+        w.callAttemptService,
+        "getAttemptHistory",
+        async (...args: Parameters<typeof history>) => {
+          const result = await history(...args);
+          t.mock.timers.setTime(new Date("2026-11-30T22:00:00Z").getTime());
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.equal(w.of("lead.assigned").length, 0);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.session().status, "ready");
+      assert.equal(w.lead("lead-1").attempts, 0);
+      assert.equal(w.lead("lead-1").nextCallAt, null);
+    });
+
+    it("preserves the dispatch winner when two preview Dial requests overlap", async (t) => {
+      const w = localWorld(t, "2026-11-30T15:00:00Z", {
+        dialerMode: "preview",
+        leads: 1,
+      });
+      await w.runTick();
+      let bothEntered!: () => void;
+      const together = new Promise<void>((resolve) => {
+        bothEntered = resolve;
+      });
+      let entries = 0;
+      const mark = w.attemptRepo.markDialing;
+      t.mock.method(w.attemptRepo, "markDialing", async (id: string) => {
+        if (++entries === 2) bothEntered();
+        await together;
+        return mark(id);
+      });
+      let enteredFence!: () => void;
+      const entered = new Promise<void>((resolve) => {
+        enteredFence = resolve;
+      });
+      let publish!: () => void;
+      const publication = new Promise<void>((resolve) => {
+        publish = resolve;
+      });
+      const fence = w.attemptRepo.withDialDispatchFence;
+      t.mock.method(
+        w.attemptRepo,
+        "withDialDispatchFence",
+        async (...args: Parameters<typeof fence>) => {
+          enteredFence();
+          await publication;
+          return fence(...args);
+        },
+      );
+      const discard = t.mock.method(w.attemptRepo, "deleteUndialed");
+      const requests = [1, 2].map(() =>
+        w.orchestrator.manualDial(
+          { userId: "user-1", organizationId: "org-1" },
+          "session-1",
+          "campaign-1",
+        ),
+      );
+      await entered;
+      try {
+        await Promise.race(requests);
+        assert.equal(w.session().status, "dialing");
+        assert.equal(
+          w.attempts.size,
+          1,
+          "the losing request leaves the winner's attempt intact",
+        );
+        assert.equal(discard.mock.callCount(), 0);
+        assert.equal(w.of("call.initiate").length, 0);
+      } finally {
+        publish();
+      }
+      await Promise.all(requests);
+      assert.equal(w.of("call.initiate").length, 1);
+      assert.equal(w.session().status, "dialing");
+      assert.equal(w.attempts.size, 1);
+    });
+
+    it("reports a changed destination without claiming open campaign hours are closed", async (t) => {
+      const w = localWorld(t, "2026-11-30T15:00:00Z", { leads: 1 });
+      w.campaign.respectLeadTimezone = false;
+      const transition = w.agentSessionService.transitionIf.bind(
+        w.agentSessionService,
+      );
+      t.mock.method(
+        w.agentSessionService,
+        "transitionIf",
+        async (...args: Parameters<typeof transition>) => {
+          const result = await transition(...args);
+          if (args[2] === "dialing")
+            w.lead("lead-1").contact.phoneNumber = "+18095551234";
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(
+        w.of("session.waiting").at(-1)?.data.reason,
+        "no_eligible_leads",
+      );
+      assert.equal(w.session().status, "ready");
+      assert.equal(w.attempts.size, 0);
+    });
+
+    it("refreshes cached eligibility after a retry becomes due during the last classification", async (t) => {
+      const w = localWorld(t, "2026-11-30T15:00:00Z", { leads: 26 });
+      for (let i = 1; i <= 25; i++)
+        w.lead(`lead-${i}`).contact.phoneNumber = "+18005551234";
+      const due = new Date("2026-11-30T15:00:01Z");
+      Object.assign(w.lead("lead-26"), {
+        priority: -1,
+        nextCallAt: due,
+        phoneTimezone: "America/New_York",
+        phoneTimezonePhone: "+12125551234",
+        phoneTimezoneVersion: PHONE_TIMEZONE_RESOLUTION_VERSION,
+      });
+      w.lead("lead-26").contact.phoneNumber = "+12125551234";
+      w.sessions.set("session-2", {
+        ...w.session(),
+        id: "session-2",
+        userId: "user-2",
+      });
+      const cache = w.leadRepo.cachePhoneTimezone;
+      let resolutions = 0;
+      t.mock.method(
+        w.leadRepo,
+        "cachePhoneTimezone",
+        async (...args: Parameters<typeof cache>) => {
+          const result = await cache(...args);
+          if (++resolutions === 25) t.mock.timers.setTime(due.getTime());
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.equal(resolutions, 25);
+      assert.equal(w.of("call.initiate").length, 1);
+      assert.equal(w.of("call.initiate")[0].data.phoneNumber, "+12125551234");
+      assert.equal(w.lead("lead-26").nextCallAt?.getTime(), due.getTime());
+    });
+
+    it("rechecks preview eligibility after a cache write crosses closing time", async (t) => {
+      const w = localWorld(t, "2026-11-30T21:59:59Z", {
+        dialerMode: "preview",
+        leads: 1,
+      });
+      const cache = w.leadRepo.cachePhoneTimezone;
+      t.mock.method(
+        w.leadRepo,
+        "cachePhoneTimezone",
+        async (...args: Parameters<typeof cache>) => {
+          const result = await cache(...args);
+          t.mock.timers.setTime(new Date("2026-11-30T22:00:00Z").getTime());
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.of("lead.assigned").length, 0);
+      assert.equal(w.session().status, "ready");
+      assert.equal(w.lead("lead-1").status, "queued");
+      assert.equal(w.lead("lead-1").nextCallAt, null);
+      assert.equal(w.lead("lead-1").phoneTimezone, "America/New_York");
+    });
+
+    it("checks campaign-zone hours before dispatch even when lead-local scheduling is disabled", async (t) => {
+      const w = localWorld(t, "2026-11-30T21:59:59Z", { leads: 1 });
+      w.campaign.respectLeadTimezone = false;
+      t.mock.method(w.credit, "getBalance", async () => {
+        w.complianceService.isWithinCallingWindow = () => false;
+        return 100;
+      });
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.attempts.size, 0);
+      assert.equal(w.session().status, "ready");
+      assert.equal(
+        w.of("session.waiting").at(-1)?.data.reason,
+        "outside_calling_window",
+      );
+    });
+
+    it("bounds initial resolution work and reaches eligible leads on later ticks", async (t) => {
+      const w = localWorld(t, "2026-11-30T16:00:00Z", { leads: 51 });
+      for (let index = 1; index <= 50; index++)
+        w.lead(`lead-${index}`).contact.phoneNumber = "+18005551234";
+      w.lead("lead-51").contact.phoneNumber = "+12125551234";
+      await w.runTick();
+      assert.equal(w.attempts.size, 0);
+      assert.equal(
+        [...w.leads.values()].filter((lead) => lead.phoneTimezoneVersion)
+          .length,
+        25,
+      );
+      await w.runTick();
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 1);
+      assert.equal(w.of("lead.assigned")[0].data.campaignLeadId, "lead-51");
+    });
+
+    it("shares the campaign resolution budget across agents while still dialing cached eligible leads", async (t) => {
+      const w = localWorld(t, "2026-11-30T16:00:00Z", { leads: 102 });
+      for (let index = 1; index <= 100; index++)
+        w.lead(`lead-${index}`).contact.phoneNumber = "+18005551234";
+      for (let index = 101; index <= 102; index++) {
+        const lead = w.lead(`lead-${index}`);
+        Object.assign(lead, {
+          priority: -1,
+          phoneTimezone: "America/New_York",
+          phoneTimezonePhone: "+12125551234",
+          phoneTimezoneVersion: PHONE_TIMEZONE_RESOLUTION_VERSION,
+        });
+        lead.contact.phoneNumber = "+12125551234";
+      }
+      for (let index = 2; index <= 20; index++)
+        w.sessions.set(`session-${index}`, {
+          ...w.session(),
+          id: `session-${index}`,
+          userId: `user-${index}`,
+        });
+      const cache = t.mock.method(w.leadRepo, "cachePhoneTimezone");
+      const claims = t.mock.method(w.leadRepo, "lockNextLead");
+      await w.runTick();
+      assert.equal(
+        cache.mock.callCount(),
+        25,
+        "not 25 resolutions per ready agent",
+      );
+      assert.equal(
+        w.of("call.initiate").length,
+        2,
+        "cached eligible leads do not consume the resolution budget",
+      );
+      assert.ok(
+        claims.mock.callCount() <= 29,
+        "an exhausted scan is shared with the other ready agents",
+      );
+      assert.equal(
+        [...w.leads.values()].filter((lead) => lead.status === "locked").length,
+        2,
+      );
+      await w.runTick();
+      assert.equal(
+        cache.mock.callCount(),
+        50,
+        "unfinished classification continues on the next tick",
+      );
+    });
+
+    it("gives concurrent agents/workers distinct eligible leads and never dispatches an attempt twice", async (t) => {
+      const w = localWorld(t, "2026-11-30T16:00:00Z", { leads: 4 });
+      w.lead("lead-1").contact.phoneNumber = "+18005551234";
+      w.sessions.set("session-2", {
+        ...w.session(),
+        id: "session-2",
+        userId: "user-2",
+      });
+      await Promise.all([
+        w.orchestrator.processCampaign(w.campaign),
+        w.orchestrator.processCampaign(w.campaign),
+      ]);
+      assert.equal(w.of("call.initiate").length, 2);
+      assert.equal(
+        new Set(w.of("call.initiate").map((event) => event.data.attemptId))
+          .size,
+        2,
+      );
+      assert.equal(
+        new Set(
+          [...w.attempts.values()].map((attempt) => attempt.campaignLeadId),
+        ).size,
+        2,
+      );
+      assert.equal(w.lead("lead-1").status, "queued");
+      await w.runTick();
+      assert.equal(w.of("call.initiate").length, 2);
+    });
+  });
   describe("progressive caller-ID fallback with the real selector", () => {
     const callerIds = [
       { id: "number-ny", phoneNumber: "+12125559876" },
