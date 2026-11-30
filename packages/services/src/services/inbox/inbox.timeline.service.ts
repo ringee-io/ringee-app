@@ -327,7 +327,7 @@ export class InboxTimelineService {
   ): Promise<InboxEvent | null> {
     const ctx = InboxTimelineService.buildOwnershipFromCall(call);
     if (!ctx) return null;
-    // Analytics of the connected human call (Stage 4B): keyed by the call,
+    // Connected-call analytics (human and AI separately): keyed by the call,
     // after it ended, never awaited by the hangup path.
     void this.analytics.callEnded(call);
     const event = await this.appendCallEvent({ ctx, call });

@@ -21,7 +21,7 @@ import {
   uacMismatches,
   uacPayload,
 } from "./telnyx.uac";
-import { HttpException, Injectable, Logger } from "@nestjs/common";
+import { HttpException, HttpStatus, Injectable, Logger } from "@nestjs/common";
 import { TelephonyCountryRate } from "../interfaces/telephony.rate";
 import { TelnyxClient } from "./telnyx.client";
 import {
@@ -54,7 +54,10 @@ import {
   UploadedDocument,
 } from "../interfaces/available.number";
 import { apiConfiguration } from "@ringee/configuration";
-import { TelephonyService } from "../interfaces/telephony.service";
+import {
+  RecordingDownload,
+  TelephonyService,
+} from "../interfaces/telephony.service";
 import Telnyx, { APIConnectionTimeoutError } from "telnyx";
 import { AvailablePhoneNumberListParams } from "telnyx/resources/available-phone-numbers";
 import { parsePhoneNumberFromString } from "libphonenumber-js/max";
@@ -121,6 +124,46 @@ function parseCsvRow(line: string): string[] {
 function parseListPrice(raw?: string): number | null {
   const value = Number.parseFloat((raw ?? "").trim());
   return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * A call recording as the Recordings API returns it, reduced to what a fresh
+ * download needs. Every read of a recording signs new `download_urls`.
+ */
+interface TelnyxRecording {
+  id?: string;
+  call_control_id?: string;
+  recording_ended_at?: string;
+  download_urls?: { mp3?: string | null; wav?: string | null };
+}
+
+/**
+ * How far apart the webhook's and the API's reading of one recording's end
+ * may be. They do not report it to the same precision, and two recordings of
+ * one leg do not end within a second of each other.
+ */
+const SAME_RECORDING_END_MS = 1_000;
+
+/** Recordings asked for per page: the most Telnyx returns at once. */
+const RECORDINGS_PAGE_SIZE = 250;
+
+/**
+ * Pages read before the lookup gives up. A leg holds a handful of recordings,
+ * so the first page is the whole answer. The bound is for a filter Telnyx
+ * might ignore: the listing would then be the whole account, and reading all
+ * of it inside one activity attempt is worse than failing the lookup.
+ */
+const MAX_RECORDING_PAGES = 10;
+
+/**
+ * The storage answered and refused the link: an expired signature (403), or a
+ * file no longer at that address. No answer, or a 5xx, says nothing about the
+ * link itself.
+ */
+function isRefusedLink(error: unknown): boolean {
+  if (!(error instanceof HttpException)) return false;
+  const status = error.getStatus();
+  return status >= 400 && status < 500;
 }
 
 @Injectable()
@@ -1619,8 +1662,92 @@ export class TelnyxService implements TelephonyService {
     await telnyx.calls.actions.stopRecording(callControlId, {});
   }
 
-  async downloadRecording(url: string): Promise<ArrayBuffer> {
-    return this.telnyxClient.download(url);
+  /**
+   * The links `call.recording.saved` announces are signed for ten minutes,
+   * while the workflow that downloads them can run much later: after the
+   * worker was down, behind a backlog, on a retry. Telnyx's own answer is to
+   * read the recording again, and the Recordings API signs fresh links on
+   * every read. So a link the storage refuses is not the end of the recording.
+   */
+  async downloadRecording(recording: RecordingDownload): Promise<ArrayBuffer> {
+    if (recording.url) {
+      try {
+        return await this.telnyxClient.download(recording.url);
+      } catch (error) {
+        // The link may still be good: the caller's retry decides.
+        if (!isRefusedLink(error)) throw error;
+      }
+    }
+
+    const freshUrl = await this.freshRecordingUrl(recording);
+    if (!freshUrl) {
+      throw new HttpException(
+        `Telnyx no longer holds the recording of ${recording.callControlId} ` +
+          `that ended at ${recording.endedAt ?? "an unknown time"}`,
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    return this.telnyxClient.download(freshUrl);
+  }
+
+  /**
+   * A new link to one recording; `null` when Telnyx no longer holds it.
+   *
+   * By id when the announcement carried one. A run started before the id was
+   * kept has only the leg, so the recording is picked among the leg's by when
+   * it ended, and only on an exact control-id match: the lookup must never
+   * hand back another call's audio.
+   */
+  private async freshRecordingUrl(
+    recording: RecordingDownload,
+  ): Promise<string | null> {
+    if (recording.providerRecordingId) {
+      try {
+        const found = await this.telnyxClient.get<{ data?: TelnyxRecording }>(
+          `/recordings/${encodeURIComponent(recording.providerRecordingId)}`,
+        );
+        return found?.data?.download_urls?.mp3 ?? null;
+      } catch (error) {
+        if (error instanceof HttpException && error.getStatus() === 404) {
+          return null;
+        }
+        throw error;
+      }
+    }
+
+    // The same lookup that finds an agent leg's recording (TELEPHONY.md),
+    // read to its last page.
+    const ofThisLeg: TelnyxRecording[] = [];
+    for (let page = 1; page <= MAX_RECORDING_PAGES; page++) {
+      const params = new URLSearchParams({
+        "filter[call_control_id]": recording.callControlId,
+        "page[number]": String(page),
+        "page[size]": String(RECORDINGS_PAGE_SIZE),
+      });
+      const listed = await this.telnyxClient.get<{
+        data?: TelnyxRecording[];
+        meta?: { total_pages?: number };
+      }>(`/recordings?${params.toString()}`);
+      ofThisLeg.push(
+        ...(listed?.data ?? []).filter(
+          (row) =>
+            row.call_control_id === recording.callControlId &&
+            row.download_urls?.mp3,
+        ),
+      );
+      if (page >= (listed?.meta?.total_pages ?? 1)) break;
+    }
+    const endedAt = Date.parse(recording.endedAt ?? "");
+    const match = Number.isNaN(endedAt)
+      ? ofThisLeg.length === 1
+        ? ofThisLeg[0]
+        : undefined
+      : ofThisLeg.find(
+          (row) =>
+            Math.abs(Date.parse(row.recording_ended_at ?? "") - endedAt) <=
+            SAME_RECORDING_END_MS,
+        );
+    return match?.download_urls?.mp3 ?? null;
   }
 
   /**

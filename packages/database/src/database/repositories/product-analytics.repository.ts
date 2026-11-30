@@ -556,16 +556,19 @@ export class ProductAnalyticsRepository {
   }
 
   /**
-   * Whether the workspace had a connected human call before this one —
+   * Whether the workspace had a connected call by this operator before this one —
    * `is_first` of the connected-call fact. Indexed by the workspace columns;
    * `LIMIT 1` stops at the first earlier call.
    */
-  async hadEarlierConnectedHumanCall(call: {
-    id: string;
-    userId: string | null;
-    organizationId: string | null;
-    answeredAt: Date;
-  }): Promise<boolean> {
+  async hadEarlierConnectedCall(
+    call: {
+      id: string;
+      userId: string | null;
+      organizationId: string | null;
+      answeredAt: Date;
+    },
+    operator: "human" | "ai",
+  ): Promise<boolean> {
     const earlier = await this.prisma.call.findFirst({
       where: {
         ...(call.organizationId
@@ -581,7 +584,9 @@ export class ProductAnalyticsRepository {
               { answeredAt: call.answeredAt, id: { lt: call.id } },
             ],
           },
-          { OR: [{ source: null }, { source: { not: AI_CALL_SOURCE } }] },
+          operator === "ai"
+            ? { source: AI_CALL_SOURCE }
+            : { OR: [{ source: null }, { source: { not: AI_CALL_SOURCE } }] },
         ],
       },
       select: { id: true },

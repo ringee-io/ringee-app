@@ -706,6 +706,7 @@ export class VoiceAgentBillingService {
           privateUrl: recording.downloadUrl,
           recordingStartedAt: (recording.startedAt ?? new Date()).toISOString(),
           recordingEndedAt: (recording.endedAt ?? new Date()).toISOString(),
+          providerRecordingId: recording.providerRecordingId,
         },
       });
       this.logger.log(`💾 Agent call ${agentCall.id} recording recovered`);

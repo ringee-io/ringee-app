@@ -952,6 +952,35 @@
             }
           }
         },
+        "n8n": {
+          "title": "Llamadas reales desde n8n",
+          "useCase": "Un prospecto nuevo, una llamada perdida o la cita de mañana inician la llamada, y el resultado vuelve a tu flujo.",
+          "points": {
+            "node": {
+              "label": "Nodo nativo",
+              "text": "Inicia llamadas con IA y lee el resultado."
+            },
+            "agent": {
+              "label": "Herramienta para AI Agent",
+              "text": "Tu agente de n8n puede iniciar la llamada."
+            },
+            "templates": {
+              "label": "{templates} plantillas",
+              "text": "Recordatorios, calificación de prospectos y más."
+            }
+          },
+          "visual": {
+            "workflow": "Prospecto → llamada IA",
+            "nodes": {
+              "trigger": "Prospecto nuevo",
+              "call": "Llamar",
+              "result": "Resultado",
+              "crm": "Actualizar CRM"
+            },
+            "output": "Resultado de la llamada",
+            "summary": "Pide una demo el martes."
+          }
+        },
         "insights": {
           "title": "Grabación, transcripción y análisis IA",
           "useCase": "Lee cualquier llamada en segundos y descubre qué objeción se repite y cómo responderla.",

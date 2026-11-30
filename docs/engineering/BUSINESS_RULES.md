@@ -2579,6 +2579,32 @@ request key returns what it adopted.
 - **Risk if violated:** Ringee calls contacts nobody authorized it to call, or
   confirms meetings booked before the person chose to cover them.
 
+### AGENT-024 — An agent sounds like a person, and never claims to be one
+
+Every agent's prompt carries Ringee's delivery section,
+`VOICE_AGENT_DELIVERY_INSTRUCTIONS`, composed after the owner's prompt whether
+or not it was customized: short turns, varied acknowledgements, a short line
+before a lookup instead of dead air, and words written to be heard. Where the
+owner's prompt asks for another tone or length, the owner wins (AGENT-001: the
+user owns copy).
+
+The section's last rule is the exception and cannot be overridden: the agent
+never claims to be a human, and when someone asks whether they are talking to a
+person or a machine it says plainly that it is an AI assistant. It does not have
+to announce it unprompted; it may not deny it.
+
+An outbound assistant whose stored prompt lacks the exact current section is
+drift: `ensureToolEndpoints` re-syncs it before the next dial, so a change to
+the section reaches every agent without anyone saving it. An inbound
+receptionist composes its prompt for each call and gets it at once.
+
+- **Source of truth:** `voice-agent-conversation.ts`
+  (`VOICE_AGENT_DELIVERY_INSTRUCTIONS`, `composeVoiceAgentInstructions`),
+  `VoiceAgentService.ensureToolEndpoints`
+- **Risk if violated:** an agent tells someone who sincerely asked that it is a
+  person; or agents that answer in paragraphs and go silent mid-call, which is
+  what makes a call sound like a robot whatever the voice.
+
 ## Product analytics (`OBS`)
 
 ### OBS-001 — Analytics never touches a business operation

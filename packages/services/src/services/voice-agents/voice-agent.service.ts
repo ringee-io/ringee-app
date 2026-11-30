@@ -47,6 +47,7 @@ import { VoiceAgentHandoffService } from "./automations/voice-agent-handoff.serv
 import {
   composeVoiceAgentInstructions,
   readVoiceAgentConversationSettings,
+  VOICE_AGENT_DELIVERY_INSTRUCTIONS,
   voiceAgentRuntimeVariables,
 } from "./voice-agent-conversation";
 import {
@@ -948,6 +949,13 @@ export class VoiceAgentService {
        * one whose continuation tool could not be verified is handed nothing.
        */
       withoutHandoff?: boolean;
+      /**
+       * A re-sync on the way to a dial. The dial configures the calling
+       * application again itself (`ensureCallingApp`) and places the call
+       * even when that fails, so once the assistant is synced a failure here
+       * is logged, not written onto the agent as an error that stops it.
+       */
+      callingAppBestEffort?: boolean;
     },
   ): Promise<AiVoiceAgent> {
     const agent = await this.require(ctx, agentId);
@@ -1017,7 +1025,19 @@ export class VoiceAgentService {
         lastError: null,
       });
 
-      await this.configureCallingApp(assistant.callingAppId);
+      if (options?.callingAppBestEffort) {
+        await this.configureCallingApp(assistant.callingAppId).catch(
+          (error: unknown) =>
+            this.logger.warn(
+              `Agent ${agent.id} is synced, but its calling application was not configured: ${describeTelnyxError(
+                error,
+                "the provider did not answer",
+              )}`,
+            ),
+        );
+      } else {
+        await this.configureCallingApp(assistant.callingAppId);
+      }
       return synced;
     } catch (error) {
       // The provider's own failures arrive as `HttpException`s whose `.message`
@@ -1103,9 +1123,10 @@ export class VoiceAgentService {
   /**
    * Makes sure the agent has the current set of webhook tools, that all of them
    * still call this backend, and that its prompt consumes Ringee's call-time
-   * clock before it dials — and, around a handoff (AGENT-021), that the
-   * handoff names the current destination with the current voice and that a
-   * scheduling agent holds its blueprint's leading section.
+   * clock and holds its current delivery rules (AGENT-024) before it dials —
+   * and, around a handoff (AGENT-021), that the handoff names the current
+   * destination with the current voice and that a scheduling agent holds its
+   * blueprint's leading section.
    *
    * Tool definitions are written when the agent is saved and otherwise outlive
    * the code that created them. A new required tool (such as human support) is
@@ -1184,6 +1205,16 @@ export class VoiceAgentService {
       !leading ||
       assistant.instructions === undefined ||
       (assistant.instructions ?? "").includes(leading);
+    // Ringee's delivery rules (AGENT-024) are composed into every prompt, and
+    // an assistant saved before them, or before their current wording, keeps
+    // speaking the old way until it is re-synced. Outbound agents are only
+    // re-synced on a save or right here, so this is how a change to how agents
+    // sound reaches the ones nobody edits.
+    const deliverySynced =
+      assistant.instructions === undefined ||
+      (assistant.instructions ?? "").includes(
+        VOICE_AGENT_DELIVERY_INSTRUCTIONS,
+      );
     const matches =
       assistant.runtimeContextConfigured &&
       actual.length === expected.length &&
@@ -1192,7 +1223,8 @@ export class VoiceAgentService {
       actualTargets.every((id, index) => id === expectedTargets[index]) &&
       namesMatch &&
       voiceMatches &&
-      leadingSynced;
+      leadingSynced &&
+      deliverySynced;
     if (matches) {
       await this.ensureHandoffDestinations(ctx, agent, handoffTargets);
       return true;
@@ -1201,7 +1233,9 @@ export class VoiceAgentService {
     this.logger.warn(
       `Agent ${agent.id} has stale tools, handoff or instructions; re-syncing against its current blueprint`,
     );
-    const synced = await this.syncToProvider(ctx, agent.id);
+    const synced = await this.syncToProvider(ctx, agent.id, {
+      callingAppBestEffort: true,
+    });
     await this.ensureHandoffDestinations(ctx, agent, handoffTargets);
     return synced.status !== AiVoiceAgentStatus.error;
   }
@@ -1244,7 +1278,10 @@ export class VoiceAgentService {
     this.logger.warn(
       `Handoff destination ${destination.agent.id} is unverified; agent ${agent.id} is re-synced without the handoff`,
     );
-    await this.syncToProvider(ctx, agent.id, { withoutHandoff: true });
+    await this.syncToProvider(ctx, agent.id, {
+      withoutHandoff: true,
+      callingAppBestEffort: true,
+    });
   }
 
   /**

@@ -49,6 +49,16 @@ export interface TelnyxAssistantResponse {
   } | null;
 }
 
+export interface TelnyxVoiceSettings {
+  voice: string;
+  expressive_mode?: boolean;
+  tool_call_audio?: {
+    type: "predefined_media";
+    value: "typing";
+    volume: number;
+  };
+}
+
 export interface TelnyxAssistantPayload {
   name: string;
   instructions: string;
@@ -58,7 +68,7 @@ export interface TelnyxAssistantPayload {
   enabled_features: string[];
   tools: Record<string, unknown>[];
   dynamic_variables?: Record<string, string>;
-  voice_settings?: { voice: string; expressive_mode?: boolean };
+  voice_settings?: TelnyxVoiceSettings;
   transcription?: {
     model: string;
     language: string;
@@ -133,6 +143,49 @@ function toTranscription(
       eot_threshold: 0.7,
       eot_timeout_ms: 3000,
     },
+  };
+}
+
+/**
+ * What the caller hears while a tool runs: keyboard typing, the sound of
+ * someone looking something up, instead of the dead air that gives a call away
+ * as a machine while the calendar is read or a booking is written. Telnyx's
+ * only predefined option, at its own default volume — stated rather than
+ * inherited so a provider default cannot change how loud it is.
+ * https://developers.telnyx.com/api-reference/assistants/create-an-assistant
+ */
+const TOOL_CALL_AUDIO: NonNullable<TelnyxVoiceSettings["tool_call_audio"]> = {
+  type: "predefined_media",
+  value: "typing",
+  volume: 0.5,
+};
+
+function toVoiceSettings(voiceId: string): TelnyxVoiceSettings {
+  return {
+    voice: voiceId,
+    // The curated catalogue uses Ultra. Keep older or other voice tiers valid
+    // without assuming they support expressive mode.
+    ...(voiceId.startsWith("Telnyx.Ultra.") ? { expressive_mode: true } : {}),
+    tool_call_audio: TOOL_CALL_AUDIO,
+  };
+}
+
+/**
+ * The voice settings a call command overrides the assistant with.
+ *
+ * An override replaces the assistant's stored voice settings whole, and the
+ * call command documents a narrower voice-settings object than the assistant
+ * does: `tool_call_audio` is not in it. A field the command might refuse is
+ * not worth an inbound call that was already answered, so the command carries
+ * only what it has always been sent, and an inbound call plays no sound while
+ * a tool runs until the command is verified to accept one.
+ */
+export function toCallVoiceSettings(
+  settings: TelnyxVoiceSettings,
+): TelnyxVoiceSettings {
+  return {
+    voice: settings.voice,
+    ...(settings.expressive_mode ? { expressive_mode: true } : {}),
   };
 }
 
@@ -224,16 +277,7 @@ export function toAssistantPayload(
       ? { dynamic_variables: config.dynamicVariables }
       : {}),
     ...(config.voiceId
-      ? {
-          voice_settings: {
-            voice: config.voiceId,
-            // The curated catalogue uses Ultra. Keep older or other voice
-            // tiers valid without assuming they support expressive mode.
-            ...(config.voiceId.startsWith("Telnyx.Ultra.")
-              ? { expressive_mode: true }
-              : {}),
-          },
-        }
+      ? { voice_settings: toVoiceSettings(config.voiceId) }
       : {}),
     transcription: toTranscription(config.language),
     ...(config.insightGroupId

@@ -7,6 +7,7 @@ import type {
   TelephonyCustomHeader,
   TelephonyEvent,
   TelephonyEventType,
+  TelephonyRecordingDetails,
 } from "../interfaces/telephony.event";
 import type { TelnyxWebhookEvent } from "./telnyx.webhook.types";
 
@@ -108,6 +109,25 @@ function normalizeConversation(
 }
 
 /**
+ * `call.recording.saved` names the recording and its mp3 link. The link Ringee
+ * downloads is `recording_urls.mp3`; `public_recording_urls` is only filled on
+ * accounts Telnyx enabled it for.
+ */
+function normalizeRecording(
+  type: TelephonyEventType,
+  payload: Record<string, unknown>,
+): TelephonyRecordingDetails | null {
+  if (type !== "call.recording.saved") return null;
+  const urls = payload.recording_urls as { mp3?: unknown } | null | undefined;
+  return {
+    providerRecordingId: str(payload.recording_id),
+    url: str(urls?.mp3),
+    startedAt: str(payload.recording_started_at),
+    endedAt: str(payload.recording_ended_at),
+  };
+}
+
+/**
  * Telnyx delivers custom headers as `{ name, value }` objects. SIP header names
  * are case-insensitive, so consumers compare lower-cased — the values are
  * passed through untouched.
@@ -202,6 +222,7 @@ export class TelnyxEventNormalizer {
                 : [],
             }
           : null,
+      recording: normalizeRecording(type, payload),
       payload,
     };
   }

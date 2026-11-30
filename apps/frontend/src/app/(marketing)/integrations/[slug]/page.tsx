@@ -23,7 +23,10 @@ import {
 type Params = { params: Promise<{ slug: string }> };
 
 export function generateStaticParams() {
-  return INTEGRATIONS.map((integration) => ({ slug: integration.slug }));
+  // n8n owns a dedicated landing page at the static sibling route.
+  return INTEGRATIONS.filter((integration) => integration.slug !== 'n8n').map(
+    (integration) => ({ slug: integration.slug })
+  );
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {

@@ -202,9 +202,9 @@ spellings of each direction collapse, and common fields (`from`, `to`,
 `direction`, `callSessionId`, `callLegId`, `clientState`, `startedAt`,
 `customHeaders`) are lifted out of the payload. 10 tests cover it.
 
-**Deliberately still partial:** event _bodies_ (cost parts, recording URLs,
-transcription segments) remain provider-shaped and are reached through
-`event.payload` with a cast. Normalizing those too would be a rewrite of the
+**Deliberately still partial:** event _bodies_ (cost parts, transcription
+segments) remain provider-shaped and are reached through `event.payload` with a
+cast. A saved recording has since been lifted (`event.recording`, 2026-11-28). Normalizing those too would be a rewrite of the
 call lifecycle rather than a boundary. The boundary is what mattered — a second
 carrier now needs a translator, not changes to `CallService`.
 

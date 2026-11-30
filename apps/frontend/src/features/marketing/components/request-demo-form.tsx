@@ -14,6 +14,7 @@ import PhoneInput, {
 import 'react-phone-number-input/style.css';
 
 import { cn } from '@ringee/frontend-shared/lib/utils';
+import { captureClientEvent } from '@ringee/frontend-shared/lib/analytics/posthog';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api';
 
@@ -27,6 +28,8 @@ const NUMBER_OF_USERS_OPTIONS = [
 ];
 
 const REFERRAL_SOURCE_OPTIONS = [
+  'n8n',
+  'n8n agency inquiry',
   'Google or another search engine',
   'ChatGPT or another AI assistant',
   'GitHub / open source',
@@ -162,6 +165,7 @@ export function RequestDemoForm() {
   const {
     register,
     control,
+    setValue,
     handleSubmit,
     formState: { errors }
   } = useForm<FormValues>({
@@ -178,6 +182,16 @@ export function RequestDemoForm() {
     }
   });
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('integration') === 'n8n' || params.get('ref') === 'n8n') {
+      setValue(
+        'referralSource',
+        params.get('interest') === 'agency' ? 'n8n agency inquiry' : 'n8n'
+      );
+    }
+  }, [setValue]);
+
   const onSubmit = async (values: FormValues) => {
     setStatus('submitting');
     setSubmitError(null);
@@ -189,6 +203,13 @@ export function RequestDemoForm() {
       });
       if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
       setStatus('success');
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('integration') === 'n8n' || params.get('ref') === 'n8n') {
+        captureClientEvent('integration_access_request_submitted', {
+          integration: 'n8n',
+          intent: params.get('interest') === 'agency' ? 'agency' : 'account'
+        });
+      }
     } catch {
       setStatus('idle');
       setSubmitError(
