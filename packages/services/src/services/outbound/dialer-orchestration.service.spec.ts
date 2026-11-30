@@ -1438,7 +1438,7 @@ describe("DialerOrchestrationService", () => {
       assert.equal(w.of("call.initiate").length, 1);
     });
 
-    it("does not cache an empty result across the eligibility boundary used by its query", async (t) => {
+    it("does not cache an empty full scan across the eligibility boundary used by its query", async (t) => {
       const w = localWorld(t, "2026-11-30T13:59:59Z", { leads: 1 });
       Object.assign(w.lead("lead-1"), {
         phoneTimezone: "America/New_York",
@@ -1446,28 +1446,56 @@ describe("DialerOrchestrationService", () => {
         phoneTimezoneVersion: PHONE_TIMEZONE_RESOLUTION_VERSION,
       });
       const claim = w.leadRepo.lockNextLead;
-      let first = true;
-      t.mock.method(
+      const claims = t.mock.method(
         w.leadRepo,
         "lockNextLead",
         async (...args: Parameters<typeof claim>) => {
           const result = await claim(...args);
-          if (first) {
-            first = false;
+          if (args[4]?.resolveUnclassified === true && !result)
             t.mock.timers.setTime(new Date("2026-11-30T14:00:00Z").getTime());
-          }
           return result;
         },
       );
       await w.runTick();
-      // The cached-first claim may retry within the same tick after the clock
-      // advances. Either way, the next tick must see one call with no idle wait.
+      assert.equal(w.of("call.initiate").length, 0);
+      assert.equal(w.attempts.size, 0);
+      assert.deepEqual(
+        claims.mock.calls.map((call) => call.arguments[4]?.resolveUnclassified),
+        [false, true],
+      );
       await w.runTick();
       assert.equal(
         w.of("call.initiate").length,
         1,
         "the previous minute's empty result cannot postpone an open zone",
       );
+    });
+
+    it("retries within the same tick when a cached-only empty scan crosses the opening boundary", async (t) => {
+      const w = localWorld(t, "2026-11-30T13:59:59Z", { leads: 1 });
+      Object.assign(w.lead("lead-1"), {
+        phoneTimezone: "America/New_York",
+        phoneTimezonePhone: w.lead("lead-1").contact.phoneNumber,
+        phoneTimezoneVersion: PHONE_TIMEZONE_RESOLUTION_VERSION,
+      });
+      const claim = w.leadRepo.lockNextLead;
+      const claims = t.mock.method(
+        w.leadRepo,
+        "lockNextLead",
+        async (...args: Parameters<typeof claim>) => {
+          const result = await claim(...args);
+          if (args[4]?.resolveUnclassified === false && !result)
+            t.mock.timers.setTime(new Date("2026-11-30T14:00:00Z").getTime());
+          return result;
+        },
+      );
+      await w.runTick();
+      assert.deepEqual(
+        claims.mock.calls.map((call) => call.arguments[4]?.resolveUnclassified),
+        [false, true],
+      );
+      assert.equal(w.of("call.initiate").length, 1);
+      assert.equal(w.attempts.size, 1);
     });
 
     it("expires cached-only exhaustion at the original minute without replenishing the resolution budget", async (t) => {

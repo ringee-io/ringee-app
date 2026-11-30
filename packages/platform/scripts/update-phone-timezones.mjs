@@ -61,6 +61,23 @@ if (
   throw new Error("Review the upstream Unalaska correction before updating");
 }
 prefixes["1907581"] = ["America/Anchorage"];
+// CNA assigns 250-782 and 250-784 to Dawson Creek, which uses fixed UTC-7
+// (America/Dawson_Creek), rather than Edmonton's time rules. Correct only
+// these exchanges; leave the other Edmonton mappings unchanged.
+// https://cnac.ca/data/COCodeStatus_NPA250.htm
+// https://data.iana.org/time-zones/tzdb/northamerica (America/Dawson_Creek)
+for (const prefix of ["1250782", "1250784"]) {
+  if (
+    !prefixes[prefix] ||
+    prefixes[prefix].length !== 1 ||
+    !["America/Edmonton", "America/Dawson_Creek"].includes(prefixes[prefix][0])
+  ) {
+    throw new Error(
+      "Review the upstream Dawson Creek correction before updating",
+    );
+  }
+  prefixes[prefix] = ["America/Dawson_Creek"];
+}
 // Follow upstream's isNumberGeographical policy for mobile numbers; do not
 // mistake a mobile network prefix for a geographic area code.
 const geoMobileCodes = [
@@ -84,7 +101,7 @@ await writeFile(
  * Generated from google/libphonenumber ${revision}; do not edit mappings.
  * Source: ${base}/resources/timezones/map_data.txt
  */
-export const PHONE_TIMEZONE_DATA_VERSION = ${JSON.stringify(revision + ":5")};
+export const PHONE_TIMEZONE_DATA_VERSION = ${JSON.stringify(revision + ":6")};
 export const PHONE_GEO_MOBILE_CALLING_CODES: readonly string[] = ${JSON.stringify([...new Set(geoMobileCodes)].sort())};
 export const PHONE_TIMEZONE_PREFIXES: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(prefixes, null, 2)};
 `,

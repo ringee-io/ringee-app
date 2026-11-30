@@ -48,10 +48,12 @@ Research compared the existing parser, Google's mapper/data, the international
 `@phonecheck/phone-number-validator-js` wrapper and `phone-number-to-timezone`
 (whose area-code coverage is US/Canada). Reusing the installed parser with a
 pinned upstream dataset avoids another runtime dependency and a hand-maintained
-international mapping. Two sourced upstream errors are corrected by the generator:
+international mapping. Three sourced upstream errors are corrected by the generator:
 NANPA PL-519 places Florida's 689 overlay with 407 in Eastern time; upstream
 currently labels it Chicago. Unalaska's 907-581 prefix uses Alaska standard/DST
-rules (`America/Anchorage`) rather than fixed-offset Hawaii time. Native ICU
+rules (`America/Anchorage`) rather than fixed-offset Hawaii time. Dawson Creek's
+250-782 and 250-784 exchanges use fixed UTC-7 (`America/Dawson_Creek`) rather
+than Edmonton's time rules; other Edmonton mappings are unchanged. Native ICU
 country data also avoids upstream's
 approximate cross-country substitutions: Algeria uses `Africa/Algiers`, South
 Sudan `Africa/Juba`, and Libya `Africa/Tripoli`, with their own current DST rules.
@@ -66,7 +68,8 @@ Relevant primary sources:
 - [Area-code library](https://github.com/wcg-developers/phone-number-to-timezone)
 - [NANPA PL-519, archived by the Florida PSC](https://www.psc.state.fl.us/library/filings/2018/06206-2018/06206-2018.pdf)
 - [City of Unalaska: local clock and 907-581 numbering](https://www.unalaska.gov/community/page/frequently-asked-questions)
-- [IANA Alaska and Unalaska rules](https://data.iana.org/time-zones/tzdb/northamerica)
+- [Canadian Numbering Administrator: 250 exchange assignments](https://cnac.ca/data/COCodeStatus_NPA250.htm)
+- [IANA North American time zone rules](https://data.iana.org/time-zones/tzdb/northamerica)
 - [ECMA-402 Locale Info: country-to-IANA time zones](https://tc39.es/proposal-intl-locale-info/)
 - [IANA Africa time zone rules](https://github.com/eggert/tz/blob/2026c/africa)
 

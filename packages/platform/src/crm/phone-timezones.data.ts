@@ -5,7 +5,7 @@
  * Source: https://raw.githubusercontent.com/google/libphonenumber/befcd5e5539f992e3919d3eb1061ee3b63896b09/resources/timezones/map_data.txt
  */
 export const PHONE_TIMEZONE_DATA_VERSION =
-  "befcd5e5539f992e3919d3eb1061ee3b63896b09:5";
+  "befcd5e5539f992e3919d3eb1061ee3b63896b09:6";
 export const PHONE_GEO_MOBILE_CALLING_CODES: readonly string[] = [
   "52",
   "54",
@@ -1691,8 +1691,8 @@ export const PHONE_TIMEZONE_PREFIXES: Readonly<
   "1250489": ["America/Edmonton"],
   "1250719": ["America/Edmonton"],
   "1250774": ["America/Edmonton"],
-  "1250782": ["America/Edmonton"],
-  "1250784": ["America/Edmonton"],
+  "1250782": ["America/Dawson_Creek"],
+  "1250784": ["America/Dawson_Creek"],
   "1250785": ["America/Edmonton"],
   "1250787": ["America/Edmonton"],
   "1250788": ["America/Edmonton"],
