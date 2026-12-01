@@ -26,6 +26,7 @@ const AGENT_TYPES = [
   "appointment_booking",
   "reminders_notifications",
   "receptionist",
+  "lead_qualification",
 ] as const;
 const MODEL_PROVIDERS = ["ringee", "openai", "anthropic", "google"] as const;
 const EXTRACTION_TYPES = ["text", "number", "boolean", "select"] as const;
@@ -161,6 +162,11 @@ export class VoiceAgentConversationSettingsDto {
 }
 
 export class SaveVoiceAgentDto {
+  /** Deep domain validation is shared by REST, MCP and CLI in the service. */
+  @IsOptional()
+  @IsObject()
+  qualificationConfig?: import("../voice-agents/lead-qualification.types").LeadQualificationConfig;
+
   @IsOptional()
   @IsString()
   @IsNotEmpty({ message: "Give the agent a name." })
@@ -271,6 +277,10 @@ export class SaveVoiceAgentDto {
 }
 
 export class CreateVoiceAgentDto extends SaveVoiceAgentDto {
+  @IsOptional()
+  @IsIn(["bant", "basic", "b2b", "real_estate", "agency", "saas", "custom"])
+  qualificationTemplateId?: string;
+
   @IsString()
   @IsNotEmpty({ message: "Give the agent a name." })
   @MaxLength(60, { message: "The name has to be 60 characters or fewer." })

@@ -52,7 +52,15 @@ export interface VoiceAgentAnalysisSettings {
     outcome?: string;
     sentiment?: string;
     extraction?: string;
+    qualification?: string;
   };
+  /** Version of the immutable qualification insight in insightIds. */
+  qualificationInsightVersion?: number;
+  /** Immutable prior definitions awaiting extraction by calls pinned to them. */
+  retiredQualificationInsights?: Array<{
+    insightGroupId: string;
+    insightId: string;
+  }>;
 }
 
 export const DEFAULT_ANALYSIS_SETTINGS: VoiceAgentAnalysisSettings = {
@@ -119,6 +127,10 @@ export interface VoiceAgentToolContext {
 }
 
 export interface VoiceAgentInsightContext {
+  qualification?: {
+    version: number;
+    config: import("@ringee/platform").LeadQualificationConfig;
+  };
   analysis: VoiceAgentAnalysisSettings;
   extractionFields: VoiceAgentExtractionField[];
 }
@@ -163,6 +175,7 @@ export interface VoiceAgentBlueprintInsights {
   outcome?: VoiceAgentInsightDefinition;
   sentiment?: VoiceAgentInsightDefinition;
   extraction?: VoiceAgentInsightDefinition;
+  qualification?: VoiceAgentInsightDefinition;
 }
 
 /**

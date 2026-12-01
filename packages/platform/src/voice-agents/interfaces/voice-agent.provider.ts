@@ -475,6 +475,10 @@ export interface VoiceClone {
  * The outbound contract. One implementation per provider; `VoiceAgentService`
  * is the dispatcher that picks between them.
  */
+export type VoiceAgentAssistantWriteFence = (
+  write: () => Promise<void>,
+) => Promise<void>;
+
 export interface VoiceAgentProvider {
   /** How this provider hands a conversation between assistants, if at all. */
   assistantHandoffMode(): VoiceAgentHandoffMode;
@@ -483,6 +487,7 @@ export interface VoiceAgentProvider {
   updateAssistant(
     assistantId: string,
     config: VoiceAgentConfig,
+    writeFence?: VoiceAgentAssistantWriteFence,
   ): Promise<VoiceAgentAssistant>;
   /** Returns null when the assistant no longer exists provider-side. */
   getAssistant(assistantId: string): Promise<VoiceAgentAssistant | null>;

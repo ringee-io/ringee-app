@@ -126,13 +126,16 @@ test("delete_campaign_lead and remove_from_dnc are destructive", () => {
   }
 });
 
-test("AI voice agents are exposed only for list, trigger and result reads", () => {
+test("AI voice agents expose qualification configuration alongside existing execution tools", () => {
   const tools = TOOL_CATALOG.filter((tool) =>
     tool.action.startsWith("voiceAgents."),
   );
   assert.deepEqual(
     tools.map((tool) => tool.tool),
     [
+      "create_lead_qualification_agent",
+      "update_lead_qualification_agent",
+      "list_lead_qualifications",
       "list_ai_voice_agents",
       "start_ai_voice_agent_call",
       "get_ai_voice_agent_call",

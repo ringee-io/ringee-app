@@ -39,6 +39,42 @@ export type CustomFieldValueInput = {
 export class CustomFieldRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** A confirmed qualification may fill a blank, never replace a human value. */
+  async fillContactValueIfEmpty(
+    contactId: string,
+    definitionId: string,
+    value: CustomFieldValueInput,
+  ): Promise<void> {
+    const data = {
+      valueText: value.valueText ?? null,
+      valueNumber: value.valueNumber ?? null,
+      valueBool: value.valueBool ?? null,
+      valueDate: value.valueDate ?? null,
+      valueJson:
+        value.valueJson === undefined
+          ? Prisma.DbNull
+          : (value.valueJson as Prisma.InputJsonValue),
+    };
+    await this.prisma.$transaction(async (tx) => {
+      await tx.contactCustomFieldValue.createMany({
+        data: [{ contactId, definitionId, ...data }],
+        skipDuplicates: true,
+      });
+      await tx.contactCustomFieldValue.updateMany({
+        where: {
+          contactId,
+          definitionId,
+          valueNumber: null,
+          valueBool: null,
+          valueDate: null,
+          valueJson: { equals: Prisma.DbNull },
+          OR: [{ valueText: null }, { valueText: "" }],
+        },
+        data,
+      });
+    });
+  }
+
   // ── Definitions ──
 
   listDefinitions(ctx: {
@@ -172,9 +208,10 @@ export class CustomFieldRepository {
       valueNumber: input.value.valueNumber ?? null,
       valueBool: input.value.valueBool ?? null,
       valueDate: input.value.valueDate ?? null,
-      valueJson: (input.value.valueJson ?? undefined) as
-        | Prisma.InputJsonValue
-        | undefined,
+      valueJson:
+        input.value.valueJson == null
+          ? Prisma.DbNull
+          : (input.value.valueJson as Prisma.InputJsonValue),
     };
     return this.prisma.contactCustomFieldValue.upsert({
       where: {
@@ -224,9 +261,10 @@ export class CustomFieldRepository {
       valueNumber: input.value.valueNumber ?? null,
       valueBool: input.value.valueBool ?? null,
       valueDate: input.value.valueDate ?? null,
-      valueJson: (input.value.valueJson ?? undefined) as
-        | Prisma.InputJsonValue
-        | undefined,
+      valueJson:
+        input.value.valueJson == null
+          ? Prisma.DbNull
+          : (input.value.valueJson as Prisma.InputJsonValue),
     };
     return this.prisma.companyCustomFieldValue.upsert({
       where: {

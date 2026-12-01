@@ -250,6 +250,20 @@ export class ContactService {
     });
   }
 
+  /** A configured qualification action changes only the contact's CRM status. */
+  async updateQualificationStatus(
+    ctx: OwnershipContext,
+    id: string,
+    status: string,
+  ): Promise<Contact> {
+    await this.ensureOwned(ctx, id);
+    if (typeof status !== "string" || !status.trim() || status.length > 60)
+      throw new BadRequestException(
+        "Choose a contact status of at most 60 characters.",
+      );
+    return this.repo.update(id, { status: status.trim() });
+  }
+
   /** The contact columns a change writes; a key left out is left alone. */
   private contactUpdateData(dto: Partial<UpdateContactDto>) {
     return {

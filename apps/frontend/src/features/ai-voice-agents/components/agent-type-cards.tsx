@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BellRing,
   CalendarCheck,
+  Target,
   PhoneIncoming
 } from 'lucide-react';
 import { cn } from '@ringee/frontend-shared/lib/utils';
@@ -14,7 +15,8 @@ import type { VoiceAgentType, VoiceAgentTypeInfo } from '../types';
 const ICONS: Record<VoiceAgentType, typeof CalendarCheck> = {
   appointment_booking: CalendarCheck,
   reminders_notifications: BellRing,
-  receptionist: PhoneIncoming
+  receptionist: PhoneIncoming,
+  lead_qualification: Target
 };
 
 /**

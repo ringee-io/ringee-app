@@ -146,6 +146,8 @@ export class CustomIntegrationOutboundService {
     dedupeKey?: string;
     data: Record<string, unknown>;
     occurredAt?: Date;
+    /** Durable producers must observe failure so their journal can retry. */
+    throwOnError?: boolean;
   }): Promise<void> {
     try {
       const integrations = await this.integrations.findActiveSubscribed(
@@ -180,6 +182,8 @@ export class CustomIntegrationOutboundService {
         });
       }
     } catch (err) {
+      if (input.throwOnError)
+        throw new Error("Outbound event could not be queued.");
       this.logger.error(
         `custom-integration enqueue failed (${input.eventEnum} subject=${input.subjectId}): ${
           err instanceof Error ? err.message : String(err)

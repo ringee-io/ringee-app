@@ -3,6 +3,7 @@ import type {
   VoiceClone,
   VoiceCloneInput,
   VoiceAgentAssistant,
+  VoiceAgentAssistantWriteFence,
   VoiceAgentCallHandle,
   VoiceAgentCallingAppSettings,
   VoiceAgentCallRequest,
@@ -51,8 +52,13 @@ export class VoiceAgentProviderService implements VoiceAgentProvider {
   updateAssistant(
     assistantId: string,
     config: VoiceAgentConfig,
+    writeFence?: VoiceAgentAssistantWriteFence,
   ): Promise<VoiceAgentAssistant> {
-    return this.getServiceProvider().updateAssistant(assistantId, config);
+    return this.getServiceProvider().updateAssistant(
+      assistantId,
+      config,
+      writeFence,
+    );
   }
 
   getAssistant(assistantId: string): Promise<VoiceAgentAssistant | null> {

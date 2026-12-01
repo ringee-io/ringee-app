@@ -1,3 +1,4 @@
+import { QualificationCampaignService } from "./outbound/qualification-campaign.service";
 import { ExternalCarrierService } from "./external-carrier/external-carrier.service";
 import {
   AiReceptionistDestinationHandler,
@@ -80,6 +81,8 @@ import { MeetingEmailService } from "./meeting-email.service";
 import { MyDayService } from "./my-day";
 import {
   AppointmentBookingBlueprint,
+  LeadQualificationBlueprint,
+  LeadQualificationService,
   CompanyProfileService,
   ReceptionistBlueprint,
   RemindersNotificationsBlueprint,
@@ -419,7 +422,10 @@ const servicesProviders = [
   DispatchStatsService,
   DispatchAlertService,
   DispatchMaintenanceService,
+  QualificationCampaignService,
   // AI Voice Agents
+  LeadQualificationBlueprint,
+  LeadQualificationService,
   AppointmentBookingBlueprint,
   RemindersNotificationsBlueprint,
   ReceptionistBlueprint,
@@ -466,11 +472,13 @@ const voiceAgentBlueprintsProvider: Provider = {
     appointments: AppointmentBookingBlueprint,
     reminders: RemindersNotificationsBlueprint,
     receptionist: ReceptionistBlueprint,
-  ) => [appointments, reminders, receptionist],
+    qualification: LeadQualificationBlueprint,
+  ) => [appointments, reminders, receptionist, qualification],
   inject: [
     AppointmentBookingBlueprint,
     RemindersNotificationsBlueprint,
     ReceptionistBlueprint,
+    LeadQualificationBlueprint,
   ],
 };
 

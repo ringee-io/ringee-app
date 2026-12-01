@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { Command } from "commander";
 import { getClient, run } from "../client.js";
 import {
@@ -31,6 +32,70 @@ export function registerVoiceAgents(program: Command): void {
   const agents = program
     .command("voice-agents")
     .description("Run Ringee's AI voice agents");
+
+  agents
+    .command("create-qualification")
+    .description("Create a Lead Qualification agent without placing a call")
+    .requiredOption("--name <name>", "agent name")
+    .option(
+      "--template <template>",
+      "bant, basic, b2b, real_estate, agency, saas or custom",
+      "bant",
+    )
+    .option("--config <file>", "qualification configuration JSON")
+    .action((opts) =>
+      run(async () => {
+        const qualificationConfig = opts.config
+          ? JSON.parse(await readFile(opts.config, "utf8"))
+          : undefined;
+        json(
+          await getClient().createLeadQualificationAgent({
+            name: opts.name,
+            templateId: opts.template,
+            qualificationConfig,
+          }),
+        );
+      }),
+    );
+  agents
+    .command("update-qualification <agentId>")
+    .description("Replace an agent's qualification settings")
+    .requiredOption("--config <file>", "qualification configuration JSON")
+    .action((agentId: string, opts) =>
+      run(async () =>
+        json(
+          await getClient().updateLeadQualificationAgent({
+            agentId,
+            qualificationConfig: JSON.parse(
+              await readFile(opts.config, "utf8"),
+            ),
+          }),
+        ),
+      ),
+    );
+  agents
+    .command("qualifications")
+    .description("List qualification results and contacts")
+    .option("--agent <id>")
+    .option("--classification <id>")
+    .option("--status <status>")
+    .option("--min-score <score>")
+    .option("--max-score <score>")
+    .action((opts) =>
+      run(async () =>
+        json(
+          await getClient().listLeadQualifications({
+            agentId: opts.agent,
+            classification: opts.classification,
+            status: opts.status,
+            minScore:
+              opts.minScore === undefined ? undefined : Number(opts.minScore),
+            maxScore:
+              opts.maxScore === undefined ? undefined : Number(opts.maxScore),
+          }),
+        ),
+      ),
+    );
 
   agents
     .command("list")
@@ -134,6 +199,11 @@ export function registerVoiceAgents(program: Command): void {
         kv("status", res.status);
         kv("outcome", res.outcome ?? c.dim("not analysed yet"));
         kv("sentiment", res.sentiment ?? "—");
+        if (res.qualification) {
+          kv("qualification", res.qualification.classification);
+          kv("score", res.qualification.score ?? "unknown");
+          kv("qualification reason", res.qualification.reason);
+        }
         if (res.summary) {
           line("");
           line(res.summary);

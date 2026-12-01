@@ -19,6 +19,37 @@ import {
 export class AiVoiceAgentToolController {
   constructor(private readonly tools: VoiceAgentToolService) {}
 
+  /** Provider-held secret and provider-bound call header authorize these tools. */
+  @Public()
+  @Post(":agentId/qualification-context")
+  qualificationContext(
+    @Param("agentId") agentId: string,
+    @Headers(VOICE_AGENT_TOOL_SECRET_HEADER) secret: string,
+    @Headers(VOICE_AGENT_CALL_ID_HEADER) callControlId: string,
+  ) {
+    return this.tools.qualificationContext(
+      agentId,
+      secret,
+      callControlId ?? null,
+    );
+  }
+
+  @Public()
+  @Post(":agentId/qualification")
+  recordQualification(
+    @Param("agentId") agentId: string,
+    @Headers(VOICE_AGENT_TOOL_SECRET_HEADER) secret: string,
+    @Headers(VOICE_AGENT_CALL_ID_HEADER) callControlId: string,
+    @Body() body: { answers?: unknown; doNotContact?: unknown },
+  ) {
+    return this.tools.recordQualification(
+      agentId,
+      secret,
+      callControlId ?? null,
+      body ?? {},
+    );
+  }
+
   @Public()
   @Post(":agentId/directory")
   directory(

@@ -5,6 +5,11 @@ import { after, before, describe, it } from "node:test";
 import { Module, Optional, type INestApplicationContext } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DispatchModule, ProviderDispatchService } from "@ringee/platform";
+import {
+  CallbackService,
+  LeadQualificationService,
+  QualificationCampaignService,
+} from "@ringee/services";
 import { OrchestratorModule } from "./orchestrator.module";
 
 /**
@@ -105,6 +110,30 @@ describe("the Temporal worker's module graph", () => {
     app = await resolve(OrchestratorModule);
   });
   after(() => app.close());
+
+  it("registers qualification execution and wires all callback authorization dependencies", () => {
+    assert.ok(app.get(QualificationCampaignService, { strict: false }));
+    assert.ok(app.get(LeadQualificationService, { strict: false }));
+    assert.ok(app.get(CallbackService, { strict: false }));
+    const edges = Object.values(
+      (app as unknown as NestInternals).container.serializedGraph.toJSON()
+        .edges,
+    );
+    for (const dependency of [
+      "ComplianceService",
+      "OrganizationRepository",
+      "AiVoiceAgentRepository",
+    ]) {
+      assert.ok(
+        edges.some(
+          ({ metadata }) =>
+            metadata.sourceClassName === "CallbackService" &&
+            metadata.targetClassName === dependency,
+        ),
+        `CallbackService must receive ${dependency}`,
+      );
+    }
+  });
 
   it("registers the outbound dispatch module, once, with one dispatch service", () => {
     const { dispatchModules, providers } = inspect(app);

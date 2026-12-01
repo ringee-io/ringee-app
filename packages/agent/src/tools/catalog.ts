@@ -614,6 +614,51 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     },
   },
 
+  {
+    action: "voiceAgents.createQualification",
+    tool: "create_lead_qualification_agent",
+    title: "Create a qualification agent",
+    summary:
+      "Create an editable Lead Qualification voice agent from a template.",
+    sensitivity: "write",
+    cli: "ringee voice-agents create-qualification --name Sales --template bant",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+  },
+  {
+    action: "voiceAgents.updateQualification",
+    tool: "update_lead_qualification_agent",
+    title: "Update qualification settings",
+    summary: "Replace validated qualification questions, scoring and actions.",
+    sensitivity: "write",
+    cli: "ringee voice-agents update-qualification <agentId> --config config.json",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+  },
+  {
+    action: "voiceAgents.qualifications",
+    tool: "list_lead_qualifications",
+    title: "Lead qualifications",
+    summary:
+      "Filter qualification results by score, status and classification.",
+    sensitivity: "read",
+    cli: "ringee voice-agents qualifications --min-score 80",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+
   // ── AI Voice Agents ───────────────────────────────────────────────
   {
     action: "voiceAgents.list",

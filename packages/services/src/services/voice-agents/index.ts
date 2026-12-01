@@ -15,3 +15,8 @@ export * from "./blueprints/appointment-booking.blueprint";
 export * from "./blueprints/reminders-notifications.blueprint";
 export * from "./blueprints/receptionist.blueprint";
 export * from "./automations";
+
+export * from "./blueprints/lead-qualification.blueprint";
+export * from "./qualification/lead-qualification.service";
+export * from "./qualification/qualification-scoring";
+export * from "./qualification/qualification-templates";

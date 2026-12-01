@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { QualificationCampaignSettings } from './qualification-campaign-settings';
 import { useRouter } from 'next/navigation';
 import { useApi } from '@ringee/frontend-shared/hooks/use.api';
 import { Button } from '@ringee/frontend-shared/components/ui/button';
@@ -202,6 +203,10 @@ export function CampaignSettingsTab({ campaign, onUpdated }: Props) {
 
   return (
     <div className='space-y-6'>
+      <QualificationCampaignSettings
+        campaign={campaign}
+        onUpdated={onUpdated}
+      />
       {error && (
         <div className='bg-destructive/10 text-destructive rounded-md px-4 py-3 text-sm'>
           {error}

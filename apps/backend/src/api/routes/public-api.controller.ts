@@ -6,6 +6,7 @@ import {
   Headers,
   HttpStatus,
   Param,
+  Patch,
   ParseUUIDPipe,
   Post,
   Query,
@@ -14,17 +15,24 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { AiVoiceAgentCallStatus, AiVoiceAgentType } from "@ringee/database";
-import { Public, StartVoiceAgentCallDto } from "@ringee/platform";
+import {
+  Public,
+  StartVoiceAgentCallDto,
+  CreateVoiceAgentDto,
+  SaveVoiceAgentDto,
+} from "@ringee/platform";
 import {
   VoiceAgentCallService,
   VoiceAgentResultService,
   VoiceAgentService,
+  LeadQualificationService,
 } from "@ringee/services";
 import type { Response } from "express";
 import {
   CustomIntegrationApiKeyGuard,
   type CustomIntegrationApiRequest,
 } from "../guards/custom-integration-api-key.guard";
+import { PublicApiRateLimitGuard } from "../guards/public-api-rate-limit.guard";
 import { parsePagination } from "./public-api.query";
 
 /** A client's idempotency key: printable, no spaces, short enough to log. */
@@ -45,7 +53,7 @@ interface PublicAgentSource {
 
 /**
  * Resource-oriented public API for the execution side of AI Voice Agents.
- * Creation and configuration remain dashboard-only.
+ * Qualification creation and configuration are additive, administrator-only operations.
  */
 @Public()
 @UseGuards(CustomIntegrationApiKeyGuard)
@@ -55,7 +63,70 @@ export class PublicAiVoiceAgentController {
     private readonly agents: VoiceAgentService,
     private readonly calls: VoiceAgentCallService,
     private readonly results: VoiceAgentResultService,
+    private readonly qualifications?: LeadQualificationService,
   ) {}
+
+  /** Existing integration key proves workspace identity; the service re-checks admin authority. */
+  @Post()
+  @UseGuards(PublicApiRateLimitGuard)
+  async createAgent(
+    @Req() request: CustomIntegrationApiRequest,
+    @Body() dto: CreateVoiceAgentDto,
+  ) {
+    if (dto.type !== "lead_qualification")
+      throw new BadRequestException(
+        "Public agent creation supports Lead Qualification agents.",
+      );
+    const agent = await this.agents.create(request.customIntegrationAuth.ctx, {
+      ...dto,
+      type: dto.type as AiVoiceAgentType,
+    });
+    return {
+      id: agent.id,
+      name: agent.name,
+      type: agent.type,
+      status: agent.status,
+      qualificationConfig: agent.qualificationConfig,
+      qualificationVersion: agent.qualificationVersion,
+    };
+  }
+
+  @Patch(":agentId/qualification")
+  @UseGuards(PublicApiRateLimitGuard)
+  async updateQualification(
+    @Req() request: CustomIntegrationApiRequest,
+    @Param("agentId", ParseUUIDPipe) agentId: string,
+    @Body() dto: SaveVoiceAgentDto,
+  ) {
+    if (!dto.qualificationConfig)
+      throw new BadRequestException("Provide qualificationConfig.");
+    const agent = await this.agents.update(
+      request.customIntegrationAuth.ctx,
+      agentId,
+      { qualificationConfig: dto.qualificationConfig },
+    );
+    return {
+      id: agent.id,
+      status: agent.status,
+      qualificationConfig: agent.qualificationConfig,
+      qualificationVersion: agent.qualificationVersion,
+    };
+  }
+
+  @Get("qualification/templates")
+  @UseGuards(PublicApiRateLimitGuard)
+  qualificationTemplates() {
+    return this.qualifications!.templates();
+  }
+
+  @Get("qualification/results")
+  @UseGuards(PublicApiRateLimitGuard)
+  qualificationResults(
+    @Req() request: CustomIntegrationApiRequest,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.qualifications!.list(request.customIntegrationAuth.ctx, query);
+  }
 
   @Get()
   async list(
@@ -124,6 +195,12 @@ export class PublicAiVoiceAgentController {
         agent as PublicAgentSource,
         new Map(callerNumbers.map((number) => [number.id, number])),
       ),
+      ...(agent.type === "lead_qualification"
+        ? {
+            qualificationConfig: agent.qualificationConfig,
+            qualificationVersion: agent.qualificationVersion,
+          }
+        : {}),
       variables:
         this.agents.listTypes().find((type) => type.type === agent.type)
           ?.variables ?? [],

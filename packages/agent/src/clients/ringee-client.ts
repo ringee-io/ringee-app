@@ -1,3 +1,11 @@
+import {
+  CreateLeadQualificationAgentSchema,
+  UpdateLeadQualificationAgentSchema,
+  ListLeadQualificationsSchema,
+  type CreateLeadQualificationAgentInput,
+  type UpdateLeadQualificationAgentInput,
+  type ListLeadQualificationsInput,
+} from "../schemas/voice-agents.js";
 import { resolveConfig, type RingeeAgentConfig } from "../config.js";
 import {
   RingeeMcpClient,
@@ -411,6 +419,31 @@ export class RingeeClient {
   }
 
   // ── AI voice agents ─────────────────────────────────────────────────
+
+  createLeadQualificationAgent(
+    input: CreateLeadQualificationAgentInput,
+  ): Promise<Record<string, unknown>> {
+    return this.call(
+      "create_lead_qualification_agent",
+      CreateLeadQualificationAgentSchema.parse(input),
+    );
+  }
+  updateLeadQualificationAgent(
+    input: UpdateLeadQualificationAgentInput,
+  ): Promise<Record<string, unknown>> {
+    return this.call(
+      "update_lead_qualification_agent",
+      UpdateLeadQualificationAgentSchema.parse(input),
+    );
+  }
+  listLeadQualifications(
+    input: ListLeadQualificationsInput = {},
+  ): Promise<Record<string, unknown>> {
+    return this.call(
+      "list_lead_qualifications",
+      ListLeadQualificationsSchema.parse(input),
+    );
+  }
 
   listAiVoiceAgents(
     input: ListAiVoiceAgentsInput = {},

@@ -5,12 +5,16 @@ import { describe, it } from "node:test";
 import { CampaignLeadWriteService } from "./campaign-lead-write.service";
 import { CampaignService } from "./campaign.service";
 import { ForbiddenException } from "@nestjs/common";
+import type { Campaign } from "@ringee/database";
 
 const ORG_CTX = { userId: "user-1", organizationId: "org-1" };
 const CAMPAIGN_ID = "3f8a1c54-9d2b-4e7a-b1c6-5a0d9e8f7c21";
 
 interface BuildOptions {
-  campaign?: { id: string; organizationId: string; status: string } | null;
+  campaign?:
+    | (Pick<Campaign, "id" | "organizationId" | "status"> &
+        Partial<Pick<Campaign, "qualificationSettings">>)
+    | null;
   contactInWorkspace?: boolean;
   /** Rows `createMany` actually inserted — 0 when the lead already existed. */
   inserted?: number;
@@ -192,6 +196,22 @@ describe("CampaignService.addContactToCampaign", () => {
 });
 
 describe("CampaignService.assertDialableCampaign", () => {
+  it("refuses a human calling session for an AI qualification campaign", async () => {
+    const { service } = build({
+      campaign: {
+        id: CAMPAIGN_ID,
+        organizationId: "org-1",
+        status: "active",
+        qualificationSettings: { agentId: "agent" },
+      },
+    });
+    await assert.rejects(
+      service.assertDialableCampaign(ORG_CTX, CAMPAIGN_ID, {
+        isOrgAdmin: true,
+      }),
+      /Lead Qualification/,
+    );
+  });
   it("admits the assigned member and refuses another member of the same organization", async () => {
     const { service } = build({
       campaign: { id: CAMPAIGN_ID, organizationId: "org-1", status: "active" },

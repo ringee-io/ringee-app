@@ -2650,3 +2650,22 @@ Per-event property allowlists on both sides; URLs, messages, causes and stacks
 are sanitized before export. Contact data, meeting titles, notes, transcripts,
 recordings, credentials and sensitive URLs are never captured. Session replay,
 surveys and flags stay off until their own review (ANALYTICS.md).
+
+### AGENT-025 — Qualification scores are backend decisions tied to immutable call rules
+
+Lead Qualification agents are organization-admin configured. Each call pins its
+configuration and analysis version before placement. AI supplies evidence-backed
+answers and semantic evaluations, never a final score. Unknown answers remain
+unknown; unanswered calls do not become Cold. Final extraction never overwrites
+a live confirmation or applies a different configuration version to it.
+
+Results and an idempotent action journal commit together. Do-not-contact requests
+persist through the canonical suppression ledger and override automatic actions.
+Callbacks reuse the existing claimed queue, source uniqueness, dial keys and
+per-contact dispatch fence; an automatic follow-up does not recursively enroll
+another policy follow-up. Manual classification overrides are audited and do not
+replay actions. Browser tests and scoring previews cannot mutate production data.
+
+Source: `voice-agents/qualification/`, `LeadQualificationBlueprint`,
+`AiVoiceAgentCallRepository`, `CallbackService`, `QualificationCampaignService`.
+Details: [LEAD_QUALIFICATION.md](LEAD_QUALIFICATION.md).

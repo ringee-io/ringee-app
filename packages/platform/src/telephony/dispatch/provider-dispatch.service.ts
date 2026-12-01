@@ -75,6 +75,7 @@ export interface ResolvedDispatchSettings {
 interface DispatchStore {
   permit?: DispatchPermit;
   scope?: DispatchRequest;
+  beforeRequest?: () => undefined;
 }
 
 /** What a request on the egress path reports when it finishes. */
@@ -554,16 +555,24 @@ export class ProviderDispatchService {
   // ── Permits through async code ─────────────────────────────────────
 
   /** Runs `fn` so the provider request inside it spends this permit. */
-  runWithPermit<T>(permit: DispatchPermit, fn: () => Promise<T>): Promise<T> {
-    return this.store.run({ permit, scope: permit.request }, fn);
+  runWithPermit<T>(
+    permit: DispatchPermit,
+    fn: () => Promise<T>,
+    beforeRequest?: () => undefined,
+  ): Promise<T> {
+    return this.store.run({ permit, scope: permit.request, beforeRequest }, fn);
   }
 
   /**
    * Runs `fn` declaring what the calls inside it are; the provider request
    * asks for capacity itself, at the last moment, with this class and workspace.
    */
-  runInScope<T>(request: DispatchRequest, fn: () => Promise<T>): Promise<T> {
-    return this.store.run({ scope: request }, fn);
+  runInScope<T>(
+    request: DispatchRequest,
+    fn: () => Promise<T>,
+    beforeRequest?: () => undefined,
+  ): Promise<T> {
+    return this.store.run({ scope: request, beforeRequest }, fn);
   }
 
   // ── The provider egress ────────────────────────────────────────────
@@ -583,7 +592,10 @@ export class ProviderDispatchService {
   ): Promise<EgressHandle | null> {
     if (!isCallOriginatingRequest(method, path, body)) return null;
     const { settings } = await this.getSettings();
-    if (settings.mode === "off") return null;
+    if (settings.mode === "off") {
+      this.store.getStore()?.beforeRequest?.();
+      return null;
+    }
 
     const store = this.store.getStore();
     const permit = store?.permit;
@@ -646,6 +658,7 @@ export class ProviderDispatchService {
       );
     }
     decision.permit.consumed = true;
+    store?.beforeRequest?.();
     return this.handle(decision.permit.account);
   }
 

@@ -1,5 +1,7 @@
 'use client';
 
+import { ContactQualification } from '@/features/ai-voice-agents/components/qualification/contact-qualification';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -309,6 +311,7 @@ export default function ContactDetail({
         </div>
       </div>
 
+      <ContactQualification contactId={contact.id} />
       <div className='grid grid-cols-1 gap-6 lg:grid-cols-3'>
         {/* Left Column - Contact Info */}
         <div className='space-y-6 lg:col-span-1'>

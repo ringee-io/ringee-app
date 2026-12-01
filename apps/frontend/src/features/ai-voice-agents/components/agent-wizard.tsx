@@ -1,5 +1,7 @@
 'use client';
 
+import { QualificationBuilder } from './qualification/qualification-builder';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -226,7 +228,12 @@ export function AgentWizard({
         ) : step === 'company' ? (
           <CompanySection draft={draft} />
         ) : (
-          <ResultsSection draft={draft} />
+          <div className='space-y-6'>
+            {type === 'lead_qualification' ? (
+              <QualificationBuilder draft={draft} />
+            ) : null}
+            <ResultsSection draft={draft} />
+          </div>
         )}
       </div>
     </AgentScreenContent>

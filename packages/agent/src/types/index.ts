@@ -762,8 +762,52 @@ export interface StartAiVoiceAgentCallResult {
   note?: string;
 }
 
+export interface LeadQualificationResult {
+  score: number | null;
+  classificationId: string;
+  classification: string;
+  color: string;
+  status: "completed" | "incomplete" | "disqualified";
+  qualified: boolean;
+  reason: string;
+  answers: Array<{
+    questionId: string;
+    value: string | number | boolean | string[] | null;
+    confidence: "confirmed" | "uncertain" | "unknown";
+    evidence: string;
+    source: "conversation" | "contact";
+    semantic: Array<{
+      ruleId: string;
+      matches: boolean | null;
+      evidence: string;
+    }>;
+  }>;
+  missingQuestionIds: string[];
+  ruleResults: Array<{
+    questionId: string;
+    ruleId: string;
+    matches: boolean | null;
+    points: number;
+  }>;
+  summary: string;
+  painPoints: string[];
+  needs: string[];
+  objections: string[];
+  budget: number | null;
+  decisionMakingAuthority: string | boolean | null;
+  purchaseTimeline: string | number | null;
+  currentSolution: string | null;
+  interestLevel: "high" | "medium" | "low" | "unknown";
+  meetingStatus: "booked" | "not_booked" | "unknown";
+  followUpStatus: "scheduled" | "not_scheduled" | "unknown";
+  recommendedNextAction: string;
+  doNotContact: boolean;
+}
+
 /** The normalized result of one agent call. */
 export interface AiVoiceAgentCallResult {
+  qualification?: LeadQualificationResult;
+  qualification_configuration_version?: number;
   call_id: string;
   status: string;
   outcome: string | null;
