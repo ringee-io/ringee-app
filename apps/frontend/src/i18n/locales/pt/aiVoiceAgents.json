@@ -665,6 +665,7 @@
     "intro": "Configure a natural conversation, measurable criteria and the next step for each lead.",
     "loading": "Loading qualification settings…",
     "settingsLoadError": "Não foi possível carregar as configurações de qualificação.",
+    "waitForSettings": "Aguarde o carregamento das configurações de qualificação.",
     "questionNumber": "Question {number}",
     "moveUp": "Move question up",
     "moveDown": "Move question down",

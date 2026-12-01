@@ -665,6 +665,7 @@
     "intro": "Configure a natural conversation, measurable criteria and the next step for each lead.",
     "loading": "Loading qualification settings…",
     "settingsLoadError": "De kwalificatie-instellingen konden niet worden geladen.",
+    "waitForSettings": "Wacht tot de kwalificatie-instellingen zijn geladen.",
     "questionNumber": "Question {number}",
     "moveUp": "Move question up",
     "moveDown": "Move question down",

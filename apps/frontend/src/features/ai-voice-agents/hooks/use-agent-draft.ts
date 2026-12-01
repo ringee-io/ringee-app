@@ -518,9 +518,7 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
   }> => {
     setSaveError(null);
     if (type === 'lead_qualification' && !qualificationConfig) {
-      setSaveError(
-        qualificationLoadError ?? 'Wait for the qualification settings to load.'
-      );
+      setSaveError(qualificationLoadError ?? tQualification('waitForSettings'));
       return { saved: null, errors: {} };
     }
 
@@ -560,6 +558,7 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
     persisted,
     type,
     t,
+    tQualification,
     qualificationConfig,
     qualificationLoadError
   ]);
