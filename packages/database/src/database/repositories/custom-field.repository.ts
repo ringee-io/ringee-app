@@ -208,9 +208,10 @@ export class CustomFieldRepository {
       valueNumber: input.value.valueNumber ?? null,
       valueBool: input.value.valueBool ?? null,
       valueDate: input.value.valueDate ?? null,
-      valueJson: (input.value.valueJson ?? undefined) as
-        | Prisma.InputJsonValue
-        | undefined,
+      valueJson:
+        input.value.valueJson == null
+          ? Prisma.DbNull
+          : (input.value.valueJson as Prisma.InputJsonValue),
     };
     return this.prisma.contactCustomFieldValue.upsert({
       where: {
@@ -260,9 +261,10 @@ export class CustomFieldRepository {
       valueNumber: input.value.valueNumber ?? null,
       valueBool: input.value.valueBool ?? null,
       valueDate: input.value.valueDate ?? null,
-      valueJson: (input.value.valueJson ?? undefined) as
-        | Prisma.InputJsonValue
-        | undefined,
+      valueJson:
+        input.value.valueJson == null
+          ? Prisma.DbNull
+          : (input.value.valueJson as Prisma.InputJsonValue),
     };
     return this.prisma.companyCustomFieldValue.upsert({
       where: {

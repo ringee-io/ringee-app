@@ -4999,6 +4999,8 @@ model AiVoiceAgentCall {
   /// Immutable rules and insight IDs pinned before placement.
   qualificationSnapshot       Json?
   qualificationAnswers        Json?
+  /// Validated final extraction retained until call answer evidence settles.
+  qualificationAnalysis       Json?
   qualificationResult         Json?
   qualificationScore          Int?
   qualificationClassification String?

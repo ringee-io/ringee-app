@@ -394,7 +394,22 @@ export class CallbackService {
     const existing = await this.callbackRepo.findQualificationCallback(
       source.id,
     );
+    const kind = actionId ? CallbackAgentKind.policy : CallbackAgentKind.agreed;
+    const key = actionId
+      ? `qualification:${source.id}:${actionId}`
+      : `qualification-agreed:${source.id}`;
+    const assertReplay = (stored: CallbackTask) => {
+      if (
+        stored.agentCallbackKind !== kind ||
+        stored.agentCallbackKey !== key ||
+        stored.scheduledAt.getTime() !== scheduledAt.getTime()
+      )
+        throw new ConflictException(
+          "A different callback is already scheduled. Reschedule it explicitly.",
+        );
+    };
     if (existing) {
+      assertReplay(existing);
       await this.enqueueCallbackCreated(existing, true);
       return existing;
     }
@@ -417,15 +432,14 @@ export class CallbackService {
         contactId: source.contactId,
         callId: source.callId,
         scheduledAt,
-        key: actionId
-          ? `qualification:${source.id}:${actionId}`
-          : `qualification-agreed:${source.id}`,
-        kind: actionId ? CallbackAgentKind.policy : CallbackAgentKind.agreed,
+        key,
+        kind,
         note: actionId
           ? "Follow-up configured by the organization after qualification. Not an agreed callback."
           : "The prospect agreed to this callback time.",
       },
     );
+    assertReplay(callback);
     await this.enqueueCallbackCreated(callback, true);
     return callback;
   }
@@ -447,6 +461,7 @@ export class CallbackService {
         qualificationSource: AiVoiceAgentCall;
         metadata: Record<string, unknown>;
         timezone: string;
+        callingWindowOpen: (now: Date) => boolean;
       }
   > {
     const skip = (reason: string) => ({
@@ -536,6 +551,7 @@ export class CallbackService {
         : 0;
     if (callback.agentCallbackKind !== CallbackAgentKind.agreed && depth >= 1)
       return skip("automatic_follow_up_limit");
+    let leadLocalOnly = false;
     let schedule = {
       timezone: agent.timezone ?? "UTC",
       workStartMin: 480,
@@ -558,10 +574,12 @@ export class CallbackService {
       )
         return skip("campaign_paused_or_unavailable");
       schedule = campaign;
+      leadLocalOnly = campaign.respectLeadTimezone;
     }
     const eligibility = evaluateLeadCallingWindow(schedule, source.toNumber);
     if (
-      !this.qualificationCompliance!.isWithinCallingWindow(schedule) ||
+      (!leadLocalOnly &&
+        !this.qualificationCompliance!.isWithinCallingWindow(schedule)) ||
       !eligibility.eligible ||
       (await this.agentCalls.hasLiveCallToNumber(
         ctx,
@@ -584,6 +602,10 @@ export class CallbackService {
       responsibleUserId: source.responsibleUserId,
       qualificationSource: source,
       timezone: eligibility.timezone ?? schedule.timezone,
+      callingWindowOpen: (now: Date) =>
+        (leadLocalOnly ||
+          this.qualificationCompliance!.isWithinCallingWindow(schedule, now)) &&
+        evaluateLeadCallingWindow(schedule, source.toNumber, now).eligible,
       metadata: { ...metadata, qualification_followup_depth: depth + 1 },
     };
   }
@@ -1138,27 +1160,30 @@ export class CallbackService {
                 current.reason,
               );
             }
-            if (
-              !(await this.callbackRepo.commitQualificationDispatch(
-                current.ctx,
-                {
-                  callbackId: callback.id,
-                  claimToken,
-                  sourceCallId: current.qualificationSource.id,
-                  expectedSourceUpdatedAt:
-                    current.qualificationSource.updatedAt,
-                  expectedQualificationResult: current.qualificationSource
-                    .qualificationResult as object | null,
-                  agentCallId: placement.agentCallId,
-                  timezone: current.timezone,
-                  now: new Date(),
-                },
-              ))
-            )
+            const committed =
+              await this.callbackRepo.commitQualificationDispatch(current.ctx, {
+                callbackId: callback.id,
+                claimToken,
+                sourceCallId: current.qualificationSource.id,
+                expectedSourceUpdatedAt: current.qualificationSource.updatedAt,
+                expectedQualificationResult: current.qualificationSource
+                  .qualificationResult as object | null,
+                agentCallId: placement.agentCallId,
+                timezone: current.timezone,
+                now: new Date(),
+                callingWindowOpen: current.callingWindowOpen,
+              });
+            if (committed !== "committed") {
+              if (committed === "defer")
+                qualificationDeferral = {
+                  until: new Date(Date.now() + 5 * 60_000),
+                  reason: "calling_window_or_contact_contention",
+                };
               throw new HandoffDialRefused(
                 CallbackStatus.cancelled,
                 "qualification_dispatch_changed",
               );
+            }
           } else if ("handoff" in decision)
             await this.handoffs.authorizeCallbackDial(
               dialing,

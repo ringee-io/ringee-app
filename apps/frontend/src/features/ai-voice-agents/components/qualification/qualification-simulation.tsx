@@ -27,6 +27,9 @@ export function QualificationSimulation({
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     let active = true;
+    setResult(null);
+    setError(null);
+    setLoading(true);
     const timer = setTimeout(() => {
       const answers = config.questions
         .filter((q) => q.enabled)
@@ -37,9 +40,26 @@ export function QualificationSimulation({
               ? null
               : q.answerType === 'yes_no'
                 ? raw === 'true'
+                  ? true
+                  : raw === 'false'
+                    ? false
+                    : null
                 : ['number', 'currency'].includes(q.answerType)
-                  ? Number(raw)
-                  : raw;
+                  ? typeof raw === 'string' && Number.isFinite(Number(raw))
+                    ? Number(raw)
+                    : null
+                  : q.answerType === 'single_selection'
+                    ? typeof raw === 'string' && q.options.includes(raw)
+                      ? raw
+                      : null
+                    : q.answerType === 'multiple_selection'
+                      ? Array.isArray(raw) &&
+                        raw.every((v) => q.options.includes(v))
+                        ? raw
+                        : null
+                      : typeof raw === 'string'
+                        ? raw
+                        : null;
           return {
             questionId: q.id,
             value,

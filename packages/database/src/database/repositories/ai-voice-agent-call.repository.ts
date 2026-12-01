@@ -257,6 +257,7 @@ export class AiVoiceAgentCallRepository {
       limit?: number;
       status?: AiVoiceAgentCallStatus;
       outcome?: AiVoiceAgentOutcome;
+      qualificationMemberUserId?: string;
     },
   ): Promise<{
     data: AiVoiceAgentCall[];
@@ -271,6 +272,14 @@ export class AiVoiceAgentCallRepository {
       ...buildOwnershipFilter(ctx),
       ...(options?.status ? { status: options.status } : {}),
       ...(options?.outcome ? { outcome: options.outcome } : {}),
+      ...(options?.qualificationMemberUserId
+        ? {
+            OR: [
+              { qualificationSnapshot: { equals: Prisma.DbNull } },
+              { userId: options.qualificationMemberUserId },
+            ],
+          }
+        : {}),
     };
     const [total, data] = await Promise.all([
       this.prisma.aiVoiceAgentCall.count({ where }),
@@ -456,30 +465,34 @@ export class AiVoiceAgentCallRepository {
         : []),
     ];
     const where = Prisma.join(conditions, " AND ");
-    const [metrics, classes, reasons, objections] = await Promise.all([
-      this.prisma.$queryRaw<
-        Array<{
-          totalCalls: number;
-          contactsReached: number;
-          completed: number;
-          averageScore: number | null;
-          qualified: number;
-          meetingsBooked: number;
-          qualifiedMeetings: number;
-          averageDuration: number | null;
-          totalCost: number;
-        }>
-      >`SELECT COUNT(*)::int AS "totalCalls", COUNT(DISTINCT q."contactId") FILTER (WHERE c."answeredAt" IS NOT NULL)::int AS "contactsReached", COUNT(*) FILTER (WHERE q."qualificationStatus" IN ('completed','disqualified'))::int AS "completed", AVG(q."qualificationScore")::float AS "averageScore", COUNT(*) FILTER (WHERE q."qualificationCompletedAt" IS NOT NULL AND q."qualificationResult"->>'qualified' = 'true')::int AS "qualified", COUNT(*) FILTER (WHERE q."meetingId" IS NOT NULL)::int AS "meetingsBooked", COUNT(*) FILTER (WHERE q."qualificationCompletedAt" IS NOT NULL AND q."meetingId" IS NOT NULL AND q."qualificationResult"->>'qualified' = 'true')::int AS "qualifiedMeetings", AVG(c."durationSeconds")::float AS "averageDuration", COALESCE(SUM(COALESCE(c."totalCost",0) + COALESCE(q."aiChargedCredits",0)),0)::float AS "totalCost" FROM "AiVoiceAgentCall" q LEFT JOIN "Call" c ON c."id" = q."callId" WHERE ${where}`,
-      this.prisma.$queryRaw<
-        Array<{ classification: string; count: number }>
-      >`SELECT COALESCE(q."qualificationClassification", 'pending') AS classification, COUNT(*)::int AS count FROM "AiVoiceAgentCall" q WHERE ${where} GROUP BY q."qualificationClassification"`,
-      this.prisma.$queryRaw<
-        Array<{ reason: string; count: number }>
-      >`SELECT q."qualificationResult"->>'reason' AS reason, COUNT(*)::int AS count FROM "AiVoiceAgentCall" q WHERE ${where} AND q."qualificationStatus" = 'disqualified' GROUP BY reason ORDER BY count DESC LIMIT 10`,
-      this.prisma.$queryRaw<
-        Array<{ objection: string; count: number }>
-      >`SELECT objection, COUNT(*)::int AS count FROM "AiVoiceAgentCall" q CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(q."qualificationResult"->'objections', '[]'::jsonb)) AS objection WHERE ${where} GROUP BY objection ORDER BY count DESC LIMIT 10`,
-    ]);
+    const [metrics, classes, reasons, objections] =
+      await this.prisma.$transaction(
+        [
+          this.prisma.$queryRaw<
+            Array<{
+              totalCalls: number;
+              contactsReached: number;
+              completed: number;
+              averageScore: number | null;
+              qualified: number;
+              meetingsBooked: number;
+              qualifiedMeetings: number;
+              averageDuration: number | null;
+              totalCost: number;
+            }>
+          >`SELECT COUNT(*)::int AS "totalCalls", COUNT(DISTINCT q."contactId") FILTER (WHERE c."answeredAt" IS NOT NULL)::int AS "contactsReached", COUNT(*) FILTER (WHERE q."qualificationStatus" IN ('completed','disqualified'))::int AS "completed", AVG(q."qualificationScore")::float AS "averageScore", COUNT(*) FILTER (WHERE q."qualificationCompletedAt" IS NOT NULL AND q."qualificationResult"->>'qualified' = 'true')::int AS "qualified", COUNT(*) FILTER (WHERE q."meetingId" IS NOT NULL)::int AS "meetingsBooked", COUNT(*) FILTER (WHERE q."qualificationCompletedAt" IS NOT NULL AND q."meetingId" IS NOT NULL AND q."qualificationResult"->>'qualified' = 'true')::int AS "qualifiedMeetings", AVG(c."durationSeconds")::float AS "averageDuration", COALESCE(SUM(COALESCE(c."totalCost",0) + COALESCE(q."aiChargedCredits",0)),0)::float AS "totalCost" FROM "AiVoiceAgentCall" q LEFT JOIN "Call" c ON c."id" = q."callId" WHERE ${where}`,
+          this.prisma.$queryRaw<
+            Array<{ classification: string; count: number }>
+          >`SELECT COALESCE(q."qualificationClassification", 'pending') AS classification, COUNT(*)::int AS count FROM "AiVoiceAgentCall" q WHERE ${where} GROUP BY q."qualificationClassification"`,
+          this.prisma.$queryRaw<
+            Array<{ reason: string; count: number }>
+          >`SELECT q."qualificationResult"->>'reason' AS reason, COUNT(*)::int AS count FROM "AiVoiceAgentCall" q WHERE ${where} AND q."qualificationStatus" = 'disqualified' GROUP BY reason ORDER BY count DESC LIMIT 10`,
+          this.prisma.$queryRaw<
+            Array<{ objection: string; count: number }>
+          >`SELECT objection, COUNT(*)::int AS count FROM "AiVoiceAgentCall" q CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(q."qualificationResult"->'objections', '[]'::jsonb)) AS objection WHERE ${where} GROUP BY objection ORDER BY count DESC LIMIT 10`,
+        ],
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      );
     return {
       ...metrics[0],
       classifications: classes,
@@ -502,8 +515,9 @@ export class AiVoiceAgentCallRepository {
           ...(classificationId
             ? { agentCall: { qualificationClassification: classificationId } }
             : {}),
+          attempts: { lt: 8 },
           OR: [
-            { status: { in: ["pending", "failed"] }, attempts: { lt: 8 } },
+            { status: { in: ["pending", "failed"] } },
             ...(retrySafe
               ? [{ status: "running", leaseUntil: { lt: now } }]
               : []),
@@ -531,11 +545,12 @@ export class AiVoiceAgentCallRepository {
 
   finishQualificationAction(
     id: string,
+    claim: Pick<LeadQualificationAction, "status" | "attempts">,
     state: "completed" | "failed" | "skipped" | "review_required",
     error?: string,
   ) {
-    return this.prisma.leadQualificationAction.update({
-      where: { id },
+    return this.prisma.leadQualificationAction.updateMany({
+      where: { id, status: claim.status, attempts: claim.attempts },
       data: {
         status: state,
         leaseUntil: null,
@@ -564,6 +579,17 @@ export class AiVoiceAgentCallRepository {
             },
           },
         ],
+      },
+      orderBy: { updatedAt: "asc" },
+      take,
+    });
+  }
+
+  listPendingQualificationAnalysis(take = 50) {
+    return this.prisma.aiVoiceAgentCall.findMany({
+      where: {
+        qualificationCompletedAt: null,
+        qualificationAnalysis: { not: Prisma.DbNull },
       },
       orderBy: { updatedAt: "asc" },
       take,

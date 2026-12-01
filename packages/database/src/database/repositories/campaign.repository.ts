@@ -284,9 +284,13 @@ export class CampaignRepository {
         | Prisma.InputJsonValue
         | Prisma.NullableJsonNullValueInput;
     },
+    expectedStatuses?: string[],
   ): Promise<Campaign> {
     return this.prisma.campaign.update({
-      where: { id },
+      where: {
+        id,
+        ...(expectedStatuses ? { status: { in: expectedStatuses } } : {}),
+      },
       data,
     });
   }

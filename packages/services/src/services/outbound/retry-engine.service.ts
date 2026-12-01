@@ -31,6 +31,8 @@ export class RetryEngine {
     defaults: { maxAttempts: number; retryDelayMin: number },
   ): Promise<{ status: CampaignLeadStatus; nextCallAt: Date | null }> {
     await this.campaigns.getCampaignById(ctx, campaignId);
+    if (attempts >= defaults.maxAttempts)
+      return { status: CampaignLeadStatus.exhausted, nextCallAt: null };
     return this.calculateRetry(campaignId, category, attempts, defaults);
   }
 

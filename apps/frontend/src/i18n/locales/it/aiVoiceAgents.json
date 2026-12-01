@@ -660,6 +660,7 @@
     }
   },
   "qualification": {
+    "requiredQuestionsChanged": "Questa modifica rimuove risposte obbligatorie dalle regole di classificazione o degli appuntamenti. La pianificazione interessata sarà disattivata fino alla tua verifica. Continuare?",
     "title": "Lead qualification",
     "intro": "Configure a natural conversation, measurable criteria and the next step for each lead.",
     "loading": "Loading qualification settings…",

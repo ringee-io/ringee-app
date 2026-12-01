@@ -170,11 +170,15 @@ export function validateQualificationConfig(
             (answerType === "date" &&
               (typeof value !== "string" || !validDate(value))) ||
             (answerType === "single_selection" &&
-              !options.includes(String(value)))
+              (typeof value !== "string" || !options.includes(value)))
           )
             fail("The comparison value must match the question's answer type.");
         }
-        if (operator === "contains" && typeof value !== "string")
+        if (
+          operator === "contains" &&
+          (typeof value !== "string" ||
+            ["yes_no", "number", "currency", "date"].includes(answerType))
+        )
           fail("Contains needs a text value or a selection option.");
         if (
           operator === "is_one_of" &&
@@ -188,12 +192,9 @@ export function validateQualificationConfig(
           );
         if (
           ["greater_than", "less_than"].includes(operator) &&
-          !(
-            typeof value === "number" ||
-            (answerType === "date" &&
-              typeof value === "string" &&
-              validDate(value))
-          )
+          !(answerType === "date"
+            ? typeof value === "string" && validDate(value)
+            : typeof value === "number")
         )
           fail("Enter a numeric threshold or an ISO date.");
         if (operator === "is_one_of" && !Array.isArray(value))
@@ -717,9 +718,15 @@ export function mergeQualificationAnswers(
       // Live confirmations are authoritative. Final extraction can complete
       // unknown semantic evidence without replacing the prospect's saved value.
       const semantic = new Map(previous.semantic.map((s) => [s.ruleId, s]));
-      for (const evaluation of answer.semantic)
-        if (semantic.get(evaluation.ruleId)?.matches == null)
-          semantic.set(evaluation.ruleId, evaluation);
+      const sameValue = Array.isArray(previous.value)
+        ? Array.isArray(answer.value) &&
+          previous.value.length === answer.value.length &&
+          previous.value.every((v) => (answer.value as string[]).includes(v))
+        : previous.value === answer.value;
+      if (answer.confidence === "confirmed" && sameValue)
+        for (const evaluation of answer.semantic)
+          if (semantic.get(evaluation.ruleId)?.matches == null)
+            semantic.set(evaluation.ruleId, evaluation);
       answers.set(answer.questionId, {
         ...previous,
         semantic: [...semantic.values()],

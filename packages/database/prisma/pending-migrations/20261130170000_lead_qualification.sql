@@ -11,6 +11,7 @@ ALTER TABLE "AiVoiceAgent"
 ALTER TABLE "AiVoiceAgentCall"
   ADD COLUMN IF NOT EXISTS "qualificationSnapshot" JSONB,
   ADD COLUMN IF NOT EXISTS "qualificationAnswers" JSONB,
+  ADD COLUMN IF NOT EXISTS "qualificationAnalysis" JSONB,
   ADD COLUMN IF NOT EXISTS "qualificationResult" JSONB,
   ADD COLUMN IF NOT EXISTS "qualificationScore" INTEGER,
   ADD COLUMN IF NOT EXISTS "qualificationClassification" TEXT,

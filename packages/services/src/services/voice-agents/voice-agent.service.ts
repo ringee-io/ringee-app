@@ -632,6 +632,14 @@ export class VoiceAgentService {
       );
     const name = this.requireName(dto.name);
     const modelProvider = dto.modelProvider ?? "ringee";
+    const qualificationConfig =
+      blueprint.type === AiVoiceAgentType.lead_qualification
+        ? await this.qualification!.validateConfig(
+            ctx,
+            dto.qualificationConfig ??
+              qualificationTemplate(dto.qualificationTemplateId),
+          )
+        : undefined;
 
     // The credential is verified before anything is created, so a bad key
     // fails while the user is still looking at the form.
@@ -676,11 +684,7 @@ export class VoiceAgentService {
       toolSecretHash: hashApiKey(toolSecret),
       ...(blueprint.type === AiVoiceAgentType.lead_qualification
         ? {
-            qualificationConfig: (await this.qualification!.validateConfig(
-              ctx,
-              dto.qualificationConfig ??
-                qualificationTemplate(dto.qualificationTemplateId),
-            )) as object,
+            qualificationConfig: qualificationConfig as object,
             qualificationVersion: 1,
             qualificationConfiguredByUserId: ctx.userId,
           }
@@ -760,6 +764,10 @@ export class VoiceAgentService {
             qualificationConfig: qualificationConfig as object,
             qualificationVersion: { increment: 1 },
             qualificationConfiguredByUserId: ctx.userId,
+            status:
+              agent.status === AiVoiceAgentStatus.disabled
+                ? agent.status
+                : AiVoiceAgentStatus.draft,
           }
         : {}),
       ...(dto.name !== undefined ? { name: this.requireName(dto.name) } : {}),
@@ -1056,6 +1064,9 @@ export class VoiceAgentService {
       const analysisAfterSync = {
         ...this.readAnalysis(agent),
         insightIds,
+        ...(agent.type === AiVoiceAgentType.lead_qualification
+          ? { qualificationInsightVersion: agent.qualificationVersion }
+          : {}),
       } as object;
       await this.agents.update(agent.id, {
         analysisSettings: analysisAfterSync,
@@ -1379,7 +1390,19 @@ export class VoiceAgentService {
       const definition = wanted[slot];
       const existingId = analysis.insightIds[slot];
 
-      if (definition && existingId) {
+      if (
+        slot === "qualification" &&
+        definition &&
+        (!existingId ||
+          analysis.qualificationInsightVersion !== agent.qualificationVersion)
+      ) {
+        // Calls pin the ID before dialing. Never mutate its definition while
+        // an older call may still be waiting for final extraction.
+        ids[slot] = await this.provider.createInsight(
+          insightGroupId,
+          definition,
+        );
+      } else if (definition && existingId) {
         await this.provider.updateInsight(existingId, definition);
         ids[slot] = existingId;
       } else if (definition) {
@@ -1646,6 +1669,13 @@ export class VoiceAgentService {
     requiresCalendar: boolean,
   ): AiVoiceAgentStatus {
     if (agent.status === AiVoiceAgentStatus.disabled) return agent.status;
+    if (
+      agent.type === AiVoiceAgentType.lead_qualification &&
+      !(
+        agent.qualificationConfig as unknown as LeadQualificationConfig | null
+      )?.questions.some((q) => q.enabled && q.weight > 0)
+    )
+      return AiVoiceAgentStatus.draft;
     if (requiresCalendar && !agent.calendarIntegrationId) {
       return AiVoiceAgentStatus.draft;
     }
@@ -1680,7 +1710,8 @@ export class VoiceAgentService {
     const base = current ?? DEFAULT_ANALYSIS_SETTINGS;
     return {
       ...base,
-      ...(patch ?? {}),
+      ...(patch?.summary !== undefined ? { summary: patch.summary } : {}),
+      ...(patch?.sentiment !== undefined ? { sentiment: patch.sentiment } : {}),
       // The outcome is what callers branch on, so it is not optional.
       outcome: true,
       insightIds: base.insightIds ?? {},

@@ -198,8 +198,9 @@ export class CallbackTaskRepository {
       agentCallId: string;
       timezone: string;
       now: Date;
+      callingWindowOpen: (now: Date) => boolean;
     },
-  ): Promise<boolean> {
+  ): Promise<"committed" | "defer" | "refused"> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "AiVoiceAgentCall" WHERE "id" = ${input.sourceCallId}::uuid AND ${workspaceOwnershipSql(ctx)} FOR UPDATE`;
       const source = await tx.aiVoiceAgentCall.findFirst({
@@ -216,12 +217,13 @@ export class CallbackTaskRepository {
           )) ||
         !source.contactId
       )
-        return false;
+        return "refused";
       const [callback] = await tx.$queryRaw<
         CallbackTask[]
-      >`SELECT * FROM "CallbackTask" WHERE "id" = ${input.callbackId}::uuid AND "qualificationSourceCallId" = ${source.id}::uuid AND "claimToken" = ${input.claimToken}::uuid AND "status" = 'in_progress' AND "leaseExpiresAt" > (${input.now}::timestamptz AT TIME ZONE 'UTC') FOR UPDATE`;
+      >`SELECT * FROM "CallbackTask" WHERE "id" = ${input.callbackId}::uuid AND "qualificationSourceCallId" = ${source.id}::uuid AND "claimToken" = ${input.claimToken}::uuid AND "status" = 'in_progress' FOR UPDATE`;
+      if (!callback) return "refused";
+      let committedAt = input.now;
       if (
-        !callback ||
         !(await automaticContactDispatchAvailable(tx, {
           workspace: ctx,
           contactId: source.contactId,
@@ -230,17 +232,25 @@ export class CallbackTaskRepository {
           callbackId: callback.id,
           agreed: callback.agentCallbackKind === "agreed",
           dailyLimit: 2,
+          admit: (now) => {
+            committedAt = now;
+            return (
+              !!callback.leaseExpiresAt &&
+              callback.leaseExpiresAt > now &&
+              input.callingWindowOpen(now)
+            );
+          },
         }))
       )
-        return false;
+        return "defer";
       await tx.callbackTask.update({
         where: { id: callback.id },
         data: {
-          dispatchCommittedAt: callback.dispatchCommittedAt ?? input.now,
+          dispatchCommittedAt: callback.dispatchCommittedAt ?? committedAt,
           agentCallId: input.agentCallId,
         },
       });
-      return true;
+      return "committed";
     });
   }
 

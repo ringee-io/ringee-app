@@ -32,10 +32,12 @@ export function QualificationDashboard({
     [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]);
   const [sort, setSort] = useState('date'),
     [page, setPage] = useState(1);
-  const [analytics, setAnalytics] = useState<QualificationAnalytics | null>(
-    null
-  );
-  const [leads, setLeads] = useState<Paginated<QualificationLead> | null>(null);
+  const [report, setReport] = useState<{
+    query: string;
+    refresh: number;
+    analytics: QualificationAnalytics;
+    leads: Paginated<QualificationLead>;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null),
     [exporting, setExporting] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -70,8 +72,7 @@ export function QualificationDashboard({
     ])
       .then(([rows, metrics]) => {
         if (active) {
-          setLeads(rows);
-          setAnalytics(metrics);
+          setReport({ query, refresh, leads: rows, analytics: metrics });
         }
       })
       .catch((e) => {
@@ -81,6 +82,10 @@ export function QualificationDashboard({
       active = false;
     };
   }, [api, query, refresh, t]);
+  const currentReport =
+    report?.query === query && report.refresh === refresh ? report : null;
+  const analytics = currentReport?.analytics;
+  const leads = currentReport?.leads;
   const exportCsv = async () => {
     setExporting(true);
     setError(null);
@@ -273,6 +278,7 @@ export function QualificationDashboard({
           {error}
         </p>
       ) : null}
+      {!currentReport && !error ? <p role='status'>{t('loading')}</p> : null}
       <div className='grid gap-3 sm:grid-cols-3 lg:grid-cols-5'>
         {metrics.map(([key, value]) => (
           <div key={key} className='rounded-lg border p-4'>

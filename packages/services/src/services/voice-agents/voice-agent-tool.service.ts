@@ -7,6 +7,7 @@ import {
   Logger,
   UnauthorizedException,
   Optional,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import {
   CallRepository,
@@ -547,9 +548,6 @@ export class VoiceAgentToolService {
         error: "The start time was not a valid date and time.",
       };
     }
-    if (start.getTime() <= Date.now()) {
-      return { ok: false, error: "That time is already in the past." };
-    }
 
     const agentCall = callControlId
       ? await this.agentCalls.findByCallControlId(callControlId)
@@ -565,11 +563,6 @@ export class VoiceAgentToolService {
       }
       if (grant.kind === "refused") return this.refuse(grant);
     }
-
-    const qualificationConfig =
-      agent.type === "lead_qualification"
-        ? await this.qualification!.assertMeetingAllowed(ctx, agentCall, start)
-        : null;
 
     // One appointment per conversation. The agent can call this tool twice —
     // it re-asks after a garbled reply, and the provider retries a timed-out
@@ -601,6 +594,14 @@ export class VoiceAgentToolService {
       };
     }
 
+    if (start.getTime() <= Date.now()) {
+      return { ok: false, error: "That time is already in the past." };
+    }
+    const qualificationConfig =
+      agent.type === "lead_qualification"
+        ? await this.qualification!.assertMeetingAllowed(ctx, agentCall, start)
+        : null;
+
     const contactId = await this.resolveContactId(ctx, agentCall);
     if (!contactId) {
       return {
@@ -617,6 +618,17 @@ export class VoiceAgentToolService {
     } catch (error) {
       return { ok: false, error: this.calendarErrorMessage(agentId, error) };
     }
+
+    // Contact linking and first-use calendar pinning both advance updatedAt.
+    // Keep the authorized result fence, but use the revision after those writes.
+    const bookingCall = qualificationConfig
+      ? await this.agentCalls.findByIdForOwner(ctx, agentCall!.id)
+      : agentCall;
+    if (qualificationConfig && !bookingCall)
+      return {
+        ok: false,
+        error: "The qualification call is no longer available.",
+      };
 
     try {
       const timezone = resolved.timezone;
@@ -655,7 +667,7 @@ export class VoiceAgentToolService {
         agentCallId: agentCall?.id,
         ...(qualificationConfig
           ? {
-              expectedQualificationUpdatedAt: agentCall!.updatedAt,
+              expectedQualificationUpdatedAt: bookingCall!.updatedAt,
               expectedQualificationResult: agentCall!.qualificationResult as
                 | object
                 | null,
@@ -1869,6 +1881,10 @@ export class VoiceAgentToolService {
     const call = callControlId
       ? await this.agentCalls.findByCallControlId(callControlId)
       : null;
+    if (callControlId && !call)
+      throw new ServiceUnavailableException(
+        "The live call is not bound yet. Retry this qualification request.",
+      );
     if (call && (!isInWorkspace(ctx, call) || call.agentId !== agent.id))
       throw new UnauthorizedException("This is not the agent's call.");
     if (call) {

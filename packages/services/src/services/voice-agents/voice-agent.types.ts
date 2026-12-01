@@ -54,6 +54,8 @@ export interface VoiceAgentAnalysisSettings {
     extraction?: string;
     qualification?: string;
   };
+  /** Version of the immutable qualification insight in insightIds. */
+  qualificationInsightVersion?: number;
 }
 
 export const DEFAULT_ANALYSIS_SETTINGS: VoiceAgentAnalysisSettings = {

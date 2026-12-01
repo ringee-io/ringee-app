@@ -1036,6 +1036,7 @@
     }
   },
   "qualification": {
+    "requiredQuestionsChanged": "This change removes required answers from classification or meeting rules. Affected meeting scheduling will be disabled until you review it. Continue?",
     "title": "Lead qualification",
     "intro": "Configure a natural conversation, measurable criteria and the next step for each lead.",
     "loading": "Loading qualification settings…",

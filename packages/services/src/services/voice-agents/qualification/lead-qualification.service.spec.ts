@@ -20,6 +20,7 @@ const confirmed = (questionId: string, value: unknown) => ({
 function harness(
   options: {
     reached?: boolean;
+    pendingAnswer?: boolean;
     admin?: boolean;
     dnc?: boolean;
     foreignTag?: boolean;
@@ -36,7 +37,10 @@ function harness(
     callId: "call",
     contactId: "contact",
     toNumber: "+14155550123",
-    status: "in_progress",
+    status:
+      options.reached === false && !options.pendingAnswer
+        ? "no_answer"
+        : "in_progress",
     outcome: null,
     qualificationSnapshot: {
       version: 1,
@@ -54,7 +58,13 @@ function harness(
   const events: unknown[] = [],
     journal = new Map<
       string,
-      { id: string; actionId: string; configuration: object; status: string }
+      {
+        id: string;
+        actionId: string;
+        configuration: object;
+        status: string;
+        attempts: number;
+      }
     >();
   let suppressed = 0,
     tagWrites = 0,
@@ -90,6 +100,7 @@ function harness(
                 actionId: a.id,
                 configuration: a.configuration,
                 status: "pending",
+                attempts: 0,
               });
         }
         return { ...row };
@@ -102,11 +113,24 @@ function harness(
       const a = journal.get(id)!;
       if (a.status !== "pending" && a.status !== "failed") return null;
       a.status = "running";
+      a.attempts++;
       return { ...a };
     },
-    finishQualificationAction: async (id: string, status: string) => {
-      journal.get(id)!.status = status;
+    finishQualificationAction: async (
+      id: string,
+      claim: { status: string; attempts: number },
+      status: string,
+    ) => {
+      const current = journal.get(id)!;
+      if (
+        current.status === claim.status &&
+        current.attempts === claim.attempts
+      )
+        current.status = status;
     },
+    listPendingQualificationAnalysis: async () =>
+      row.qualificationAnalysis && !row.qualificationCompletedAt ? [row] : [],
+    listPendingQualificationCalls: async () => [],
     listQualificationHistory: async () => [row],
     listQualifications: async () => [0, []],
     qualificationAnalytics: async () => ({
@@ -201,6 +225,7 @@ function harness(
   return {
     service,
     config,
+    options,
     call: () => row,
     events,
     journal,
@@ -209,6 +234,88 @@ function harness(
 }
 
 describe("qualification service safety and reconciliation", () => {
+  it("retains final analysis until answer evidence arrives and reconciles on sweep", async () => {
+    const h = harness({ reached: false, pendingAnswer: true });
+    await h.service.complete(h.call(), {
+      answers: [
+        confirmed("need", "Reliable calls"),
+        confirmed("interest", true),
+      ],
+    });
+    assert.equal(h.call().qualificationCompletedAt, null);
+    assert.ok(h.call().qualificationAnalysis);
+    assert.equal(h.events.length, 0);
+    h.options.reached = true;
+    await h.service.sweep();
+    assert.ok(h.call().qualificationCompletedAt);
+    assert.equal(
+      (h.call().qualificationResult as unknown as LeadQualificationResult)
+        .classificationId,
+      "hot",
+    );
+  });
+  it("ignores a stale extraction entirely before accepting the pinned version", async () => {
+    const h = harness();
+    await h.service.collect(ctx, h.call(), {
+      answers: [
+        confirmed("need", "Reliable calls"),
+        confirmed("interest", true),
+      ],
+    });
+    await h.service.complete(h.call(), {
+      configurationVersion: 0,
+      conversationStatus: "wrong_number",
+    });
+    assert.equal(h.call().qualificationCompletedAt, null);
+    assert.equal(h.events.length, 0);
+    await h.service.complete(h.call(), {});
+    assert.equal(
+      (h.call().qualificationResult as unknown as LeadQualificationResult)
+        .classificationId,
+      "hot",
+    );
+  });
+  it("preserves completed facts when DNC arrives late and ignores its replay", async () => {
+    const h = harness();
+    h.call().meetingId = "meeting";
+    await h.service.complete(h.call(), {
+      summary: "Booked after discussing missed calls.",
+      answers: [
+        confirmed("need", "Reliable calls"),
+        confirmed("interest", true),
+      ],
+    });
+    const before = h.call()
+      .qualificationResult as unknown as LeadQualificationResult;
+    await h.service.collect(ctx, h.call(), { doNotContact: true });
+    const after = h.call()
+      .qualificationResult as unknown as LeadQualificationResult;
+    assert.equal(after.summary, before.summary);
+    assert.equal(after.meetingStatus, "booked");
+    assert.equal(after.followUpStatus, before.followUpStatus);
+    assert.deepEqual(after.answers, before.answers);
+    assert.equal(after.doNotContact, true);
+    assert.equal(after.status, "disqualified");
+    const revision = h.call().updatedAt;
+    await h.service.collect(ctx, h.call(), { doNotContact: true });
+    assert.equal(h.call().updatedAt, revision);
+  });
+  it("does not treat an answered wrong-number call as a qualified prospect", async () => {
+    const h = harness();
+    await h.service.complete(h.call(), {
+      conversationStatus: "wrong_number",
+      answers: [
+        confirmed("need", "Reliable calls"),
+        confirmed("interest", true),
+      ],
+    });
+    assert.equal(
+      (h.call().qualificationResult as unknown as LeadQualificationResult)
+        .status,
+      "incomplete",
+    );
+    assert.equal(h.counts().mappings, 0);
+  });
   it("executes explicitly configured incomplete actions only after reaching the prospect", async () => {
     for (const reached of [true, false]) {
       const h = harness({ reached });
@@ -515,10 +622,8 @@ describe("qualification service safety and reconciliation", () => {
       configurationVersion: 2,
       answers: [confirmed("need", "A need"), confirmed("interest", true)],
     });
-    const result = h.call()
-      .qualificationResult as unknown as LeadQualificationResult;
-    assert.equal(result.status, "incomplete");
-    assert.equal(result.score, null);
+    assert.equal(h.call().qualificationResult, null);
+    assert.equal(h.call().qualificationCompletedAt, null);
   });
   it("does not overwrite live confirmations with conflicting final extraction", async () => {
     const h = harness();

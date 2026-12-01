@@ -96,11 +96,13 @@ assistants that cached the old schema. The CLI mirrors it:
 
 ### AI voice agents: list and trigger surfaces
 
-External agent surfaces deliberately expose execution, not configuration.
-Creation and editing stay in the authenticated dashboard; no MCP tool, typed
-agent-client method or CLI command creates, updates or deletes a voice agent.
-Every surface requires an active organization workspace (AGENT-011); personal
-workspace requests are rejected before any provider command or billed call.
+External agent surfaces expose listing and execution for existing voice-agent
+types. Lead Qualification also exposes configuration, simulation and result
+operations through public REST, MCP, the typed agent client and CLI; configuration
+changes require a current organization administrator. Other agent types are
+created and edited in the authenticated dashboard. Access follows AGENT-011:
+organization workspaces and enrolled personal workspaces can execute agents;
+Lead Qualification configuration requires an organization.
 
 | Surface            | List                                          | Trigger                                                                                     |
 | ------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------- |

@@ -27,6 +27,11 @@ export function QualificationBuilder({ draft }: { draft: AgentDraft }) {
       <Alert>
         <AlertDescription>
           {draft.qualificationLoadError ?? t('loading')}
+          {draft.qualificationLoadError ? (
+            <Button variant='outline' onClick={draft.retryQualification}>
+              {t('refresh')}
+            </Button>
+          ) : null}
         </AlertDescription>
       </Alert>
     );
@@ -35,6 +40,39 @@ export function QualificationBuilder({ draft }: { draft: AgentDraft }) {
       current ? { ...current, ...patch } : current
     );
   const questions = c.questions;
+  const replaceQuestions = (
+    next: QualificationQuestion[],
+    templateId = c.templateId
+  ) => {
+    const enabledIds = new Set(next.filter((q) => q.enabled).map((q) => q.id));
+    const schedulingChanged = c.scheduling.requiredQuestionIds.some(
+      (id) => !enabledIds.has(id)
+    );
+    const dependenciesChanged =
+      schedulingChanged ||
+      c.classifications.some((v) =>
+        v.requiredQuestionIds.some((id) => !enabledIds.has(id))
+      );
+    if (dependenciesChanged && !window.confirm(t('requiredQuestionsChanged')))
+      return;
+    update({
+      templateId,
+      questions: next,
+      classifications: c.classifications.map((v) => ({
+        ...v,
+        requiredQuestionIds: v.requiredQuestionIds.filter((id) =>
+          enabledIds.has(id)
+        )
+      })),
+      scheduling: {
+        ...c.scheduling,
+        enabled: schedulingChanged ? false : c.scheduling.enabled,
+        requiredQuestionIds: c.scheduling.requiredQuestionIds.filter((id) =>
+          enabledIds.has(id)
+        )
+      }
+    });
+  };
   const questionSelection = (
     value: string[],
     onChange: (ids: string[]) => void
@@ -62,6 +100,16 @@ export function QualificationBuilder({ draft }: { draft: AgentDraft }) {
         <h2 className='text-lg font-semibold'>{t('title')}</h2>
         <p className='text-muted-foreground mt-1 text-sm'>{t('intro')}</p>
       </div>
+      {draft.qualificationLoadError ? (
+        <Alert>
+          <AlertDescription>
+            {draft.qualificationLoadError}
+            <Button variant='outline' onClick={draft.retryQualification}>
+              {t('refresh')}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <nav aria-label={t('title')} className='flex flex-wrap gap-2'>
         {['business', 'questions', 'scoring', 'actions', 'testing'].map((s) => (
           <Button
@@ -165,10 +213,10 @@ export function QualificationBuilder({ draft }: { draft: AgentDraft }) {
                   (v) => v.id === e.target.value
                 );
                 if (template) {
-                  update({
-                    templateId: template.id,
-                    questions: structuredClone(template.config.questions)
-                  });
+                  replaceQuestions(
+                    structuredClone(template.config.questions),
+                    template.id
+                  );
                 }
               }}
             >
@@ -192,27 +240,10 @@ export function QualificationBuilder({ draft }: { draft: AgentDraft }) {
               total={questions.length}
               fields={draft.qualificationOptions.fields}
               onChange={(next) =>
-                update({
-                  questions: questions.map((v, n) => (n === i ? next : v))
-                })
+                replaceQuestions(questions.map((v, n) => (n === i ? next : v)))
               }
               onRemove={() =>
-                update({
-                  questions: questions.filter((v) => v.id !== q.id),
-                  classifications: c.classifications.map((v) => ({
-                    ...v,
-                    requiredQuestionIds: v.requiredQuestionIds.filter(
-                      (id) => id !== q.id
-                    )
-                  })),
-                  scheduling: {
-                    ...c.scheduling,
-                    requiredQuestionIds:
-                      c.scheduling.requiredQuestionIds.filter(
-                        (id) => id !== q.id
-                      )
-                  }
-                })
+                replaceQuestions(questions.filter((v) => v.id !== q.id))
               }
               onMove={(offset) => {
                 const reordered = [...questions];
@@ -660,9 +691,11 @@ export function QualificationBuilder({ draft }: { draft: AgentDraft }) {
           </Button>
         </div>
       ) : null}
-      <div hidden={section !== 'scoring' && section !== 'testing'}>
-        <QualificationSimulation config={c} />
-      </div>
+      {section === 'scoring' || section === 'testing' ? (
+        <div>
+          <QualificationSimulation config={c} />
+        </div>
+      ) : null}
     </div>
   );
 }

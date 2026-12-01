@@ -371,8 +371,20 @@ export class CampaignConfigService {
           ? Prisma.DbNull
           : (qualificationSettings as object);
     try {
-      return await this.campaignRepo.update(campaignId, settings);
+      return await this.campaignRepo.update(
+        campaignId,
+        settings,
+        qualificationSettings !== undefined ? ["draft", "paused"] : undefined,
+      );
     } catch (error) {
+      if (
+        qualificationSettings !== undefined &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2025"
+      )
+        throw new ConflictException(
+          "The campaign became active. Pause it before changing qualification settings.",
+        );
       const constraintFailure =
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2004"

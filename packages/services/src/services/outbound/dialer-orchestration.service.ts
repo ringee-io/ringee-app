@@ -1414,10 +1414,32 @@ export class DialerOrchestrationService implements OnModuleDestroy {
 
     const campaign = await this.campaignRepo.findById(campaignId);
     if (!campaign) throw new Error("Campaign not found");
-    if (campaign.qualificationSettings)
+    if (campaign.qualificationSettings) {
+      const lead = await this.leadQueueService.getLeadById(
+        session.currentLeadId,
+      );
+      const attempt =
+        lead &&
+        (await this.callAttemptService.findUndialedForSession(
+          session.id,
+          lead.id,
+        ));
+      if (lead && lead.campaignId === campaignId)
+        await this.callAttemptService.releaseUndialed({
+          agentSessionId: session.id,
+          agentUserId: session.userId,
+          campaignLeadId: lead.id,
+          leadLockedAt: lead.lockedAt,
+          attemptId: attempt?.id ?? null,
+          sessionStartedAt: session.startedAt,
+          reservedAt: session.reservedAt,
+          from: [AgentSessionStatus.reserved],
+          to: AgentSessionStatus.ready,
+        });
       throw new ForbiddenException(
         "This campaign is executed by its Lead Qualification agent.",
       );
+    }
     // Pausing a campaign stops its calls, including a lead already on an
     // agent's screen: every new campaign call needs the campaign active now.
     if (campaign.status !== "active") {

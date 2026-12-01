@@ -110,31 +110,32 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
   const [qualificationLoadError, setQualificationLoadError] = useState<
     string | null
   >(null);
+  const [qualificationRetry, setQualificationRetry] = useState(0);
+  const retryQualification = () => setQualificationRetry((value) => value + 1);
   useEffect(() => {
     if (type !== 'lead_qualification') return;
     let active = true;
-    void Promise.all([api.qualificationTemplates(), api.qualificationOptions()])
-      .then(([templates, options]) => {
-        if (!active) return;
-        setQualificationTemplates(templates);
-        setQualificationOptions(options);
-        setQualificationConfig(
-          (current) => current ?? templates[0]?.config ?? null
+    setQualificationLoadError(null);
+    const templates = api.qualificationTemplates().then((templates) => {
+      if (!active) return;
+      setQualificationTemplates(templates);
+      setQualificationConfig(
+        (current) => current ?? templates[0]?.config ?? null
+      );
+    });
+    const options = api.qualificationOptions().then((options) => {
+      if (active) setQualificationOptions(options);
+    });
+    void Promise.all([templates, options]).catch((error) => {
+      if (active)
+        setQualificationLoadError(
+          describeApiError(error, 'Qualification settings could not be loaded.')
         );
-      })
-      .catch((error) => {
-        if (active)
-          setQualificationLoadError(
-            describeApiError(
-              error,
-              'Qualification settings could not be loaded.'
-            )
-          );
-      });
+    });
     return () => {
       active = false;
     };
-  }, [api, type]);
+  }, [api, type, qualificationRetry]);
 
   const [name, setName] = useState(agent?.name ?? '');
   const [modelProvider, setModelProvider] = useState<VoiceAgentModelProvider>(
@@ -568,6 +569,7 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
     qualificationTemplates,
     qualificationOptions,
     qualificationLoadError,
+    retryQualification,
     name,
     setName,
     modelProvider,

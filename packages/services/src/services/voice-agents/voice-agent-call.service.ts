@@ -1845,13 +1845,30 @@ export class VoiceAgentCallService {
 
   // ── Reads ────────────────────────────────────────────────────
 
-  listCalls(
+  async listCalls(
     ctx: OwnershipContext,
     agentId: string,
     options?: { page?: number; limit?: number },
   ) {
     assertVoiceAgentAccess(ctx);
-    return this.agentCalls.listForAgent(ctx, agentId, options);
+    const qualificationMemberUserId = ctx.organizationId
+      ? await this.qualificationReadMember(ctx)
+      : undefined;
+    return this.agentCalls.listForAgent(ctx, agentId, {
+      ...options,
+      qualificationMemberUserId,
+    });
+  }
+
+  private async qualificationReadMember(ctx: OwnershipContext) {
+    if (
+      !this.organizations ||
+      !(await this.organizations.isWorkspaceMember(ctx, ctx.userId))
+    )
+      throw new NotFoundException("AI voice agent call not found");
+    return (await this.organizations.isWorkspaceAdmin(ctx))
+      ? undefined
+      : ctx.userId;
   }
 
   async requireCall(

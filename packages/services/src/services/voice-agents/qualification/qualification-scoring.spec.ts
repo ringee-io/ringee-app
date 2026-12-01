@@ -97,6 +97,20 @@ describe("qualification configuration and templates", () => {
     config.questions[2].rules[0].description = "";
     assert.throws(() => validateQualificationConfig(config));
   });
+  it("rejects conditions whose operands cannot match the answer type", () => {
+    for (const [answerType, operator, value] of [
+      ["single_selection", "equals", 10],
+      ["yes_no", "contains", "yes"],
+      ["number", "contains", "10"],
+      ["currency", "contains", "10"],
+      ["date", "greater_than", 1000],
+    ] as const) {
+      const config = qualificationTemplate();
+      Object.assign(config.questions[0], { answerType, options: ["10", "20"] });
+      Object.assign(config.questions[0].rules[0], { operator, value });
+      assert.throws(() => validateQualificationConfig(config));
+    }
+  });
 });
 
 describe("typed, evidence-backed answers", () => {
@@ -260,13 +274,33 @@ describe("deterministic scoring and classification", () => {
   });
   it("never replaces a confirmed live answer with an unknown post-call value", () => {
     const live = [answer("budget", 1500)];
-    const merged = mergeQualificationAnswers(live, [
-      { ...answer("budget", null), confidence: "unknown" },
-    ]);
+    const merged = mergeQualificationAnswers(
+      live,
+      [{ ...answer("budget", null), confidence: "unknown" }],
+      "final",
+    );
     assert.equal(merged[0].value, 1500);
     assert.equal(
       mergeQualificationAnswers(live, [answer("budget", 2000)])[0].value,
       2000,
+    );
+  });
+  it("only backfills final semantic evidence for the same confirmed answer", () => {
+    const live = answer("need", "Just curious");
+    const final = answer("need", "We miss customer calls", [
+      {
+        ruleId: "clear_need",
+        matches: true,
+        evidence: "We miss customer calls.",
+      },
+    ]);
+    assert.deepEqual(mergeQualificationAnswers([live], [final], "final"), [
+      live,
+    ]);
+    const matching = { ...final, value: live.value };
+    assert.deepEqual(
+      mergeQualificationAnswers([live], [matching], "final")[0].semantic,
+      final.semantic,
     );
   });
   it("keeps disabled questions out of both coverage and scoring", () => {

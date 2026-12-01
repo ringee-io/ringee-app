@@ -35,6 +35,8 @@ import {
 import { LeadQualificationService } from "../voice-agents/qualification/lead-qualification.service";
 import { ContactService } from "../contact.service";
 import { CampaignConfigService } from "./campaign-config.service";
+import { CallerIdRotationService } from "../caller-id-rotation/caller-id-rotation.service";
+import { NumberPurchasedService } from "../number.purchased.service";
 
 type StoredAttempt = Awaited<
   ReturnType<CallAttemptRepository["listPendingQualificationAttempts"]>
@@ -68,6 +70,8 @@ export class QualificationCampaignService {
     private readonly qualifications: LeadQualificationService,
     private readonly config: CampaignConfigService,
     private readonly contacts: ContactService,
+    private readonly rotation: CallerIdRotationService,
+    private readonly numbers: NumberPurchasedService,
     @Optional() private readonly dispatch?: ProviderDispatchService,
   ) {}
 
@@ -198,11 +202,11 @@ export class QualificationCampaignService {
           userId: settings.configuredByUserId,
         }))
       ) {
-        await this.attempts.settleQualificationAttempt(attempt.id, {
-          status: "completed",
-          nextCallAt: null,
-          note: "Automation authorization was withdrawn before placement.",
-        });
+        await this.attempts.retireUnplacedQualificationAttempt(
+          ctx,
+          attempt.id,
+          attempt.qualificationKey!,
+        );
         return;
       }
       const lead = attempt.campaignLead;
@@ -231,8 +235,9 @@ export class QualificationCampaignService {
       const previous = history[0]?.qualificationResult as unknown as
         | LeadQualificationResult
         | undefined;
-      const previousInCampaign =
-        history[0]?.campaignAttempt?.campaignId === attempt.campaignId;
+      const previousInCampaign = history.some(
+        (row) => row.campaignAttempt?.campaignId === attempt.campaignId,
+      );
       const previouslyQualified = history.some(
         (row) =>
           (row.qualificationResult as unknown as LeadQualificationResult | null)
@@ -279,10 +284,32 @@ export class QualificationCampaignService {
         ).free
       )
         return;
-      const fromNumberId =
+      const configuredFromNumberId =
         attempt.campaign.numberPurchasedId ??
         attempt.campaign.callerIdId ??
         undefined;
+      const available = await this.numbers.listOutboundCallerIds(ctx, {
+        source: "ai_voice_agent",
+        userId: ctx.userId,
+      });
+      const fixed = available.find(
+        (number) => number.id === configuredFromNumberId,
+      );
+      const selected = await this.rotation.selectForDial(
+        ctx,
+        lead.contact.phoneNumber,
+        {
+          phoneNumber: fixed?.phoneNumber ?? null,
+          numberId: configuredFromNumberId,
+        },
+        {
+          source: "ai_voice_agent",
+          restrictToNumberIds: attempt.campaign.rotationNumberIds ?? undefined,
+          logContext: { campaignId: attempt.campaignId, sessionId: attempt.id },
+        },
+      );
+      if (!selected.numberId || !selected.phoneNumber) return;
+      const fromNumberId = selected.numberId;
       try {
         await this.calls.startCall(
           ctx,
@@ -326,7 +353,9 @@ export class QualificationCampaignService {
                   (!windowOpen ||
                     (current.numberPurchasedId ??
                       current.callerIdId ??
-                      undefined) !== fromNumberId ||
+                      undefined) !== configuredFromNumberId ||
+                    JSON.stringify(current.rotationNumberIds) !==
+                      JSON.stringify(attempt.campaign.rotationNumberIds) ||
                     JSON.stringify(current.qualificationSettings) !==
                       JSON.stringify(attempt.campaign.qualificationSettings))))
             )
@@ -342,7 +371,12 @@ export class QualificationCampaignService {
               current.organizationId !== ctx.organizationId ||
               current.status !== "active" ||
               (current.numberPurchasedId ?? current.callerIdId ?? undefined) !==
-                fromNumberId ||
+                configuredFromNumberId ||
+              !(await this.attempts.isPendingQualificationAttempt(
+                ctx,
+                attempt.id,
+                attempt.qualificationKey!,
+              )) ||
               JSON.stringify(current.qualificationSettings) !==
                 JSON.stringify(attempt.campaign.qualificationSettings) ||
               currentAgent?.status !== "active" ||

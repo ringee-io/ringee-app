@@ -62,11 +62,17 @@ Each call stores the configuration version, rules, authorizing administrator and
 insight IDs before placement, including queued calls. The structured insight
 contains the configured question definitions and a fixed configuration version;
 it does not depend on provider transcripts including tool-response bodies.
-If a configuration edit changes the provider insight during an older call, the
-older call rejects the new version's extracted answers and keeps its own live
-answers. Final extraction fills unknowns and semantic evidence; it does not
-replace confirmed answers collected on the live call. Live collection can record
+Each configuration version uses a distinct qualification insight ID. Saving a
+new version never changes the definition used by an older call. Older insight
+definitions remain available for delayed extraction, and stale versions cannot
+finalize a result. Final extraction fills unknowns and semantic evidence; it does not
+replace confirmed answers collected on the live call. Semantic backfill requires
+the final value to agree with the live confirmation. Live collection can record
 an explicit correction during the conversation.
+
+Final extraction is persisted while answer evidence is pending; housekeeping
+reconciles it after the telephony state settles. A definitive no-answer result
+remains Incomplete. Late DNC preserves the completed summary and booking facts.
 
 Post-call processing persists the technical outcome before qualification, checks
 that the intended prospect meaningfully participated, then atomically stores the
@@ -93,7 +99,9 @@ including changes within the same millisecond. This prevents a concurrent
 DNC/result change from being overtaken by an earlier eligibility check. Ringee's
 existing one-meeting-per-call marker prevents duplicate bookings.
 
-The action journal has a unique `(agentCallId, actionId)` key. Persisted result
+The action journal has a unique `(agentCallId, actionId)` key. Action completion
+is conditional on the claim status and attempt number, so an expired worker
+cannot finish a reclaimed action. Persisted result
 and journal insertion share a transaction. Webhook queue failures are observable
 for this durable producer, so the existing voice-agent housekeeping activity can
 retry. Pending actions are fenced to their originating classification. Manual

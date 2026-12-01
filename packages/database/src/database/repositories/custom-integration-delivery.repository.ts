@@ -28,23 +28,11 @@ export class CustomIntegrationDeliveryRepository {
     payload: Record<string, unknown>;
     dedupeKey: string;
   }): Promise<CustomIntegrationDelivery> {
-    const existing = await this.prisma.customIntegrationDelivery.findUnique({
-      where: { dedupeKey: input.dedupeKey },
-    });
-    if (existing) {
-      if (existing.status === "sent") return existing;
-      return this.prisma.customIntegrationDelivery.update({
-        where: { id: existing.id },
-        data: {
-          destinationUrl: input.destinationUrl,
-          payload: input.payload as Prisma.InputJsonValue,
-          status: "pending",
-          nextAttemptAt: new Date(),
-          lastError: null,
-        },
-      });
-    }
-    return this.prisma.customIntegrationDelivery.create({
+    // The envelope is immutable for a dedupe key, including while sending.
+    // ON CONFLICT DO NOTHING serializes concurrent producers without an update
+    // of an envelope that may already have been delivered.
+    await this.prisma.customIntegrationDelivery.createMany({
+      skipDuplicates: true,
       data: {
         integrationId: input.integrationId,
         eventType: input.eventType,
@@ -55,6 +43,9 @@ export class CustomIntegrationDeliveryRepository {
         status: "pending",
         nextAttemptAt: new Date(),
       },
+    });
+    return this.prisma.customIntegrationDelivery.findUniqueOrThrow({
+      where: { dedupeKey: input.dedupeKey },
     });
   }
 

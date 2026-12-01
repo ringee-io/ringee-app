@@ -9,6 +9,7 @@ import { CustomFieldRepository } from "./custom-field.repository";
 import { CallbackTaskRepository } from "./callback-task.repository";
 import { MeetingRepository } from "./meeting.repository";
 import { CampaignRepository } from "./campaign.repository";
+import { CustomIntegrationDeliveryRepository } from "./custom-integration-delivery.repository";
 
 const url = process.env.RINGEE_QUALIFICATION_TEST_DATABASE_URL;
 describe(
@@ -16,6 +17,7 @@ describe(
   { skip: !url, timeout: 120_000 },
   () => {
     const prisma = new PrismaClient({ datasourceUrl: url });
+    let acceptedDatabase = false;
     const calls = new AiVoiceAgentCallRepository(prisma as never),
       attempts = new CallAttemptRepository(prisma as never),
       fields = new CustomFieldRepository(prisma as never),
@@ -47,6 +49,7 @@ describe(
     before(async () => {
       assert.ok(["127.0.0.1", "localhost"].includes(new URL(url!).hostname));
       assert.match(new URL(url!).pathname, /_test$/);
+      acceptedDatabase = true;
       await prisma.user.createMany({
         data: [
           { id: userId, firstName: "Qualification" },
@@ -87,6 +90,7 @@ describe(
     });
     after(async () => {
       try {
+        if (!acceptedDatabase) return;
         await prisma.callbackTask.deleteMany({ where: { userId } });
         await prisma.callAttempt.deleteMany({ where: { agentUserId: userId } });
         await prisma.campaign.deleteMany({ where: { userId } });
@@ -205,6 +209,116 @@ describe(
       );
       assert.ok(await calls.claimQualificationAction(action.id, true));
     });
+    it("fences stale action finishes and caps expired claims", async () => {
+      const row = await base();
+      await calls.updateQualification(ctx, row.id, () => ({
+        data: { qualificationCompletedAt: new Date() },
+        actions: [{ id: "tag", configuration: { type: "add_tag" } }],
+      }));
+      const action = (await calls.listQualificationActions(ctx, row.id))[0];
+      const first = (await calls.claimQualificationAction(action.id, true))!;
+      await prisma.leadQualificationAction.update({
+        where: { id: action.id },
+        data: { leaseUntil: new Date(0) },
+      });
+      const second = (await calls.claimQualificationAction(action.id, true))!;
+      assert.equal(
+        (await calls.finishQualificationAction(action.id, first, "completed"))
+          .count,
+        0,
+      );
+      assert.equal(
+        (await calls.finishQualificationAction(action.id, first, "failed"))
+          .count,
+        0,
+      );
+      assert.equal(
+        (await calls.finishQualificationAction(action.id, second, "completed"))
+          .count,
+        1,
+      );
+      await prisma.leadQualificationAction.update({
+        where: { id: action.id },
+        data: { status: "running", attempts: 8, leaseUntil: new Date(0) },
+      });
+      assert.equal(await calls.claimQualificationAction(action.id, true), null);
+    });
+    it("filters peer qualification calls from both member rows and totals", async () => {
+      const peer = await base();
+      await calls.update(peer.id, { userId: otherUserId });
+      const historical = await base();
+      await calls.update(historical.id, {
+        userId: otherUserId,
+        qualificationSnapshot: Prisma.DbNull,
+      });
+      const listed = await calls.listForAgent(ctx, agentId, {
+        limit: 200,
+        qualificationMemberUserId: userId,
+      });
+      assert.ok(!listed.data.some((call) => call.id === peer.id));
+      assert.ok(listed.data.some((call) => call.id === historical.id));
+      assert.equal(listed.total, listed.data.length);
+      assert.ok(
+        listed.data.every(
+          (call) => !call.qualificationSnapshot || call.userId === userId,
+        ),
+      );
+    });
+    it("keeps the original webhook envelope and sending lease on concurrent retries", async () => {
+      const integration = await prisma.customIntegration.create({
+        data: {
+          ...ctx,
+          name: "Test",
+          apiKeyPrefix: randomUUID(),
+          apiKeyHash: randomUUID(),
+          webhookSigningSecretCt: "test-only",
+          subscribedEvents: [],
+        },
+      });
+      const deliveries = new CustomIntegrationDeliveryRepository(
+        prisma as never,
+      );
+      const input = {
+        integrationId: integration.id,
+        eventType: "lead_qualified" as const,
+        subjectId: null,
+        destinationUrl: "https://example.test/hook",
+        payload: { eventId: "original" },
+        dedupeKey: randomUUID(),
+      };
+      const first = await deliveries.enqueue(input);
+      const lease = new Date(Date.now() + 600_000);
+      await prisma.customIntegrationDelivery.update({
+        where: { id: first.id },
+        data: { status: "sending", nextAttemptAt: lease },
+      });
+      const retried = await Promise.all(
+        Array.from({ length: 12 }, (_, n) =>
+          deliveries.enqueue({ ...input, payload: { eventId: `retry-${n}` } }),
+        ),
+      );
+      for (const row of retried) {
+        assert.equal(row.id, first.id);
+        assert.deepEqual(row.payload, first.payload);
+        assert.equal(row.status, "sending");
+        assert.equal(row.nextAttemptAt!.getTime(), lease.getTime());
+      }
+      const concurrentKey = randomUUID();
+      const created = await Promise.all(
+        Array.from({ length: 12 }, (_, n) =>
+          deliveries.enqueue({
+            ...input,
+            dedupeKey: concurrentKey,
+            payload: { eventId: `producer-${n}` },
+          }),
+        ),
+      );
+      assert.equal(new Set(created.map((row) => row.id)).size, 1);
+      assert.equal(
+        new Set(created.map((row) => JSON.stringify(row.payload))).size,
+        1,
+      );
+    });
     it("records DNC and its result atomically, and rolls both back if journal insertion fails", async () => {
       const row = await base();
       await assert.rejects(() =>
@@ -282,6 +396,28 @@ describe(
         where: { id: value.id },
       });
       assert.equal(value.valueNumber, 5000);
+      await fields.upsertContactValue({
+        contactId,
+        definitionId: definition.id,
+        value: { valueNumber: null },
+      });
+      value = await prisma.contactCustomFieldValue.findUniqueOrThrow({
+        where: { id: value.id },
+      });
+      assert.equal(value.valueNumber, null);
+      assert.equal(value.valueJson, null);
+      await fields.fillContactValueIfEmpty(contactId, definition.id, {
+        valueNumber: 3000,
+        valueJson: 3000,
+      });
+      assert.equal(
+        (
+          await prisma.contactCustomFieldValue.findUniqueOrThrow({
+            where: { id: value.id },
+          })
+        ).valueNumber,
+        3000,
+      );
     });
     it("prevents booking on a qualification result that changed after eligibility was checked", async () => {
       const row = await base();
@@ -345,6 +481,19 @@ describe(
       assert.equal(created.filter(Boolean).length, 1);
       assert.equal(attempt.agentSessionId, null);
       assert.match(attempt.qualificationKey!, /qualification-campaign:/);
+      await prisma.callAttempt.update({
+        where: { id: attempt.id },
+        data: { status: "dialing" },
+      });
+      assert.equal(await attempts.markEndedIf(attempt.id), true);
+      assert.equal(
+        (
+          await prisma.campaignLead.findUniqueOrThrow({
+            where: { id: lead.id },
+          })
+        ).attempts,
+        1,
+      );
       const settled = await Promise.all(
         Array.from({ length: 8 }, () =>
           attempts.settleQualificationAttempt(attempt.id, {
@@ -581,6 +730,187 @@ describe(
           { userId: otherUserId, organizationId: otherOrganizationId },
           input,
         ),
+      );
+    });
+    it("checks callback notice and lease with fresh time after acquiring dispatch locks", async () => {
+      const callbackRepo = new CallbackTaskRepository(prisma as never);
+      const parent = await prisma.call.create({
+        data: {
+          ...ctx,
+          contactId,
+          fromNumber: "+14155550100",
+          toNumber: "+14155550123",
+          status: "completed",
+        },
+      });
+      const source = await base();
+      await calls.update(source.id, { callId: parent.id });
+      const current = (await calls.findById(source.id))!;
+      const callback = await callbackRepo.createQualificationCallbackOnce(ctx, {
+        sourceCallId: source.id,
+        expectedUpdatedAt: current.updatedAt,
+        agentId,
+        contactId,
+        callId: parent.id,
+        scheduledAt: new Date(),
+        key: `qualification:${source.id}:followup`,
+        kind: "agreed",
+      });
+      const claimToken = randomUUID();
+      await prisma.callbackTask.update({
+        where: { id: callback.id },
+        data: {
+          status: "in_progress",
+          claimToken,
+          leaseExpiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      const preparing = await base();
+      let evaluatedAt: Date | undefined;
+      const input = {
+        callbackId: callback.id,
+        claimToken,
+        sourceCallId: source.id,
+        expectedSourceUpdatedAt: current.updatedAt,
+        expectedQualificationResult: null,
+        agentCallId: preparing.id,
+        timezone: "UTC",
+        now: new Date(0),
+        callingWindowOpen: (now: Date) => {
+          evaluatedAt = now;
+          return false;
+        },
+      };
+      assert.equal(
+        await callbackRepo.commitQualificationDispatch(ctx, input),
+        "defer",
+      );
+      assert.ok(evaluatedAt && evaluatedAt.getTime() > input.now.getTime());
+      assert.equal(
+        (
+          await prisma.callbackTask.findUniqueOrThrow({
+            where: { id: callback.id },
+          })
+        ).dispatchCommittedAt,
+        null,
+      );
+      await prisma.callbackTask.update({
+        where: { id: callback.id },
+        data: { leaseExpiresAt: new Date(1) },
+      });
+      assert.equal(
+        await callbackRepo.commitQualificationDispatch(ctx, {
+          ...input,
+          callingWindowOpen: () => true,
+        }),
+        "defer",
+      );
+      await prisma.callbackTask.update({
+        where: { id: callback.id },
+        data: { leaseExpiresAt: new Date(Date.now() + 60_000) },
+      });
+      assert.equal(
+        await callbackRepo.commitQualificationDispatch(ctx, {
+          ...input,
+          callingWindowOpen: () => true,
+        }),
+        "committed",
+      );
+      const committed = await prisma.callbackTask.findUniqueOrThrow({
+        where: { id: callback.id },
+      });
+      assert.ok(committed.dispatchCommittedAt!.getTime() > input.now.getTime());
+      await prisma.callbackTask.update({
+        where: { id: callback.id },
+        data: { status: "completed" },
+      });
+      await calls.update(preparing.id, { status: "completed" });
+    });
+    it("returns a retired unplaced lead to the queue once without spending an attempt", async () => {
+      const campaign = await prisma.campaign.create({
+        data: {
+          ...ctx,
+          name: "Reauthorized campaign",
+          status: "active",
+          qualificationSettings: {
+            agentId,
+            configuredByUserId: userId,
+            consentConfirmed: true,
+          },
+        },
+      });
+      const claimId = randomUUID();
+      const lead = await prisma.campaignLead.create({
+        data: {
+          campaignId: campaign.id,
+          contactId,
+          status: "locked",
+          lockedBy: claimId,
+          lockedAt: new Date(),
+        },
+      });
+      const first = (await attempts.createQualificationAttempt(
+        ctx,
+        campaign.id,
+        lead.id,
+        claimId,
+      ))!;
+      const retired = await Promise.all(
+        Array.from({ length: 8 }, () =>
+          attempts.retireUnplacedQualificationAttempt(
+            ctx,
+            first.id,
+            first.qualificationKey!,
+          ),
+        ),
+      );
+      assert.equal(retired.filter(Boolean).length, 1);
+      const queued = await prisma.campaignLead.findUniqueOrThrow({
+        where: { id: lead.id },
+      });
+      assert.equal(queued.status, "queued");
+      assert.equal(queued.attempts, 0);
+      assert.equal(queued.lockedBy, null);
+      assert.equal(
+        await attempts.isPendingQualificationAttempt(
+          ctx,
+          first.id,
+          first.qualificationKey!,
+        ),
+        false,
+      );
+      const nextClaim = randomUUID();
+      await prisma.campaignLead.update({
+        where: { id: lead.id },
+        data: { status: "locked", lockedBy: nextClaim, lockedAt: new Date() },
+      });
+      const next = (await attempts.createQualificationAttempt(
+        ctx,
+        campaign.id,
+        lead.id,
+        nextClaim,
+      ))!;
+      assert.equal(next.attemptNumber, 1);
+      assert.notEqual(next.qualificationKey, first.qualificationKey);
+      const preparing = await base();
+      await calls.update(preparing.id, {
+        idempotencyKey: next.qualificationKey,
+      });
+      assert.equal(
+        await attempts.retireUnplacedQualificationAttempt(
+          ctx,
+          next.id,
+          next.qualificationKey!,
+        ),
+        false,
+      );
+      assert.equal(
+        (
+          await prisma.campaignLead.findUniqueOrThrow({
+            where: { id: lead.id },
+          })
+        ).status,
+        "dialing",
       );
     });
     it("atomically excludes external numbers from qualification campaigns during racing edits", async () => {

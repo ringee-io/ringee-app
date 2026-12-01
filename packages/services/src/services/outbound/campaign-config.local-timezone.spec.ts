@@ -12,7 +12,11 @@ import { CampaignService } from "../campaign.service";
 import { RetryEngine } from "./retry-engine.service";
 
 const ctx = { userId: "user-1", organizationId: "org-1" };
-function fixture(admin = true, writeError?: Error) {
+function fixture(
+  admin = true,
+  writeError?: Error,
+  activateDuringWrite = false,
+) {
   const campaign = {
     id: "campaign-1",
     organizationId: "org-1",
@@ -32,8 +36,14 @@ function fixture(admin = true, writeError?: Error) {
       return campaign;
     },
     findById: async () => ({ ...campaign }),
-    update: async (_id: string, data: object) => {
+    update: async (_id: string, data: object, expectedStatuses?: string[]) => {
       if (writeError) throw writeError;
+      if (activateDuringWrite) campaign.status = "active";
+      if (expectedStatuses && !expectedStatuses.includes(campaign.status))
+        throw new Prisma.PrismaClientKnownRequestError("Status changed", {
+          code: "P2025",
+          clientVersion: "test",
+        });
       writes.push(data);
       Object.assign(campaign, data);
       if (
@@ -65,6 +75,45 @@ function fixture(admin = true, writeError?: Error) {
 }
 
 describe("campaign local-timezone configuration", () => {
+  it("refuses a mode edit if activation wins during validation", async () => {
+    const h = fixture(true, undefined, true);
+    h.campaign.status = "paused";
+    h.campaign.qualificationSettings = { agentId: "existing" };
+    await assert.rejects(
+      h.service.updateSettings(ctx, h.campaign.id, {
+        qualificationSettings: null,
+      }),
+      ConflictException,
+    );
+    assert.deepEqual(h.campaign.qualificationSettings, { agentId: "existing" });
+    assert.equal(h.writes.length, 0);
+  });
+  it("caps qualification retries at the campaign cap while preserving the human rule cap", async () => {
+    const writes: unknown[] = [];
+    const retry = new RetryEngine(
+      {
+        findByCampaignAndCategory: async () => ({
+          maxAttempts: 5,
+          delayMinutes: 10,
+        }),
+      } as never,
+      {
+        updateStatus: async (...args: unknown[]) => writes.push(args),
+      } as never,
+      { getCampaignById: async () => ({}) } as never,
+    );
+    const defaults = { maxAttempts: 3, retryDelayMin: 10 };
+    assert.equal(
+      (await retry.planRetry(ctx, "campaign", "no_contact", 3, defaults))
+        .status,
+      "exhausted",
+    );
+    assert.equal(
+      await retry.evaluateRetry("campaign", "lead", "no_contact", 3, defaults),
+      "retried",
+    );
+    assert.equal(writes.length, 1);
+  });
   it("authorizes a qualification retry plan before reading its rule", async () => {
     let reads = 0;
     const retry = new RetryEngine(

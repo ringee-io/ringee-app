@@ -17,6 +17,8 @@ function harness(
     live?: boolean;
     temporaryWindowClose?: boolean;
     failEventOnce?: boolean;
+    commitResult?: "committed" | "defer" | "refused";
+    campaignWindowClosed?: boolean;
   } = {},
 ) {
   const config = qualificationTemplate("basic");
@@ -70,11 +72,24 @@ function harness(
   const service = new CallbackService(
     {
       findQualificationCallback: async () => (created ? callback : null),
-      createQualificationCallbackOnce: async () => {
+      createQualificationCallbackOnce: async (
+        _ctx: unknown,
+        input: {
+          scheduledAt: Date;
+          kind: CallbackTask["agentCallbackKind"];
+          key: string;
+        },
+      ) => {
         created++;
+        callback.scheduledAt = input.scheduledAt;
+        callback.agentCallbackKind = input.kind;
+        callback.agentCallbackKey = input.key;
         return callback;
       },
       beginAgentDial: async () => ({ ...callback, dialTries: 1 }),
+      commitQualificationDispatch: async () =>
+        options.commitResult ?? "committed",
+      holdsAgentClaim: async () => true,
       deferAgentCallback: async (...args: unknown[]) => {
         deferrals.push(args);
       },
@@ -148,7 +163,8 @@ function harness(
     {
       isOnDNC: async () => options.dnc ?? false,
       isWithinCallingWindow: () =>
-        !options.temporaryWindowClose || ++windowChecks === 1,
+        !options.campaignWindowClosed &&
+        (!options.temporaryWindowClose || ++windowChecks === 1),
     } as never,
     {
       isWorkspaceAdmin: async () => options.admin !== false,
@@ -191,6 +207,84 @@ function harness(
 }
 
 describe("qualification follow-up authorization", () => {
+  it("rejects a different agreed time on replay and on concurrent result reuse", async () => {
+    const h = harness();
+    const ctx = { userId: "user", organizationId: "org" };
+    const firstTime = h.callback.scheduledAt;
+    await h.service.scheduleQualificationCallback(ctx, "source", firstTime);
+    await h.service.scheduleQualificationCallback(ctx, "source", firstTime);
+    await assert.rejects(
+      h.service.scheduleQualificationCallback(
+        ctx,
+        "source",
+        new Date(firstTime.getTime() + 60_000),
+      ),
+      /different callback/,
+    );
+    const concurrent = harness();
+    (
+      concurrent.service as unknown as {
+        callbackRepo: {
+          createQualificationCallbackOnce: () => Promise<CallbackTask>;
+        };
+      }
+    ).callbackRepo.createQualificationCallbackOnce = async () =>
+      concurrent.callback;
+    await assert.rejects(
+      concurrent.service.scheduleQualificationCallback(
+        ctx,
+        "source",
+        new Date(concurrent.callback.scheduledAt.getTime() + 60_000),
+      ),
+      /different callback/,
+    );
+    assert.equal(concurrent.events.length, 0);
+  });
+  it("defers temporary contact contention without cancelling the agreed callback", async (t) => {
+    t.mock.timers.enable({
+      apis: ["Date"],
+      now: Date.parse("2026-11-30T18:00:00Z"),
+    });
+    const h = harness({ commitResult: "defer" });
+    h.callback.agentCallbackKind = "agreed";
+    const executed = await (
+      h.service as unknown as {
+        runAgentCallback: (callback: CallbackTask) => Promise<boolean>;
+      }
+    ).runAgentCallback(h.callback);
+    assert.equal(executed, false);
+    assert.equal(h.finishes.length, 0);
+    assert.equal(h.deferrals[0][3], "calling_window_or_contact_contention");
+    assert.equal(h.deferrals[0][4], true);
+  });
+  it("uses lead-local hours without an additional campaign-zone gate when opted in", async (t) => {
+    t.mock.timers.enable({
+      apis: ["Date"],
+      now: Date.parse("2026-11-30T18:00:00Z"),
+    });
+    const h = harness({ campaignWindowClosed: true });
+    h.source.toNumber = "+12125550123";
+    Object.assign(h.source.metadata, {
+      campaignId: "11111111-1111-4111-8111-111111111111",
+    });
+    const campaign = {
+      organizationId: "org",
+      status: "active",
+      respectLeadTimezone: true,
+      timezone: "America/Los_Angeles",
+      workStartMin: 13 * 60,
+      workEndMin: 17 * 60,
+      workDays: [1],
+    };
+    (
+      h.service as unknown as {
+        campaignRepo: { findById: () => Promise<typeof campaign> };
+      }
+    ).campaignRepo.findById = async () => campaign;
+    assert.equal((await h.decide()).action, "dial");
+    campaign.respectLeadTimezone = false;
+    assert.equal((await h.decide()).action, "defer");
+  });
   it("retries event publication for the same persisted callback", async () => {
     const h = harness({ failEventOnce: true });
     const args = [

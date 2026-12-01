@@ -141,8 +141,9 @@ export function QualificationQuestionEditor({
         <label className='block space-y-1 text-sm'>
           <span>{t('options')}</span>
           <Input
-            value={q.options.join(', ')}
-            onChange={(e) =>
+            key={JSON.stringify(q.options)}
+            defaultValue={q.options.join(', ')}
+            onBlur={(e) =>
               update({
                 options: e.target.value.split(',').map((v) => v.trim())
               })
@@ -238,11 +239,30 @@ export function QualificationQuestionEditor({
                     });
                   }}
                 >
-                  {operators.map((op) => (
-                    <option key={op} value={op}>
-                      {t(`operators.${op}`)}
-                    </option>
-                  ))}
+                  {operators
+                    .filter((op) => {
+                      if (q.answerType === 'yes_no')
+                        return [
+                          'equals',
+                          'not_equals',
+                          'is_answered',
+                          'semantic'
+                        ].includes(op);
+                      if (['greater_than', 'less_than', 'between'].includes(op))
+                        return ['number', 'currency', 'date'].includes(
+                          q.answerType
+                        );
+                      if (op === 'contains')
+                        return !['number', 'currency', 'date'].includes(
+                          q.answerType
+                        );
+                      return true;
+                    })
+                    .map((op) => (
+                      <option key={op} value={op}>
+                        {t(`operators.${op}`)}
+                      </option>
+                    ))}
                 </select>
               </label>
               {!['is_answered', 'semantic'].includes(rule.operator) ? (
@@ -262,12 +282,13 @@ export function QualificationQuestionEditor({
                     </select>
                   ) : (
                     <Input
-                      value={
+                      key={`${q.answerType}:${rule.operator}:${JSON.stringify(rule.value)}`}
+                      defaultValue={
                         Array.isArray(rule.value)
                           ? rule.value.join(', ')
                           : String(rule.value ?? '')
                       }
-                      onChange={(e) =>
+                      onBlur={(e) =>
                         updateRule(i, {
                           value:
                             rule.operator === 'between'

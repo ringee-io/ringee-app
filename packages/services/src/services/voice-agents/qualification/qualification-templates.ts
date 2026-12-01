@@ -2,6 +2,7 @@ import type {
   LeadQualificationConfig,
   QualificationQuestion,
 } from "@ringee/platform";
+import { BadRequestException } from "@nestjs/common";
 
 const question = (
   id: string,
@@ -142,6 +143,8 @@ export const QUALIFICATION_TEMPLATES = [
 export function qualificationTemplate(
   templateId = "bant",
 ): LeadQualificationConfig {
+  if (!QUALIFICATION_TEMPLATES.some((template) => template.id === templateId))
+    throw new BadRequestException("Choose an existing qualification template.");
   let questions = bant();
   switch (templateId) {
     case "custom":

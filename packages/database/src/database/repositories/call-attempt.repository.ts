@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import { PrismaService } from "../prisma.service";
 import {
   CallAttempt,
@@ -224,13 +225,15 @@ export class CallAttemptRepository {
       });
       if (!lead || lead.attempts >= campaign.maxAttempts) return null;
       const attemptNumber = lead.attempts + 1;
+      const attemptId = randomUUID();
       const attempt = await tx.callAttempt.create({
         data: {
+          id: attemptId,
           campaignId,
           campaignLeadId: leadId,
           agentUserId: ctx.userId,
           attemptNumber,
-          qualificationKey: `qualification-campaign:${leadId}:${attemptNumber}`,
+          qualificationKey: `qualification-campaign:${attemptId}`,
           status: "created",
         },
       });
@@ -335,6 +338,77 @@ export class CallAttemptRepository {
       });
       return true;
     });
+  }
+
+  async retireUnplacedQualificationAttempt(
+    ctx: OwnershipContext,
+    id: string,
+    key: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT a."id" FROM "CallAttempt" a JOIN "Campaign" c ON c."id"=a."campaignId" WHERE a."id"=${id}::uuid AND ${workspaceOwnershipSql(ctx, "c")} FOR UPDATE OF a`;
+      const attempt = await tx.callAttempt.findFirst({
+        where: {
+          id,
+          agentUserId: ctx.userId,
+          qualificationKey: key,
+          qualificationAgentCallId: null,
+          callId: null,
+          status: "created",
+          campaign: buildOwnershipFilter(ctx),
+        },
+      });
+      if (
+        !attempt ||
+        (await tx.aiVoiceAgentCall.findUnique({
+          where: { idempotencyKey: key },
+        }))
+      )
+        return false;
+      const released = await tx.campaignLead.updateMany({
+        where: {
+          id: attempt.campaignLeadId,
+          campaignId: attempt.campaignId,
+          attempts: attempt.attemptNumber,
+          status: "dialing",
+        },
+        data: {
+          status: "queued",
+          attempts: { decrement: 1 },
+          nextCallAt: null,
+          lockedBy: null,
+          lockedAt: null,
+        },
+      });
+      if (!released.count) return false;
+      await tx.callAttempt.update({
+        where: { id },
+        data: {
+          status: "dispositioned",
+          endedAt: new Date(),
+          dispositionedAt: new Date(),
+          dispositionNote: "Authorization withdrawn before placement.",
+        },
+      });
+      return true;
+    });
+  }
+
+  async isPendingQualificationAttempt(
+    ctx: OwnershipContext,
+    id: string,
+    key: string,
+  ) {
+    return !!(await this.prisma.callAttempt.findFirst({
+      where: {
+        id,
+        qualificationKey: key,
+        agentUserId: ctx.userId,
+        status: { not: "dispositioned" },
+        campaign: buildOwnershipFilter(ctx),
+      },
+      select: { id: true },
+    }));
   }
 
   async settleQualificationAttempt(
@@ -701,7 +775,11 @@ export class CallAttemptRepository {
         await assertCampaignAttemptAssignment(tx, options.assignment);
       const attempt = await tx.callAttempt.findUnique({
         where: { id },
-        select: { agentSessionId: true, campaignLeadId: true },
+        select: {
+          agentSessionId: true,
+          campaignLeadId: true,
+          qualificationKey: true,
+        },
       });
       if (!attempt) return false;
       if (attempt.agentSessionId)
@@ -716,6 +794,8 @@ export class CallAttemptRepository {
         data: { status: CallAttemptStatus.ended, endedAt: new Date() },
       });
       if (!result.count) return false;
+      // Qualification attempts reserve their count at creation, before dialing.
+      if (attempt.qualificationKey) return true;
       const counted = await tx.campaignLead.updateMany({
         where: { id: attempt.campaignLeadId },
         data: { attempts: { increment: 1 }, lastCallAt: new Date() },

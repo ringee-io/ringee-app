@@ -1036,6 +1036,7 @@
     }
   },
   "qualification": {
+    "requiredQuestionsChanged": "Este cambio elimina respuestas obligatorias de las reglas de clasificación o reuniones. La programación de reuniones afectada se desactivará hasta que la revises. ¿Continuar?",
     "title": "Lead qualification",
     "intro": "Configure a natural conversation, measurable criteria and the next step for each lead.",
     "loading": "Loading qualification settings…",

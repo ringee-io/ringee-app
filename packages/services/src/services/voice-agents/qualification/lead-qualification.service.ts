@@ -17,6 +17,7 @@ import {
   CustomFieldRepository,
   DNCEntryRepository,
   OrganizationRepository,
+  Prisma,
   TagRepository,
   type CustomFieldDefinition,
   type CustomFieldValueInput,
@@ -51,13 +52,22 @@ import {
 export function qualificationSnapshot(agent: AiVoiceAgent): object | undefined {
   if (agent.type !== "lead_qualification" || !agent.qualificationConfig)
     return undefined;
+  const analysis = agent.analysisSettings as {
+    qualificationInsightVersion?: number;
+    insightIds?: Record<string, string>;
+  } | null;
+  if (
+    analysis?.qualificationInsightVersion !== agent.qualificationVersion ||
+    !analysis.insightIds?.qualification
+  )
+    throw new BadRequestException(
+      "Qualification analysis is still syncing. Try again shortly.",
+    );
   return {
     version: agent.qualificationVersion,
     config: agent.qualificationConfig,
     authorizedByUserId: agent.qualificationConfiguredByUserId ?? agent.userId,
-    insightIds:
-      (agent.analysisSettings as { insightIds?: object } | null)?.insightIds ??
-      {},
+    insightIds: analysis.insightIds,
   };
 }
 
@@ -192,12 +202,19 @@ export class LeadQualificationService {
     const result = scoreQualification(config, answers, {
       doNotContact: input.doNotContact === true,
     });
+    const actions = config.actions.filter(
+      (a) =>
+        !result.doNotContact && a.classificationId === result.classificationId,
+    );
+    const suppressed = actions.some((a) => a.type === "do_not_contact");
     return {
       preview: true,
       result,
       meetingEligible: this.meetingEligible(config, result),
-      actions: config.actions
-        .filter((a) => a.classificationId === result.classificationId)
+      actions: actions
+        .filter(
+          (a) => !suppressed || ["do_not_contact", "webhook"].includes(a.type),
+        )
         .map((a) => ({ ...a, status: "preview" })),
     };
   }
@@ -344,15 +361,34 @@ export class LeadQualificationService {
     const saved = await this.calls.updateQualification(ctx, call.id, (row) => {
       if (row.qualificationCompletedAt && input.doNotContact !== true)
         return null;
-      const answers = mergeQualificationAnswers(
-        (row.qualificationAnswers as unknown as QualificationAnswer[]) ?? [],
-        incoming,
-      );
       const previous =
         row.qualificationResult as unknown as LeadQualificationResult | null;
-      const result = scoreQualification(snapshot.config, answers, {
+      if (row.qualificationCompletedAt && previous?.doNotContact) return null;
+      const answers = row.qualificationCompletedAt
+        ? ((row.qualificationAnswers as unknown as QualificationAnswer[]) ?? [])
+        : mergeQualificationAnswers(
+            (row.qualificationAnswers as unknown as QualificationAnswer[]) ??
+              [],
+            incoming,
+          );
+      const scored = scoreQualification(snapshot.config, answers, {
         doNotContact: input.doNotContact === true || previous?.doNotContact,
       });
+      // A late suppression changes eligibility, never the completed call facts.
+      const result =
+        row.qualificationCompletedAt && previous
+          ? {
+              ...previous,
+              status: scored.status,
+              classificationId: scored.classificationId,
+              classification: scored.classification,
+              color: scored.color,
+              qualified: false,
+              reason: scored.reason,
+              recommendedNextAction: scored.recommendedNextAction,
+              doNotContact: true,
+            }
+          : scored;
       return {
         doNotContact: result.doNotContact,
         ...(row.qualificationCompletedAt &&
@@ -493,32 +529,45 @@ export class LeadQualificationService {
     if (!snapshot || !raw || typeof raw !== "object" || Array.isArray(raw))
       return;
     const extraction = raw as Record<string, unknown>;
+    if (extraction.configurationVersion !== snapshot.version) {
+      if (extraction.doNotContact === true)
+        await this.collect(ctx, call, { doNotContact: true });
+      return;
+    }
     const incoming = readQualificationAnswers(
       snapshot.config,
-      extraction.configurationVersion === snapshot.version
-        ? (extraction.answers ?? [])
-        : [],
+      extraction.answers ?? [],
     );
     const telephony = call.callId
       ? await this.telephonyCalls.findById(call.callId)
       : null;
     const callback = await this.callbacks?.findQualificationCallback(call.id);
-    const reached =
-      extraction.conversationStatus === "reached" &&
-      ![
+    const saved = await this.calls.updateQualification(ctx, call.id, (row) => {
+      if (row.qualificationCompletedAt) return null;
+      const nonConversation = [
         "no_answer",
         "busy",
         "voicemail",
         "failed",
         "cancelled",
         "expired",
-      ].includes(call.status) &&
-      call.outcome !== "no_answer" &&
-      call.outcome !== "wrong_number" &&
-      call.outcome !== "no_conversation" &&
-      !!telephony?.answeredAt;
-    const saved = await this.calls.updateQualification(ctx, call.id, (row) => {
-      if (row.qualificationCompletedAt) return null;
+      ].includes(row.status);
+      if (
+        extraction.conversationStatus === "reached" &&
+        !telephony?.answeredAt &&
+        !nonConversation
+      )
+        return {
+          doNotContact: extraction.doNotContact === true,
+          data: { qualificationAnalysis: extraction as object },
+        };
+      const reached =
+        extraction.conversationStatus === "reached" &&
+        !nonConversation &&
+        row.outcome !== "no_answer" &&
+        row.outcome !== "wrong_number" &&
+        row.outcome !== "no_conversation" &&
+        !!telephony?.answeredAt;
       const answers = mergeQualificationAnswers(
         (row.qualificationAnswers as unknown as QualificationAnswer[]) ?? [],
         incoming,
@@ -545,11 +594,11 @@ export class LeadQualificationService {
         painPoints: strings("painPoints"),
         needs: strings("needs"),
         objections: strings("objections"),
-        interestLevel: ["high", "medium", "low"].includes(
-          String(extraction.interestLevel),
-        )
-          ? (extraction.interestLevel as LeadQualificationResult["interestLevel"])
-          : "unknown",
+        interestLevel:
+          typeof extraction.interestLevel === "string" &&
+          ["high", "medium", "low"].includes(extraction.interestLevel)
+            ? (extraction.interestLevel as LeadQualificationResult["interestLevel"])
+            : "unknown",
         recommendedNextAction: bounded("recommendedNextAction"),
       });
       result.meetingStatus = row.meetingId ? "booked" : "not_booked";
@@ -564,6 +613,7 @@ export class LeadQualificationService {
         doNotContact: result.doNotContact,
         data: {
           qualificationAnswers: answers as unknown as object,
+          qualificationAnalysis: Prisma.DbNull,
           qualificationResult: result as unknown as object,
           qualificationScore: result.score,
           qualificationClassification: result.classificationId,
@@ -642,6 +692,7 @@ export class LeadQualificationService {
       ) {
         await this.calls.finishQualificationAction(
           action.id,
+          action,
           "skipped",
           "The classification changed before this action ran.",
         );
@@ -649,15 +700,18 @@ export class LeadQualificationService {
       }
       const retrySafe = config.type !== "notify_sales";
       if (
-        !retrySafe &&
+        (!retrySafe || action.attempts >= 8) &&
         action.status === "running" &&
         action.leaseUntil &&
         action.leaseUntil.getTime() < Date.now()
       ) {
         await this.calls.finishQualificationAction(
           action.id,
+          action,
           "review_required",
-          "Delivery could have succeeded. Review before retrying.",
+          retrySafe
+            ? "Automatic retries exhausted. Review this action."
+            : "Delivery could have succeeded. Review before retrying.",
         );
         continue;
       }
@@ -694,6 +748,7 @@ export class LeadQualificationService {
           ) {
             await this.calls.finishQualificationAction(
               action.id,
+              claimed,
               "skipped",
               "The configuring administrator no longer has authority.",
             );
@@ -708,6 +763,7 @@ export class LeadQualificationService {
           ) {
             await this.calls.finishQualificationAction(
               action.id,
+              claimed,
               "skipped",
               "The configuring administrator no longer has authority.",
             );
@@ -719,6 +775,7 @@ export class LeadQualificationService {
           ) {
             await this.calls.finishQualificationAction(
               action.id,
+              claimed,
               "skipped",
               "Do-not-contact overrides automation.",
             );
@@ -733,6 +790,7 @@ export class LeadQualificationService {
           if (contact.doNotCall) {
             await this.calls.finishQualificationAction(
               action.id,
+              claimed,
               "skipped",
               "Contact is marked do not call.",
             );
@@ -769,6 +827,7 @@ export class LeadQualificationService {
             ) {
               await this.calls.finishQualificationAction(
                 action.id,
+                claimed,
                 "skipped",
                 "One automatic follow-up is allowed per initial qualification.",
               );
@@ -826,10 +885,15 @@ export class LeadQualificationService {
               throw new Error("No delivery channel.");
           }
         }
-        await this.calls.finishQualificationAction(action.id, "completed");
+        await this.calls.finishQualificationAction(
+          action.id,
+          claimed,
+          "completed",
+        );
       } catch {
         await this.calls.finishQualificationAction(
           action.id,
+          claimed,
           config.type === "notify_sales" ? "review_required" : "failed",
           "The configured action could not be completed.",
         );
@@ -919,6 +983,13 @@ export class LeadQualificationService {
   }
 
   async sweep(): Promise<void> {
+    for (const call of await this.calls.listPendingQualificationAnalysis()) {
+      try {
+        await this.complete(call, call.qualificationAnalysis);
+      } catch {
+        this.logger.warn(`Qualification analysis pending for call ${call.id}`);
+      }
+    }
     for (const call of await this.calls.listPendingQualificationCalls()) {
       try {
         await this.executeActions(call);

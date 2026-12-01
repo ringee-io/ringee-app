@@ -24,6 +24,7 @@ function harness(
     persistRejected?: boolean;
     olderQualified?: boolean;
     capacityBlocked?: boolean;
+    rotationNumberId?: string | null;
   } = {},
 ) {
   const settings = {
@@ -41,6 +42,7 @@ function harness(
     status: "active",
     qualificationSettings: settings,
     numberPurchasedId: "number",
+    rotationNumberIds: ["rotated-number"],
     respectLeadTimezone: false,
     timezone: "America/New_York",
     workStartMin: 480,
@@ -89,6 +91,11 @@ function harness(
       bindQualificationCall: async () => {
         bindings++;
       },
+      isPendingQualificationAttempt: async () => true,
+      retireUnplacedQualificationAttempt: async () => {
+        settlements.push({ status: "queued", retired: true });
+        return true;
+      },
       reopenUnplacedQualificationAttempt: async () => {
         reopened++;
         call = null;
@@ -111,7 +118,7 @@ function harness(
       planRetry: async () => {
         retries++;
         return {
-          status: "retry_scheduled",
+          status: "queued",
           nextCallAt: new Date(Date.now() + 3600_000),
         };
       },
@@ -192,7 +199,9 @@ function harness(
               },
               {
                 qualificationResult: { qualified: true, status: "completed" },
-                campaignAttempt: null,
+                campaignAttempt: options.previousInCampaign
+                  ? { campaignId: campaign.id }
+                  : null,
               },
             ]
           : options.qualified
@@ -231,6 +240,32 @@ function harness(
     } as never,
     {} as never,
     { getContactById: async () => contact } as never,
+    {
+      selectForDial: async (
+        _ctx: unknown,
+        _to: string,
+        fixed: { numberId: string },
+        optionsIn: { restrictToNumberIds: string[]; source: string },
+      ) => {
+        assert.deepEqual(
+          optionsIn.restrictToNumberIds,
+          campaign.rotationNumberIds,
+        );
+        assert.equal(optionsIn.source, "ai_voice_agent");
+        return {
+          numberId:
+            options.rotationNumberId === undefined
+              ? fixed.numberId
+              : options.rotationNumberId,
+          phoneNumber: "+14155550100",
+        };
+      },
+    } as never,
+    {
+      listOutboundCallerIds: async () => [
+        { id: "number", phoneNumber: "+14155550100" },
+      ],
+    } as never,
     { peek: async () => ({ free: !options.capacityBlocked }) } as never,
   );
   return {
@@ -245,6 +280,21 @@ function harness(
 }
 
 describe("qualification campaign execution", () => {
+  it("uses the selected rotation number and preserves a refused attempt for later", async () => {
+    const rotated = harness({ rotationNumberId: "rotated-number" });
+    await rotated.service.sweep();
+    assert.equal(rotated.placements[0]?.fromNumberId, "rotated-number");
+    const blocked = harness({ rotationNumberId: null });
+    await blocked.service.sweep();
+    assert.equal(blocked.counts().starts, 0);
+    assert.equal(blocked.settlements.length, 0);
+  });
+  it("continues its campaign goal after a newer result from another campaign", async () => {
+    const h = harness({ olderQualified: true, previousInCampaign: true });
+    h.settings.completion = "meeting";
+    await h.service.sweep();
+    assert.equal(h.placements.length, 1);
+  });
   it("waits for dispatch capacity without spending a prospect retry", async () => {
     const h = harness({ capacityBlocked: true });
     await h.service.sweep();
@@ -331,7 +381,7 @@ describe("qualification campaign execution", () => {
   });
   for (const [outcome, status] of [
     [VoiceAgentCallStartOutcome.terminal_rejection, "exhausted"],
-    [VoiceAgentCallStartOutcome.retryable_before_placement, "retry_scheduled"],
+    [VoiceAgentCallStartOutcome.retryable_before_placement, "queued"],
   ] as const)
     it(`settles ${outcome} even when no keyed call row was written`, async () => {
       const h = harness({ startError: outcome });
@@ -365,7 +415,7 @@ describe("qualification campaign execution", () => {
       });
       h.settings.completion = completion;
       await h.service.sweep();
-      assert.equal(h.settlements[0]?.status, "retry_scheduled");
+      assert.equal(h.settlements[0]?.status, "queued");
     });
   it("suppresses DNC contacts before starting a paid call", async () => {
     const h = harness({ dnc: true });
@@ -383,7 +433,7 @@ describe("qualification campaign execution", () => {
     const h = harness({ admin: false });
     await h.service.sweep();
     assert.equal(h.counts().starts, 0);
-    assert.equal(h.settlements[0]?.status, "completed");
+    assert.equal(h.settlements[0]?.status, "queued");
   });
   it("excludes previously qualified contacts unless explicitly requalifying", async () => {
     const h = harness({ qualified: true });
@@ -423,7 +473,7 @@ describe("qualification campaign execution", () => {
     await h.service.sweep();
     assert.equal(h.counts().starts, 0);
     assert.equal(h.counts().retries, 1);
-    assert.equal(h.settlements[0]?.status, "retry_scheduled");
+    assert.equal(h.settlements[0]?.status, "queued");
   });
   it("never binds a foreign workspace's call even if the agent identifier matches", async () => {
     const h = harness({
