@@ -9,7 +9,8 @@
     "viaRingGroup": "via {name}",
     "alreadyAnswered": "Someone else answered this call.",
     "noLongerRinging": "This call is no longer ringing.",
-    "notOffered": "This call wasn't offered to you."
+    "notOffered": "This call wasn't offered to you.",
+    "finishNotesToAnswer": "Save and close this call to answer. Your notes stay here until you save."
   },
   "outgoingCall": "Outgoing call",
   "missedCall": "Missed call",
@@ -941,7 +942,8 @@
     "successfulOutcomes": "Successful Outcomes",
     "otherDispositions": "Other Dispositions",
     "bookMeeting": "Book a meeting",
-    "quickNotePlaceholder": "Add a quick note..."
+    "quickNotePlaceholder": "Add a quick note...",
+    "saveAndRedial": "Save & redial"
   },
   "contactContext": {
     "notes": "Contact notes",
@@ -954,6 +956,7 @@
     "outgoingCall": "Outgoing call",
     "meeting": "Meeting",
     "minutes": "{count} min",
-    "call": "Call"
+    "call": "Call",
+    "noOutcome": "No outcome recorded"
   }
 }

@@ -5,6 +5,7 @@ import { useTelnyxStore } from '../store/telnyx.store';
 import { toast } from 'sonner';
 import { IncomingCall } from '../components/incoming.call';
 import { useEffect, useRef } from 'react';
+import { useCallStore } from '../store/call.store';
 
 /**
  * Mirrors the inbound queue onto the screen, one toast per ringing call.
@@ -17,13 +18,17 @@ import { useEffect, useRef } from 'react';
  */
 export function useIncomingCallToasts() {
   const queue = useTelnyxStore((s) => s.queue);
+  const wrappingUp = useCallStore((s) => s.postCallPhase);
   // Toasts render under the root `<Toaster />`, outside `ClerkProvider`, so
   // the client is built here, inside the dashboard, and passed to each one.
   const api = useApi();
   const shown = useRef(new Set<string>());
 
   useEffect(() => {
-    const ringing = new Set(queue.map((call) => call.id));
+    // During wrap-up the call workspace presents these inside its focus
+    // boundary. A root toast is behind the modal and cannot be interacted with.
+    const presented = wrappingUp ? [] : queue;
+    const ringing = new Set(presented.map((call) => call.id));
 
     for (const id of shown.current)
       if (!ringing.has(id)) {
@@ -31,7 +36,7 @@ export function useIncomingCallToasts() {
         shown.current.delete(id);
       }
 
-    queue.forEach((call) => {
+    presented.forEach((call) => {
       shown.current.add(call.id);
       toast.custom(
         () => (
@@ -45,7 +50,7 @@ export function useIncomingCallToasts() {
         { id: call.id, duration: Infinity }
       );
     });
-  }, [queue, api]);
+  }, [queue, api, wrappingUp]);
 
   useEffect(() => {
     const presented = shown.current;

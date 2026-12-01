@@ -1084,16 +1084,35 @@ export class CallRepository {
     const persistedTerminalStatus =
       call.status === CallStatus.failed ? CallStatus.failed : terminalStatus;
 
-    return this.prisma.call.update({
-      where: { callControlId },
-      data: {
-        status: persistedTerminalStatus,
-        endedAt: endedAtDate,
-        startedAt: startedAtDate,
-        durationSeconds,
-        ...(hangupCause ? { hangupCause } : {}),
-        ...(neverConnected ? { outcome: CallOutcome.no_answer } : {}),
-      },
+    const update = (db: Prisma.TransactionClient) =>
+      db.call.update({
+        where: { callControlId },
+        data: {
+          status: persistedTerminalStatus,
+          endedAt: endedAtDate,
+          startedAt: startedAtDate,
+          durationSeconds,
+          ...(hangupCause ? { hangupCause } : {}),
+          ...(neverConnected ? { outcome: CallOutcome.no_answer } : {}),
+        },
+      });
+    if (!call.contactId || (!call.userId && !call.organizationId))
+      return update(this.prisma);
+    return this.prisma.$transaction(async (tx) => {
+      const completed = await update(tx);
+      await tx.contact.updateMany({
+        where: {
+          id: call.contactId!,
+          ...buildOwnershipFilter({
+            userId: call.userId ?? "",
+            organizationId: call.organizationId,
+          }),
+          deletedAt: null,
+          OR: [{ lastCallAt: null }, { lastCallAt: { lt: call.createdAt } }],
+        },
+        data: { lastCallAt: call.createdAt },
+      });
+      return completed;
     });
   }
 

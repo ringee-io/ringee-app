@@ -115,6 +115,7 @@ const OUTCOMES: {
 
 interface PostCallViewProps {
   onClose: () => void;
+  onRedial?: () => void | Promise<void>;
   layout?: "workspace";
   pending?: boolean;
   onPendingChange?: (pending: boolean) => boolean | void;
@@ -125,6 +126,7 @@ interface PostCallViewProps {
 
 export function PostCallView({
   onClose,
+  onRedial,
   layout,
   pending = false,
   onPendingChange,
@@ -197,8 +199,9 @@ export function PostCallView({
 
   const durationLabel = `${Math.floor(callDuration / 60)}:${(callDuration % 60).toString().padStart(2, "0")}`;
 
-  const handleSave = async () => {
+  const handleSave = async (redial = false) => {
     if (!outcome || submitting.current || pending) return;
+    if (redial && !callId && !callSessionId) return;
     if (onPendingChange?.(true) === false) return;
     submitting.current = true;
     setIsSaving(true);
@@ -232,7 +235,10 @@ export function PostCallView({
           `${copy.saved}. ${blocked ? labels.followUpBlocked : active ? labels.followUpAccepted : labels.followUpStopped}. ${followUp.objective}. ${next}`,
         );
       } else notify("success", copy.saved);
-      if (canClose?.() !== false) onClose();
+      if (canClose?.() !== false) {
+        onClose();
+        if (redial) await onRedial?.();
+      }
     } catch {
       setSaveError(true);
       notify("error", copy.saveFailed);
@@ -335,7 +341,7 @@ export function PostCallView({
       </Button>
       <Button
         type="button"
-        onClick={handleSave}
+        onClick={() => handleSave()}
         disabled={
           !outcome ||
           isSaving ||
@@ -351,6 +357,26 @@ export function PostCallView({
         )}
         {isSaving ? labels.followUpPreparing : copy.save}
       </Button>
+      {onRedial && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => handleSave(true)}
+          disabled={
+            !outcome ||
+            (!callId && !callSessionId) ||
+            isSaving ||
+            pending ||
+            (outcome === "callback_scheduled" &&
+              canScheduleCallback &&
+              !callbackScheduled)
+          }
+          className="h-11 cursor-pointer"
+        >
+          <PhoneCall className="size-4" />
+          {copy.saveAndRedial}
+        </Button>
+      )}
     </>
   );
 

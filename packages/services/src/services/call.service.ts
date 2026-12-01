@@ -2172,7 +2172,7 @@ export class CallService implements OnModuleDestroy {
           return;
         }
 
-        const contact = await this.contactService.findByPhone(
+        const contact = await this.contactService.findOrCreateByPhone(
           outboundCtx,
           event.to ?? "",
         );

@@ -12,11 +12,15 @@ import { useApi } from '@ringee/frontend-shared/hooks/use.api';
 import { useDialerSessionStore } from '@/features/dialer/store/dialer-session.store';
 import { useCallIdBySession } from '@/features/transcription';
 import { useTranslations } from 'next-intl';
+import { useDial } from '../hooks/use.dial';
+import { IncomingCall } from './incoming.call';
 
 export function ShowActiveCall() {
   const t = useTranslations('calls.activeCallStatus');
   const dialerSessionId = useDialerSessionStore((s) => s.sessionId);
   const { activeCall, setActiveCall } = useTelnyxStore();
+  const queue = useTelnyxStore((s) => s.queue);
+  const { dial } = useDial();
   const {
     postCallPhase,
     callPhoneNumber,
@@ -171,6 +175,28 @@ export function ShowActiveCall() {
         remoteStream={activeCall?.remoteStream ?? null}
         isPostCall={postCallPhase}
         onPostCallClose={handlePostCallClose}
+        onRedial={
+          logicalDestination && isValidPhoneNumber(logicalDestination)
+            ? async () => {
+                await dial(logicalDestination);
+              }
+            : undefined
+        }
+        incomingCall={
+          postCallPhase && queue.length ? (
+            <div className='flex shrink-0 flex-col gap-2' aria-live='polite'>
+              {queue.map((incoming) => (
+                <IncomingCall
+                  key={incoming.id}
+                  call={incoming}
+                  api={api}
+                  inline
+                  onClose={() => {}}
+                />
+              ))}
+            </div>
+          ) : null
+        }
         contactId={contactId}
         callId={callId}
       />

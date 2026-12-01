@@ -9,7 +9,8 @@
     "viaRingGroup": "via {name}",
     "alreadyAnswered": "Iemand anders heeft dit gesprek aangenomen.",
     "noLongerRinging": "Dit gesprek gaat niet meer over.",
-    "notOffered": "Dit gesprek is niet aan jou aangeboden."
+    "notOffered": "Dit gesprek is niet aan jou aangeboden.",
+    "finishNotesToAnswer": "Sla dit gesprek op en sluit het om op te nemen. Je notities blijven hier totdat je ze opslaat."
   },
   "outgoingCall": "Uitgaand gesprek",
   "missedCall": "Gemist gesprek",
@@ -703,7 +704,8 @@
     "successfulOutcomes": "Positieve resultaten",
     "otherDispositions": "Andere resultaten",
     "bookMeeting": "Een afspraak plannen",
-    "quickNotePlaceholder": "Voeg een korte notitie toe…"
+    "quickNotePlaceholder": "Voeg een korte notitie toe…",
+    "saveAndRedial": "Opslaan en opnieuw bellen"
   },
   "contactContext": {
     "notes": "Contactnotities",
@@ -716,7 +718,8 @@
     "outgoingCall": "Uitgaand gesprek",
     "meeting": "Afspraak",
     "minutes": "{count} min",
-    "call": "Gesprek"
+    "call": "Gesprek",
+    "noOutcome": "Geen resultaat vastgelegd"
   },
   "automaticFollowUp": {
     "preparing": "Resultaat opslaan en opvolging voorbereiden…",

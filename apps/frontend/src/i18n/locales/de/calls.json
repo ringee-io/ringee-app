@@ -9,7 +9,8 @@
     "viaRingGroup": "über {name}",
     "alreadyAnswered": "Jemand anderes hat diesen Anruf angenommen.",
     "noLongerRinging": "Dieser Anruf klingelt nicht mehr.",
-    "notOffered": "Dieser Anruf wurde Ihnen nicht angeboten."
+    "notOffered": "Dieser Anruf wurde Ihnen nicht angeboten.",
+    "finishNotesToAnswer": "Speichere und schließe diesen Anruf, um anzunehmen. Deine Notizen bleiben bis zum Speichern erhalten."
   },
   "outgoingCall": "Ausgehender Anruf",
   "missedCall": "Verpasster Anruf",
@@ -703,7 +704,8 @@
     "successfulOutcomes": "Erfolgreiche Ergebnisse",
     "otherDispositions": "Weitere Ergebnisse",
     "bookMeeting": "Termin vereinbaren",
-    "quickNotePlaceholder": "Füge eine kurze Notiz hinzu…"
+    "quickNotePlaceholder": "Füge eine kurze Notiz hinzu…",
+    "saveAndRedial": "Speichern und erneut anrufen"
   },
   "contactContext": {
     "notes": "Kontaktnotizen",
@@ -716,7 +718,8 @@
     "outgoingCall": "Ausgehender Anruf",
     "meeting": "Termin",
     "minutes": "{count} Min.",
-    "call": "Anruf"
+    "call": "Anruf",
+    "noOutcome": "Kein Ergebnis erfasst"
   },
   "automaticFollowUp": {
     "preparing": "Ergebnis wird gespeichert und Nachfassen vorbereitet…",

@@ -18,6 +18,8 @@ import {
   useInboundOffer
 } from '../store/inbound-offers.store';
 import { getInitials } from '../lib/initials';
+import { cn } from '@ringee/frontend-shared/lib/utils';
+import { isLiveCallState } from '@/features/dialer/store/dialer-call.store';
 
 /**
  * Rendered by the root `<Toaster />`, which sits outside `ClerkProvider`: a
@@ -27,11 +29,13 @@ import { getInitials } from '../lib/initials';
 export function IncomingCall({
   call,
   api,
-  onClose
+  onClose,
+  inline = false
 }: {
   call: Call;
   api: ApiClient;
   onClose: () => void;
+  inline?: boolean;
 }) {
   const t = useTranslations('calls');
   const setActiveCall = useTelnyxStore((s) => s.setActiveCall);
@@ -60,6 +64,7 @@ export function IncomingCall({
     null;
 
   const isCurrentCallActive = activeCall?.id === call?.id;
+  const busy = isLiveCallState(activeCall?.state);
 
   /** Take it off this screen. Leaving the queue is what dismisses the toast. */
   const close = useCallback(() => {
@@ -108,7 +113,7 @@ export function IncomingCall({
   );
 
   const handleAnswer = useCallback(async () => {
-    if (isCurrentCallActive || answering || wrappingUp) return;
+    if (busy || isCurrentCallActive || answering || wrappingUp) return;
     setAnswering(true);
     try {
       if (offer?.callControlId) await claim(offer.callControlId);
@@ -137,6 +142,7 @@ export function IncomingCall({
     }
   }, [
     answering,
+    busy,
     call,
     callerNumber,
     claim,
@@ -174,8 +180,20 @@ export function IncomingCall({
     .join(' · ');
 
   return (
-    <div className='bg-background flex w-[320px] flex-col gap-3 rounded-xl border p-3 shadow-lg'>
-      <div className='flex items-start justify-between gap-2'>
+    <div
+      className={cn(
+        'bg-background flex flex-col gap-3 rounded-xl border p-3 shadow-lg',
+        inline
+          ? 'w-full border-emerald-500/40 bg-emerald-50 sm:flex-row sm:items-center sm:gap-4 dark:bg-emerald-950'
+          : 'w-[320px]'
+      )}
+    >
+      <div
+        className={cn(
+          'flex min-w-0 items-start justify-between gap-2',
+          inline && 'sm:flex-1'
+        )}
+      >
         <div className='flex min-w-0 items-center gap-2.5'>
           <Avatar className='size-9 shrink-0'>
             <AvatarFallback className='text-[11px] font-semibold'>
@@ -217,11 +235,17 @@ export function IncomingCall({
         </p>
       ) : null}
 
-      <div className='flex justify-center gap-3'>
+      {wrappingUp && (
+        <p className='text-muted-foreground max-w-sm text-xs'>
+          {t('incoming.finishNotesToAnswer')}
+        </p>
+      )}
+
+      <div className='flex shrink-0 justify-center gap-3'>
         <Button
           size='icon'
           variant='destructive'
-          className='h-10 w-10 rounded-full'
+          className='h-11 w-11 cursor-pointer rounded-full'
           aria-label={t('actions.decline')}
           onClick={handleDecline}
         >
@@ -230,8 +254,8 @@ export function IncomingCall({
 
         <Button
           size='icon'
-          className='h-10 w-10 rounded-full bg-green-600 text-white hover:bg-green-700'
-          disabled={isCurrentCallActive || answering || wrappingUp}
+          className='h-11 w-11 cursor-pointer rounded-full bg-green-600 text-white hover:bg-green-700'
+          disabled={busy || isCurrentCallActive || answering || wrappingUp}
           aria-label={t('actions.answer')}
           onClick={handleAnswer}
         >

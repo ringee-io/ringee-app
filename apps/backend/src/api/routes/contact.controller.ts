@@ -18,6 +18,7 @@ import {
   AddNoteDto,
   CurrentUser,
   createOwnershipContext,
+  resolveMemberFilter,
   CSV_IMPORT_CONFIG,
   CsvImportFormatDto,
 } from "@ringee/platform";
@@ -27,6 +28,7 @@ import { TriggerLoopEventPublisher } from "../../triggerloop/services/triggerloo
 interface CurrentUserData {
   id: string;
   activeOrgId?: string | null;
+  activeOrgRole?: string | null;
 }
 
 @Controller("contacts")
@@ -114,7 +116,11 @@ export class ContactController {
     @Param("id") id: string,
     @CurrentUser() user: CurrentUserData,
   ) {
-    return this.contactService.getContactById(createOwnershipContext(user), id);
+    return this.contactService.getContactById(
+      createOwnershipContext(user),
+      id,
+      resolveMemberFilter(user),
+    );
   }
 
   @Get(":id/activities")
@@ -125,6 +131,7 @@ export class ContactController {
     return this.contactService.getContactActivities(
       createOwnershipContext(user),
       id,
+      resolveMemberFilter(user),
     );
   }
 
@@ -159,6 +166,7 @@ export class ContactController {
       Number(page),
       Number(limit),
       tagIds,
+      resolveMemberFilter(user),
     );
   }
 
