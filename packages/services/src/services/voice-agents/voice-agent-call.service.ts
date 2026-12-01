@@ -1,3 +1,4 @@
+import { qualificationSnapshot } from "./qualification/lead-qualification.service";
 import {
   BadRequestException,
   ConflictException,
@@ -550,6 +551,7 @@ export class VoiceAgentCallService {
           contactId: contact?.id ?? null,
           status: AiVoiceAgentCallStatus.created,
           variables: variables as object,
+          qualificationSnapshot: qualificationSnapshot(agent),
           metadata: (input.metadata ?? {}) as object,
           callbackTokenHash: hashApiKey(callbackToken),
           idempotencyKey: input.idempotencyKey ?? null,
@@ -748,7 +750,15 @@ export class VoiceAgentCallService {
             callbackToken,
           ),
           ringTimeoutSeconds: RING_TIMEOUT_SECONDS,
-          timeLimitSeconds: apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS,
+          timeLimitSeconds: Math.min(
+            apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS,
+            (
+              agentCall.qualificationSnapshot as {
+                config?: { conversation?: { maxCallSeconds?: number } };
+              } | null
+            )?.config?.conversation?.maxCallSeconds ??
+              apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS,
+          ),
           record: true,
         })
         .catch((error: unknown) => {
@@ -933,6 +943,7 @@ export class VoiceAgentCallService {
           fromNumber: args.from,
           contactId: args.contactId,
           variables: args.variables as object,
+          qualificationSnapshot: qualificationSnapshot(agent),
           metadata: (args.input.metadata ?? {}) as object,
           idempotencyKey: args.input.idempotencyKey ?? null,
           responsibleUserId: args.input.responsibleUserId ?? null,
@@ -1850,6 +1861,15 @@ export class VoiceAgentCallService {
     assertVoiceAgentAccess(ctx);
     let call = await this.agentCalls.findByIdForOwner(ctx, id);
     if (!call) throw new NotFoundException("AI voice agent call not found");
+    if (
+      call.qualificationSnapshot &&
+      ctx.organizationId &&
+      (!this.organizations ||
+        !(await this.organizations.isWorkspaceMember(ctx, ctx.userId)) ||
+        (!(await this.organizations.isWorkspaceAdmin(ctx)) &&
+          call.userId !== ctx.userId))
+    )
+      throw new NotFoundException("AI voice agent call not found");
     if (call.status === AiVoiceAgentCallStatus.queued && this.dispatches) {
       await this.dispatches.expireForOwner(ctx, call.id, new Date());
       // Another poll or dispatcher can win the transition while expiry waits

@@ -4,6 +4,13 @@ import { useApi } from '@ringee/frontend-shared/hooks/use.api';
 import { useMemo } from 'react';
 import type {
   CompanyProfile,
+  LeadQualificationConfig,
+  QualificationOptions,
+  QualificationTemplate,
+  QualificationSimulation,
+  QualificationLead,
+  QualificationAnalytics,
+  QualificationHistory,
   Paginated,
   ReusableCompanyContext,
   TestSession,
@@ -29,6 +36,7 @@ import type { CalendarIntegrationOption, RingeeCalendarOption } from './types';
 const BASE = '/ai-voice-agents';
 
 export interface SaveAgentBody {
+  qualificationConfig?: LeadQualificationConfig;
   name?: string;
   type?: VoiceAgentType;
   modelProvider?: VoiceAgentModelProvider;
@@ -58,6 +66,37 @@ export function useVoiceAgentApi() {
 
   return useMemo(
     () => ({
+      qualificationTemplates: () =>
+        api.get<QualificationTemplate[]>(`${BASE}/qualification/templates`),
+      qualificationOptions: () =>
+        api.get<QualificationOptions>(`${BASE}/qualification/options`),
+      simulateQualification: (
+        config: LeadQualificationConfig,
+        answers: unknown[]
+      ) =>
+        api.post<QualificationSimulation>(`${BASE}/qualification/simulate`, {
+          config,
+          answers
+        }),
+      qualificationResults: (query: URLSearchParams) =>
+        api.get<Paginated<QualificationLead>>(
+          `${BASE}/qualification/results?${query}`
+        ),
+      qualificationAnalytics: (query: URLSearchParams) =>
+        api.get<QualificationAnalytics>(
+          `${BASE}/qualification/analytics?${query}`
+        ),
+      contactQualifications: (id: string) =>
+        api.get<QualificationHistory[]>(`${BASE}/qualification/contacts/${id}`),
+      overrideQualification: (
+        callId: string,
+        classificationId: string,
+        reason: string
+      ) =>
+        api.post(`${BASE}/qualification/results/${callId}/override`, {
+          classificationId,
+          reason
+        }),
       listTypes: () => api.get<VoiceAgentTypeInfo[]>(`${BASE}/types`),
       listVoices: () => api.get<VoiceAgentVoice[]>(`${BASE}/voices`),
       listCustomVoices: () =>

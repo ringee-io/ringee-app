@@ -9,6 +9,7 @@ import {
   Prisma,
 } from "@prisma/client";
 import type { OwnershipContext } from "@ringee/platform";
+import { buildOwnershipFilter } from "@ringee/platform";
 import { workspaceOwnershipSql } from "./workspace-scope";
 
 export interface CampaignDialScheduleRead {
@@ -193,6 +194,192 @@ export interface CallAttemptWithRelations extends CallAttempt {
 @Injectable()
 export class CallAttemptRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Reuses CampaignLead's claim; no synthetic human session is created. */
+  async createQualificationAttempt(
+    ctx: OwnershipContext,
+    campaignId: string,
+    leadId: string,
+    claimId: string,
+  ): Promise<CallAttempt | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Campaign" WHERE "id" = ${campaignId}::uuid AND ${workspaceOwnershipSql(ctx)} FOR UPDATE`;
+      const campaign = await tx.campaign.findFirst({
+        where: {
+          id: campaignId,
+          organizationId: ctx.organizationId,
+          status: "active",
+        },
+      });
+      const live = await tx.callAttempt.count({
+        where: {
+          campaignId,
+          qualificationKey: { not: null },
+          status: { not: "dispositioned" },
+        },
+      });
+      if (!campaign?.qualificationSettings || live) return null;
+      const lead = await tx.campaignLead.findFirst({
+        where: { id: leadId, campaignId, lockedBy: claimId, status: "locked" },
+      });
+      if (!lead || lead.attempts >= campaign.maxAttempts) return null;
+      const attemptNumber = lead.attempts + 1;
+      const attempt = await tx.callAttempt.create({
+        data: {
+          campaignId,
+          campaignLeadId: leadId,
+          agentUserId: ctx.userId,
+          attemptNumber,
+          qualificationKey: `qualification-campaign:${leadId}:${attemptNumber}`,
+          status: "created",
+        },
+      });
+      await tx.campaignLead.update({
+        where: { id: leadId },
+        data: {
+          status: "dialing",
+          attempts: { increment: 1 },
+          lastCallAt: new Date(),
+        },
+      });
+      return attempt;
+    });
+  }
+
+  listPendingQualificationAttempts(take = 50, afterId?: string) {
+    return this.prisma.callAttempt.findMany({
+      where: {
+        qualificationKey: { not: null },
+        status: { not: "dispositioned" },
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+      include: {
+        campaign: true,
+        campaignLead: { include: { contact: true } },
+        qualificationAgentCall: true,
+      },
+      orderBy: { id: "asc" },
+      take,
+    });
+  }
+
+  bindQualificationCall(
+    id: string,
+    agentCallId: string,
+    callId: string | null,
+  ) {
+    return this.prisma.callAttempt.updateMany({
+      where: {
+        id,
+        qualificationKey: { not: null },
+        qualificationAgentCallId: null,
+      },
+      data: {
+        qualificationAgentCallId: agentCallId,
+        callId,
+        status: "dialing",
+      },
+    });
+  }
+
+  /** Retire only a proven unsent preparation; retain the same campaign attempt. */
+  reopenUnplacedQualificationAttempt(
+    ctx: OwnershipContext,
+    id: string,
+    agentCallId: string,
+    key: string,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT a."id" FROM "CallAttempt" a JOIN "Campaign" c ON c."id"=a."campaignId" WHERE a."id"=${id}::uuid AND ${workspaceOwnershipSql(ctx, "c")} FOR UPDATE OF a`;
+      const attempt = await tx.callAttempt.findFirst({
+        where: {
+          id,
+          agentUserId: ctx.userId,
+          qualificationKey: key,
+          status: { not: "dispositioned" },
+          campaign: buildOwnershipFilter(ctx),
+          OR: [
+            { qualificationAgentCallId: null },
+            { qualificationAgentCallId: agentCallId },
+          ],
+        },
+      });
+      if (!attempt) return false;
+      const released = await tx.aiVoiceAgentCall.updateMany({
+        where: {
+          id: agentCallId,
+          ...buildOwnershipFilter(ctx),
+          status: "failed",
+          providerCallControlId: null,
+          dispatch: null,
+          AND: [
+            { OR: [{ idempotencyKey: key }, { idempotencyKey: null }] },
+            {
+              OR: [
+                { callId: null },
+                { call: { is: { callControlId: null, providerCallId: null } } },
+              ],
+            },
+          ],
+        },
+        data: { idempotencyKey: null },
+      });
+      if (!released.count) return false;
+      await tx.callAttempt.update({
+        where: { id },
+        data: {
+          qualificationAgentCallId: null,
+          callId: null,
+          status: "created",
+        },
+      });
+      return true;
+    });
+  }
+
+  async settleQualificationAttempt(
+    id: string,
+    input: {
+      status: import("@prisma/client").CampaignLeadStatus;
+      nextCallAt: Date | null;
+      outcome?: CallOutcome;
+      note?: string;
+    },
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const [attempt] = await tx.callAttempt.updateManyAndReturn({
+        where: {
+          id,
+          qualificationKey: { not: null },
+          status: { not: "dispositioned" },
+        },
+        data: {
+          status: "dispositioned",
+          endedAt: new Date(),
+          dispositionedAt: new Date(),
+          dispositionOutcome: input.outcome,
+          dispositionNote: input.note?.slice(0, 4000),
+        },
+      });
+      if (!attempt) return false;
+      await tx.campaignLead.updateMany({
+        where: {
+          id: attempt.campaignLeadId,
+          campaignId: attempt.campaignId,
+          attempts: attempt.attemptNumber,
+          status: { in: ["dialing", "in_call", "wrap_up"] },
+        },
+        data: {
+          status: input.status,
+          nextCallAt: input.nextCallAt,
+          lockedBy: null,
+          lockedAt: null,
+          ...(input.status === "exhausted" ? { deadAt: new Date() } : {}),
+        },
+      });
+      return true;
+    });
+  }
 
   async create(data: {
     campaignId: string;
@@ -391,6 +578,7 @@ export class CallAttemptRepository {
         AND attempt."campaignId" = campaign.id AND attempt."campaignLeadId" = lead.id
         AND attempt."agentSessionId" = session.id
       WHERE campaign.id = ${expected.campaignId}::uuid
+        AND campaign."qualificationSettings" IS NULL
         AND lead.id = ${expected.campaignLeadId}::uuid
         AND session.id = ${expected.agentSessionId}::uuid
         AND session."userId" = ${ctx.userId}::uuid

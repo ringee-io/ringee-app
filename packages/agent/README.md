@@ -54,7 +54,7 @@ const session = await ringee.createCallSession({
 });
 console.log(session.joinUrl); // share EXACTLY as returned
 
-// AI voice agents expose list + trigger, not creation or editing.
+// AI voice agents share the existing listing and call execution tools.
 const { agents } = await ringee.listAiVoiceAgents();
 if (agents.length === 0) {
   throw new Error("No AI voice agents are available.");
@@ -75,6 +75,22 @@ const call = await ringee.startAiVoiceAgentCall({
 
 await ringee.close();
 ```
+
+Organization administrators can also configure Lead Qualification agents:
+
+```ts
+await ringee.createLeadQualificationAgent({
+  name: "Sales qualification",
+  templateId: "bant",
+});
+const qualified = await ringee.listLeadQualifications({ minScore: 80 });
+```
+
+Use `updateLeadQualificationAgent` to replace an agent's qualification configuration.
+Creation does not place a call. The existing call result includes structured
+qualification answers, evidence, a backend score and its configuration version.
+See the [qualification API and MCP guide](../../docs/developer/LEAD_QUALIFICATION_API.md)
+for configuration, filtering, webhooks and the matching MCP tool names.
 
 Reuse the operating knowledge anywhere:
 

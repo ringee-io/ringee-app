@@ -35,6 +35,7 @@ import {
   VoiceCloneReadingSampleQueryDto,
   createOwnershipContext,
   listVoiceAgentModels,
+  resolveMemberFilter,
 } from "@ringee/platform";
 import {
   CompanyProfileService,
@@ -42,6 +43,7 @@ import {
   VoiceAgentKnowledgeService,
   VoiceAgentResultService,
   VoiceAgentService,
+  LeadQualificationService,
   VoiceAgentTestSessionService,
   VoiceCloneReadingSampleService,
 } from "@ringee/services";
@@ -71,10 +73,89 @@ export class AiVoiceAgentController {
     private readonly knowledge: VoiceAgentKnowledgeService,
     private readonly companyProfiles: CompanyProfileService,
     private readonly cloneReadingSamples: VoiceCloneReadingSampleService,
+    private readonly qualifications: LeadQualificationService,
   ) {}
 
   // ── Catalogue ────────────────────────────────────────────────
   // Declared before the `:id` routes so they are not swallowed by them.
+
+  @Get("qualification/templates")
+  qualificationTemplates() {
+    return this.qualifications.templates();
+  }
+
+  @Get("qualification/options")
+  qualificationOptions(@CurrentUser() user: CurrentUserData) {
+    return this.qualifications.options(createOwnershipContext(user));
+  }
+
+  @Post("qualification/simulate")
+  simulateQualification(
+    @CurrentUser() user: CurrentUserData,
+    @Body()
+    body: {
+      config?: unknown;
+      templateId?: string;
+      answers?: unknown;
+      doNotContact?: boolean;
+    },
+  ) {
+    return this.qualifications.simulation(
+      createOwnershipContext(user),
+      body ?? {},
+    );
+  }
+
+  @Get("qualification/results")
+  qualificationResults(
+    @CurrentUser() user: CurrentUserData,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.qualifications.list(
+      createOwnershipContext(user),
+      query,
+      resolveMemberFilter(user),
+    );
+  }
+
+  @Get("qualification/analytics")
+  qualificationAnalytics(
+    @CurrentUser() user: CurrentUserData,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.qualifications.analytics(
+      createOwnershipContext(user),
+      query,
+      resolveMemberFilter(user),
+    );
+  }
+
+  @Get("qualification/contacts/:contactId")
+  contactQualifications(
+    @CurrentUser() user: CurrentUserData,
+    @Param("contactId", ParseUUIDPipe) contactId: string,
+  ) {
+    return this.qualifications.contactHistory(
+      createOwnershipContext(user),
+      contactId,
+      resolveMemberFilter(user),
+    );
+  }
+
+  @OrgAdminOnly()
+  @Post("qualification/results/:callId/override")
+  overrideQualification(
+    @CurrentUser() user: CurrentUserData,
+    @Param("callId", ParseUUIDPipe) callId: string,
+    @Body() body: { classificationId: string; reason: string },
+  ) {
+    return this.qualifications.override(
+      createOwnershipContext(user),
+      callId,
+      body?.classificationId,
+      body?.reason,
+    );
+  }
 
   @Get("types")
   listTypes() {

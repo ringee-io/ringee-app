@@ -3,6 +3,7 @@ import {
   applyFollowUpPlan,
 } from "./pending-action-follow-up.persistence";
 import { Injectable } from "@nestjs/common";
+import { isDeepStrictEqual } from "node:util";
 import { PrismaService } from "../prisma.service";
 import {
   Prisma,
@@ -47,6 +48,9 @@ interface MeetingCreateData {
   /** Voice-agent call to claim atomically with a protected booking. */
   agentCallId?: string;
   actorAgentId?: string;
+  /** Version fence computed by the qualification policy before booking. */
+  expectedQualificationUpdatedAt?: Date;
+  expectedQualificationResult?: object | null;
   /** The member the meeting is with (CAL-003). */
   responsibleUserId?: string | null;
   /** The address chosen for the lead at booking time. */
@@ -254,9 +258,13 @@ export class MeetingRepository {
 
       if (data.agentCallId) {
         const agentCalls = await tx.$queryRaw<
-          Array<{ meetingId: string | null }>
+          Array<{
+            meetingId: string | null;
+            updatedAt: Date;
+            qualificationResult: object | null;
+          }>
         >`
-          SELECT "meetingId"
+          SELECT "meetingId", "updatedAt", "qualificationResult"
           FROM "AiVoiceAgentCall"
           WHERE "id" = ${data.agentCallId}::uuid
             ${userFilter}
@@ -266,7 +274,19 @@ export class MeetingRepository {
         // The row is both the authorization boundary and the idempotency
         // marker. Missing means this booking cannot safely be attributed;
         // populated means another retry already won.
-        if (agentCalls.length !== 1 || agentCalls[0]!.meetingId) return null;
+        if (
+          agentCalls.length !== 1 ||
+          agentCalls[0]!.meetingId ||
+          (data.expectedQualificationResult !== undefined &&
+            !isDeepStrictEqual(
+              agentCalls[0]!.qualificationResult,
+              data.expectedQualificationResult,
+            )) ||
+          (data.expectedQualificationUpdatedAt &&
+            agentCalls[0]!.updatedAt.getTime() !==
+              data.expectedQualificationUpdatedAt.getTime())
+        )
+          return null;
       }
 
       const actor =

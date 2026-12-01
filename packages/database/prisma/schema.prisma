@@ -273,6 +273,10 @@ enum CustomIntegrationStatus {
 }
 
 enum CustomIntegrationEventType {
+  lead_qualification_completed
+  lead_qualification_updated
+  lead_qualified
+  lead_disqualified
   call_completed
   call_outcome_updated
   note_created
@@ -1832,6 +1836,9 @@ model Campaign {
   rotationNumberIds String[]   @db.Uuid
   maxAttempts       Int        @default(3)
 
+  /// Optional, administrator-authorized unattended lead qualification settings.
+  qualificationSettings Json?
+
   // Working hours (minutes from midnight in campaign timezone)
   timezone            String  @default("America/New_York")
   respectLeadTimezone Boolean @default(false)
@@ -2228,15 +2235,18 @@ model CampaignList {
 }
 
 model CallAttempt {
-  id                String    @id @default(uuid()) @db.Uuid
-  campaignId        String    @db.Uuid
-  campaignLeadId    String    @db.Uuid
-  callId            String?   @db.Uuid
-  agentSessionId    String?   @db.Uuid
-  agentUserId       String    @db.Uuid
-  sessionStartedAt  DateTime?
+  qualificationKey         String?           @unique
+  qualificationAgentCallId String?           @unique @db.Uuid
+  qualificationAgentCall   AiVoiceAgentCall? @relation(fields: [qualificationAgentCallId], references: [id], onDelete: SetNull)
+  id                       String            @id @default(uuid()) @db.Uuid
+  campaignId               String            @db.Uuid
+  campaignLeadId           String            @db.Uuid
+  callId                   String?           @db.Uuid
+  agentSessionId           String?           @db.Uuid
+  agentUserId              String            @db.Uuid
+  sessionStartedAt         DateTime?
   /// The winning reservation, independent of dispatch/creation timestamps.
-  sessionReservedAt DateTime?
+  sessionReservedAt        DateTime?
 
   status        CallAttemptStatus @default(created)
   attemptNumber Int
@@ -2363,19 +2373,21 @@ model RetryRule {
 }
 
 model CallbackTask {
+  qualificationSourceCallId String?           @unique @db.Uuid
+  qualificationSourceCall   AiVoiceAgentCall? @relation("qualificationCallbackSource", fields: [qualificationSourceCallId], references: [id], onDelete: SetNull)
   /// Campaign attempt + accepted disposition revision; stable across replay.
-  creationKey    String?        @unique
-  id             String         @id @default(uuid()) @db.Uuid
-  userId         String         @db.Uuid
-  organizationId String?        @db.Uuid
-  contactId      String         @db.Uuid
-  callId         String?        @db.Uuid
-  campaignLeadId String?        @db.Uuid
-  scheduledAt    DateTime
-  note           String?        @db.Text
-  status         CallbackStatus @default(scheduled)
-  completedAt    DateTime?
-  attemptCount   Int            @default(0)
+  creationKey               String?           @unique
+  id                        String            @id @default(uuid()) @db.Uuid
+  userId                    String            @db.Uuid
+  organizationId            String?           @db.Uuid
+  contactId                 String            @db.Uuid
+  callId                    String?           @db.Uuid
+  campaignLeadId            String?           @db.Uuid
+  scheduledAt               DateTime
+  note                      String?           @db.Text
+  status                    CallbackStatus    @default(scheduled)
+  completedAt               DateTime?
+  attemptCount              Int               @default(0)
 
   /// Stage 1 objective; null on all pre-existing/manual callbacks.
   followUpId          String?                @db.Uuid
@@ -4704,6 +4716,7 @@ model OfferEvent {
 /// `ai_receptionist` InboundRoute may name, and it never places calls. The
 /// other types only place calls.
 enum AiVoiceAgentType {
+  lead_qualification
   appointment_booking
   reminders_notifications
   receptionist
@@ -4855,6 +4868,11 @@ model AiVoiceAgent {
   ///          postConversationEnabled, postConversationInstructions }
   conversationSettings Json?
 
+  /// Validated qualification builder configuration. Null for other agent types.
+  qualificationConfig             Json?
+  qualificationVersion            Int     @default(0)
+  qualificationConfiguredByUserId String? @db.Uuid
+
   /// The number this agent presents when it calls. Optional on purpose: an
   /// agent that runs from several numbers leaves it unset and the caller picks
   /// one per call. Resolution order at dial time lives in
@@ -4975,11 +4993,22 @@ model AiVoiceAgentCall {
   /// Caller-supplied passthrough (e.g. `external_id`), echoed back on results.
   metadata  Json?
 
-  summary       String? @db.Text
-  sentiment     String?
-  extractedData Json?
+  summary                     String?                   @db.Text
+  sentiment                   String?
+  extractedData               Json?
+  /// Immutable rules and insight IDs pinned before placement.
+  qualificationSnapshot       Json?
+  qualificationAnswers        Json?
+  qualificationResult         Json?
+  qualificationScore          Int?
+  qualificationClassification String?
+  qualificationStatus         String?
+  qualificationCompletedAt    DateTime?
+  qualificationOverrides      Json?
+  qualificationActions        LeadQualificationAction[]
+  campaignAttempt             CallAttempt?
   /// Set by the booking tool when the agent really created the appointment.
-  meetingId     String? @db.Uuid
+  meetingId                   String?                   @db.Uuid
 
   /// The calendar resolved for this call, pinned on first use. Editing the
   /// agent mid-call must not move the booking to a different calendar than the
@@ -5030,12 +5059,35 @@ model AiVoiceAgentCall {
   /// Present only for a call that was queued for provider capacity (CPS-006).
   dispatch          AiVoiceAgentCallDispatch?
 
+  qualificationCallback CallbackTask? @relation("qualificationCallbackSource")
+
   @@index([agentId])
   @@index([userId])
   @@index([organizationId])
   @@index([agentId, createdAt])
   @@index([status])
   @@index([responsibleUserId])
+  @@index([organizationId, qualificationClassification, qualificationScore], map: "AiVoiceAgentCall_qualification_filter_idx")
+  @@index([contactId, qualificationCompletedAt])
+}
+
+/// Durable action journal. Each configured action can run once per qualification.
+model LeadQualificationAction {
+  id            String           @id @default(uuid()) @db.Uuid
+  agentCallId   String           @db.Uuid
+  actionId      String
+  configuration Json
+  status        String           @default("pending")
+  attempts      Int              @default(0)
+  leaseUntil    DateTime?
+  completedAt   DateTime?
+  lastError     String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  agentCall     AiVoiceAgentCall @relation(fields: [agentCallId], references: [id], onDelete: Cascade)
+
+  @@unique([agentCallId, actionId])
+  @@index([status, leaseUntil])
 }
 
 enum AiVoiceAgentCallDispatchState {

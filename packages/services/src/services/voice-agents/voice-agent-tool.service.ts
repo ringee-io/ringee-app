@@ -1,3 +1,4 @@
+import { LeadQualificationService } from "./qualification/lead-qualification.service";
 import { voiceAgentAutomationsEnabled } from "./automations/automation-access";
 import {
   BadRequestException,
@@ -5,6 +6,7 @@ import {
   Injectable,
   Logger,
   UnauthorizedException,
+  Optional,
 } from "@nestjs/common";
 import {
   CallRepository,
@@ -177,6 +179,7 @@ export class VoiceAgentToolService {
     private readonly redis: RedisService,
     private readonly reminderExecutions: MeetingReminderExecutionRepository,
     private readonly handoffs: VoiceAgentHandoffService,
+    @Optional() private readonly qualification?: LeadQualificationService,
   ) {}
 
   private async authorizeReceptionist(
@@ -406,6 +409,11 @@ export class VoiceAgentToolService {
       if (grant.kind === "refused") return this.refuse(grant);
     }
 
+    const qualificationConfig =
+      agent.type === "lead_qualification"
+        ? await this.qualification!.assertMeetingAllowed(ctx, agentCall)
+        : null;
+
     let resolved: ResolvedCalendar;
     try {
       resolved = await this.resolveCalendarForCall(ctx, agent, agentCall);
@@ -434,6 +442,13 @@ export class VoiceAgentToolService {
         duration_minutes: agent.meetingDurationMinutes,
         speech_instruction: NATURAL_SLOT_SPEECH_INSTRUCTION,
         slots: slots
+          .filter(
+            (slot) =>
+              !qualificationConfig ||
+              new Date(slot.start).getTime() >=
+                Date.now() +
+                  qualificationConfig.scheduling.minimumNoticeMinutes * 60_000,
+          )
           .slice(0, MAX_OFFERED_SLOTS)
           .map(({ start, label }) => ({ start, label })),
       };
@@ -551,6 +566,11 @@ export class VoiceAgentToolService {
       if (grant.kind === "refused") return this.refuse(grant);
     }
 
+    const qualificationConfig =
+      agent.type === "lead_qualification"
+        ? await this.qualification!.assertMeetingAllowed(ctx, agentCall, start)
+        : null;
+
     // One appointment per conversation. The agent can call this tool twice —
     // it re-asks after a garbled reply, and the provider retries a timed-out
     // tool call — and without this each attempt creates a second meeting on
@@ -633,11 +653,22 @@ export class VoiceAgentToolService {
         requireAvailableSlot: true,
         bookingTimeZone: timezone,
         agentCallId: agentCall?.id,
+        ...(qualificationConfig
+          ? {
+              expectedQualificationUpdatedAt: agentCall!.updatedAt,
+              expectedQualificationResult: agentCall!.qualificationResult as
+                | object
+                | null,
+            }
+          : {}),
         actorAgentId: agent.id,
         // Who the meeting is with: the member "Call to schedule" named, or
         // whoever started the call (CAL-003).
         responsibleUserId:
-          agentCall?.responsibleUserId ?? agentCall?.userId ?? undefined,
+          agentCall?.responsibleUserId ??
+          qualificationConfig?.scheduling.memberIds[0] ??
+          agentCall?.userId ??
+          undefined,
       });
 
       const end = new Date(
@@ -740,6 +771,16 @@ export class VoiceAgentToolService {
         ok: false,
         error: "The current call could not be found for a callback.",
       };
+    }
+    if (agent.type === "lead_qualification") {
+      const qualification = agentCall.qualificationResult as {
+        doNotContact?: boolean;
+      } | null;
+      if (!agentCall.qualificationSnapshot || qualification?.doNotContact)
+        return {
+          ok: false,
+          error: "Do-not-contact or test mode prohibits follow-up.",
+        };
     }
     const grant = await this.handoffs.grantFor(agent, agentCall);
     if (grant.kind === "refused") return this.refuse(grant);
@@ -1815,6 +1856,66 @@ export class VoiceAgentToolService {
    * request — which workspace, which calendar, which call — is read from the
    * stored agent, so a forged body cannot reach another tenant's data.
    */
+  private async qualificationCall(
+    agentId: string,
+    secret: string,
+    callControlId: string | null,
+  ) {
+    const { agent, ctx } = await this.authorize(agentId, secret);
+    if (agent.type !== "lead_qualification")
+      throw new UnauthorizedException(
+        "This tool requires a Lead Qualification agent.",
+      );
+    const call = callControlId
+      ? await this.agentCalls.findByCallControlId(callControlId)
+      : null;
+    if (call && (!isInWorkspace(ctx, call) || call.agentId !== agent.id))
+      throw new UnauthorizedException("This is not the agent's call.");
+    if (call) {
+      const grant = await this.handoffs.grantFor(agent, call);
+      if (grant.kind === "refused" || grant.kind === "participant")
+        throw new UnauthorizedException(
+          "This agent no longer controls the call.",
+        );
+    }
+    return { agent, ctx, call };
+  }
+
+  async qualificationContext(
+    agentId: string,
+    secret: string,
+    callControlId: string | null,
+  ) {
+    const { agent, ctx, call } = await this.qualificationCall(
+      agentId,
+      secret,
+      callControlId,
+    );
+    return this.qualification!.context(ctx, agent, call);
+  }
+
+  async recordQualification(
+    agentId: string,
+    secret: string,
+    callControlId: string | null,
+    input: { answers?: unknown; doNotContact?: unknown },
+  ) {
+    const { ctx, call } = await this.qualificationCall(
+      agentId,
+      secret,
+      callControlId,
+    );
+    if (!call)
+      return {
+        ok: true,
+        preview: true,
+        meetingEligible: false,
+        speech_instruction:
+          "This is a test conversation. No contact, meeting, campaign or follow-up was changed.",
+      };
+    return this.qualification!.collect(ctx, call, input);
+  }
+
   private async authorize(
     agentId: string,
     secret: string,

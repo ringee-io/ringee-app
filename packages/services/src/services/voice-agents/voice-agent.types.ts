@@ -52,6 +52,7 @@ export interface VoiceAgentAnalysisSettings {
     outcome?: string;
     sentiment?: string;
     extraction?: string;
+    qualification?: string;
   };
 }
 
@@ -119,6 +120,10 @@ export interface VoiceAgentToolContext {
 }
 
 export interface VoiceAgentInsightContext {
+  qualification?: {
+    version: number;
+    config: import("@ringee/platform").LeadQualificationConfig;
+  };
   analysis: VoiceAgentAnalysisSettings;
   extractionFields: VoiceAgentExtractionField[];
 }
@@ -163,6 +168,7 @@ export interface VoiceAgentBlueprintInsights {
   outcome?: VoiceAgentInsightDefinition;
   sentiment?: VoiceAgentInsightDefinition;
   extraction?: VoiceAgentInsightDefinition;
+  qualification?: VoiceAgentInsightDefinition;
 }
 
 /**

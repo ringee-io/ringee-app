@@ -22,6 +22,40 @@ export class RetryEngine {
     private readonly campaigns: CampaignService,
   ) {}
 
+  /** Shared retry policy for human and qualification campaign attempts. */
+  async planRetry(
+    ctx: OwnershipContext,
+    campaignId: string,
+    category: DispositionCategory,
+    attempts: number,
+    defaults: { maxAttempts: number; retryDelayMin: number },
+  ): Promise<{ status: CampaignLeadStatus; nextCallAt: Date | null }> {
+    await this.campaigns.getCampaignById(ctx, campaignId);
+    return this.calculateRetry(campaignId, category, attempts, defaults);
+  }
+
+  private async calculateRetry(
+    campaignId: string,
+    category: DispositionCategory,
+    attempts: number,
+    defaults: { maxAttempts: number; retryDelayMin: number },
+  ): Promise<{ status: CampaignLeadStatus; nextCallAt: Date | null }> {
+    const rule = await this.retryRuleRepo.findByCampaignAndCategory(
+      campaignId,
+      category,
+    );
+    const maxAttempts = rule?.maxAttempts ?? defaults.maxAttempts;
+    if (attempts >= maxAttempts)
+      return { status: CampaignLeadStatus.exhausted, nextCallAt: null };
+    const delay =
+      (rule?.delayMinutes ?? defaults.retryDelayMin) *
+      Math.pow(rule?.delayMultiplier ?? 1, attempts - 1);
+    return {
+      status: CampaignLeadStatus.queued,
+      nextCallAt: new Date(Date.now() + delay * 60_000),
+    };
+  }
+
   /**
    * Evaluate whether a lead should be retried based on the disposition category
    * and campaign retry rules. If eligible, compute nextCallAt and transition
@@ -35,37 +69,21 @@ export class RetryEngine {
     campaignDefaults: { maxAttempts: number; retryDelayMin: number },
     assignment?: CampaignAttemptAssignment,
   ): Promise<"retried" | "exhausted" | "no_rule"> {
-    const rule = await this.retryRuleRepo.findByCampaignAndCategory(
+    const plan = await this.calculateRetry(
       campaignId,
       dispositionCategory,
+      currentAttempts,
+      campaignDefaults,
     );
-
-    const maxAttempts = rule?.maxAttempts ?? campaignDefaults.maxAttempts;
-    const delayMinutes = rule?.delayMinutes ?? campaignDefaults.retryDelayMin;
-    const delayMultiplier = rule?.delayMultiplier ?? 1.0;
-
-    if (currentAttempts >= maxAttempts) {
+    if (plan.status === CampaignLeadStatus.exhausted) {
       await this.campaignLeadRepo.markAsDead(campaignLeadId, assignment);
-      this.logger.debug(
-        `Lead ${campaignLeadId} exhausted after ${currentAttempts} attempts`,
-      );
       return "exhausted";
     }
-
-    // Compute retry delay with exponential backoff
-    const backoffDelay =
-      delayMinutes * Math.pow(delayMultiplier, currentAttempts - 1);
-    const nextCallAt = new Date(Date.now() + backoffDelay * 60 * 1000);
-
     await this.campaignLeadRepo.updateStatus(
       campaignLeadId,
-      CampaignLeadStatus.queued,
-      { nextCallAt, lockedBy: null, lockedAt: null },
+      plan.status,
+      { nextCallAt: plan.nextCallAt!, lockedBy: null, lockedAt: null },
       assignment,
-    );
-
-    this.logger.debug(
-      `Lead ${campaignLeadId} scheduled for retry at ${nextCallAt.toISOString()} (delay: ${Math.round(backoffDelay)}min)`,
     );
     return "retried";
   }

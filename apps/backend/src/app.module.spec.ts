@@ -5,6 +5,10 @@ import { after, before, describe, it } from "node:test";
 import { Module, Optional, type INestApplicationContext } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DispatchModule, ProviderDispatchService } from "@ringee/platform";
+import {
+  LeadQualificationService,
+  QualificationCampaignService,
+} from "@ringee/services";
 import { AppModule } from "./app.module";
 
 /**
@@ -129,6 +133,29 @@ describe("the API's module graph", () => {
       );
     }
     assert.deepEqual(unwired, []);
+  });
+
+  it("wires qualification controllers and campaign execution to the canonical services", () => {
+    assert.ok(app.get(QualificationCampaignService, { strict: false }));
+    const edges = Object.values(
+      (app as unknown as NestInternals).container.serializedGraph.toJSON()
+        .edges,
+    );
+    for (const source of [
+      "PublicAiVoiceAgentController",
+      "AiVoiceAgentController",
+      "VoiceAgentToolService",
+      "VoiceAgentResultService",
+    ]) {
+      assert.ok(
+        edges.some(
+          ({ metadata }) =>
+            metadata.sourceClassName === source &&
+            metadata.targetClassName === LeadQualificationService.name,
+        ),
+        `${source} must receive the qualification service`,
+      );
+    }
   });
 });
 

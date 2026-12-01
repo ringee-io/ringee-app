@@ -159,6 +159,8 @@ export class MeetingService {
       bookingTimeZone?: string;
       /** Voice-agent call claimed atomically with this protected booking. */
       agentCallId?: string;
+      expectedQualificationUpdatedAt?: Date;
+      expectedQualificationResult?: object | null;
       actorAgentId?: string;
       /**
        * The member the meeting is with. Omitted, it is whoever is booking —
@@ -231,6 +233,8 @@ export class MeetingService {
       notes: dto.notes,
       calendarId: resolvedCalendar.calendar.id,
       agentCallId: dto.agentCallId,
+      expectedQualificationUpdatedAt: dto.expectedQualificationUpdatedAt,
+      expectedQualificationResult: dto.expectedQualificationResult,
       actorAgentId: dto.actorAgentId,
       responsibleUserId: dto.responsibleUserId ?? ctx.userId,
       leadEmail: normalizeEmail(dto.attendeeEmail),

@@ -28,6 +28,9 @@ import {
   VoiceAgentCallService,
   VoiceAgentResultService,
   VoiceAgentService,
+  LeadQualificationService,
+  qualificationTemplate,
+  validateQualificationConfig,
 } from "@ringee/services";
 import {
   DashboardContext,
@@ -49,6 +52,12 @@ import {
 } from "@ringee/database";
 import { McpTool } from "./mcp.tools";
 import {
+  CreateLeadQualificationAgentSchema,
+  CreateLeadQualificationAgentInput,
+  UpdateLeadQualificationAgentSchema,
+  UpdateLeadQualificationAgentInput,
+  ListLeadQualificationsSchema,
+  ListLeadQualificationsInput,
   CreateCallSessionInput,
   CreateCallSessionSchema,
   GetAiVoiceAgentCallInput,
@@ -162,6 +171,7 @@ export class McpFunc {
     private readonly voiceAgentCallService: VoiceAgentCallService,
     private readonly voiceAgentResultService: VoiceAgentResultService,
     private readonly dispositionService: DispositionService,
+    private readonly leadQualifications?: LeadQualificationService,
   ) {}
 
   private buildJoinUrl(rawToken: string): string {
@@ -2343,6 +2353,96 @@ export class McpFunc {
           }
         : null,
     };
+  }
+
+  @McpTool({
+    toolName: "create_lead_qualification_agent",
+    description:
+      "Create a Lead Qualification voice agent using an editable template. Organization administrators only. Does not place a call or activate automation.",
+    zod: CreateLeadQualificationAgentSchema,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+  })
+  async createLeadQualificationAgent(
+    ctx: OwnershipContext,
+    input: CreateLeadQualificationAgentInput,
+  ) {
+    const agent = await this.voiceAgentService.create(ctx, {
+      name: input.name,
+      type: "lead_qualification",
+      companyName: input.companyName,
+      companyDescription: input.companyDescription,
+      voiceId: input.voiceId,
+      qualificationConfig: input.qualificationConfig
+        ? validateQualificationConfig(input.qualificationConfig)
+        : qualificationTemplate(input.templateId),
+    });
+    return text({
+      id: agent.id,
+      name: agent.name,
+      status: agent.status,
+      type: agent.type,
+      qualificationConfig: agent.qualificationConfig,
+      qualificationVersion: agent.qualificationVersion,
+    });
+  }
+
+  @McpTool({
+    toolName: "update_lead_qualification_agent",
+    description:
+      "Replace a qualification agent's validated questions, scoring and actions. Organization administrators only. Existing calls retain their version.",
+    zod: UpdateLeadQualificationAgentSchema,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+  })
+  async updateLeadQualificationAgent(
+    ctx: OwnershipContext,
+    input: UpdateLeadQualificationAgentInput,
+  ) {
+    const agent = await this.voiceAgentService.update(ctx, input.agentId, {
+      qualificationConfig: validateQualificationConfig(
+        input.qualificationConfig,
+      ),
+    });
+    return text({
+      id: agent.id,
+      status: agent.status,
+      qualificationConfig: agent.qualificationConfig,
+      qualificationVersion: agent.qualificationVersion,
+    });
+  }
+
+  @McpTool({
+    toolName: "list_lead_qualifications",
+    description:
+      "List structured qualification results and contacts with score, status or classification filters. Unanswered calls have no Cold classification.",
+    zod: ListLeadQualificationsSchema,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  })
+  async listLeadQualifications(
+    ctx: OwnershipContext,
+    input: ListLeadQualificationsInput,
+  ) {
+    return text(
+      await this.leadQualifications!.list(
+        ctx,
+        input,
+        await this.callHistoryUserId(ctx),
+      ),
+    );
   }
 
   // ── AI Voice Agent tools ───────────────────────────────────

@@ -15,6 +15,9 @@ import { describeApiError, fieldErrorsFrom } from '../lib/api-error';
 import type {
   RingeeCalendarOption,
   CompanyProfile,
+  LeadQualificationConfig,
+  QualificationTemplate,
+  QualificationOptions,
   VoiceAgent,
   VoiceAgentCallerNumber,
   VoiceAgentConversationSettings,
@@ -88,6 +91,50 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
   const t = useTranslations('aiVoiceAgents.validation');
   const tBlockers = useTranslations('aiVoiceAgents.blockers');
   const api = useVoiceAgentApi();
+
+  const [qualificationConfig, setQualificationConfig] =
+    useState<LeadQualificationConfig | null>(
+      agent?.qualificationConfig ?? null
+    );
+  const [qualificationTemplates, setQualificationTemplates] = useState<
+    QualificationTemplate[]
+  >([]);
+  const [qualificationOptions, setQualificationOptions] =
+    useState<QualificationOptions>({
+      tags: [],
+      lists: [],
+      campaigns: [],
+      fields: [],
+      members: []
+    });
+  const [qualificationLoadError, setQualificationLoadError] = useState<
+    string | null
+  >(null);
+  useEffect(() => {
+    if (type !== 'lead_qualification') return;
+    let active = true;
+    void Promise.all([api.qualificationTemplates(), api.qualificationOptions()])
+      .then(([templates, options]) => {
+        if (!active) return;
+        setQualificationTemplates(templates);
+        setQualificationOptions(options);
+        setQualificationConfig(
+          (current) => current ?? templates[0]?.config ?? null
+        );
+      })
+      .catch((error) => {
+        if (active)
+          setQualificationLoadError(
+            describeApiError(
+              error,
+              'Qualification settings could not be loaded.'
+            )
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, type]);
 
   const [name, setName] = useState(agent?.name ?? '');
   const [modelProvider, setModelProvider] = useState<VoiceAgentModelProvider>(
@@ -266,7 +313,7 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
       found.companyWebsite = t('websiteInvalid');
     }
 
-    if (type === 'appointment_booking') {
+    if (type === 'appointment_booking' || type === 'lead_qualification') {
       if (!Number.isInteger(duration) || duration < 5 || duration > 240) {
         found.meetingDurationMinutes = t('durationRange');
       }
@@ -404,10 +451,13 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
       companyWebsite: company.companyWebsite?.trim() || null,
       companyDescription: company.companyDescription?.trim() || null,
       analysis: { summary, sentiment },
+      ...(type === 'lead_qualification' && qualificationConfig
+        ? { qualificationConfig }
+        : {}),
       extractionFields: fields.filter((f) => f.key && f.label),
       ...(conversationChanged && conversation ? { conversation } : {}),
       callerNumberId: callerNumberId || null,
-      ...(type === 'appointment_booking'
+      ...(type === 'appointment_booking' || type === 'lead_qualification'
         ? {
             calendarId: calendarId || null,
             // `calendarIntegrationId` is deliberately absent: the external
@@ -421,6 +471,7 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
     }),
     [
       name,
+      qualificationConfig,
       modelProvider,
       apiKey,
       voiceId,
@@ -464,6 +515,12 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
     errors: DraftErrors;
   }> => {
     setSaveError(null);
+    if (type === 'lead_qualification' && !qualificationConfig) {
+      setSaveError(
+        qualificationLoadError ?? 'Wait for the qualification settings to load.'
+      );
+      return { saved: null, errors: {} };
+    }
 
     if (Object.keys(liveErrors).length > 0) {
       // Nothing is sent: the same rules run on the server, and a round trip
@@ -493,9 +550,24 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
     } finally {
       setSaving(false);
     }
-  }, [agent, api, body, liveErrors, persisted, type, t]);
+  }, [
+    agent,
+    api,
+    body,
+    liveErrors,
+    persisted,
+    type,
+    t,
+    qualificationConfig,
+    qualificationLoadError
+  ]);
 
   return {
+    qualificationConfig,
+    setQualificationConfig,
+    qualificationTemplates,
+    qualificationOptions,
+    qualificationLoadError,
     name,
     setName,
     modelProvider,

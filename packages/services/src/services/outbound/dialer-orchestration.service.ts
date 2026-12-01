@@ -15,6 +15,7 @@ import {
   CampaignRepository,
   NumberPurchasedRepository,
   type CampaignDialScheduleSnapshot,
+  type Campaign,
 } from "@ringee/database";
 import {
   ProviderDispatchService,
@@ -146,6 +147,7 @@ interface CarrierRoute {
 }
 
 interface DialerCampaign extends CampaignCallingWindow {
+  qualificationSettings?: Campaign["qualificationSettings"];
   id: string;
   organizationId: string | null;
   callerIdId: string | null;
@@ -401,6 +403,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
    */
   async processCampaign(campaign: DialerCampaign): Promise<void> {
     if (!campaign.organizationId) return;
+    if (campaign.qualificationSettings) return;
 
     // Check calling window — log but don't silently skip
     if (
@@ -1411,6 +1414,10 @@ export class DialerOrchestrationService implements OnModuleDestroy {
 
     const campaign = await this.campaignRepo.findById(campaignId);
     if (!campaign) throw new Error("Campaign not found");
+    if (campaign.qualificationSettings)
+      throw new ForbiddenException(
+        "This campaign is executed by its Lead Qualification agent.",
+      );
     // Pausing a campaign stops its calls, including a lead already on an
     // agent's screen: every new campaign call needs the campaign active now.
     if (campaign.status !== "active") {

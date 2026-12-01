@@ -3,6 +3,7 @@ import {
   AiVoiceAgentCall,
   AiVoiceAgentCallStatus,
   AiVoiceAgentOutcome,
+  LeadQualificationAction,
   Prisma,
 } from "@prisma/client";
 import {
@@ -10,6 +11,7 @@ import {
   workspaceKeyOf,
   OwnershipContext,
 } from "@ringee/platform";
+import { workspaceOwnershipSql } from "./workspace-scope";
 import { PrismaService } from "../prisma.service";
 
 /**
@@ -280,6 +282,292 @@ export class AiVoiceAgentCallRepository {
       }),
     ]);
     return { data, total, page, limit };
+  }
+
+  /** Serialize live tools, final analysis and manual overrides on the same row. */
+  async updateQualification(
+    ctx: OwnershipContext,
+    id: string,
+    derive: (row: AiVoiceAgentCall) => {
+      data: Prisma.AiVoiceAgentCallUncheckedUpdateInput;
+      actions?: Array<{ id: string; configuration: object }>;
+      doNotContact?: boolean;
+    } | null,
+  ): Promise<AiVoiceAgentCall | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "AiVoiceAgentCall" WHERE "id" = ${id}::uuid AND ${workspaceOwnershipSql(ctx)} FOR UPDATE`;
+      const row = await tx.aiVoiceAgentCall.findFirst({
+        where: { id, ...buildOwnershipFilter(ctx) },
+      });
+      if (!row) return null;
+      const change = derive(row);
+      if (!change) return row;
+      const saved = await tx.aiVoiceAgentCall.update({
+        where: { id },
+        data: change.data,
+      });
+      if (change.doNotContact) {
+        await tx.dNCEntry.createMany({
+          data: [
+            {
+              phoneNumber: row.toNumber,
+              userId: row.userId,
+              organizationId: row.organizationId,
+              source: "lead-qualification",
+              reason: "Prospect requested no further contact.",
+            },
+          ],
+          skipDuplicates: true,
+        });
+      }
+      if (change.actions?.length)
+        await tx.leadQualificationAction.createMany({
+          data: change.actions.map((action) => ({
+            agentCallId: id,
+            actionId: action.id,
+            configuration: action.configuration,
+          })),
+          skipDuplicates: true,
+        });
+      return saved;
+    });
+  }
+
+  listQualificationHistory(
+    ctx: OwnershipContext,
+    contactId: string,
+    memberUserId?: string,
+  ) {
+    return this.prisma.aiVoiceAgentCall.findMany({
+      where: {
+        ...buildOwnershipFilter(ctx),
+        ...(memberUserId ? { userId: memberUserId } : {}),
+        contactId,
+        qualificationCompletedAt: { not: null },
+      },
+      orderBy: { qualificationCompletedAt: "desc" },
+      take: 100,
+      include: { campaignAttempt: { select: { campaignId: true } } },
+    });
+  }
+
+  listQualifications(
+    ctx: OwnershipContext,
+    query: {
+      agentId?: string;
+      classification?: string;
+      minScore?: number;
+      maxScore?: number;
+      status?: string;
+      from?: Date;
+      to?: Date;
+      campaignId?: string;
+      page: number;
+      limit: number;
+      memberUserId?: string;
+      sort?: "score" | "date";
+      direction?: "asc" | "desc";
+    },
+  ) {
+    const where: Prisma.AiVoiceAgentCallWhereInput = {
+      ...buildOwnershipFilter(ctx),
+      ...(query.memberUserId ? { userId: query.memberUserId } : {}),
+      qualificationSnapshot: { not: Prisma.DbNull },
+      ...(query.agentId ? { agentId: query.agentId } : {}),
+      ...(query.classification
+        ? { qualificationClassification: query.classification }
+        : {}),
+      ...(query.status ? { qualificationStatus: query.status } : {}),
+      ...(query.minScore !== undefined || query.maxScore !== undefined
+        ? { qualificationScore: { gte: query.minScore, lte: query.maxScore } }
+        : {}),
+      ...(query.from || query.to
+        ? { createdAt: { gte: query.from, lte: query.to } }
+        : {}),
+      ...(query.campaignId
+        ? { metadata: { path: ["campaignId"], equals: query.campaignId } }
+        : {}),
+    };
+    return Promise.all([
+      this.prisma.aiVoiceAgentCall.count({ where }),
+      this.prisma.aiVoiceAgentCall.findMany({
+        where,
+        include: {
+          contact: {
+            select: { id: true, name: true, phoneNumber: true, email: true },
+          },
+          call: { select: { durationSeconds: true, totalCost: true } },
+        },
+        orderBy:
+          query.sort === "score"
+            ? [
+                {
+                  qualificationScore: {
+                    sort: query.direction ?? "desc",
+                    nulls: "last",
+                  },
+                },
+                { id: "asc" },
+              ]
+            : [{ createdAt: query.direction ?? "desc" }, { id: "asc" }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+    ]);
+  }
+
+  async qualificationAnalytics(
+    ctx: OwnershipContext,
+    filters: {
+      agentId?: string;
+      classification?: string;
+      campaignId?: string;
+      from?: Date;
+      to?: Date;
+      memberUserId?: string;
+    },
+  ) {
+    const conditions = [
+      workspaceOwnershipSql(ctx, "q"),
+      Prisma.sql`q."qualificationSnapshot" IS NOT NULL`,
+      ...(filters.agentId
+        ? [Prisma.sql`q."agentId" = ${filters.agentId}::uuid`]
+        : []),
+      ...(filters.memberUserId
+        ? [Prisma.sql`q."userId" = ${filters.memberUserId}::uuid`]
+        : []),
+      ...(filters.classification
+        ? [
+            Prisma.sql`q."qualificationClassification" = ${filters.classification}`,
+          ]
+        : []),
+      ...(filters.campaignId
+        ? [Prisma.sql`q."metadata"->>'campaignId' = ${filters.campaignId}`]
+        : []),
+      ...(filters.from
+        ? [
+            Prisma.sql`q."createdAt" >= (${filters.from}::timestamptz AT TIME ZONE 'UTC')`,
+          ]
+        : []),
+      ...(filters.to
+        ? [
+            Prisma.sql`q."createdAt" <= (${filters.to}::timestamptz AT TIME ZONE 'UTC')`,
+          ]
+        : []),
+    ];
+    const where = Prisma.join(conditions, " AND ");
+    const [metrics, classes, reasons, objections] = await Promise.all([
+      this.prisma.$queryRaw<
+        Array<{
+          totalCalls: number;
+          contactsReached: number;
+          completed: number;
+          averageScore: number | null;
+          qualified: number;
+          meetingsBooked: number;
+          qualifiedMeetings: number;
+          averageDuration: number | null;
+          totalCost: number;
+        }>
+      >`SELECT COUNT(*)::int AS "totalCalls", COUNT(DISTINCT q."contactId") FILTER (WHERE c."answeredAt" IS NOT NULL)::int AS "contactsReached", COUNT(*) FILTER (WHERE q."qualificationStatus" IN ('completed','disqualified'))::int AS "completed", AVG(q."qualificationScore")::float AS "averageScore", COUNT(*) FILTER (WHERE q."qualificationCompletedAt" IS NOT NULL AND q."qualificationResult"->>'qualified' = 'true')::int AS "qualified", COUNT(*) FILTER (WHERE q."meetingId" IS NOT NULL)::int AS "meetingsBooked", COUNT(*) FILTER (WHERE q."qualificationCompletedAt" IS NOT NULL AND q."meetingId" IS NOT NULL AND q."qualificationResult"->>'qualified' = 'true')::int AS "qualifiedMeetings", AVG(c."durationSeconds")::float AS "averageDuration", COALESCE(SUM(COALESCE(c."totalCost",0) + COALESCE(q."aiChargedCredits",0)),0)::float AS "totalCost" FROM "AiVoiceAgentCall" q LEFT JOIN "Call" c ON c."id" = q."callId" WHERE ${where}`,
+      this.prisma.$queryRaw<
+        Array<{ classification: string; count: number }>
+      >`SELECT COALESCE(q."qualificationClassification", 'pending') AS classification, COUNT(*)::int AS count FROM "AiVoiceAgentCall" q WHERE ${where} GROUP BY q."qualificationClassification"`,
+      this.prisma.$queryRaw<
+        Array<{ reason: string; count: number }>
+      >`SELECT q."qualificationResult"->>'reason' AS reason, COUNT(*)::int AS count FROM "AiVoiceAgentCall" q WHERE ${where} AND q."qualificationStatus" = 'disqualified' GROUP BY reason ORDER BY count DESC LIMIT 10`,
+      this.prisma.$queryRaw<
+        Array<{ objection: string; count: number }>
+      >`SELECT objection, COUNT(*)::int AS count FROM "AiVoiceAgentCall" q CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(q."qualificationResult"->'objections', '[]'::jsonb)) AS objection WHERE ${where} GROUP BY objection ORDER BY count DESC LIMIT 10`,
+    ]);
+    return {
+      ...metrics[0],
+      classifications: classes,
+      disqualificationReasons: reasons,
+      objections,
+    };
+  }
+
+  /** Claim once. Idempotent mutations can be retried; uncertain notifications need review. */
+  async claimQualificationAction(
+    id: string,
+    retrySafe: boolean,
+    classificationId?: string,
+  ): Promise<LeadQualificationAction | null> {
+    const now = new Date();
+    const [row] = await this.prisma.leadQualificationAction.updateManyAndReturn(
+      {
+        where: {
+          id,
+          ...(classificationId
+            ? { agentCall: { qualificationClassification: classificationId } }
+            : {}),
+          OR: [
+            { status: { in: ["pending", "failed"] }, attempts: { lt: 8 } },
+            ...(retrySafe
+              ? [{ status: "running", leaseUntil: { lt: now } }]
+              : []),
+          ],
+        },
+        data: {
+          status: "running",
+          attempts: { increment: 1 },
+          leaseUntil: new Date(now.getTime() + 120_000),
+        },
+      },
+    );
+    return row ?? null;
+  }
+
+  listQualificationActions(ctx: OwnershipContext, callId: string) {
+    return this.prisma.leadQualificationAction.findMany({
+      where: {
+        agentCallId: callId,
+        agentCall: { is: buildOwnershipFilter(ctx) },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+  }
+
+  finishQualificationAction(
+    id: string,
+    state: "completed" | "failed" | "skipped" | "review_required",
+    error?: string,
+  ) {
+    return this.prisma.leadQualificationAction.update({
+      where: { id },
+      data: {
+        status: state,
+        leaseUntil: null,
+        ...(state === "completed" ? { completedAt: new Date() } : {}),
+        lastError: error ?? null,
+      },
+    });
+  }
+
+  listPendingQualificationCalls(take = 50) {
+    return this.prisma.aiVoiceAgentCall.findMany({
+      where: {
+        qualificationCompletedAt: { not: null },
+        OR: [
+          {
+            qualificationActions: {
+              some: {
+                status: { in: ["pending", "failed"] },
+                attempts: { lt: 8 },
+              },
+            },
+          },
+          {
+            qualificationActions: {
+              some: { status: "running", leaseUntil: { lt: new Date() } },
+            },
+          },
+        ],
+      },
+      orderBy: { updatedAt: "asc" },
+      take,
+    });
   }
 
   update(

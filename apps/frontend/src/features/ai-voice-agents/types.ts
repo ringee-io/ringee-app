@@ -1,3 +1,15 @@
+import type {
+  LeadQualificationConfig,
+  LeadQualificationResult
+} from '@ringee/frontend-shared/types/lead-qualification';
+export type {
+  LeadQualificationConfig,
+  LeadQualificationResult,
+  QualificationAnswer,
+  QualificationQuestion,
+  QualificationRule,
+  QualificationOperator
+} from '@ringee/frontend-shared/types/lead-qualification';
 /**
  * Shapes the AI Voice Agents API returns. Kept in one place so a change to the
  * contract is a single edit here rather than a hunt through components.
@@ -6,7 +18,8 @@
 export type VoiceAgentType =
   | 'appointment_booking'
   | 'reminders_notifications'
-  | 'receptionist';
+  | 'receptionist'
+  | 'lead_qualification';
 
 export type VoiceAgentStatus = 'draft' | 'active' | 'disabled' | 'error';
 
@@ -145,6 +158,8 @@ export interface VoiceAgentKnowledgeLibraryEntry {
 export interface VoiceAgent {
   id: string;
   name: string;
+  qualificationConfig?: LeadQualificationConfig | null;
+  qualificationVersion?: number;
   type: VoiceAgentType;
   status: VoiceAgentStatus;
   modelProvider: VoiceAgentModelProvider;
@@ -193,6 +208,8 @@ export interface VoiceAgentCallResult {
   outcome: string | null;
   summary: string | null;
   sentiment: string | null;
+  qualification?: LeadQualificationResult;
+  qualification_configuration_version?: number;
   extracted_data: Record<string, unknown>;
   metadata: Record<string, unknown>;
 }
@@ -256,4 +273,76 @@ export interface VoiceCloneQuote {
 export interface VoiceCloneReadingSample {
   language: string;
   text: string;
+}
+
+export interface QualificationOptions {
+  tags: { id: string; name: string }[];
+  lists: { id: string; name: string }[];
+  campaigns: { id: string; name: string }[];
+  fields: { id: string; name: string; type: string }[];
+  members: { id: string; name: string }[];
+}
+export interface QualificationTemplate {
+  id: string;
+  name: string;
+  description: string;
+  config: LeadQualificationConfig;
+}
+export interface QualificationSimulation {
+  preview: true;
+  result: LeadQualificationResult;
+  meetingEligible: boolean;
+  actions: { id: string; type: string; status: string }[];
+}
+export interface QualificationLead {
+  id: string;
+  callId: string | null;
+  agentId: string;
+  contact: {
+    id: string;
+    name: string | null;
+    phoneNumber: string;
+    email: string | null;
+  } | null;
+  status: string;
+  result: LeadQualificationResult | null;
+  qualifiedAt: string | null;
+  meetingId: string | null;
+  durationSeconds: number;
+  cost: number;
+}
+export interface QualificationAnalytics {
+  totalCalls: number;
+  contactsReached: number;
+  completed: number;
+  averageScore: number | null;
+  qualified: number;
+  meetingsBooked: number;
+  averageDuration: number | null;
+  totalCost: number;
+  qualificationRate: number;
+  meetingConversionRate: number;
+  costPerQualifiedLead: number | null;
+  costPerBookedMeeting: number | null;
+  classifications: { classification: string; count: number }[];
+  disqualificationReasons: { reason: string; count: number }[];
+  objections: { objection: string; count: number }[];
+}
+export interface QualificationHistory {
+  questions: { id: string; text: string }[];
+  classifications: { id: string; name: string }[];
+  callId: string;
+  relatedCallId: string | null;
+  agentId: string;
+  meetingId: string | null;
+  qualifiedAt: string;
+  configurationVersion: number;
+  result: LeadQualificationResult;
+  overrides: {
+    userId: string;
+    at: string;
+    previousClassificationId: string;
+    classificationId: string;
+    reason: string;
+  }[];
 }

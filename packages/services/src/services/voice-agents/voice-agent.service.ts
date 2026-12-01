@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID } from "crypto";
 import { apiConfiguration } from "@ringee/configuration";
@@ -36,6 +37,9 @@ import {
   type VoiceAgentLlmProvider,
   type VoiceAgentVoice,
 } from "@ringee/platform";
+import { LeadQualificationService } from "./qualification/lead-qualification.service";
+import { qualificationTemplate } from "./qualification/qualification-templates";
+import type { LeadQualificationConfig } from "@ringee/platform";
 import { CalendarService } from "../calendar.service";
 import { CreditService } from "../credit.service";
 import { calculateVoiceClonePrice } from "./voice-clone-pricing";
@@ -86,6 +90,7 @@ const VOICE_PREVIEW_SAMPLES: Record<string, string> = {
 const VOICE_PREVIEW_CACHE_LIMIT = 200;
 
 export interface SaveVoiceAgentInput {
+  qualificationConfig?: LeadQualificationConfig;
   name?: string;
   modelProvider?: VoiceAgentLlmProvider;
   /** Present only when the user is setting or replacing a credential. */
@@ -164,6 +169,7 @@ export type VoiceAgentDetail = Omit<
 };
 
 export interface CreateVoiceAgentInput extends SaveVoiceAgentInput {
+  qualificationTemplateId?: string;
   name: string;
   type: AiVoiceAgentType;
 }
@@ -196,6 +202,7 @@ export class VoiceAgentService {
     private readonly credits: CreditService,
     private readonly inboundRoutes: InboundRouteRepository,
     private readonly handoffs: VoiceAgentHandoffService,
+    @Optional() private readonly qualification?: LeadQualificationService,
   ) {}
 
   // ── Catalogue ────────────────────────────────────────────────
@@ -612,6 +619,17 @@ export class VoiceAgentService {
   ): Promise<AiVoiceAgent> {
     assertVoiceAgentAccess(ctx);
     const blueprint = this.blueprints.require(dto.type);
+    if (dto.type === AiVoiceAgentType.lead_qualification && !ctx.organizationId)
+      throw new BadRequestException(
+        "Lead Qualification agents require an organization workspace.",
+      );
+    if (
+      dto.type !== AiVoiceAgentType.lead_qualification &&
+      dto.qualificationConfig !== undefined
+    )
+      throw new BadRequestException(
+        "Qualification settings require a Lead Qualification agent.",
+      );
     const name = this.requireName(dto.name);
     const modelProvider = dto.modelProvider ?? "ringee";
 
@@ -656,6 +674,17 @@ export class VoiceAgentService {
       timezone: dto.timezone ?? null,
       meetingTitle: dto.meetingTitle ?? null,
       toolSecretHash: hashApiKey(toolSecret),
+      ...(blueprint.type === AiVoiceAgentType.lead_qualification
+        ? {
+            qualificationConfig: (await this.qualification!.validateConfig(
+              ctx,
+              dto.qualificationConfig ??
+                qualificationTemplate(dto.qualificationTemplateId),
+            )) as object,
+            qualificationVersion: 1,
+            qualificationConfiguredByUserId: ctx.userId,
+          }
+        : {}),
     };
     const agent = automationClaim
       ? await this.agents.createForAutomation(ctx, data, automationClaim)
@@ -674,6 +703,18 @@ export class VoiceAgentService {
     dto: SaveVoiceAgentInput,
   ): Promise<AiVoiceAgent> {
     const agent = await this.require(ctx, id);
+
+    const qualificationConfig =
+      dto.qualificationConfig !== undefined
+        ? await this.qualification!.validateConfig(ctx, dto.qualificationConfig)
+        : undefined;
+    if (
+      qualificationConfig &&
+      agent.type !== AiVoiceAgentType.lead_qualification
+    )
+      throw new BadRequestException(
+        "Qualification settings require a Lead Qualification agent.",
+      );
 
     const apiKeyRef =
       dto.modelProvider && dto.modelProvider !== agent.modelProvider
@@ -714,6 +755,13 @@ export class VoiceAgentService {
         : await this.resolveVoice(ctx, dto.voiceId);
 
     await this.agents.update(id, {
+      ...(qualificationConfig
+        ? {
+            qualificationConfig: qualificationConfig as object,
+            qualificationVersion: { increment: 1 },
+            qualificationConfiguredByUserId: ctx.userId,
+          }
+        : {}),
       ...(dto.name !== undefined ? { name: this.requireName(dto.name) } : {}),
       ...(dto.modelProvider ? { modelProvider: dto.modelProvider } : {}),
       llmApiKeyRef: apiKeyRef,
@@ -862,6 +910,14 @@ export class VoiceAgentService {
    */
   assertReadyForCalls(agent: AiVoiceAgent): void {
     const blueprint = this.blueprints.require(agent.type);
+    if (agent.type === AiVoiceAgentType.lead_qualification) {
+      const config =
+        agent.qualificationConfig as unknown as LeadQualificationConfig | null;
+      if (!config?.questions.some((q) => q.enabled && q.weight > 0))
+        throw new BadRequestException(
+          "Add at least one enabled, scored qualification question before activation.",
+        );
+    }
     if (!agent.providerAssistantId) {
       throw new BadRequestException(
         "This agent is not finished setting up yet. Save it again to retry.",
@@ -1298,9 +1354,25 @@ export class VoiceAgentService {
     const wanted: VoiceAgentBlueprintInsights = blueprint.buildInsights({
       analysis,
       extractionFields: this.readExtractionFields(agent),
+      ...(agent.type === AiVoiceAgentType.lead_qualification &&
+      agent.qualificationConfig
+        ? {
+            qualification: {
+              version: agent.qualificationVersion,
+              config:
+                agent.qualificationConfig as unknown as LeadQualificationConfig,
+            },
+          }
+        : {}),
     });
 
-    const slots = ["summary", "outcome", "sentiment", "extraction"] as const;
+    const slots = [
+      "summary",
+      "outcome",
+      "sentiment",
+      "extraction",
+      "qualification",
+    ] as const;
     const ids: VoiceAgentAnalysisSettings["insightIds"] = {};
 
     for (const slot of slots) {
@@ -1406,7 +1478,12 @@ export class VoiceAgentService {
       ),
       tools,
       insightGroupId,
-      maxCallSeconds: apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS,
+      maxCallSeconds: Math.min(
+        apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS,
+        (agent.qualificationConfig as unknown as LeadQualificationConfig | null)
+          ?.conversation.maxCallSeconds ??
+          apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS,
+      ),
       recordCalls: true,
       postConversationEnabled: conversation.postConversationEnabled,
     };
@@ -1446,7 +1523,14 @@ export class VoiceAgentService {
       promptContext,
       defaults: {
         greetingMode: "assistant_speaks_first",
-        greeting: blueprint.buildGreeting(promptContext),
+        greeting: [
+          blueprint.buildGreeting(promptContext),
+          (
+            agent.qualificationConfig as unknown as LeadQualificationConfig | null
+          )?.conversation.greeting,
+        ]
+          .filter(Boolean)
+          .join(" "),
         instructions: blueprint.buildInstructions(promptContext),
         postConversationEnabled: false,
         postConversationInstructions: "",

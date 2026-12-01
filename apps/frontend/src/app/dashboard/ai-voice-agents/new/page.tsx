@@ -6,7 +6,8 @@ import type { VoiceAgentType } from '@/features/ai-voice-agents/types';
 const TYPES: VoiceAgentType[] = [
   'appointment_booking',
   'reminders_notifications',
-  'receptionist'
+  'receptionist',
+  'lead_qualification'
 ];
 
 export const metadata = { title: 'New AI voice agent' };

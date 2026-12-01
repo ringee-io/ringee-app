@@ -24,6 +24,9 @@ export type {
 } from '@/features/dispositions/types';
 
 export interface Campaign {
+  qualificationSettings?:
+    | import('@ringee/frontend-shared/types/lead-qualification').QualificationCampaignSettings
+    | null;
   id: string;
   name: string;
   description: string | null;
