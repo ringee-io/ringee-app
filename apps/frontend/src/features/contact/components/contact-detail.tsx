@@ -61,6 +61,7 @@ import { ContactEnrichButton } from '@/features/integrations/components/contact-
 import { ScheduleCallButton } from '@/features/ai-voice-agents/automations/components/schedule-call-button';
 import { ContactRevealButtons } from '@/features/integrations/components/contact-reveal-buttons';
 import { useTranslations } from 'next-intl';
+import { useEnumLabels } from '@/features/call-detail/lib/labels';
 
 interface ContactPhone {
   id: string;
@@ -107,7 +108,10 @@ interface ContactCall {
   id: string;
   direction?: string;
   status?: string;
-  duration?: number;
+  durationSeconds?: number | null;
+  outcome?: string | null;
+  dispositionName?: string | null;
+  outcomeNote?: string | null;
   toNumber?: string;
   fromNumber?: string;
   createdAt: string;
@@ -194,8 +198,8 @@ function InfoRow({
   );
 }
 
-function formatDuration(seconds?: number) {
-  if (!seconds) return '--';
+function formatDuration(seconds?: number | null) {
+  if (seconds == null) return '—';
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return m > 0 ? `${m}m ${s}s` : `${s}s`;
@@ -219,6 +223,8 @@ export default function ContactDetail({
   const quickDialerCall = useQuickDialerCall();
   const t = useTranslations('contacts.detail');
   const tCommon = useTranslations('common');
+  const labels = useEnumLabels();
+  const tContext = useTranslations('calls.contactContext');
 
   const displayName =
     contact.name ||
@@ -853,9 +859,9 @@ export default function ContactDetail({
                   {contact.calls.map((call) => (
                     <div
                       key={call.id}
-                      className='bg-muted/50 flex items-center justify-between rounded-lg p-3'
+                      className='bg-muted/50 flex flex-col items-start gap-3 rounded-lg p-3 sm:flex-row sm:items-center sm:justify-between'
                     >
-                      <div className='flex items-center gap-3'>
+                      <div className='flex min-w-0 items-center gap-3'>
                         <div
                           className={`flex h-8 w-8 items-center justify-center rounded-full ${
                             call.direction === 'outbound'
@@ -865,24 +871,36 @@ export default function ContactDetail({
                         >
                           <PhoneCall className='h-4 w-4' />
                         </div>
-                        <div>
+                        <div className='min-w-0'>
                           <p className='text-sm font-medium'>
-                            {call.direction === 'outbound'
-                              ? t('outbound')
-                              : t('inbound')}{' '}
-                            Call
+                            {tContext(
+                              call.direction === 'outbound'
+                                ? 'outgoingCall'
+                                : 'incomingCall'
+                            )}
                           </p>
                           <p className='text-muted-foreground text-xs'>
                             {new Date(call.createdAt).toLocaleString()}
                           </p>
+                          {call.outcomeNote && (
+                            <p className='text-muted-foreground mt-1 max-w-sm text-xs break-words whitespace-pre-wrap'>
+                              {call.outcomeNote}
+                            </p>
+                          )}
                         </div>
                       </div>
-                      <div className='flex items-center gap-3 text-sm'>
-                        <Badge variant='outline' className='text-xs'>
-                          {call.status || 'unknown'}
+                      <div className='flex max-w-full min-w-0 flex-wrap items-center gap-3 text-sm sm:shrink-0'>
+                        <Badge
+                          variant='outline'
+                          className='max-w-full text-xs break-words whitespace-normal'
+                          title={labels.outcome(call.outcome) ?? undefined}
+                        >
+                          {call.dispositionName ||
+                            labels.outcome(call.outcome) ||
+                            tContext('noOutcome')}
                         </Badge>
                         <span className='text-muted-foreground text-xs'>
-                          {formatDuration(call.duration)}
+                          {formatDuration(call.durationSeconds)}
                         </span>
                       </div>
                     </div>

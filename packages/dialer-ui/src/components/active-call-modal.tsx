@@ -91,6 +91,10 @@ export type ActiveCallModalProps = {
 
   isPostCall?: boolean;
   onPostCallClose: () => void;
+  /** Host-owned inbound notice, kept inside the modal's focus boundary. */
+  incomingCall?: ReactNode;
+  /** Starts another attempt after the current wrap-up has been saved. */
+  onRedial?: () => void | Promise<void>;
 
   contactId?: string | null;
   callId?: string | null;
@@ -125,6 +129,8 @@ export function ActiveCallModal({
   onSendDTMF,
   isPostCall = false,
   onPostCallClose,
+  incomingCall,
+  onRedial,
   contactId,
   callId,
   compact = false,
@@ -475,6 +481,7 @@ export function ActiveCallModal({
           <div className="p-5">
             <PostCallView
               onClose={onPostCallClose}
+              onRedial={onRedial}
               pending={pending === "booking"}
               onPendingChange={(active) => changePending("saving", active)}
               onBookingPendingChange={(active) =>
@@ -482,9 +489,11 @@ export function ActiveCallModal({
               }
               canClose={() => pendingOperation.current !== "booking"}
             />
+            {incomingCall}
           </div>
         ) : (
           <>
+            {incomingCall}
             <header
               className={cn(
                 "bg-card flex shrink-0 items-center gap-4 rounded-xl border px-4 py-2.5 shadow-lg max-lg:gap-2",
@@ -605,6 +614,7 @@ export function ActiveCallModal({
                   <div className="bg-card max-h-[35vh] shrink-0 overflow-y-auto border-b p-4">
                     <PostCallView
                       onClose={onPostCallClose}
+                      onRedial={onRedial}
                       layout="workspace"
                       pending={pending === "booking"}
                       onPendingChange={(active) =>

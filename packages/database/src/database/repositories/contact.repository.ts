@@ -1,7 +1,11 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
-import { Prisma, Contact, CallOutcome } from "@prisma/client";
-import { OwnershipContext, buildOwnershipFilter } from "@ringee/platform";
+import { Prisma, Contact, Call, CallOutcome } from "@prisma/client";
+import {
+  OwnershipContext,
+  buildOwnershipFilter,
+  normalizePhoneE164,
+} from "@ringee/platform";
 import { replaceContactTags } from "./tag.repository";
 import { workspaceOwnershipSql } from "./workspace-scope";
 
@@ -182,10 +186,164 @@ export class ContactRepository {
   async findDetailForOwner(
     ctx: OwnershipContext,
     id: string,
-  ): Promise<Contact | null> {
-    return this.prisma.contact.findFirst({
+    memberUserId?: string,
+  ): Promise<(Contact & { calls: Call[] }) | null> {
+    const contact = await this.prisma.contact.findFirst({
       where: { id, deletedAt: null, ...buildOwnershipFilter(ctx) },
-      include: CONTACT_DETAIL_INCLUDE,
+      include: { ...CONTACT_DETAIL_INCLUDE, calls: false },
+    });
+    if (!contact) return null;
+    const calls = await this.findCallHistory(ctx, [contact], {
+      memberUserId,
+      limit: 20,
+    });
+    return {
+      ...contact,
+      calls,
+      lastCallAt:
+        calls[0]?.createdAt ?? (memberUserId ? null : contact.lastCallAt),
+    };
+  }
+
+  /**
+   * Include legacy calls whose webhook arrived before their contact existed.
+   * Only an unlinked call to an unambiguous complete international number is
+   * eligible; an explicit link always wins. Both sides are workspace-scoped.
+   */
+  private async callHistoryWhere(
+    ctx: OwnershipContext,
+    contacts: Array<{
+      id: string;
+      phoneNumber: string;
+      phones?: Array<{ phone: string; phoneE164: string | null }>;
+    }>,
+    memberUserId?: string,
+    limitPerNumber = 1,
+  ): Promise<Prisma.CallWhereInput> {
+    const numbers = new Set<string>();
+    const addNumber = (phone: string | null) => {
+      if (!phone?.trim().startsWith("+")) return;
+      const normalized = normalizePhoneE164(phone);
+      if (!normalized || !/^\+[1-9]\d{6,14}$/.test(normalized)) return;
+      numbers.add(phone);
+      numbers.add(normalized);
+    };
+    for (const contact of contacts) {
+      addNumber(contact.phoneNumber);
+      for (const phone of contact.phones ?? []) {
+        addNumber(phone.phone);
+        addNumber(phone.phoneE164);
+      }
+    }
+    const phones = [...numbers];
+    const owners = await this.findPhoneOwners(ctx, phones);
+    const numberOwners = new Map<string, Set<string>>();
+    for (const owner of owners) {
+      const normalized = normalizePhoneE164(owner.phone);
+      if (!normalized) continue;
+      const ids = numberOwners.get(normalized) ?? new Set<string>();
+      ids.add(owner.id);
+      numberOwners.set(normalized, ids);
+    }
+    const contactIds = new Set(contacts.map((contact) => contact.id));
+    const unambiguous = [
+      ...new Set([...phones, ...owners.map((owner) => owner.phone)]),
+    ].filter((phone) => {
+      const ids = numberOwners.get(normalizePhoneE164(phone) ?? "");
+      return ids?.size === 1 && contactIds.has([...ids][0]!);
+    });
+    const digits = [
+      ...new Set(
+        unambiguous.map((phone) => normalizePhoneE164(phone)!.slice(1)),
+      ),
+    ];
+    const unlinked = digits.length
+      ? await this.prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT ranked."id" FROM (
+            SELECT c."id", row_number() OVER (
+              PARTITION BY CASE WHEN c.direction IN ('inbound', 'incoming')
+                THEN regexp_replace(c."fromNumber", '[^0-9]', '', 'g')
+                ELSE regexp_replace(c."toNumber", '[^0-9]', '', 'g') END
+              ORDER BY c."createdAt" DESC, c."id" DESC
+            ) AS position
+            FROM "Call" c
+            WHERE ${workspaceOwnershipSql(ctx, "c")}
+              ${memberUserId ? Prisma.sql`AND c."userId" = ${memberUserId}::uuid` : Prisma.empty}
+              AND c."contactId" IS NULL
+              AND (
+                (c.direction IN ('inbound', 'incoming') AND c."fromNumber" LIKE '+%'
+                  AND regexp_replace(c."fromNumber", '[^0-9]', '', 'g') IN (${Prisma.join(digits)}))
+                OR (c.direction IN ('outbound', 'outgoing') AND c."toNumber" LIKE '+%'
+                  AND regexp_replace(c."toNumber", '[^0-9]', '', 'g') IN (${Prisma.join(digits)}))
+              )
+          ) ranked WHERE ranked.position <= ${limitPerNumber}
+        `
+      : [];
+    return {
+      ...buildOwnershipFilter(ctx),
+      ...(memberUserId ? { userId: memberUserId } : {}),
+      OR: [
+        { contactId: { in: [...contactIds] } },
+        ...(unlinked.length
+          ? [
+              {
+                contactId: null,
+                id: { in: unlinked.map((call) => call.id) },
+              },
+            ]
+          : []),
+      ],
+    };
+  }
+
+  /** Full international matches, including punctuation in legacy primary phones. */
+  private async findPhoneOwners(ctx: OwnershipContext, phones: string[]) {
+    const digits = [
+      ...new Set(
+        phones.flatMap((phone) => {
+          if (!phone.trim().startsWith("+")) return [];
+          const normalized = normalizePhoneE164(phone);
+          return normalized && /^\+[1-9]\d{6,14}$/.test(normalized)
+            ? [normalized.slice(1)]
+            : [];
+        }),
+      ),
+    ];
+    if (!digits.length) return [];
+    return this.prisma.$queryRaw<Array<{ id: string; phone: string }>>`
+      SELECT c."id", c."phoneNumber" AS phone FROM "Contact" c
+      WHERE ${workspaceOwnershipSql(ctx, "c")} AND c."deletedAt" IS NULL
+        AND c."phoneNumber" LIKE '+%'
+        AND regexp_replace(c."phoneNumber", '[^0-9]', '', 'g') IN (${Prisma.join(digits)})
+      UNION
+      SELECT c."id", n.phone FROM "Contact" c
+      JOIN "ContactPhone" p ON p."contactId" = c."id"
+      CROSS JOIN LATERAL (VALUES (p.phone), (p."phoneE164")) AS n(phone)
+      WHERE ${workspaceOwnershipSql(ctx, "c")} AND c."deletedAt" IS NULL
+        AND n.phone LIKE '+%'
+        AND regexp_replace(n.phone, '[^0-9]', '', 'g') IN (${Prisma.join(digits)})
+    `;
+  }
+
+  async findCallHistory(
+    ctx: OwnershipContext,
+    contacts: Array<{
+      id: string;
+      phoneNumber: string;
+      phones?: Array<{ phone: string; phoneE164: string | null }>;
+    }>,
+    options: { memberUserId?: string; limit?: number } = {},
+  ): Promise<Call[]> {
+    if (!contacts.length) return [];
+    return this.prisma.call.findMany({
+      where: await this.callHistoryWhere(
+        ctx,
+        contacts,
+        options.memberUserId,
+        options.limit ?? 20,
+      ),
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: options.limit ?? 20,
     });
   }
 
@@ -260,8 +418,39 @@ export class ContactRepository {
     phoneNumber: string,
   ): Promise<Contact | null> {
     const ownershipFilter = buildOwnershipFilter(ctx);
+    const normalized = normalizePhoneE164(phoneNumber);
+    const phones = [
+      ...new Set(
+        [phoneNumber, normalized].filter((phone): phone is string => !!phone),
+      ),
+    ];
+    const exact = await this.prisma.contact.findFirst({
+      where: {
+        ...ownershipFilter,
+        deletedAt: null,
+        OR: [
+          { phoneNumber: { in: phones } },
+          {
+            phones: {
+              some: {
+                OR: [{ phone: { in: phones } }, { phoneE164: { in: phones } }],
+              },
+            },
+          },
+        ],
+      },
+      orderBy: { createdAt: "asc" },
+    });
+    if (exact) return exact;
+    const owners = await this.findPhoneOwners(ctx, phones);
+    if (!owners.length) return null;
     return this.prisma.contact.findFirst({
-      where: { ...ownershipFilter, phoneNumber, deletedAt: null },
+      where: {
+        ...ownershipFilter,
+        deletedAt: null,
+        id: { in: owners.map((owner) => owner.id) },
+      },
+      orderBy: { createdAt: "asc" },
     });
   }
 
@@ -294,6 +483,7 @@ export class ContactRepository {
       page?: number;
       limit?: number;
       tagIds?: string[];
+      memberUserId?: string;
     },
   ): Promise<{
     data: Contact[];
@@ -368,13 +558,48 @@ export class ContactRepository {
           orderBy: [{ isPrimary: "desc" }, { createdAt: "desc" }],
           take: 1,
         },
+        phones: { select: { phone: true, phoneE164: true } },
       },
       skip: (page - 1) * limit,
       take: limit,
     });
 
+    const history = data.length
+      ? await this.prisma.call.groupBy({
+          by: ["contactId", "direction", "fromNumber", "toNumber"],
+          where: await this.callHistoryWhere(ctx, data, options?.memberUserId),
+          _max: { createdAt: true },
+        })
+      : [];
+    const byNumber = new Map<string, string>();
+    for (const contact of data)
+      for (const phone of [
+        contact.phoneNumber,
+        ...contact.phones.flatMap((p) => [p.phone, p.phoneE164]),
+      ]) {
+        if (!phone?.trim().startsWith("+")) continue;
+        const normalized = phone && normalizePhoneE164(phone);
+        if (normalized) byNumber.set(normalized, contact.id);
+      }
+    const latest = new Map<string, Date>();
+    for (const call of history) {
+      const phone = ["inbound", "incoming"].includes(call.direction ?? "")
+        ? call.fromNumber
+        : call.toNumber;
+      const id =
+        call.contactId ?? byNumber.get(normalizePhoneE164(phone) ?? "");
+      const date = call._max.createdAt;
+      if (id && date && (!latest.has(id) || date > latest.get(id)!))
+        latest.set(id, date);
+    }
+
     return {
-      data,
+      data: data.map((contact) => ({
+        ...contact,
+        lastCallAt:
+          latest.get(contact.id) ??
+          (options?.memberUserId ? null : contact.lastCallAt),
+      })),
       meta: {
         total,
         page,

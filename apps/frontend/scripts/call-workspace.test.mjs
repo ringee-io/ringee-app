@@ -140,7 +140,7 @@ function button(tree, label) {
   assert.ok(found, `Button missing: ${label}`);
   return found.props;
 }
-function postCall(saveCallOutcome) {
+function postCall(saveCallOutcome, listDispositions) {
   let closed = 0;
   const notifications = [];
   const store = {
@@ -162,7 +162,10 @@ function postCall(saveCallOutcome) {
     }
   };
   const value = {
-    data: { saveCallOutcome },
+    data: {
+      saveCallOutcome,
+      ...(listDispositions ? { listDispositions } : {})
+    },
     slots: {},
     labels: { workspace: copy, followUpPreparing: 'Saving…' },
     notify: (...args) => notifications.push(args)
@@ -234,6 +237,217 @@ test('wrap-up cannot save or skip while its meeting is being committed', async (
     await control.onClick();
   }
   assert.equal(writes.length, 0);
+  assert.equal(h.closed(), 0);
+});
+
+test('redial saves the selected disposition and notes before closing and dialing, once', async () => {
+  const request = deferred();
+  const events = [];
+  const h = postCall((input) => {
+    events.push(['save', input]);
+    return request.promise;
+  });
+  const onRedial = () => {
+    assert.equal(h.closed(), 1, 'finish the previous wrap-up before dialing');
+    events.push(['redial']);
+  };
+  const control = button(
+    h.render({ ...h.props, onRedial }),
+    copy.saveAndRedial
+  );
+  const first = control.onClick();
+  await control.onClick();
+  assert.equal(events.length, 1);
+  assert.equal(events[0][1].outcome, 'interested');
+  assert.equal(events[0][1].outcomeNote, h.store.outcomeNote);
+  assert.equal(h.closed(), 0);
+  request.resolve();
+  await first;
+  assert.deepEqual(
+    events.map(([event]) => event),
+    ['save', 'redial']
+  );
+});
+
+test('a failed save never redials and leaves the wrap-up available for retry', async () => {
+  let dials = 0;
+  const h = postCall(async () => {
+    throw new Error('offline');
+  });
+  await button(
+    h.render({ ...h.props, onRedial: () => dials++ }),
+    copy.saveAndRedial
+  ).onClick();
+  const tree = await h.settle();
+  assert.equal(dials, 0);
+  assert.equal(h.closed(), 0);
+  assert.equal(h.store.outcomeNote, 'Agreed to send the proposal Friday.');
+  assert.equal(button(tree, copy.saveAndRedial).disabled, false);
+});
+
+test('a rejected redial reports its own failure after saving and closing', async () => {
+  const writes = [];
+  let dials = 0;
+  const h = postCall(async (input) => writes.push(input));
+  await button(
+    h.render({
+      ...h.props,
+      onRedial: async () => {
+        dials++;
+        throw new Error('line unavailable');
+      }
+    }),
+    copy.saveAndRedial
+  ).onClick();
+  const tree = await h.settle();
+  assert.equal(writes.length, 1);
+  assert.equal(dials, 1);
+  assert.equal(h.closed(), 1);
+  assert.deepEqual(h.notifications, [
+    ['success', copy.saved],
+    ['error', copy.redialFailed]
+  ]);
+  assert.equal(nodes(tree, (node) => node.props?.role === 'alert').length, 0);
+});
+
+test('redial cannot discard notes before the call has an id or a session to save against', async () => {
+  const h = postCall(async () => assert.fail('no call is identifiable yet'));
+  h.store.callId = null;
+  h.store.callSessionId = null;
+  const control = button(
+    h.render({ ...h.props, onRedial: () => assert.fail('must not dial') }),
+    copy.saveAndRedial
+  );
+  assert.equal(control.disabled, true);
+  await control.onClick();
+  assert.equal(h.closed(), 0);
+  assert.equal(h.store.outcomeNote, 'Agreed to send the proposal Friday.');
+});
+
+test('redial retains the exact custom disposition when several map to the same outcome', async () => {
+  const writes = [];
+  const h = postCall(
+    async (input) => writes.push(input),
+    async () => [
+      { id: 'follow-up', label: 'Follow up', canonicalOutcome: 'follow_up' },
+      { id: 'review', label: 'Needs Review', canonicalOutcome: 'follow_up' }
+    ]
+  );
+  h.render({ ...h.props, onRedial: () => {} });
+  let tree = await h.settle();
+  button(tree, 'Needs Review').onClick();
+  tree = h.render();
+  await h.settle();
+  await button(tree, copy.saveAndRedial).onClick();
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].dispositionId, 'review');
+  assert.equal(writes[0].outcome, 'follow_up');
+});
+
+test('incoming offers move inside the wrap-up and return to toasts after it closes', () => {
+  const state = { postCallPhase: false, outcomeNote: 'Unsaved notes' };
+  const campaign = { sessionId: null };
+  const queue = [{ id: 'incoming', state: 'ringing', direction: 'inbound' }];
+  const events = [];
+  const api = {};
+  const h = harness(
+    '../src/features/calls/hooks/use.incoming.calls.tsx',
+    'useIncomingCallToasts',
+    {
+      '@ringee/frontend-shared/hooks/use.api': { useApi: () => api },
+      '../store/telnyx.store': {
+        useTelnyxStore: (selector) => selector({ queue })
+      },
+      '../store/call.store': { useCallStore: (selector) => selector(state) },
+      '@/features/dialer/store/dialer-session.store': {
+        useDialerSessionStore: (selector) => selector(campaign)
+      },
+      sonner: {
+        toast: {
+          custom: (_render, options) => events.push(['show', options.id]),
+          dismiss: (id) => events.push(['dismiss', id])
+        }
+      }
+    }
+  );
+  h.render();
+  state.postCallPhase = true;
+  h.render();
+  campaign.sessionId = 'campaign-session';
+  h.render();
+  campaign.sessionId = null;
+  h.render();
+  state.postCallPhase = false;
+  h.render();
+  assert.deepEqual(events, [
+    ['show', 'incoming'],
+    ['dismiss', 'incoming'],
+    ['show', 'incoming'],
+    ['dismiss', 'incoming'],
+    ['show', 'incoming']
+  ]);
+  assert.equal(state.outcomeNote, 'Unsaved notes');
+});
+
+test('an incoming call rings during notes even while the ended call stays in the store', () => {
+  const originalAudio = globalThis.Audio;
+  let played = 0;
+  let paused = 0;
+  globalThis.Audio = class {
+    play() {
+      played++;
+      return Promise.resolve();
+    }
+    pause() {
+      paused++;
+    }
+  };
+  try {
+    const call = { postCallPhase: true };
+    const telnyx = {
+      queue: [{ state: 'ringing', direction: 'inbound' }],
+      activeCall: { id: 'old', state: 'destroy' }
+    };
+    const h = harness(
+      '../src/features/calls/hooks/use.incoming.audio.listener.ts',
+      'useIncomingAudioListener',
+      {
+        '../store/call.store': { useCallStore: (selector) => selector(call) },
+        '../store/telnyx.store': { useTelnyxStore: () => telnyx }
+      }
+    );
+    h.render();
+    assert.equal(played, 1);
+    call.postCallPhase = false;
+    telnyx.activeCall = { id: 'live', state: 'active' };
+    h.render();
+    assert.equal(played, 1);
+    assert.equal(paused, 1, 'do not ring over a live conversation');
+  } finally {
+    globalThis.Audio = originalAudio;
+  }
+});
+
+test('redial waits for a completed callback and respects the booking operation gate', async () => {
+  const writes = [];
+  let dials = 0;
+  const h = postCall(async (input) => writes.push(input));
+  const onRedial = () => {
+    dials++;
+  };
+  let tree = h.render({ ...h.props, onRedial, pending: true });
+  assert.equal(button(tree, copy.saveAndRedial).disabled, true);
+  await button(tree, copy.saveAndRedial).onClick();
+  assert.equal(writes.length, 0);
+  assert.equal(dials, 0);
+  h.store.outcome = 'callback_scheduled';
+  h.store.callbackScheduled = false;
+  h.store.callContactId = 'contact';
+  // A host without a callback form may still log the canonical outcome.
+  tree = h.render({ ...h.props, onRedial, onPendingChange: () => false });
+  await button(tree, copy.saveAndRedial).onClick();
+  assert.equal(writes.length, 0);
+  assert.equal(dials, 0);
   assert.equal(h.closed(), 0);
 });
 

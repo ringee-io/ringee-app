@@ -167,6 +167,9 @@ export const DEFAULT_WORKSPACE_LABELS = {
   noCalendar: "Scheduling is not available for this contact.",
   skip: "Skip",
   save: "Save & close",
+  saveAndRedial: "Save & redial",
+  redialFailed:
+    "Call saved, but the next call could not be started. Try calling again.",
   saveFailed:
     "Could not save. Your notes and result are still here. Try again.",
   saved: "Call outcome saved",

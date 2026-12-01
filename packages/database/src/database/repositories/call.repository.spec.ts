@@ -20,9 +20,11 @@ function build(initialStatus: CallStatus) {
     answeredAt: null,
     outcome: null,
   };
-  const repository = new CallRepository({
+  const db = {
+    $queryRaw: async () => [],
     call: {
       findUnique: async () => call,
+      findUniqueOrThrow: async () => call,
       update: async (input: {
         where: Record<string, unknown>;
         data: Record<string, unknown>;
@@ -31,12 +33,83 @@ function build(initialStatus: CallStatus) {
         return { ...call, ...input.data };
       },
     },
+  };
+  const repository = new CallRepository({
+    ...db,
+    $transaction: (run: (tx: typeof db) => Promise<unknown>) => run(db),
   } as never);
 
   return { repository, updates };
 }
 
 describe("CallRepository.completeCall terminal status", () => {
+  it("locks the contact before writing the call and advancing lastCallAt in one transaction", async () => {
+    const operations: string[] = [];
+    const date = new Date("2026-11-30T14:00:00Z");
+    const call = {
+      id: "call",
+      contactId: "contact",
+      userId: "user",
+      organizationId: "org",
+      createdAt: date,
+      answeredAt: date,
+      status: CallStatus.answered,
+      direction: "outbound",
+    };
+    let summary: Record<string, any> | undefined;
+    const tx = {
+      $queryRaw: async (parts: TemplateStringsArray, id: string) => {
+        assert.match(parts.join("?"), /FOR UPDATE/);
+        const contact = parts.join("?").includes('FROM "Contact"');
+        assert.equal(id, contact ? call.contactId : call.id);
+        operations.push(contact ? "contact-lock" : "call-lock");
+      },
+      call: {
+        findUniqueOrThrow: async () => {
+          operations.push("call-read");
+          return call;
+        },
+        update: async ({ data }: { data: Record<string, unknown> }) => {
+          operations.push("call-write");
+          return { ...call, ...data };
+        },
+      },
+      contact: {
+        updateMany: async (input: Record<string, any>) => {
+          operations.push("contact-write");
+          summary = input;
+          return { count: 1 };
+        },
+      },
+    };
+    const repo = new CallRepository({
+      call: { findUnique: async () => call },
+      $transaction: async (run: (db: typeof tx) => Promise<unknown>) => {
+        operations.push("begin");
+        const result = await run(tx);
+        operations.push("commit");
+        return result;
+      },
+    } as never);
+    await repo.completeCall("control", date, new Date(date.getTime() + 42_000));
+    assert.deepEqual(operations, [
+      "begin",
+      "contact-lock",
+      "call-lock",
+      "call-read",
+      "call-write",
+      "contact-write",
+      "commit",
+    ]);
+    assert.deepEqual(summary!.where, {
+      id: "contact",
+      organizationId: "org",
+      deletedAt: null,
+      OR: [{ lastCallAt: null }, { lastCallAt: { lt: date } }],
+    });
+    assert.deepEqual(summary!.data, { lastCallAt: date });
+  });
+
   it("persists an explicit provider failure", async () => {
     const { repository, updates } = build(CallStatus.ringing);
 

@@ -1063,37 +1063,64 @@ export class CallRepository {
     // and left the call stuck in `ringing` — permanently occupying the user's
     // single call slot.
     const endedAtDate = this.parseDate(endedAt) ?? new Date();
-    const startedAtDate =
-      this.parseDate(startedAt) ?? call.startedAt ?? call.createdAt;
-    const durationSeconds = Math.max(
-      0,
-      Math.floor((endedAtDate.getTime() - startedAtDate.getTime()) / 1000),
-    );
-
     // An outbound call that ends without ever firing `call.answered` never
     // connected — auto-disposition it as no_answer so it surfaces in
     // dashboards/CRM as unanswered. Never overwrite an agent-set outcome, and
     // leave inbound calls alone (a missed inbound is not a "no contesta").
-    const neverConnected =
-      !call.answeredAt &&
-      !call.outcome &&
-      call.direction !== "inbound" &&
-      call.direction !== "incoming";
-    // A later duplicate hangup must not turn an already persisted provider
-    // failure back into a successful completion.
-    const persistedTerminalStatus =
-      call.status === CallStatus.failed ? CallStatus.failed : terminalStatus;
-
-    return this.prisma.call.update({
-      where: { callControlId },
-      data: {
-        status: persistedTerminalStatus,
-        endedAt: endedAtDate,
-        startedAt: startedAtDate,
-        durationSeconds,
-        ...(hangupCause ? { hangupCause } : {}),
-        ...(neverConnected ? { outcome: CallOutcome.no_answer } : {}),
-      },
+    const update = async (tx: Prisma.TransactionClient) => {
+      await tx.$queryRaw`SELECT "id" FROM "Call" WHERE "id" = ${call.id}::uuid FOR UPDATE`;
+      const current = await tx.call.findUniqueOrThrow({
+        where: { id: call.id },
+      });
+      const startedAtDate =
+        this.parseDate(startedAt) ?? current.startedAt ?? current.createdAt;
+      const durationSeconds = Math.max(
+        0,
+        Math.floor((endedAtDate.getTime() - startedAtDate.getTime()) / 1000),
+      );
+      const neverConnected =
+        !current.answeredAt &&
+        !current.outcome &&
+        current.direction !== "inbound" &&
+        current.direction !== "incoming";
+      // Read under the lock: a concurrent outcome save or provider failure
+      // committed while waiting must never be overwritten by the earlier snapshot.
+      const persistedTerminalStatus =
+        current.status === CallStatus.failed
+          ? CallStatus.failed
+          : terminalStatus;
+      return tx.call.update({
+        where: { callControlId },
+        data: {
+          status: persistedTerminalStatus,
+          endedAt: endedAtDate,
+          startedAt: startedAtDate,
+          durationSeconds,
+          ...(hangupCause ? { hangupCause } : {}),
+          ...(neverConnected ? { outcome: CallOutcome.no_answer } : {}),
+        },
+      });
+    };
+    return this.prisma.$transaction(async (tx) => {
+      // Outcome saves lock Contact before Call; hangup must use the same order.
+      if (call.contactId)
+        await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${call.contactId}::uuid FOR UPDATE`;
+      const completed = await update(tx);
+      if (!call.contactId || (!call.userId && !call.organizationId))
+        return completed;
+      await tx.contact.updateMany({
+        where: {
+          id: call.contactId!,
+          ...buildOwnershipFilter({
+            userId: call.userId ?? "",
+            organizationId: call.organizationId,
+          }),
+          deletedAt: null,
+          OR: [{ lastCallAt: null }, { lastCallAt: { lt: call.createdAt } }],
+        },
+        data: { lastCallAt: call.createdAt },
+      });
+      return completed;
     });
   }
 

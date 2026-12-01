@@ -26,6 +26,7 @@ import {
   CsvImportFormat,
   CsvImportResult,
   CsvRowError,
+  normalizePhoneE164,
   readCsvHeader,
   splitCsvRecords,
   validateCsvRow,
@@ -168,8 +169,12 @@ export class ContactService {
   }
 
   /** The contact with its history, when it belongs to the workspace. */
-  async getContactById(ctx: OwnershipContext, id: string): Promise<Contact> {
-    const contact = await this.repo.findDetailForOwner(ctx, id);
+  async getContactById(
+    ctx: OwnershipContext,
+    id: string,
+    memberUserId?: string,
+  ): Promise<Contact> {
+    const contact = await this.repo.findDetailForOwner(ctx, id, memberUserId);
     if (!contact) throw new NotFoundException("Contact not found");
     return contact;
   }
@@ -188,8 +193,16 @@ export class ContactService {
     page = 1,
     limit = 10,
     tagIds?: string[],
+    memberUserId?: string,
   ) {
-    return this.repo.listByOwner(ctx, { search, sort, page, limit, tagIds });
+    return this.repo.listByOwner(ctx, {
+      search,
+      sort,
+      page,
+      limit,
+      tagIds,
+      memberUserId,
+    });
   }
 
   /**
@@ -462,8 +475,9 @@ export class ContactService {
   async getContactActivities(
     ctx: OwnershipContext,
     contactId: string,
+    memberUserId?: string,
   ): Promise<Contact> {
-    return this.getContactById(ctx, contactId);
+    return this.getContactById(ctx, contactId, memberUserId);
   }
 
   async findByPhone(
@@ -500,6 +514,7 @@ export class ContactService {
     const existing = await this.repo.findByPhone(ctx, phoneNumber);
     if (existing) return this.fillBlanks(existing, identity);
 
+    phoneNumber = normalizePhoneE164(phoneNumber) ?? phoneNumber;
     const fromCrm = await this.findOrCreateFromCrm(ctx, phoneNumber);
     if (fromCrm) return this.fillBlanks(fromCrm, identity);
 
@@ -511,15 +526,20 @@ export class ContactService {
     const persisted = await this.repo.findByPhone(ctx, phoneNumber);
     if (persisted) return this.fillBlanks(persisted, identity);
 
-    return this.repo.create(ctx, {
-      name: identity.name,
-      firstName: identity.firstName,
-      lastName: identity.lastName,
-      fullName: identity.name,
-      email: identity.email,
+    const { contact } = await this.repo.createUnlessPhoneTaken(
+      ctx,
       phoneNumber,
-      source: hint?.source ?? "dialer",
-    });
+      {
+        name: identity.name,
+        firstName: identity.firstName,
+        lastName: identity.lastName,
+        fullName: identity.name,
+        email: identity.email,
+        phoneNumber,
+        source: hint?.source ?? "dialer",
+      },
+    );
+    return this.fillBlanks(contact, identity);
   }
 
   /**
