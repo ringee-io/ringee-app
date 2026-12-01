@@ -218,6 +218,7 @@ export class ContactRepository {
       phones?: Array<{ phone: string; phoneE164: string | null }>;
     }>,
     memberUserId?: string,
+    limitPerNumber = 1,
   ): Promise<Prisma.CallWhereInput> {
     const numbers = new Set<string>();
     const addNumber = (phone: string | null) => {
@@ -251,25 +252,43 @@ export class ContactRepository {
       const ids = numberOwners.get(normalizePhoneE164(phone) ?? "");
       return ids?.size === 1 && contactIds.has([...ids][0]!);
     });
+    const digits = [
+      ...new Set(
+        unambiguous.map((phone) => normalizePhoneE164(phone)!.slice(1)),
+      ),
+    ];
+    const unlinked = digits.length
+      ? await this.prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT ranked."id" FROM (
+            SELECT c."id", row_number() OVER (
+              PARTITION BY CASE WHEN c.direction IN ('inbound', 'incoming')
+                THEN regexp_replace(c."fromNumber", '[^0-9]', '', 'g')
+                ELSE regexp_replace(c."toNumber", '[^0-9]', '', 'g') END
+              ORDER BY c."createdAt" DESC, c."id" DESC
+            ) AS position
+            FROM "Call" c
+            WHERE ${workspaceOwnershipSql(ctx, "c")}
+              ${memberUserId ? Prisma.sql`AND c."userId" = ${memberUserId}::uuid` : Prisma.empty}
+              AND c."contactId" IS NULL
+              AND (
+                (c.direction IN ('inbound', 'incoming') AND c."fromNumber" LIKE '+%'
+                  AND regexp_replace(c."fromNumber", '[^0-9]', '', 'g') IN (${Prisma.join(digits)}))
+                OR (c.direction IN ('outbound', 'outgoing') AND c."toNumber" LIKE '+%'
+                  AND regexp_replace(c."toNumber", '[^0-9]', '', 'g') IN (${Prisma.join(digits)}))
+              )
+          ) ranked WHERE ranked.position <= ${limitPerNumber}
+        `
+      : [];
     return {
       ...buildOwnershipFilter(ctx),
       ...(memberUserId ? { userId: memberUserId } : {}),
       OR: [
         { contactId: { in: [...contactIds] } },
-        ...(unambiguous.length
+        ...(unlinked.length
           ? [
               {
                 contactId: null,
-                OR: [
-                  {
-                    direction: { in: ["inbound", "incoming"] },
-                    fromNumber: { in: unambiguous },
-                  },
-                  {
-                    direction: { in: ["outbound", "outgoing"] },
-                    toNumber: { in: unambiguous },
-                  },
-                ],
+                id: { in: unlinked.map((call) => call.id) },
               },
             ]
           : []),
@@ -317,7 +336,12 @@ export class ContactRepository {
   ): Promise<Call[]> {
     if (!contacts.length) return [];
     return this.prisma.call.findMany({
-      where: await this.callHistoryWhere(ctx, contacts, options.memberUserId),
+      where: await this.callHistoryWhere(
+        ctx,
+        contacts,
+        options.memberUserId,
+        options.limit ?? 20,
+      ),
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: options.limit ?? 20,
     });

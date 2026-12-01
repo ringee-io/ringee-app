@@ -285,6 +285,31 @@ test('a failed save never redials and leaves the wrap-up available for retry', a
   assert.equal(button(tree, copy.saveAndRedial).disabled, false);
 });
 
+test('a rejected redial reports its own failure after saving and closing', async () => {
+  const writes = [];
+  let dials = 0;
+  const h = postCall(async (input) => writes.push(input));
+  await button(
+    h.render({
+      ...h.props,
+      onRedial: async () => {
+        dials++;
+        throw new Error('line unavailable');
+      }
+    }),
+    copy.saveAndRedial
+  ).onClick();
+  const tree = await h.settle();
+  assert.equal(writes.length, 1);
+  assert.equal(dials, 1);
+  assert.equal(h.closed(), 1);
+  assert.deepEqual(h.notifications, [
+    ['success', copy.saved],
+    ['error', copy.redialFailed]
+  ]);
+  assert.equal(nodes(tree, (node) => node.props?.role === 'alert').length, 0);
+});
+
 test('redial cannot discard notes before the call has an id or a session to save against', async () => {
   const h = postCall(async () => assert.fail('no call is identifiable yet'));
   h.store.callId = null;
@@ -321,6 +346,7 @@ test('redial retains the exact custom disposition when several map to the same o
 
 test('incoming offers move inside the wrap-up and return to toasts after it closes', () => {
   const state = { postCallPhase: false, outcomeNote: 'Unsaved notes' };
+  const campaign = { sessionId: null };
   const queue = [{ id: 'incoming', state: 'ringing', direction: 'inbound' }];
   const events = [];
   const api = {};
@@ -333,6 +359,9 @@ test('incoming offers move inside the wrap-up and return to toasts after it clos
         useTelnyxStore: (selector) => selector({ queue })
       },
       '../store/call.store': { useCallStore: (selector) => selector(state) },
+      '@/features/dialer/store/dialer-session.store': {
+        useDialerSessionStore: (selector) => selector(campaign)
+      },
       sonner: {
         toast: {
           custom: (_render, options) => events.push(['show', options.id]),
@@ -344,9 +373,15 @@ test('incoming offers move inside the wrap-up and return to toasts after it clos
   h.render();
   state.postCallPhase = true;
   h.render();
+  campaign.sessionId = 'campaign-session';
+  h.render();
+  campaign.sessionId = null;
+  h.render();
   state.postCallPhase = false;
   h.render();
   assert.deepEqual(events, [
+    ['show', 'incoming'],
+    ['dismiss', 'incoming'],
     ['show', 'incoming'],
     ['dismiss', 'incoming'],
     ['show', 'incoming']
@@ -394,17 +429,25 @@ test('an incoming call rings during notes even while the ended call stays in the
 });
 
 test('redial waits for a completed callback and respects the booking operation gate', async () => {
-  const h = postCall(async () => assert.fail('must not save while booking'));
-  const onRedial = () => assert.fail('must not dial while booking');
+  const writes = [];
+  let dials = 0;
+  const h = postCall(async (input) => writes.push(input));
+  const onRedial = () => {
+    dials++;
+  };
   let tree = h.render({ ...h.props, onRedial, pending: true });
   assert.equal(button(tree, copy.saveAndRedial).disabled, true);
   await button(tree, copy.saveAndRedial).onClick();
+  assert.equal(writes.length, 0);
+  assert.equal(dials, 0);
   h.store.outcome = 'callback_scheduled';
   h.store.callbackScheduled = false;
   h.store.callContactId = 'contact';
   // A host without a callback form may still log the canonical outcome.
   tree = h.render({ ...h.props, onRedial, onPendingChange: () => false });
   await button(tree, copy.saveAndRedial).onClick();
+  assert.equal(writes.length, 0);
+  assert.equal(dials, 0);
   assert.equal(h.closed(), 0);
 });
 

@@ -705,7 +705,8 @@
     "otherDispositions": "Outros resultados",
     "bookMeeting": "Agendar uma reunião",
     "quickNotePlaceholder": "Adicione uma nota rápida…",
-    "saveAndRedial": "Salvar e ligar novamente"
+    "saveAndRedial": "Salvar e ligar novamente",
+    "redialFailed": "A chamada foi salva, mas não foi possível iniciar a próxima. Tente ligar novamente."
   },
   "contactContext": {
     "notes": "Notas do contato",

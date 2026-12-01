@@ -698,7 +698,8 @@
     "otherDispositions": "Altri esiti",
     "bookMeeting": "Pianifica una riunione",
     "quickNotePlaceholder": "Aggiungi una nota rapida…",
-    "saveAndRedial": "Salva e richiama"
+    "saveAndRedial": "Salva e richiama",
+    "redialFailed": "La chiamata è stata salvata, ma non è stato possibile avviare la successiva. Prova a richiamare."
   },
   "contactContext": {
     "notes": "Note del contatto",

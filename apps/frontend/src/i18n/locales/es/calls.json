@@ -734,7 +734,8 @@
     "otherDispositions": "Otros resultados",
     "bookMeeting": "Agendar una reunión",
     "quickNotePlaceholder": "Añade una nota rápida…",
-    "saveAndRedial": "Guardar y volver a llamar"
+    "saveAndRedial": "Guardar y volver a llamar",
+    "redialFailed": "La llamada se guardó, pero no se pudo iniciar la siguiente. Intenta llamar de nuevo."
   },
   "contactContext": {
     "notes": "Notas del contacto",

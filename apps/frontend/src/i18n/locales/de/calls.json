@@ -705,7 +705,8 @@
     "otherDispositions": "Weitere Ergebnisse",
     "bookMeeting": "Termin vereinbaren",
     "quickNotePlaceholder": "Füge eine kurze Notiz hinzu…",
-    "saveAndRedial": "Speichern und erneut anrufen"
+    "saveAndRedial": "Speichern und erneut anrufen",
+    "redialFailed": "Der Anruf wurde gespeichert, aber der nächste Anruf konnte nicht gestartet werden. Versuche es erneut."
   },
   "contactContext": {
     "notes": "Kontaktnotizen",

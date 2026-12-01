@@ -705,7 +705,8 @@
     "otherDispositions": "Autres résultats",
     "bookMeeting": "Planifier une réunion",
     "quickNotePlaceholder": "Ajoutez une note rapide…",
-    "saveAndRedial": "Enregistrer et rappeler"
+    "saveAndRedial": "Enregistrer et rappeler",
+    "redialFailed": "L’appel a été enregistré, mais le suivant n’a pas pu démarrer. Essayez de rappeler."
   },
   "contactContext": {
     "notes": "Notes du contact",

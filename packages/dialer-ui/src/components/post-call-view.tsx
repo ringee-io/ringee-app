@@ -209,14 +209,20 @@ export function PostCallView({
     try {
       let acceptance: Awaited<ReturnType<typeof data.saveCallOutcome>> =
         undefined;
-      if (callId || callSessionId) {
-        acceptance = await data.saveCallOutcome({
-          callId: callId || undefined,
-          callSessionId: callSessionId || undefined,
-          outcome,
-          outcomeNote: outcomeNote || undefined,
-          dispositionId: dispositionId ?? undefined,
-        });
+      try {
+        if (callId || callSessionId) {
+          acceptance = await data.saveCallOutcome({
+            callId: callId || undefined,
+            callSessionId: callSessionId || undefined,
+            outcome,
+            outcomeNote: outcomeNote || undefined,
+            dispositionId: dispositionId ?? undefined,
+          });
+        }
+      } catch {
+        setSaveError(true);
+        notify("error", copy.saveFailed);
+        return;
       }
       const followUp = acceptance?.followUp;
       if (followUp) {
@@ -237,11 +243,14 @@ export function PostCallView({
       } else notify("success", copy.saved);
       if (canClose?.() !== false) {
         onClose();
-        if (redial) await onRedial?.();
+        if (redial) {
+          try {
+            await onRedial?.();
+          } catch {
+            notify("error", copy.redialFailed);
+          }
+        }
       }
-    } catch {
-      setSaveError(true);
-      notify("error", copy.saveFailed);
     } finally {
       submitting.current = false;
       onPendingChange?.(false);

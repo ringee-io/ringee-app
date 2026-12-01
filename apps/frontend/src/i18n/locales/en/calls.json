@@ -943,7 +943,8 @@
     "otherDispositions": "Other Dispositions",
     "bookMeeting": "Book a meeting",
     "quickNotePlaceholder": "Add a quick note...",
-    "saveAndRedial": "Save & redial"
+    "saveAndRedial": "Save & redial",
+    "redialFailed": "Call saved, but the next call could not be started. Try calling again."
   },
   "contactContext": {
     "notes": "Contact notes",

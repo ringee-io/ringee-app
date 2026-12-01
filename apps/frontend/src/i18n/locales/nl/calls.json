@@ -705,7 +705,8 @@
     "otherDispositions": "Andere resultaten",
     "bookMeeting": "Een afspraak plannen",
     "quickNotePlaceholder": "Voeg een korte notitie toe…",
-    "saveAndRedial": "Opslaan en opnieuw bellen"
+    "saveAndRedial": "Opslaan en opnieuw bellen",
+    "redialFailed": "Het gesprek is opgeslagen, maar het volgende gesprek kon niet worden gestart. Probeer opnieuw te bellen."
   },
   "contactContext": {
     "notes": "Contactnotities",

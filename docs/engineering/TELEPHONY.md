@@ -223,6 +223,8 @@ transaction, only if it is newer, so replays and out-of-order hangups cannot mov
 it backwards. Contact history also reads legacy unlinked calls by an unambiguous
 full international number in the same workspace, applying the caller's member
 filter. It never reassigns an existing link or guesses from a national suffix.
+Hangup completion and outcome saves lock the contact before the call. Completion
+rereads the call under that lock before applying an automatic unanswered outcome.
 
 ## One call at a time (`CALL-001`..`CALL-006`)
 

@@ -509,12 +509,12 @@ export class ContactService {
     phoneNumber: string,
     hint?: ContactIdentityHint,
   ): Promise<Contact> {
-    phoneNumber = normalizePhoneE164(phoneNumber) ?? phoneNumber;
     const identity = this.readIdentity(hint);
 
     const existing = await this.repo.findByPhone(ctx, phoneNumber);
     if (existing) return this.fillBlanks(existing, identity);
 
+    phoneNumber = normalizePhoneE164(phoneNumber) ?? phoneNumber;
     const fromCrm = await this.findOrCreateFromCrm(ctx, phoneNumber);
     if (fromCrm) return this.fillBlanks(fromCrm, identity);
 

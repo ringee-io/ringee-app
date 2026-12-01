@@ -2,7 +2,12 @@ import "reflect-metadata";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { CallOutcome, CallStatus, PrismaClient } from "@prisma/client";
+import {
+  CallOutcome,
+  CallStatus,
+  PrismaClient,
+  type Prisma,
+} from "@prisma/client";
 import { ContactRepository } from "./contact.repository";
 import { CallRepository } from "./call.repository";
 
@@ -190,6 +195,10 @@ describe("contact call history on PostgreSQL", { skip: !url }, () => {
         (await contacts.findByPhone(ctx, "+14155550191"))!.id,
         formatted.id,
       );
+      assert.equal(
+        (await contacts.findByPhone(ctx, "4155550191"))!.id,
+        formatted.id,
+      );
       assert.equal(await contacts.findByPhone(personal, "+14155550191"), null);
     } finally {
       await prisma.contact.delete({ where: { id: formatted.id } });
@@ -263,5 +272,242 @@ describe("contact call history on PostgreSQL", { skip: !url }, () => {
       ).lastCallAt!.toISOString(),
       newer.toISOString(),
     );
+  });
+
+  it("matches differently formatted international numbers without relaxing scope, direction, links or country code", async () => {
+    const number = "+14155550192";
+    const contact = await prisma.contact.create({
+      data: { ...ctx, phoneNumber: number },
+    });
+    const at = new Date("2026-11-30T20:00:00Z");
+    const outbound = await prisma.call.create({
+      data: {
+        ...ctx,
+        fromNumber: otherPhone,
+        toNumber: "+1 (415) 555-0192",
+        direction: "outbound",
+        createdAt: at,
+      },
+    });
+    const inbound = await prisma.call.create({
+      data: {
+        ...ctx,
+        fromNumber: "+1 415.555.0192",
+        toNumber: otherPhone,
+        direction: "incoming",
+        createdAt: new Date(at.getTime() + 60_000),
+      },
+    });
+    await prisma.call.createMany({
+      data: [
+        {
+          ...ctx,
+          userId: teammate,
+          fromNumber: otherPhone,
+          toNumber: number,
+          direction: "outbound",
+        },
+        {
+          ...personal,
+          fromNumber: otherPhone,
+          toNumber: number,
+          direction: "outbound",
+        },
+        {
+          userId: stranger,
+          organizationId: otherOrg,
+          fromNumber: otherPhone,
+          toNumber: number,
+          direction: "outbound",
+        },
+        {
+          ...ctx,
+          contactId,
+          fromNumber: otherPhone,
+          toNumber: number,
+          direction: "outbound",
+        },
+        {
+          ...ctx,
+          fromNumber: otherPhone,
+          toNumber: "4155550192",
+          direction: "outbound",
+        },
+        {
+          ...ctx,
+          fromNumber: otherPhone,
+          toNumber: "1 (415) 555-0192",
+          direction: "outbound",
+        },
+        {
+          ...ctx,
+          fromNumber: "1 (415) 555-0192",
+          toNumber: otherPhone,
+          direction: "inbound",
+        },
+        {
+          ...ctx,
+          fromNumber: otherPhone,
+          toNumber: "+4414155550192",
+          direction: "outbound",
+        },
+        {
+          ...ctx,
+          fromNumber: number,
+          toNumber: otherPhone,
+          direction: "outbound",
+        },
+        {
+          ...ctx,
+          fromNumber: otherPhone,
+          toNumber: number,
+          direction: "inbound",
+        },
+      ],
+    });
+    const history = await contacts.findDetailForOwner(ctx, contact.id, userId);
+    assert.deepEqual(
+      history!.calls.map((call) => call.id),
+      [inbound.id, outbound.id],
+    );
+    const listed = await contacts.listByOwner(ctx, { memberUserId: userId });
+    assert.equal(
+      listed.data
+        .find((row) => row.id === contact.id)!
+        .lastCallAt!.toISOString(),
+      inbound.createdAt.toISOString(),
+    );
+  });
+
+  it("bounds candidate IDs by each phone's requested history while keeping every contact's latest call", async () => {
+    const a = await prisma.contact.create({
+      data: { ...ctx, name: "Bounded A", phoneNumber: "+12125550170" },
+    });
+    const b = await prisma.contact.create({
+      data: { ...ctx, name: "Bounded B", phoneNumber: "+12125550171" },
+    });
+    const at = new Date("2026-11-30T18:00:00Z");
+    await prisma.call.createMany({
+      data: Array.from({ length: 35 }, (_, index) => ({
+        ...ctx,
+        fromNumber: otherPhone,
+        toNumber: "+1 (212) 555-0170",
+        direction: "outbound",
+        createdAt: new Date(at.getTime() + index * 1_000),
+      })),
+    });
+    await prisma.call.create({
+      data: {
+        ...ctx,
+        fromNumber: otherPhone,
+        toNumber: "+1 (212) 555-0171",
+        direction: "outbound",
+        createdAt: new Date(at.getTime() - 1_000),
+      },
+    });
+    const candidates: number[] = [];
+    const bounded = new ContactRepository({
+      contact: prisma.contact,
+      call: prisma.call,
+      $queryRaw: async (parts: TemplateStringsArray, ...values: unknown[]) => {
+        const result = await prisma.$queryRaw<
+          Array<{ id: string; phone?: string }>
+        >(parts, ...values);
+        if (result.length && result.every((row) => row.phone === undefined))
+          candidates.push(result.length);
+        return result;
+      },
+    } as never);
+    const detail = await bounded.findDetailForOwner(ctx, a.id, userId);
+    assert.equal(detail!.calls.length, 20);
+    assert.deepEqual(candidates, [20]);
+    candidates.length = 0;
+    const list = await bounded.listByOwner(ctx, {
+      search: "Bounded",
+      memberUserId: userId,
+    });
+    assert.deepEqual(
+      candidates,
+      [2],
+      "one latest candidate per phone, not one shared limit",
+    );
+    assert.equal(
+      list.data.find((contact) => contact.id === a.id)!.lastCallAt!.getTime(),
+      at.getTime() + 34_000,
+    );
+    assert.equal(
+      list.data.find((contact) => contact.id === b.id)!.lastCallAt!.getTime(),
+      at.getTime() - 1_000,
+    );
+  });
+
+  it("keeps a human outcome that commits while hangup waits for the contact lock", async () => {
+    const contact = await prisma.contact.create({
+      data: { ...ctx, phoneNumber: "+12125550172" },
+    });
+    const call = await prisma.call.create({
+      data: {
+        ...ctx,
+        contactId: contact.id,
+        callControlId: randomUUID(),
+        fromNumber: otherPhone,
+        toNumber: contact.phoneNumber,
+        direction: "outbound",
+        status: CallStatus.ringing,
+        outcome: null,
+        answeredAt: null,
+      },
+    });
+    let contactLocked!: () => void;
+    let seedRead!: () => void;
+    const locked = new Promise<void>((resolve) => {
+      contactLocked = resolve;
+    });
+    const read = new Promise<void>((resolve) => {
+      seedRead = resolve;
+    });
+    const writer = new CallRepository({
+      $transaction: (run: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+        prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contact.id}::uuid FOR UPDATE`;
+          contactLocked();
+          await read;
+          return run(tx);
+        }),
+    } as never);
+    const completing = new CallRepository({
+      call: {
+        findUnique: async (args: Prisma.CallFindUniqueArgs) => {
+          const current = await prisma.call.findUnique(args);
+          seedRead();
+          return current;
+        },
+      },
+      $transaction: prisma.$transaction.bind(prisma),
+    } as never);
+    const saving = writer.recordOutcome(
+      call.id,
+      CallOutcome.interested,
+      "Human outcome wins",
+    );
+    await locked;
+    try {
+      await Promise.all([
+        saving,
+        completing.completeCall(
+          call.callControlId!,
+          call.createdAt,
+          new Date(call.createdAt.getTime() + 10_000),
+        ),
+      ]);
+      const completed = await prisma.call.findUniqueOrThrow({
+        where: { id: call.id },
+      });
+      assert.equal(completed.outcome, CallOutcome.interested);
+      assert.equal(completed.outcomeNote, "Human outcome wins");
+      assert.equal(completed.status, CallStatus.completed);
+    } finally {
+      seedRead();
+    }
   });
 });

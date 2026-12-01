@@ -2053,6 +2053,36 @@ export class CallService implements OnModuleDestroy {
           }
         }
 
+        // A persisted provider leg is a replay. Check before any contact or
+        // caller-ID write, and still recover lifecycle events that arrived first.
+        const existingOutboundCall =
+          await this.callRepository.findByControlId(callControlId);
+        if (existingOutboundCall) {
+          // The call may have committed before campaign linkage failed. Its
+          // canonical handler links once and verifies the assigned agent.
+          const attemptId =
+            this.extractCallAttemptId(event.clientState) ??
+            this.storedCallAttemptId(existingOutboundCall);
+          if (attemptId && existingOutboundCall.userId) {
+            const campaignLeg =
+              await this.callAttemptService.resolveCampaignLeg(
+                attemptId,
+                existingOutboundCall.userId,
+              );
+            if (
+              campaignLeg?.organizationId ===
+              existingOutboundCall.organizationId
+            )
+              await this.callAttemptService.handleWebhookEvent(
+                attemptId,
+                eventType,
+                existingOutboundCall,
+              );
+          }
+          await this.replayParkedCallEvents(callControlId);
+          return;
+        }
+
         // Public CallSession dialer path: the WebRTC client embeds the session
         // id and item id as custom headers so we can attribute the call to
         // the session owner without exposing their Clerk/DB ids in the URL.
