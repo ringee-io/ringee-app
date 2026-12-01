@@ -1,4 +1,5 @@
 import { ModuleRef } from "@nestjs/core";
+import { apiConfiguration } from "@ringee/configuration";
 import {
   BadRequestException,
   ForbiddenException,
@@ -12,7 +13,6 @@ import {
   AiVoiceAgentCall,
   AiVoiceAgentCallRepository,
   AiVoiceAgentRepository,
-  CallRepository,
   CallbackTaskRepository,
   CustomFieldRepository,
   DNCEntryRepository,
@@ -49,6 +49,8 @@ import {
   qualificationTemplate,
 } from "./qualification-templates";
 
+const ANSWER_RECONCILIATION_GRACE_MS = 15 * 60_000;
+
 export function qualificationSnapshot(agent: AiVoiceAgent): object | undefined {
   if (agent.type !== "lead_qualification" || !agent.qualificationConfig)
     return undefined;
@@ -71,6 +73,26 @@ export function qualificationSnapshot(agent: AiVoiceAgent): object | undefined {
   };
 }
 
+/** Shared bounded fallback for housekeeping and campaign completion. */
+export function qualificationFallback(call: AiVoiceAgentCall) {
+  return {
+    configurationVersion: (
+      call.qualificationSnapshot as unknown as QualificationSnapshot
+    ).version,
+    answers: [],
+    conversationStatus: (
+      (call.qualificationAnswers as unknown as QualificationAnswer[] | null) ??
+      []
+    ).some(
+      (answer) =>
+        answer.confidence === "confirmed" && answer.source === "conversation",
+    )
+      ? "reached"
+      : "unknown",
+    summary: call.summary ?? "",
+  };
+}
+
 @Injectable()
 export class LeadQualificationService {
   private readonly logger = new Logger(LeadQualificationService.name);
@@ -88,7 +110,6 @@ export class LeadQualificationService {
     private readonly outbound: CustomIntegrationOutboundService,
     private readonly support: VoiceAgentHumanSupportService,
     private readonly history: VoiceAgentConversationContextService,
-    private readonly telephonyCalls: CallRepository,
     @Optional() private readonly moduleRef?: ModuleRef,
     @Optional() private readonly callbacks?: CallbackTaskRepository,
   ) {}
@@ -372,7 +393,11 @@ export class LeadQualificationService {
             incoming,
           );
       const scored = scoreQualification(snapshot.config, answers, {
-        doNotContact: input.doNotContact === true || previous?.doNotContact,
+        doNotContact:
+          input.doNotContact === true ||
+          previous?.doNotContact ||
+          (row.qualificationAnalysis as { doNotContact?: boolean } | null)
+            ?.doNotContact === true,
       });
       // A late suppression changes eligibility, never the completed call facts.
       const result =
@@ -538,107 +563,140 @@ export class LeadQualificationService {
       snapshot.config,
       extraction.answers ?? [],
     );
-    const telephony = call.callId
-      ? await this.telephonyCalls.findById(call.callId)
-      : null;
     const callback = await this.callbacks?.findQualificationCallback(call.id);
-    const saved = await this.calls.updateQualification(ctx, call.id, (row) => {
-      if (row.qualificationCompletedAt) return null;
-      const nonConversation = [
-        "no_answer",
-        "busy",
-        "voicemail",
-        "failed",
-        "cancelled",
-        "expired",
-      ].includes(row.status);
-      if (
-        extraction.conversationStatus === "reached" &&
-        !telephony?.answeredAt &&
-        !nonConversation
-      )
-        return {
-          doNotContact: extraction.doNotContact === true,
-          data: { qualificationAnalysis: extraction as object },
-        };
-      const reached =
-        extraction.conversationStatus === "reached" &&
-        !nonConversation &&
-        row.outcome !== "no_answer" &&
-        row.outcome !== "wrong_number" &&
-        row.outcome !== "no_conversation" &&
-        !!telephony?.answeredAt;
-      const answers = mergeQualificationAnswers(
-        (row.qualificationAnswers as unknown as QualificationAnswer[]) ?? [],
-        incoming,
-        "final",
-      );
-      const previous =
-        row.qualificationResult as unknown as LeadQualificationResult | null;
-      const bounded = (key: string) =>
-        typeof extraction[key] === "string"
-          ? (extraction[key] as string).slice(0, 4000)
-          : "";
-      const strings = (key: string) =>
-        Array.isArray(extraction[key])
-          ? (extraction[key] as unknown[])
-              .filter((v): v is string => typeof v === "string")
-              .slice(0, 20)
-              .map((v) => v.slice(0, 500))
-          : [];
-      const result = scoreQualification(snapshot.config, answers, {
-        reached,
-        doNotContact:
-          extraction.doNotContact === true || previous?.doNotContact,
-        summary: bounded("summary"),
-        painPoints: strings("painPoints"),
-        needs: strings("needs"),
-        objections: strings("objections"),
-        interestLevel:
-          typeof extraction.interestLevel === "string" &&
-          ["high", "medium", "low"].includes(extraction.interestLevel)
-            ? (extraction.interestLevel as LeadQualificationResult["interestLevel"])
-            : "unknown",
-        recommendedNextAction: bounded("recommendedNextAction"),
-      });
-      result.meetingStatus = row.meetingId ? "booked" : "not_booked";
-      result.followUpStatus =
-        callback &&
-        ["scheduled", "due", "in_progress", "completed"].includes(
-          callback.status,
+    const saved = await this.calls.updateQualification(
+      ctx,
+      call.id,
+      (row, telephony) => {
+        if (row.qualificationCompletedAt) return null;
+        const previous =
+          row.qualificationResult as unknown as LeadQualificationResult | null;
+        const doNotContact =
+          extraction.doNotContact === true ||
+          previous?.doNotContact === true ||
+          (row.qualificationAnalysis as { doNotContact?: boolean } | null)
+            ?.doNotContact === true;
+        const nonConversation = [
+          "no_answer",
+          "busy",
+          "voicemail",
+          "failed",
+          "cancelled",
+          "expired",
+        ].includes(row.status);
+        if (
+          extraction.conversationStatus === "reached" &&
+          !telephony?.answeredAt &&
+          !nonConversation &&
+          Date.now() <
+            (telephony?.endedAt?.getTime() ??
+              (telephony?.startedAt?.getTime() ?? row.createdAt.getTime()) +
+                apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS * 1000) +
+              ANSWER_RECONCILIATION_GRACE_MS
         )
-          ? "scheduled"
-          : "not_scheduled";
-      return {
-        doNotContact: result.doNotContact,
-        data: {
-          qualificationAnswers: answers as unknown as object,
-          qualificationAnalysis: Prisma.DbNull,
-          qualificationResult: result as unknown as object,
-          qualificationScore: result.score,
-          qualificationClassification: result.classificationId,
-          qualificationStatus: result.status,
-          qualificationCompletedAt: new Date(),
-        },
-        actions: [
-          {
-            id: "system:events",
-            configuration: { type: "publish_result", result },
+          return {
+            doNotContact,
+            data: {
+              qualificationAnalysis: { ...extraction, doNotContact } as object,
+              ...(doNotContact
+                ? {
+                    qualificationResult: scoreQualification(
+                      snapshot.config,
+                      (row.qualificationAnswers as unknown as QualificationAnswer[]) ??
+                        [],
+                      { doNotContact: true },
+                    ) as unknown as object,
+                  }
+                : {}),
+            },
+          };
+        const reached =
+          extraction.conversationStatus === "reached" &&
+          !nonConversation &&
+          row.outcome !== "no_answer" &&
+          row.outcome !== "wrong_number" &&
+          row.outcome !== "no_conversation" &&
+          !!telephony?.answeredAt;
+        const answers = mergeQualificationAnswers(
+          (row.qualificationAnswers as unknown as QualificationAnswer[]) ?? [],
+          incoming,
+          "final",
+        );
+        const bounded = (key: string) =>
+          typeof extraction[key] === "string"
+            ? (extraction[key] as string).slice(0, 4000)
+            : "";
+        const strings = (key: string) =>
+          Array.isArray(extraction[key])
+            ? (extraction[key] as unknown[])
+                .filter((v): v is string => typeof v === "string")
+                .slice(0, 20)
+                .map((v) => v.slice(0, 500))
+            : [];
+        const result = scoreQualification(snapshot.config, answers, {
+          reached,
+          doNotContact,
+          summary: bounded("summary"),
+          painPoints: strings("painPoints"),
+          needs: strings("needs"),
+          objections: strings("objections"),
+          interestLevel:
+            typeof extraction.interestLevel === "string" &&
+            ["high", "medium", "low"].includes(extraction.interestLevel)
+              ? (extraction.interestLevel as LeadQualificationResult["interestLevel"])
+              : "unknown",
+          recommendedNextAction: bounded("recommendedNextAction"),
+        });
+        result.meetingStatus = row.meetingId ? "booked" : "not_booked";
+        result.followUpStatus =
+          callback &&
+          ["scheduled", "due", "in_progress", "completed"].includes(
+            callback.status,
+          )
+            ? "scheduled"
+            : "not_scheduled";
+        return {
+          doNotContact: result.doNotContact,
+          data: {
+            qualificationAnswers: answers as unknown as object,
+            qualificationAnalysis: Prisma.DbNull,
+            qualificationResult: result as unknown as object,
+            qualificationScore: result.score,
+            qualificationClassification: result.classificationId,
+            qualificationStatus: result.status,
+            qualificationCompletedAt: new Date(),
           },
-          ...(result.doNotContact
-            ? [{ id: "system:dnc", configuration: { type: "do_not_contact" } }]
-            : []),
-          ...(reached && !result.doNotContact
-            ? [
-                { id: "system:fields", configuration: { type: "map_fields" } },
-                ...snapshot.config.actions
-                  .filter((a) => a.classificationId === result.classificationId)
-                  .map((a) => ({ id: a.id, configuration: a as object })),
-              ]
-            : []),
-        ],
-      };
-    });
+          actions: [
+            {
+              id: "system:events",
+              configuration: { type: "publish_result", result },
+            },
+            ...(result.doNotContact
+              ? [
+                  {
+                    id: "system:dnc",
+                    configuration: { type: "do_not_contact" },
+                  },
+                ]
+              : []),
+            ...(reached && !result.doNotContact
+              ? [
+                  {
+                    id: "system:fields",
+                    configuration: { type: "map_fields" },
+                  },
+                  ...snapshot.config.actions
+                    .filter(
+                      (a) => a.classificationId === result.classificationId,
+                    )
+                    .map((a) => ({ id: a.id, configuration: a as object })),
+                ]
+              : []),
+          ],
+        };
+      },
+      { includeTelephony: true },
+    );
     if (saved) await this.executeActions(saved);
   }
 
@@ -737,9 +795,24 @@ export class LeadQualificationService {
               configurationVersion: snapshot.version,
             },
           });
-        else if (config.type === "publish_result" || config.type === "webhook")
-          await this.publish(call, config.result ?? result);
-        else if (config.type === "do_not_contact") {
+        else if (
+          config.type === "publish_result" ||
+          config.type === "webhook"
+        ) {
+          // Suppression can be accepted after this executor read its input or
+          // waited for an action claim. Publish the current suppression state.
+          const current = await this.calls.findByIdForOwner(ctx, call.id);
+          if (!current)
+            throw new NotFoundException("Qualification call unavailable.");
+          const currentResult =
+            current.qualificationResult as unknown as LeadQualificationResult;
+          await this.publish(
+            current,
+            currentResult.doNotContact
+              ? currentResult
+              : (config.result ?? currentResult),
+          );
+        } else if (config.type === "do_not_contact") {
           if (
             action.actionId !== "system:dnc" &&
             (!agent ||
@@ -983,9 +1056,21 @@ export class LeadQualificationService {
   }
 
   async sweep(): Promise<void> {
-    for (const call of await this.calls.listPendingQualificationAnalysis()) {
+    const missingAnalysisBefore = new Date(
+      Date.now() -
+        apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS * 1000 -
+        ANSWER_RECONCILIATION_GRACE_MS,
+    );
+    for (const call of await this.calls.listPendingQualificationAnalysis(
+      50,
+      missingAnalysisBefore,
+      new Date(Date.now() - ANSWER_RECONCILIATION_GRACE_MS),
+    )) {
       try {
-        await this.complete(call, call.qualificationAnalysis);
+        await this.complete(
+          call,
+          call.qualificationAnalysis ?? qualificationFallback(call),
+        );
       } catch {
         this.logger.warn(`Qualification analysis pending for call ${call.id}`);
       }

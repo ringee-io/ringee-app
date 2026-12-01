@@ -25,6 +25,7 @@ function harness(
     olderQualified?: boolean;
     capacityBlocked?: boolean;
     rotationNumberId?: string | null;
+    configuredNumberId?: string | null;
   } = {},
 ) {
   const settings = {
@@ -41,7 +42,10 @@ function harness(
     organizationId: "org",
     status: "active",
     qualificationSettings: settings,
-    numberPurchasedId: "number",
+    numberPurchasedId:
+      options.configuredNumberId === undefined
+        ? "number"
+        : options.configuredNumberId,
     rotationNumberIds: ["rotated-number"],
     respectLeadTimezone: false,
     timezone: "America/New_York",
@@ -92,6 +96,12 @@ function harness(
         bindings++;
       },
       isPendingQualificationAttempt: async () => true,
+      withQualificationPlacementFence: async (
+        _ctx: unknown,
+        _id: string,
+        _key: string,
+        place: () => Promise<unknown>,
+      ) => place(),
       retireUnplacedQualificationAttempt: async () => {
         settlements.push({ status: "queued", retired: true });
         return true;
@@ -280,14 +290,22 @@ function harness(
 }
 
 describe("qualification campaign execution", () => {
-  it("uses the selected rotation number and preserves a refused attempt for later", async () => {
+  it("uses the selected rotation number and retires an unplaced attempt after refusal", async () => {
     const rotated = harness({ rotationNumberId: "rotated-number" });
     await rotated.service.sweep();
     assert.equal(rotated.placements[0]?.fromNumberId, "rotated-number");
     const blocked = harness({ rotationNumberId: null });
     await blocked.service.sweep();
     assert.equal(blocked.counts().starts, 0);
-    assert.equal(blocked.settlements.length, 0);
+    assert.deepEqual(blocked.settlements, [
+      { status: "queued", retired: true },
+    ]);
+    const poolOnly = harness({
+      configuredNumberId: null,
+      rotationNumberId: "rotated-number",
+    });
+    await poolOnly.service.sweep();
+    assert.equal(poolOnly.placements[0]?.fromNumberId, "rotated-number");
   });
   it("continues its campaign goal after a newer result from another campaign", async () => {
     const h = harness({ olderQualified: true, previousInCampaign: true });

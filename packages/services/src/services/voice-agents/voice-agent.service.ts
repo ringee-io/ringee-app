@@ -19,6 +19,7 @@ import {
   CalendarIntegrationRepository,
   NumberKind,
   OutboundSource,
+  Prisma,
   type AiVoiceAgentWithSources,
 } from "@ringee/database";
 import {
@@ -1024,6 +1025,36 @@ export class VoiceAgentService {
   ): Promise<AiVoiceAgent> {
     const agent = await this.require(ctx, agentId);
     const blueprint = this.blueprints.require(agent.type);
+    const saveSync = (
+      data: Prisma.AiVoiceAgentUncheckedUpdateInput,
+      expectedInsightId?: string | null,
+    ) =>
+      agent.type === AiVoiceAgentType.lead_qualification
+        ? this.agents.updateIfQualificationVersion(
+            ctx,
+            agent.id,
+            agent.qualificationVersion,
+            data,
+            expectedInsightId,
+          )
+        : this.agents.update(agent.id, data);
+    let insightGroupId = agent.providerInsightGroupId;
+    const createdInsightIds: string[] = [];
+    let insightsPublished = false;
+    const retainUnpublished = () =>
+      agent.type === AiVoiceAgentType.lead_qualification &&
+      insightGroupId &&
+      createdInsightIds.length > 0 &&
+      !insightsPublished
+        ? this.agents.retainRetiredQualificationInsights(
+            ctx,
+            agent.id,
+            createdInsightIds.map((insightId) => ({
+              insightGroupId: insightGroupId!,
+              insightId,
+            })),
+          )
+        : Promise.resolve();
 
     try {
       const toolSecret = options?.toolSecret;
@@ -1044,12 +1075,15 @@ export class VoiceAgentService {
         name: `Ringee agent ${agent.id}`,
         webhookUrl: this.insightsCallbackUrl(agent.id),
       };
-      let insightGroupId = agent.providerInsightGroupId;
       if (!insightGroupId) {
         insightGroupId = await this.provider.createInsightGroup(insightGroup);
-        await this.agents.update(agent.id, {
+        const linked = await saveSync({
           providerInsightGroupId: insightGroupId,
         });
+        if (!linked) {
+          await this.provider.deleteInsightGroup(insightGroupId);
+          return this.require(ctx, agent.id);
+        }
       } else {
         // On every save, not only at creation. The provider analyses each
         // finished conversation and posts the result to the group's webhook —
@@ -1060,37 +1094,75 @@ export class VoiceAgentService {
         await this.provider.updateInsightGroup(insightGroupId, insightGroup);
       }
 
-      const insightIds = await this.syncInsights(agent, insightGroupId);
+      const insightIds = await this.syncInsights(
+        agent,
+        insightGroupId,
+        createdInsightIds,
+      );
+      const analysis = this.readAnalysis(agent);
+      const retiredQualificationInsights = [
+        ...(analysis.retiredQualificationInsights ?? []),
+      ];
+      const previousId = analysis.insightIds.qualification;
+      if (previousId && previousId !== insightIds.qualification)
+        retiredQualificationInsights.push({
+          insightGroupId,
+          insightId: previousId,
+        });
       const analysisAfterSync = {
-        ...this.readAnalysis(agent),
+        ...analysis,
         insightIds,
+        ...(retiredQualificationInsights.length
+          ? { retiredQualificationInsights }
+          : {}),
         ...(agent.type === AiVoiceAgentType.lead_qualification
           ? { qualificationInsightVersion: agent.qualificationVersion }
           : {}),
       } as object;
-      await this.agents.update(agent.id, {
-        analysisSettings: analysisAfterSync,
-      });
+      const published = await saveSync(
+        {
+          analysisSettings: analysisAfterSync,
+        },
+        analysis.insightIds.qualification ?? null,
+      );
+      if (!published) {
+        await retainUnpublished();
+        return this.require(ctx, agent.id);
+      }
+      insightsPublished = true;
 
       const config = await this.composeConfig(ctx, agent, insightGroupId, {
         withoutHandoff: options?.withoutHandoff,
       });
 
       const assistant = agent.providerAssistantId
-        ? await this.provider.updateAssistant(agent.providerAssistantId, config)
+        ? await this.provider.updateAssistant(
+            agent.providerAssistantId,
+            config,
+            agent.type === AiVoiceAgentType.lead_qualification
+              ? (write) =>
+                  this.agents.withQualificationSyncFence(
+                    ctx,
+                    agent.id,
+                    agent.qualificationVersion,
+                    insightIds.qualification,
+                    write,
+                  )
+              : undefined,
+          )
         : await this.provider.createAssistant(config);
 
       // The identifiers land before anything else can fail — see above: an id
       // the row never learns about is a provider resource nothing owns, and the
       // next save would create a second assistant beside it.
-      const synced = await this.agents.update(agent.id, {
+      const synced = await saveSync({
         providerAssistantId: assistant.assistantId,
         providerTexmlAppId: assistant.callingAppId,
         providerInsightGroupId: insightGroupId,
-        analysisSettings: analysisAfterSync,
         status: this.nextStatus(agent, blueprint.requiresCalendar),
         lastError: null,
       });
+      if (!synced) return this.require(ctx, agent.id);
 
       if (options?.callingAppBestEffort) {
         await this.configureCallingApp(assistant.callingAppId).catch(
@@ -1107,6 +1179,7 @@ export class VoiceAgentService {
       }
       return synced;
     } catch (error) {
+      await retainUnpublished();
       // The provider's own failures arrive as `HttpException`s whose `.message`
       // is the placeholder "Http Exception" — storing that verbatim is how a
       // user ends up looking at an error that says nothing. `lastError` is read
@@ -1116,10 +1189,12 @@ export class VoiceAgentService {
         "The voice provider rejected this configuration. Save again to retry.",
       );
       this.logger.error(`Could not sync agent ${agent.id}: ${message}`);
-      return this.agents.update(agent.id, {
-        status: AiVoiceAgentStatus.error,
-        lastError: message,
-      });
+      return (
+        (await saveSync({
+          status: AiVoiceAgentStatus.error,
+          lastError: message,
+        })) ?? this.require(ctx, agent.id)
+      );
     }
   }
 
@@ -1304,7 +1379,10 @@ export class VoiceAgentService {
       callingAppBestEffort: true,
     });
     await this.ensureHandoffDestinations(ctx, agent, handoffTargets);
-    return synced.status !== AiVoiceAgentStatus.error;
+    return (
+      synced.status !== AiVoiceAgentStatus.error &&
+      synced.qualificationVersion === agent.qualificationVersion
+    );
   }
 
   /**
@@ -1359,6 +1437,7 @@ export class VoiceAgentService {
   private async syncInsights(
     agent: AiVoiceAgentWithSources,
     insightGroupId: string,
+    createdInsightIds?: string[],
   ): Promise<VoiceAgentAnalysisSettings["insightIds"]> {
     const analysis = this.readAnalysis(agent);
     const blueprint = this.blueprints.require(agent.type);
@@ -1402,19 +1481,66 @@ export class VoiceAgentService {
           insightGroupId,
           definition,
         );
+        createdInsightIds?.push(ids[slot]!);
       } else if (definition && existingId) {
-        await this.provider.updateInsight(existingId, definition);
+        if (slot !== "qualification")
+          await this.provider.updateInsight(existingId, definition);
         ids[slot] = existingId;
       } else if (definition) {
         ids[slot] = await this.provider.createInsight(
           insightGroupId,
           definition,
         );
+        createdInsightIds?.push(ids[slot]!);
       } else if (existingId) {
-        await this.provider.deleteInsight(insightGroupId, existingId);
+        if (slot !== "qualification")
+          await this.provider.deleteInsight(insightGroupId, existingId);
       }
     }
     return ids;
+  }
+
+  /** Housekeeping retains old definitions until every pinned call has finished. */
+  async sweepRetiredQualificationInsights(): Promise<void> {
+    let afterId: string | undefined;
+    let rows: AiVoiceAgent[];
+    do {
+      rows = await this.agents.listWithRetiredQualificationInsights(afterId);
+      for (const agent of rows) {
+        try {
+          const analysis = this.readAnalysis(agent);
+          const pending = [...(analysis.retiredQualificationInsights ?? [])];
+          for (const retired of [...pending]) {
+            if (
+              await this.agents.hasPendingQualificationInsight(
+                agent.id,
+                retired.insightId,
+              )
+            )
+              continue;
+            await this.provider.deleteInsight(
+              retired.insightGroupId,
+              retired.insightId,
+            );
+            pending.splice(pending.indexOf(retired), 1);
+          }
+          if (pending.length !== analysis.retiredQualificationInsights?.length)
+            await this.agents.removeRetiredQualificationInsight(
+              agent.id,
+              agent.analysisSettings as Prisma.InputJsonValue,
+              {
+                ...analysis,
+                retiredQualificationInsights: pending,
+              } as unknown as Prisma.InputJsonValue,
+            );
+        } catch {
+          this.logger.warn(
+            `Qualification insight retirement will retry: ${agent.id}`,
+          );
+        }
+      }
+      afterId = rows.at(-1)?.id;
+    } while (rows.length === 50);
   }
 
   /**

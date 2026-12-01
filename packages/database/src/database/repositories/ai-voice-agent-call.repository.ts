@@ -4,6 +4,7 @@ import {
   AiVoiceAgentCallStatus,
   AiVoiceAgentOutcome,
   LeadQualificationAction,
+  Call,
   Prisma,
 } from "@prisma/client";
 import {
@@ -13,6 +14,47 @@ import {
 } from "@ringee/platform";
 import { workspaceOwnershipSql } from "./workspace-scope";
 import { PrismaService } from "../prisma.service";
+
+type QualificationUpdate = {
+  data: Prisma.AiVoiceAgentCallUncheckedUpdateInput;
+  actions?: Array<{ id: string; configuration: object }>;
+  doNotContact?: boolean;
+} | null;
+
+/** Pin admission shares the agent row with version publication. A preparation
+ * that loses a save cannot persist an ID which housekeeping may now retire. */
+export async function assertQualificationSnapshotCurrent(
+  tx: Prisma.TransactionClient,
+  data: Prisma.AiVoiceAgentCallUncheckedCreateInput,
+) {
+  const snapshot = data.qualificationSnapshot;
+  if (!snapshot || snapshot === Prisma.DbNull || snapshot === Prisma.JsonNull)
+    return;
+  const pin = snapshot as {
+    version?: number;
+    insightIds?: { qualification?: string };
+  };
+  const [agent] = await tx.$queryRaw<
+    Array<{ qualificationVersion: number; analysisSettings: Prisma.JsonValue }>
+  >`
+    SELECT "qualificationVersion", "analysisSettings" FROM "AiVoiceAgent"
+    WHERE "id" = ${data.agentId}::uuid AND ${workspaceOwnershipSql({ userId: data.userId, organizationId: data.organizationId ?? null })}
+    FOR SHARE`;
+  const analysis = agent?.analysisSettings as {
+    qualificationInsightVersion?: number;
+    insightIds?: { qualification?: string };
+  } | null;
+  if (
+    !agent ||
+    agent.qualificationVersion !== pin.version ||
+    analysis?.qualificationInsightVersion !== pin.version ||
+    !pin.insightIds?.qualification ||
+    analysis.insightIds?.qualification !== pin.insightIds.qualification
+  )
+    throw new Error(
+      "Qualification configuration changed before placement. Try again.",
+    );
+}
 
 /**
  * The agent-side half of a call. The telephony half is a `Call` row; the two
@@ -26,7 +68,12 @@ export class AiVoiceAgentCallRepository {
   create(
     data: Prisma.AiVoiceAgentCallUncheckedCreateInput,
   ): Promise<AiVoiceAgentCall> {
-    return this.prisma.aiVoiceAgentCall.create({ data });
+    if (!data.qualificationSnapshot)
+      return this.prisma.aiVoiceAgentCall.create({ data });
+    return this.prisma.$transaction(async (tx) => {
+      await assertQualificationSnapshotCurrent(tx, data);
+      return tx.aiVoiceAgentCall.create({ data });
+    });
   }
 
   /** Inline AI starts and queued commits share the same workspace lock. Human
@@ -48,7 +95,9 @@ export class AiVoiceAgentCallRepository {
           ],
         },
       });
-      return live < cap.max ? tx.aiVoiceAgentCall.create({ data }) : null;
+      if (live >= cap.max) return null;
+      await assertQualificationSnapshotCurrent(tx, data);
+      return tx.aiVoiceAgentCall.create({ data });
     });
   }
 
@@ -293,15 +342,16 @@ export class AiVoiceAgentCallRepository {
     return { data, total, page, limit };
   }
 
-  /** Serialize live tools, final analysis and manual overrides on the same row. */
+  /** Serialize qualification writes. Finalization reads current telephony on
+   * this connection after the lock, without reserving a second pool slot. */
   async updateQualification(
     ctx: OwnershipContext,
     id: string,
-    derive: (row: AiVoiceAgentCall) => {
-      data: Prisma.AiVoiceAgentCallUncheckedUpdateInput;
-      actions?: Array<{ id: string; configuration: object }>;
-      doNotContact?: boolean;
-    } | null,
+    derive: (
+      row: AiVoiceAgentCall,
+      telephony: Pick<Call, "answeredAt" | "endedAt" | "startedAt"> | null,
+    ) => QualificationUpdate,
+    options: { includeTelephony?: boolean } = {},
   ): Promise<AiVoiceAgentCall | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "AiVoiceAgentCall" WHERE "id" = ${id}::uuid AND ${workspaceOwnershipSql(ctx)} FOR UPDATE`;
@@ -309,7 +359,14 @@ export class AiVoiceAgentCallRepository {
         where: { id, ...buildOwnershipFilter(ctx) },
       });
       if (!row) return null;
-      const change = derive(row);
+      const telephony =
+        options.includeTelephony && row.callId
+          ? await tx.call.findFirst({
+              where: { id: row.callId, ...buildOwnershipFilter(ctx) },
+              select: { answeredAt: true, endedAt: true, startedAt: true },
+            })
+          : null;
+      const change = derive(row, telephony);
       if (!change) return row;
       const saved = await tx.aiVoiceAgentCall.update({
         where: { id },
@@ -585,11 +642,47 @@ export class AiVoiceAgentCallRepository {
     });
   }
 
-  listPendingQualificationAnalysis(take = 50) {
+  listPendingQualificationAnalysis(
+    take = 50,
+    missingAnalysisBefore?: Date,
+    endedBefore = missingAnalysisBefore,
+  ) {
     return this.prisma.aiVoiceAgentCall.findMany({
       where: {
         qualificationCompletedAt: null,
-        qualificationAnalysis: { not: Prisma.DbNull },
+        qualificationSnapshot: { not: Prisma.DbNull },
+        OR: [
+          { qualificationAnalysis: { not: Prisma.DbNull } },
+          ...(missingAnalysisBefore
+            ? [
+                {
+                  status: {
+                    in: [
+                      "completed",
+                      "no_answer",
+                      "busy",
+                      "voicemail",
+                      "failed",
+                      "cancelled",
+                      "expired",
+                    ] as AiVoiceAgentCallStatus[],
+                  },
+                  OR: [
+                    { call: { is: { endedAt: { lte: endedBefore } } } },
+                    {
+                      call: {
+                        is: {
+                          endedAt: null,
+                          startedAt: { lte: missingAnalysisBefore },
+                        },
+                      },
+                    },
+                    { callId: null, createdAt: { lte: missingAnalysisBefore } },
+                  ],
+                },
+              ]
+            : []),
+        ],
       },
       orderBy: { updatedAt: "asc" },
       take,

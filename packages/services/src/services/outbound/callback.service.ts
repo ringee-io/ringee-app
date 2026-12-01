@@ -576,11 +576,13 @@ export class CallbackService {
       schedule = campaign;
       leadLocalOnly = campaign.respectLeadTimezone;
     }
-    const eligibility = evaluateLeadCallingWindow(schedule, source.toNumber);
+    const eligibility = schedule.respectLeadTimezone
+      ? evaluateLeadCallingWindow(schedule, source.toNumber)
+      : null;
     if (
       (!leadLocalOnly &&
         !this.qualificationCompliance!.isWithinCallingWindow(schedule)) ||
-      !eligibility.eligible ||
+      (eligibility !== null && !eligibility.eligible) ||
       (await this.agentCalls.hasLiveCallToNumber(
         ctx,
         source.toNumber,
@@ -601,11 +603,12 @@ export class CallbackService {
       variables: this.stringRecord(source.variables),
       responsibleUserId: source.responsibleUserId,
       qualificationSource: source,
-      timezone: eligibility.timezone ?? schedule.timezone,
+      timezone: eligibility?.timezone ?? schedule.timezone,
       callingWindowOpen: (now: Date) =>
         (leadLocalOnly ||
           this.qualificationCompliance!.isWithinCallingWindow(schedule, now)) &&
-        evaluateLeadCallingWindow(schedule, source.toNumber, now).eligible,
+        (!schedule.respectLeadTimezone ||
+          evaluateLeadCallingWindow(schedule, source.toNumber, now).eligible),
       metadata: { ...metadata, qualification_followup_depth: depth + 1 },
     };
   }
@@ -1132,6 +1135,7 @@ export class CallbackService {
 
     let started: { id: string };
     let qualificationDeferral: { until: Date; reason: string } | undefined;
+    let qualificationWindow: ((now: Date) => boolean) | undefined;
     try {
       started = await this.voiceAgentCalls.startCall(
         decision.ctx,
@@ -1184,6 +1188,7 @@ export class CallbackService {
                 "qualification_dispatch_changed",
               );
             }
+            qualificationWindow = current.callingWindowOpen;
           } else if ("handoff" in decision)
             await this.handoffs.authorizeCallbackDial(
               dialing,
@@ -1208,6 +1213,20 @@ export class CallbackService {
               "claim_lost",
             );
           }
+          // Executed synchronously by startCall at the provider request,
+          // after the commit, claim check and provider dispatch scope.
+          return (): undefined => {
+            if (qualificationWindow && !qualificationWindow(new Date())) {
+              qualificationDeferral = {
+                until: new Date(Date.now() + 5 * 60_000),
+                reason: "calling_window_closed",
+              };
+              throw new HandoffDialRefused(
+                CallbackStatus.cancelled,
+                qualificationDeferral.reason,
+              );
+            }
+          };
         },
       );
     } catch (error) {

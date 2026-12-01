@@ -90,6 +90,7 @@ function isKnownTimezone(value: string): boolean {
 export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
   const t = useTranslations('aiVoiceAgents.validation');
   const tBlockers = useTranslations('aiVoiceAgents.blockers');
+  const tQualification = useTranslations('aiVoiceAgents.qualification');
   const api = useVoiceAgentApi();
 
   const [qualificationConfig, setQualificationConfig] =
@@ -129,13 +130,13 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
     void Promise.all([templates, options]).catch((error) => {
       if (active)
         setQualificationLoadError(
-          describeApiError(error, 'Qualification settings could not be loaded.')
+          describeApiError(error, tQualification('settingsLoadError'))
         );
     });
     return () => {
       active = false;
     };
-  }, [api, type, qualificationRetry]);
+  }, [api, type, qualificationRetry, tQualification]);
 
   const [name, setName] = useState(agent?.name ?? '');
   const [modelProvider, setModelProvider] = useState<VoiceAgentModelProvider>(

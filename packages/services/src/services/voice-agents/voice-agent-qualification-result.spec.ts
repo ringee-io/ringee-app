@@ -10,6 +10,181 @@ import { qualificationTemplate } from "./qualification/qualification-templates";
 import { qualificationSnapshot } from "./qualification/lead-qualification.service";
 
 describe("qualification analysis callback ordering and version binding", () => {
+  it("skips stale analysis, success and failure writes when a newer qualification sync wins", async () => {
+    for (const phase of ["analysis", "status", "error"]) {
+      const retired: unknown[] = [];
+      let row = {
+        id: "agent",
+        type: "lead_qualification",
+        qualificationVersion: 2,
+        status: "active",
+        providerInsightGroupId: "group",
+        providerAssistantId: "assistant",
+        analysisSettings: {
+          insightIds: { qualification: "v1" },
+          qualificationInsightVersion: 1,
+        },
+      };
+      const newer = () => {
+        row = {
+          ...row,
+          qualificationVersion: 3,
+          analysisSettings: {
+            insightIds: { qualification: "v3" },
+            qualificationInsightVersion: 3,
+          },
+        };
+      };
+      const service = Object.assign(
+        Object.create(VoiceAgentService.prototype),
+        {
+          logger: { error: () => {} },
+          require: async () => structuredClone(row),
+          blueprints: { require: () => ({ requiresCalendar: false }) },
+          syncInsights: async (
+            _agent: unknown,
+            _group: unknown,
+            created: string[],
+          ) => {
+            if (phase === "analysis") {
+              created.push("v2");
+              newer();
+            }
+            return { qualification: "v2" };
+          },
+          composeConfig: async () => ({}),
+          configureCallingApp: async () => {},
+          agents: {
+            retainRetiredQualificationInsights: async (
+              _ctx: unknown,
+              _id: string,
+              ids: unknown[],
+            ) => {
+              retired.push(...ids);
+            },
+            updateIfQualificationVersion: async (
+              _ctx: unknown,
+              _id: string,
+              version: number,
+              data: object,
+            ) => {
+              if (version !== row.qualificationVersion) return null;
+              Object.assign(row, data);
+              return structuredClone(row);
+            },
+          },
+          provider: {
+            updateInsightGroup: async () => {},
+            updateAssistant: async () => {
+              newer();
+              if (phase === "error") throw new Error("Stale provider failure");
+              return { assistantId: "assistant", callingAppId: "app" };
+            },
+          },
+        },
+      ) as VoiceAgentService;
+      const result = await service.resync(
+        { userId: "user", organizationId: "org" },
+        "agent",
+      );
+      assert.equal(result.qualificationVersion, 3);
+      assert.equal(result.status, "active");
+      assert.equal(row.analysisSettings.insightIds.qualification, "v3");
+      assert.deepEqual(
+        retired,
+        phase === "analysis"
+          ? [{ insightGroupId: "group", insightId: "v2" }]
+          : [],
+      );
+    }
+  });
+  it("persists the prior insight ID until pinned calls finish, then deletes it from its group", async () => {
+    let pendingExtraction = true;
+    let row = {
+      id: "agent",
+      type: "lead_qualification",
+      qualificationVersion: 2,
+      qualificationConfig: qualificationTemplate(),
+      status: "active",
+      providerInsightGroupId: "group",
+      providerAssistantId: "assistant",
+      analysisSettings: {
+        insightIds: { qualification: "v1" },
+        qualificationInsightVersion: 1,
+        retiredQualificationInsights: [] as Array<{
+          insightId: string;
+          insightGroupId: string;
+        }>,
+      },
+    };
+    const deleted: string[][] = [];
+    const service = Object.assign(Object.create(VoiceAgentService.prototype), {
+      require: async () => structuredClone(row),
+      composeConfig: async () => ({}),
+      configureCallingApp: async () => {},
+      blueprints: {
+        require: () => ({
+          requiresCalendar: false,
+          buildInsights: () => ({ qualification: {} }),
+        }),
+      },
+      agents: {
+        updateIfQualificationVersion: async (
+          _ctx: unknown,
+          _id: string,
+          version: number,
+          data: object,
+        ) => {
+          assert.equal(version, row.qualificationVersion);
+          row = { ...row, ...data };
+          return row;
+        },
+        listWithRetiredQualificationInsights: async () =>
+          row.analysisSettings.retiredQualificationInsights.length
+            ? [structuredClone(row)]
+            : [],
+        hasPendingQualificationInsight: async (
+          agentId: string,
+          insightId: string,
+        ) => {
+          assert.equal(agentId, row.id);
+          assert.equal(insightId, "v1");
+          return pendingExtraction;
+        },
+        removeRetiredQualificationInsight: async (
+          _id: string,
+          expected: object,
+          analysis: typeof row.analysisSettings,
+        ) => {
+          assert.deepEqual(expected, row.analysisSettings);
+          row.analysisSettings = analysis;
+        },
+      },
+      provider: {
+        createInsight: async () => "v2",
+        updateInsightGroup: async () => {},
+        updateAssistant: async () => ({
+          assistantId: "assistant",
+          callingAppId: "app",
+        }),
+        deleteInsight: async (...ids: string[]) => {
+          deleted.push(ids);
+        },
+      },
+    }) as VoiceAgentService;
+    await service.resync({ userId: "user", organizationId: "org" }, "agent");
+    assert.equal(row.analysisSettings.insightIds.qualification, "v2");
+    assert.deepEqual(row.analysisSettings.retiredQualificationInsights, [
+      { insightGroupId: "group", insightId: "v1" },
+    ]);
+    await service.sweepRetiredQualificationInsights();
+    assert.deepEqual(deleted, []);
+    assert.equal(row.analysisSettings.retiredQualificationInsights.length, 1);
+    pendingExtraction = false;
+    await service.sweepRetiredQualificationInsights();
+    assert.deepEqual(deleted, [["group", "v1"]]);
+    assert.equal(row.analysisSettings.retiredQualificationInsights.length, 0);
+  });
   it("creates a distinct insight when the qualification version changes", async () => {
     const updated: string[] = [],
       created: unknown[] = [];
@@ -53,10 +228,13 @@ describe("qualification analysis callback ordering and version binding", () => {
         syncInsights: (
           agent: unknown,
           group: string,
+          created?: string[],
         ) => Promise<{ qualification: string }>;
       }
     ).syncInsights.bind(service);
-    const ids = await sync(agent, "group");
+    const createdIds: string[] = [];
+    const ids = await sync(agent, "group", createdIds);
+    assert.deepEqual(createdIds, ["v2-insight"]);
     assert.equal(ids.qualification, "v2-insight");
     assert.deepEqual(updated, []);
     assert.equal(created.length, 1);
@@ -83,7 +261,7 @@ describe("qualification analysis callback ordering and version binding", () => {
       },
       "group",
     );
-    assert.deepEqual(updated, ["v2-insight"]);
+    assert.deepEqual(updated, []);
     assert.equal(created.length, 1);
   });
   it("uses the call's insight IDs and applies wrong-number outcome before qualification", async () => {
@@ -168,7 +346,9 @@ describe("qualification analysis callback ordering and version binding", () => {
 
 describe("qualification booking retries and revision fences", () => {
   const setup = (existingMeeting = false) => {
-    const start = "2099-01-05T15:00:00.000Z";
+    const start = existingMeeting
+      ? "2020-01-05T15:00:00.000Z"
+      : "2099-01-05T15:00:00.000Z";
     const result = { doNotContact: false, status: "completed" };
     let row = {
       id: "agent-call",
@@ -280,6 +460,9 @@ describe("qualification booking retries and revision fences", () => {
       { start: h.start },
     );
     assert.equal(result.ok, true);
+    assert.ok("appointment" in result);
+    assert.equal(result.appointment.id, "meeting");
+    assert.equal(result.appointment.start, h.start);
     assert.equal(h.checks(), 0);
     assert.equal(h.writes.length, 0);
   });

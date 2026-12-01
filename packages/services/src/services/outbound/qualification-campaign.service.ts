@@ -32,7 +32,10 @@ import {
   VoiceAgentCallStartOutcome,
   failedBeforePlacement,
 } from "../voice-agents/voice-agent-call.service";
-import { LeadQualificationService } from "../voice-agents/qualification/lead-qualification.service";
+import {
+  LeadQualificationService,
+  qualificationFallback,
+} from "../voice-agents/qualification/lead-qualification.service";
 import { ContactService } from "../contact.service";
 import { CampaignConfigService } from "./campaign-config.service";
 import { CallerIdRotationService } from "../caller-id-rotation/caller-id-rotation.service";
@@ -308,93 +311,115 @@ export class QualificationCampaignService {
           logContext: { campaignId: attempt.campaignId, sessionId: attempt.id },
         },
       );
-      if (!selected.numberId || !selected.phoneNumber) return;
+      if (!selected.numberId || !selected.phoneNumber) {
+        await this.attempts.retireUnplacedQualificationAttempt(
+          ctx,
+          attempt.id,
+          attempt.qualificationKey!,
+        );
+        return;
+      }
       const fromNumberId = selected.numberId;
       try {
-        await this.calls.startCall(
+        await this.attempts.withQualificationPlacementFence(
           ctx,
-          agent.id,
-          {
-            to: lead.contact.phoneNumber,
-            fromNumberId,
-            variables: {
-              first_name: lead.contact.firstName ?? "",
-              last_name: lead.contact.lastName ?? "",
-              email: lead.contact.email ?? "",
-            },
-            metadata: {
-              campaignId: attempt.campaignId,
-              campaignLeadId: lead.id,
-              callAttemptId: attempt.id,
-            },
-            idempotencyKey: attempt.qualificationKey!,
-            dispatch: { source: "agent_automation", queue: false },
-          },
-          async () => {
-            const current = await this.campaigns.findById(attempt.campaignId);
-            const currentAgent = await this.agents.findByIdForOwner(
+          attempt.id,
+          attempt.qualificationKey!,
+          () =>
+            this.calls.startCall(
               ctx,
               agent.id,
-            );
-            const currentContact = await this.contacts.getContactById(
-              ctx,
-              lead.contactId,
-            );
-            const windowOpen =
-              current &&
-              (current.respectLeadTimezone
-                ? evaluateLeadCallingWindow(current, lead.contact.phoneNumber)
-                    .eligible
-                : this.compliance.isWithinCallingWindow(current));
-            if (
-              current &&
-              (current.status === "paused" ||
-                (current.status === "active" &&
-                  (!windowOpen ||
-                    (current.numberPurchasedId ??
-                      current.callerIdId ??
-                      undefined) !== configuredFromNumberId ||
-                    JSON.stringify(current.rotationNumberIds) !==
-                      JSON.stringify(attempt.campaign.rotationNumberIds) ||
-                    JSON.stringify(current.qualificationSettings) !==
-                      JSON.stringify(attempt.campaign.qualificationSettings))))
-            )
-              throw new BadRequestException(PLACEMENT_DEFERRED);
-            if (
-              currentContact.doNotCall ||
-              (await this.compliance.isOnDNC(
-                ctx,
-                currentContact.phoneNumber,
-              )) ||
-              currentContact.phoneNumber !== lead.contact.phoneNumber ||
-              !current ||
-              current.organizationId !== ctx.organizationId ||
-              current.status !== "active" ||
-              (current.numberPurchasedId ?? current.callerIdId ?? undefined) !==
-                configuredFromNumberId ||
-              !(await this.attempts.isPendingQualificationAttempt(
-                ctx,
-                attempt.id,
-                attempt.qualificationKey!,
-              )) ||
-              JSON.stringify(current.qualificationSettings) !==
-                JSON.stringify(attempt.campaign.qualificationSettings) ||
-              currentAgent?.status !== "active" ||
-              !(await this.organizations.isWorkspaceAdmin(ctx)) ||
-              !(await this.organizations.isWorkspaceAdmin({
-                ...ctx,
-                userId: settings.configuredByUserId,
-              })) ||
-              (!current.respectLeadTimezone &&
-                !this.compliance.isWithinCallingWindow(current)) ||
-              (current.respectLeadTimezone &&
-                !evaluateLeadCallingWindow(current, lead.contact.phoneNumber)
-                  .eligible)
-            )
-              throw new BadRequestException(
-                "Campaign authorization or calling schedule changed before placement.",
-              );
-          },
+              {
+                to: lead.contact.phoneNumber,
+                fromNumberId,
+                variables: {
+                  first_name: lead.contact.firstName ?? "",
+                  last_name: lead.contact.lastName ?? "",
+                  email: lead.contact.email ?? "",
+                },
+                metadata: {
+                  campaignId: attempt.campaignId,
+                  campaignLeadId: lead.id,
+                  callAttemptId: attempt.id,
+                },
+                idempotencyKey: attempt.qualificationKey!,
+                dispatch: { source: "agent_automation", queue: false },
+              },
+              async () => {
+                const current = await this.campaigns.findById(
+                  attempt.campaignId,
+                );
+                const currentAgent = await this.agents.findByIdForOwner(
+                  ctx,
+                  agent.id,
+                );
+                const currentContact = await this.contacts.getContactById(
+                  ctx,
+                  lead.contactId,
+                );
+                const windowOpen =
+                  current &&
+                  (current.respectLeadTimezone
+                    ? evaluateLeadCallingWindow(
+                        current,
+                        lead.contact.phoneNumber,
+                      ).eligible
+                    : this.compliance.isWithinCallingWindow(current));
+                if (
+                  current &&
+                  (current.status === "paused" ||
+                    (current.status === "active" &&
+                      (!windowOpen ||
+                        (current.numberPurchasedId ??
+                          current.callerIdId ??
+                          undefined) !== configuredFromNumberId ||
+                        JSON.stringify(current.rotationNumberIds) !==
+                          JSON.stringify(attempt.campaign.rotationNumberIds) ||
+                        JSON.stringify(current.qualificationSettings) !==
+                          JSON.stringify(
+                            attempt.campaign.qualificationSettings,
+                          ))))
+                )
+                  throw new BadRequestException(PLACEMENT_DEFERRED);
+                if (
+                  currentContact.doNotCall ||
+                  (await this.compliance.isOnDNC(
+                    ctx,
+                    currentContact.phoneNumber,
+                  )) ||
+                  currentContact.phoneNumber !== lead.contact.phoneNumber ||
+                  !current ||
+                  current.organizationId !== ctx.organizationId ||
+                  current.status !== "active" ||
+                  (current.numberPurchasedId ??
+                    current.callerIdId ??
+                    undefined) !== configuredFromNumberId ||
+                  !(await this.attempts.isPendingQualificationAttempt(
+                    ctx,
+                    attempt.id,
+                    attempt.qualificationKey!,
+                  )) ||
+                  JSON.stringify(current.qualificationSettings) !==
+                    JSON.stringify(attempt.campaign.qualificationSettings) ||
+                  currentAgent?.status !== "active" ||
+                  !(await this.organizations.isWorkspaceAdmin(ctx)) ||
+                  !(await this.organizations.isWorkspaceAdmin({
+                    ...ctx,
+                    userId: settings.configuredByUserId,
+                  })) ||
+                  (!current.respectLeadTimezone &&
+                    !this.compliance.isWithinCallingWindow(current)) ||
+                  (current.respectLeadTimezone &&
+                    !evaluateLeadCallingWindow(
+                      current,
+                      lead.contact.phoneNumber,
+                    ).eligible)
+                )
+                  throw new BadRequestException(
+                    "Campaign authorization or calling schedule changed before placement.",
+                  );
+              },
+            ),
         );
       } catch (error) {
         if (error instanceof VoiceAgentCallStartError) startFailure = error;
@@ -456,23 +481,7 @@ export class QualificationCampaignService {
       return;
     if (call.status === "completed" && !call.qualificationCompletedAt) {
       if (Date.now() - call.updatedAt.getTime() < 15 * 60_000) return;
-      await this.qualifications.complete(call, {
-        answers: [],
-        configurationVersion: (
-          call.qualificationSnapshot as { version: number }
-        ).version,
-        conversationStatus: (
-          call.qualificationAnswers as unknown as Array<{
-            confidence: string;
-            source: string;
-          }> | null
-        )?.some(
-          (a) => a.confidence === "confirmed" && a.source === "conversation",
-        )
-          ? "reached"
-          : "unknown",
-        summary: call.summary ?? "",
-      });
+      await this.qualifications.complete(call, qualificationFallback(call));
       call = await this.agentCalls.findById(call.id);
       if (!call) return;
     }

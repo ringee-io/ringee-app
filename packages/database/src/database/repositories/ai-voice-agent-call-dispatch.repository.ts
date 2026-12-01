@@ -8,6 +8,7 @@ import {
 } from "@prisma/client";
 import { buildOwnershipFilter, OwnershipContext } from "@ringee/platform";
 import { PrismaService } from "../prisma.service";
+import { assertQualificationSnapshotCurrent } from "./ai-voice-agent-call.repository";
 
 /** Statuses of an agent call that is dialing or live, for the concurrency cap. */
 const IN_FLIGHT: AiVoiceAgentCallStatus[] = [
@@ -95,6 +96,7 @@ export class AiVoiceAgentCallDispatchRepository {
   }): Promise<EnqueueResult> {
     return this.prisma.$transaction(
       async (tx) => {
+        await assertQualificationSnapshotCurrent(tx, input.call);
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('provider-dispatch-queue-admission', 0))`;
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`dispatch-queue:${input.dispatch.workspaceKey}`}, 0))`;
         const [workspaceCount, totalCount] = await Promise.all([

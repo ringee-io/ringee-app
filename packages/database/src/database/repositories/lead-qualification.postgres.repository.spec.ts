@@ -10,6 +10,30 @@ import { CallbackTaskRepository } from "./callback-task.repository";
 import { MeetingRepository } from "./meeting.repository";
 import { CampaignRepository } from "./campaign.repository";
 import { CustomIntegrationDeliveryRepository } from "./custom-integration-delivery.repository";
+import { AiVoiceAgentRepository } from "./ai-voice-agent.repository";
+
+function gate<T>() {
+  let release!: (value: T) => void;
+  const wait = new Promise<T>((resolve) => {
+    release = resolve;
+  });
+  return { wait, release };
+}
+
+async function waitForBlocker(
+  prisma: PrismaClient,
+  waiter: number,
+  blocker: number,
+) {
+  const deadline = Date.now() + 2_000;
+  while (true) {
+    const [state] = await prisma.$queryRaw<Array<{ blocked: boolean }>>`
+      SELECT ${blocker}::int = ANY(pg_blocking_pids(${waiter}::int)) AS blocked`;
+    if (state.blocked) return;
+    assert.ok(Date.now() < deadline, "dispatch must wait for the held lock");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
 
 const url = process.env.RINGEE_QUALIFICATION_TEST_DATABASE_URL;
 describe(
@@ -135,6 +159,75 @@ describe(
       );
       const saved = await calls.findById(row.id);
       assert.equal((saved!.qualificationAnswers as unknown[]).length, 16);
+    });
+    it("reads telephony evidence after waiting for the qualification lock", async () => {
+      const parent = await prisma.call.create({
+        data: {
+          ...ctx,
+          contactId,
+          fromNumber: "+14155550100",
+          toNumber: "+14155550123",
+        },
+      });
+      const call = await base();
+      await calls.update(call.id, { callId: parent.id });
+      const locked = gate<number>(),
+        unlock = gate<void>(),
+        started = gate<number>();
+      const blocker = prisma.$transaction(async (tx) => {
+        const [backend] = await tx.$queryRaw<
+          Array<{ pid: number }>
+        >`SELECT pg_backend_pid() AS pid`;
+        await tx.$queryRaw`SELECT "id" FROM "AiVoiceAgentCall" WHERE "id"=${call.id}::uuid FOR UPDATE`;
+        locked.release(backend.pid);
+        await unlock.wait;
+        await tx.aiVoiceAgentCall.update({
+          where: { id: call.id },
+          data: { status: "completed" },
+        });
+      });
+      const fenced = new AiVoiceAgentCallRepository({
+        $transaction: (
+          run: (tx: Prisma.TransactionClient) => Promise<unknown>,
+        ) =>
+          prisma.$transaction(async (tx) => {
+            const [backend] = await tx.$queryRaw<
+              Array<{ pid: number }>
+            >`SELECT pg_backend_pid() AS pid`;
+            started.release(backend.pid);
+            return run(tx);
+          }),
+      } as never);
+      let completion: Promise<unknown> | undefined;
+      try {
+        const blockerPid = await locked.wait;
+        completion = fenced.updateQualification(
+          ctx,
+          call.id,
+          (row, telephony) => {
+            assert.equal(row.status, "completed");
+            assert.ok(telephony?.answeredAt);
+            return {
+              data: {
+                qualificationScore: 100,
+                qualificationCompletedAt: new Date(),
+              },
+            };
+          },
+          { includeTelephony: true },
+        );
+        await waitForBlocker(prisma, await started.wait, blockerPid);
+        await prisma.call.update({
+          where: { id: parent.id },
+          data: { answeredAt: new Date() },
+        });
+      } finally {
+        unlock.release();
+        await Promise.allSettled([blocker, completion]);
+      }
+      await blocker;
+      await completion;
+      assert.equal((await calls.findById(call.id))!.qualificationScore, 100);
     });
     it("binds parent call writes to the workspace, including personal scope", async () => {
       const row = await base();
@@ -318,6 +411,21 @@ describe(
         new Set(created.map((row) => JSON.stringify(row.payload))).size,
         1,
       );
+      await deliveries.markFailed(first.id, "Retries exhausted");
+      const reopened = await deliveries.enqueue({
+        ...input,
+        payload: { eventId: "replacement" },
+      });
+      assert.equal(reopened.status, "pending");
+      assert.equal(reopened.attemptCount, 0);
+      assert.deepEqual(reopened.payload, first.payload);
+      await prisma.customIntegrationDelivery.update({
+        where: { id: first.id },
+        data: { status: "failed", nextAttemptAt: lease },
+      });
+      assert.equal((await deliveries.enqueue(input)).status, "failed");
+      await deliveries.markSent(first.id, "test-signature");
+      assert.equal((await deliveries.enqueue(input)).status, "sent");
     });
     it("records DNC and its result atomically, and rolls both back if journal insertion fails", async () => {
       const row = await base();
@@ -767,6 +875,7 @@ describe(
       });
       const preparing = await base();
       let evaluatedAt: Date | undefined;
+      let windowOpen = true;
       const input = {
         callbackId: callback.id,
         claimToken,
@@ -775,16 +884,48 @@ describe(
         expectedQualificationResult: null,
         agentCallId: preparing.id,
         timezone: "UTC",
-        now: new Date(0),
+        now: new Date(),
         callingWindowOpen: (now: Date) => {
           evaluatedAt = now;
-          return false;
+          return windowOpen;
         },
       };
-      assert.equal(
-        await callbackRepo.commitQualificationDispatch(ctx, input),
-        "defer",
-      );
+      const locked = gate<number>();
+      const unlock = gate<void>();
+      const started = gate<number>();
+      const blocker = prisma.$transaction(async (tx) => {
+        const [backend] = await tx.$queryRaw<
+          Array<{ pid: number }>
+        >`SELECT pg_backend_pid() AS pid`;
+        await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contactId}::uuid FOR NO KEY UPDATE`;
+        locked.release(backend.pid);
+        await unlock.wait;
+      });
+      const fenced = new CallbackTaskRepository({
+        $transaction: (
+          run: (tx: Prisma.TransactionClient) => Promise<unknown>,
+        ) =>
+          prisma.$transaction(async (tx) => {
+            const [backend] = await tx.$queryRaw<
+              Array<{ pid: number }>
+            >`SELECT pg_backend_pid() AS pid`;
+            started.release(backend.pid);
+            return run(tx);
+          }),
+      } as never);
+      let dispatch: Promise<unknown> | undefined;
+      try {
+        const blockerPid = await locked.wait;
+        assert.equal(input.callingWindowOpen(input.now), true);
+        dispatch = fenced.commitQualificationDispatch(ctx, input);
+        await waitForBlocker(prisma, await started.wait, blockerPid);
+        windowOpen = false;
+      } finally {
+        unlock.release();
+        await Promise.allSettled([blocker, dispatch]);
+      }
+      await blocker;
+      assert.equal(await dispatch, "defer");
       assert.ok(evaluatedAt && evaluatedAt.getTime() > input.now.getTime());
       assert.equal(
         (
@@ -865,6 +1006,25 @@ describe(
         ),
       );
       assert.equal(retired.filter(Boolean).length, 1);
+      let placed = false;
+      assert.equal(
+        await attempts.withQualificationPlacementFence(
+          ctx,
+          first.id,
+          first.qualificationKey!,
+          async () => {
+            placed = true;
+          },
+        ),
+        null,
+      );
+      assert.equal(placed, false);
+      const rejectedCall = await base();
+      assert.equal(
+        (await attempts.bindQualificationCall(first.id, rejectedCall.id, null))
+          .count,
+        0,
+      );
       const queued = await prisma.campaignLead.findUniqueOrThrow({
         where: { id: lead.id },
       });
@@ -911,6 +1071,394 @@ describe(
           })
         ).status,
         "dialing",
+      );
+    });
+    it("fences retirement across the key check and provider placement window", async () => {
+      const campaign = await prisma.campaign.create({
+        data: {
+          ...ctx,
+          name: "Placement fence",
+          status: "active",
+          qualificationSettings: { agentId },
+        },
+      });
+      const claimId = randomUUID();
+      const lead = await prisma.campaignLead.create({
+        data: {
+          campaignId: campaign.id,
+          contactId,
+          status: "locked",
+          lockedBy: claimId,
+          lockedAt: new Date(),
+        },
+      });
+      const attempt = (await attempts.createQualificationAttempt(
+        ctx,
+        campaign.id,
+        lead.id,
+        claimId,
+      ))!;
+      const placementPid = gate<number>();
+      const retirementPid = gate<number>();
+      const checked = gate<void>();
+      const place = gate<void>();
+      const observed = (signal: ReturnType<typeof gate<number>>) =>
+        new CallAttemptRepository({
+          $transaction: (
+            run: (tx: Prisma.TransactionClient) => Promise<unknown>,
+            options?: object,
+          ) =>
+            prisma.$transaction(async (tx) => {
+              const [backend] = await tx.$queryRaw<
+                Array<{ pid: number }>
+              >`SELECT pg_backend_pid() AS pid`;
+              signal.release(backend.pid);
+              return run(tx);
+            }, options),
+        } as never);
+      let requests = 0;
+      const placement = observed(placementPid).withQualificationPlacementFence(
+        ctx,
+        attempt.id,
+        attempt.qualificationKey!,
+        async () => {
+          assert.equal(
+            await calls.findByIdempotencyKey(attempt.qualificationKey!),
+            null,
+          );
+          assert.equal(
+            await attempts.isPendingQualificationAttempt(
+              ctx,
+              attempt.id,
+              attempt.qualificationKey!,
+            ),
+            true,
+          );
+          checked.release();
+          await place.wait;
+          const call = await base();
+          await calls.update(call.id, {
+            idempotencyKey: attempt.qualificationKey,
+          });
+          requests++;
+        },
+      );
+      let retirement: Promise<boolean> | undefined;
+      try {
+        await checked.wait;
+        retirement = observed(retirementPid).retireUnplacedQualificationAttempt(
+          ctx,
+          attempt.id,
+          attempt.qualificationKey!,
+        );
+        await waitForBlocker(
+          prisma,
+          await retirementPid.wait,
+          await placementPid.wait,
+        );
+      } finally {
+        place.release();
+        await Promise.allSettled([placement, retirement]);
+      }
+      await placement;
+      assert.equal(await retirement, false);
+      assert.equal(requests, 1);
+      assert.equal(
+        (
+          await prisma.callAttempt.findUniqueOrThrow({
+            where: { id: attempt.id },
+          })
+        ).status,
+        "created",
+      );
+    });
+    it("conditionally publishes sync state and retains insights until pinned extraction completes", async () => {
+      const agents = new AiVoiceAgentRepository(prisma as never);
+      const agent = await prisma.aiVoiceAgent.create({
+        data: {
+          ...ctx,
+          name: "Version fence",
+          type: "lead_qualification",
+          qualificationVersion: 2,
+          analysisSettings: { insightIds: { qualification: "v2" } },
+          status: "active",
+        },
+      });
+      assert.equal(
+        await agents.updateIfQualificationVersion(ctx, agent.id, 1, {
+          status: "error",
+          analysisSettings: { insightIds: { qualification: "v1" } },
+        }),
+        null,
+      );
+      assert.equal(
+        (await agents.findByIdForOwner(ctx, agent.id))?.status,
+        "active",
+      );
+      const retired = [{ insightGroupId: "group", insightId: "v1" }];
+      await agents.retainRetiredQualificationInsights(ctx, agent.id, [
+        { insightGroupId: "group", insightId: "unpublished" },
+      ]);
+      await agents.updateIfQualificationVersion(ctx, agent.id, 2, {
+        analysisSettings: {
+          insightIds: { qualification: "v2" },
+          retiredQualificationInsights: retired,
+        },
+      });
+      const merged = (await agents.findByIdForOwner(ctx, agent.id))!
+        .analysisSettings as {
+        retiredQualificationInsights: Array<{ insightId: string }>;
+      };
+      assert.ok(
+        merged.retiredQualificationInsights.some(
+          (item) => item.insightId === "unpublished",
+        ),
+      );
+      assert.ok(
+        (await agents.listWithRetiredQualificationInsights()).some(
+          (row) => row.id === agent.id,
+        ),
+      );
+      const parent = await prisma.call.create({
+        data: {
+          ...ctx,
+          fromNumber: "+14155550100",
+          toNumber: "+14155550123",
+          startedAt: new Date(),
+        },
+      });
+      const call = await base();
+      await calls.update(call.id, {
+        agentId: agent.id,
+        callId: parent.id,
+        status: "completed",
+        qualificationSnapshot: { insightIds: { qualification: "v1" } },
+      });
+      assert.equal(
+        await agents.hasPendingQualificationInsight(agent.id, "v1"),
+        true,
+      );
+      await calls.update(call.id, { qualificationCompletedAt: new Date() });
+      assert.equal(
+        await agents.hasPendingQualificationInsight(agent.id, "v1"),
+        false,
+      );
+      await calls.update(call.id, {
+        status: "voicemail",
+        qualificationCompletedAt: null,
+        providerConversationId: null,
+        createdAt: new Date(Date.now() - 24 * 3600_000),
+      });
+      assert.ok(
+        !(
+          await calls.listPendingQualificationAnalysis(
+            50,
+            new Date(Date.now() - 3600_000),
+            new Date(Date.now() - 15 * 60_000),
+          )
+        ).some((candidate) => candidate.id === call.id),
+        "queue age must not replace the actual placement time",
+      );
+      await prisma.call.update({
+        where: { id: parent.id },
+        data: { endedAt: new Date(Date.now() - 24 * 3600_000) },
+      });
+      assert.equal(
+        await agents.hasPendingQualificationInsight(agent.id, "v1"),
+        true,
+      );
+      assert.ok(
+        (await calls.listPendingQualificationAnalysis(50, new Date())).some(
+          (candidate) => candidate.id === call.id,
+        ),
+      );
+    });
+    it("serializes the provider mutation with configuration saves and refuses stale writes", async () => {
+      const agents = new AiVoiceAgentRepository(prisma as never);
+      const agent = await prisma.aiVoiceAgent.create({
+        data: {
+          ...ctx,
+          name: "Provider write fence",
+          type: "lead_qualification",
+          qualificationVersion: 3,
+          analysisSettings: { insightIds: { qualification: "v3" } },
+        },
+      });
+      let writes = 0;
+      await agents.withQualificationSyncFence(
+        ctx,
+        agent.id,
+        2,
+        "v2",
+        async () => {
+          writes++;
+        },
+      );
+      assert.equal(writes, 0);
+      const writing = gate<void>(),
+        release = gate<void>(),
+        providerPid = gate<number>(),
+        savePid = gate<number>();
+      const fenced = new AiVoiceAgentRepository({
+        $transaction: (
+          run: (tx: Prisma.TransactionClient) => Promise<unknown>,
+          options?: object,
+        ) =>
+          prisma.$transaction(async (tx) => {
+            const [backend] = await tx.$queryRaw<
+              Array<{ pid: number }>
+            >`SELECT pg_backend_pid() AS pid`;
+            providerPid.release(backend.pid);
+            return run(tx);
+          }, options),
+      } as never);
+      const provider = fenced.withQualificationSyncFence(
+        ctx,
+        agent.id,
+        3,
+        "v3",
+        async () => {
+          writing.release();
+          await release.wait;
+          writes++;
+        },
+      );
+      let save: Promise<unknown> | undefined;
+      try {
+        await writing.wait;
+        save = prisma.$transaction(async (tx) => {
+          const [backend] = await tx.$queryRaw<
+            Array<{ pid: number }>
+          >`SELECT pg_backend_pid() AS pid`;
+          savePid.release(backend.pid);
+          return tx.aiVoiceAgent.update({
+            where: { id: agent.id },
+            data: { qualificationVersion: 4 },
+          });
+        });
+        await waitForBlocker(
+          prisma,
+          await savePid.wait,
+          await providerPid.wait,
+        );
+      } finally {
+        release.release();
+        await Promise.allSettled([provider, save]);
+      }
+      await provider;
+      await save;
+      assert.equal(writes, 1);
+      assert.equal(
+        (await agents.findByIdForOwner(ctx, agent.id))!.qualificationVersion,
+        4,
+      );
+    });
+    it("publishes one insight winner when concurrent resyncs use the same version", async () => {
+      const agents = new AiVoiceAgentRepository(prisma as never);
+      const agent = await prisma.aiVoiceAgent.create({
+        data: {
+          ...ctx,
+          name: "Same-version sync",
+          type: "lead_qualification",
+          qualificationVersion: 3,
+          analysisSettings: {
+            insightIds: { qualification: "v2" },
+            qualificationInsightVersion: 2,
+          },
+        },
+      });
+      const results = await Promise.all(
+        ["v3-a", "v3-b"].map((insightId) =>
+          agents.updateIfQualificationVersion(
+            ctx,
+            agent.id,
+            3,
+            {
+              analysisSettings: {
+                insightIds: { qualification: insightId },
+                qualificationInsightVersion: 3,
+              },
+            },
+            "v2",
+          ),
+        ),
+      );
+      assert.equal(results.filter(Boolean).length, 1);
+      assert.deepEqual(
+        (await agents.findByIdForOwner(ctx, agent.id))!.analysisSettings,
+        results.find(Boolean)!.analysisSettings,
+      );
+    });
+    it("rejects a stale insight pin after waiting for a newer configuration to commit", async () => {
+      const agent = await prisma.aiVoiceAgent.create({
+        data: {
+          ...ctx,
+          name: "Pin admission",
+          type: "lead_qualification",
+          qualificationVersion: 1,
+          analysisSettings: {
+            insightIds: { qualification: "v1" },
+            qualificationInsightVersion: 1,
+          },
+        },
+      });
+      const input = {
+        agentId: agent.id,
+        ...ctx,
+        toNumber: "+14155550123",
+        fromNumber: "+14155550100",
+        qualificationSnapshot: {
+          version: 1,
+          insightIds: { qualification: "v1" },
+        },
+      };
+      assert.ok(await calls.create(input));
+      const locked = gate<number>(),
+        unlock = gate<void>(),
+        started = gate<number>();
+      const save = prisma.$transaction(async (tx) => {
+        const [backend] = await tx.$queryRaw<
+          Array<{ pid: number }>
+        >`SELECT pg_backend_pid() AS pid`;
+        await tx.aiVoiceAgent.update({
+          where: { id: agent.id },
+          data: {
+            qualificationVersion: 2,
+            analysisSettings: {
+              insightIds: { qualification: "v2" },
+              qualificationInsightVersion: 2,
+            },
+          },
+        });
+        locked.release(backend.pid);
+        await unlock.wait;
+      });
+      const admitting = new AiVoiceAgentCallRepository({
+        $transaction: (
+          run: (tx: Prisma.TransactionClient) => Promise<unknown>,
+        ) =>
+          prisma.$transaction(async (tx) => {
+            const [backend] = await tx.$queryRaw<
+              Array<{ pid: number }>
+            >`SELECT pg_backend_pid() AS pid`;
+            started.release(backend.pid);
+            return run(tx);
+          }),
+      } as never);
+      let admission: Promise<unknown> | undefined;
+      try {
+        const blockerPid = await locked.wait;
+        admission = admitting.create(input);
+        await waitForBlocker(prisma, await started.wait, blockerPid);
+      } finally {
+        unlock.release();
+        await Promise.allSettled([save, admission]);
+      }
+      await save;
+      await assert.rejects(admission!, /Qualification configuration changed/);
+      assert.equal(
+        await prisma.aiVoiceAgentCall.count({ where: { agentId: agent.id } }),
+        1,
       );
     });
     it("atomically excludes external numbers from qualification campaigns during racing edits", async () => {

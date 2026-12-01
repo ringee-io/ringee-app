@@ -235,6 +235,7 @@ export function createActivities(app: INestApplicationContext) {
       const { settled, pending, recovered } = await voiceAgentBilling.sweep();
       await qualifications.sweep();
       await qualificationCampaigns.sweep();
+      await voiceAgents.sweepRetiredQualificationInsights();
       if (settled > 0 || pending > 0) {
         logger.log(
           `VoiceAgentSweep: settled ${settled} agent calls, ${pending} still awaiting provider usage records`,

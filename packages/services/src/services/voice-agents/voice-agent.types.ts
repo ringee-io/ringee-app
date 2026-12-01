@@ -56,6 +56,11 @@ export interface VoiceAgentAnalysisSettings {
   };
   /** Version of the immutable qualification insight in insightIds. */
   qualificationInsightVersion?: number;
+  /** Immutable prior definitions awaiting extraction by calls pinned to them. */
+  retiredQualificationInsights?: Array<{
+    insightGroupId: string;
+    insightId: string;
+  }>;
 }
 
 export const DEFAULT_ANALYSIS_SETTINGS: VoiceAgentAnalysisSettings = {

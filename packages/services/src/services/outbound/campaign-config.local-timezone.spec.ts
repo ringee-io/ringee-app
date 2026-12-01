@@ -75,6 +75,53 @@ function fixture(
 }
 
 describe("campaign local-timezone configuration", () => {
+  it("requires a caller ID or selected pool for qualification activation instead of unrelated inventory", async () => {
+    const campaign = {
+      id: "campaign",
+      organizationId: ctx.organizationId,
+      status: "draft",
+      qualificationSettings: { agentId: "agent" },
+      numberPurchasedId: null,
+      callerIdId: null,
+      externalNumberId: null,
+      rotationNumberIds: [] as string[],
+      _count: { leads: 1 },
+    };
+    let inventoryReads = 0;
+    const service = Object.assign(
+      Object.create(CampaignConfigService.prototype),
+      {
+        getCampaignWithAuth: async () => ({ ...campaign }),
+        dispositionService: {
+          listByCampaign: async () => [{ id: "disposition" }],
+        },
+        numberPurchasedRepo: {
+          findOne: async () => {
+            inventoryReads++;
+            return { id: "unselected" };
+          },
+        },
+        leadQueueService: { queueAllPending: async () => {} },
+        campaignRepo: {
+          updateStatus: async (_id: string, status: string) => {
+            campaign.status = status;
+            return { ...campaign };
+          },
+        },
+      },
+    ) as CampaignConfigService;
+    await assert.rejects(
+      service.transitionStatus(ctx, campaign.id, "active"),
+      /caller ID or caller-ID pool/,
+    );
+    assert.equal(campaign.status, "draft");
+    campaign.rotationNumberIds = ["pool-number"];
+    assert.equal(
+      (await service.transitionStatus(ctx, campaign.id, "active")).status,
+      "active",
+    );
+    assert.equal(inventoryReads, 0);
+  });
   it("refuses a mode edit if activation wins during validation", async () => {
     const h = fixture(true, undefined, true);
     h.campaign.status = "paused";
@@ -88,8 +135,16 @@ describe("campaign local-timezone configuration", () => {
     assert.deepEqual(h.campaign.qualificationSettings, { agentId: "existing" });
     assert.equal(h.writes.length, 0);
   });
-  it("caps qualification retries at the campaign cap while preserving the human rule cap", async () => {
-    const writes: unknown[] = [];
+  it("caps qualification retries at the campaign cap while preserving the human rule cap", async (t) => {
+    const now = Date.parse("2026-11-30T18:00:00Z");
+    t.mock.timers.enable({ apis: ["Date"], now });
+    const lead = {
+      id: "lead",
+      status: "dialing",
+      nextCallAt: null as Date | null,
+      lockedBy: "session" as string | null,
+      lockedAt: new Date(now) as Date | null,
+    };
     const retry = new RetryEngine(
       {
         findByCampaignAndCategory: async () => ({
@@ -98,7 +153,9 @@ describe("campaign local-timezone configuration", () => {
         }),
       } as never,
       {
-        updateStatus: async (...args: unknown[]) => writes.push(args),
+        updateStatus: async (id: string, status: string, data: object) => {
+          if (id === lead.id) Object.assign(lead, { status }, data);
+        },
       } as never,
       { getCampaignById: async () => ({}) } as never,
     );
@@ -112,7 +169,10 @@ describe("campaign local-timezone configuration", () => {
       await retry.evaluateRetry("campaign", "lead", "no_contact", 3, defaults),
       "retried",
     );
-    assert.equal(writes.length, 1);
+    assert.equal(lead.status, "queued");
+    assert.equal(lead.nextCallAt?.getTime(), now + 10 * 60_000);
+    assert.equal(lead.lockedBy, null);
+    assert.equal(lead.lockedAt, null);
   });
   it("authorizes a qualification retry plan before reading its rule", async () => {
     let reads = 0;

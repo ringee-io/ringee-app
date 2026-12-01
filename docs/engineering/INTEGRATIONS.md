@@ -398,6 +398,9 @@ The generic, customer-facing integration surface.
   (`<callId>:outcome:<outcome>:<Call.updatedAt>`), so an outbox replay is one
   event and a later change — another outcome, or a note on the same one — is a
   new one. Keyed on the call alone, every change after the first was dropped.
+- A same-key producer replay reopens a failed outbox delivery with its original
+  envelope and a fresh retry budget. Sent rows, sending rows and future leases
+  are preserved; a replay never changes a delivery's payload or destination.
 - A note written with an outcome (post-call view, campaign wrap-up, session) is
   also saved on the call's contact (`ContactService.addCallNote`, as the mobile
   app always did) and so publishes `note.created`, named after its author. It

@@ -44,6 +44,23 @@ export class CustomIntegrationDeliveryRepository {
         nextAttemptAt: new Date(),
       },
     });
+    // A producer replay explicitly retries a failed delivery with its original
+    // envelope and a fresh retry budget. Pending/sending leases and sent rows
+    // are never reset, even when producers replay concurrently with a drain.
+    const now = new Date();
+    await this.prisma.customIntegrationDelivery.updateMany({
+      where: {
+        dedupeKey: input.dedupeKey,
+        status: "failed",
+        nextAttemptAt: { lte: now },
+      },
+      data: {
+        status: "pending",
+        attemptCount: 0,
+        nextAttemptAt: now,
+        lastError: null,
+      },
+    });
     return this.prisma.customIntegrationDelivery.findUniqueOrThrow({
       where: { dedupeKey: input.dedupeKey },
     });
@@ -89,6 +106,7 @@ export class CustomIntegrationDeliveryRepository {
       where: { id },
       data: {
         status: "sent",
+        nextAttemptAt: new Date(),
         sentAt: new Date(),
         signature,
         lastError: null,
@@ -117,6 +135,7 @@ export class CustomIntegrationDeliveryRepository {
       where: { id },
       data: {
         status: "failed",
+        nextAttemptAt: new Date(),
         attemptCount: { increment: 1 },
         lastError: error,
       },

@@ -174,6 +174,24 @@ function buildSyncWithFailingCallingApp() {
 }
 
 describe("VoiceAgentService tool delivery", () => {
+  it("does not verify tools from a synchronization superseded by another qualification version", async () => {
+    const { service } = build([]);
+    Object.assign(service, {
+      syncToProvider: async () => ({
+        ...AGENT,
+        status: "draft",
+        qualificationVersion: 3,
+      }),
+    });
+    assert.equal(
+      await service.ensureToolEndpoints(CTX, {
+        ...AGENT,
+        type: "lead_qualification",
+        qualificationVersion: 2,
+      } as never),
+      false,
+    );
+  });
   it("re-syncs an older assistant when a required webhook tool is missing", async () => {
     const { service, syncs } = build([]);
 

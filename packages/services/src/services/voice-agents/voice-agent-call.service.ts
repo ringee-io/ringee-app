@@ -142,10 +142,11 @@ export interface StartVoiceAgentCallInput {
   };
 }
 
+/** Commit durable authorization; an optional synchronous check runs at the HTTP request. */
 export type VoiceAgentPlacementGuard = (call: {
   agentCallId: string;
   callId: string;
-}) => Promise<void>;
+}) => Promise<void | (() => undefined)>;
 
 export interface StartVoiceAgentCallResult {
   id: string;
@@ -641,7 +642,10 @@ export class VoiceAgentCallService {
       await this.reservePlacement(ctx, agentCall.id, callId);
       const permit = await this.admitPlacement(ctx, input);
       if (beforePlacement) await this.assertCallingAllowed(ctx, to);
-      await beforePlacement?.({ agentCallId: agentCall.id, callId });
+      const beforeRequest = await beforePlacement?.({
+        agentCallId: agentCall.id,
+        callId,
+      });
       return await this.placeLeg({
         ctx,
         agent,
@@ -653,6 +657,7 @@ export class VoiceAgentCallService {
         variables,
         callbackToken,
         permit,
+        beforeRequest: beforeRequest || undefined,
       });
     } catch (error) {
       if (
@@ -716,6 +721,7 @@ export class VoiceAgentCallService {
     variables: Record<string, string>;
     callbackToken: string;
     permit: DispatchPermit | undefined;
+    beforeRequest?: () => undefined;
   }): Promise<StartVoiceAgentCallResult> {
     const {
       ctx,
@@ -728,53 +734,60 @@ export class VoiceAgentCallService {
       variables,
       callbackToken,
       permit,
+      beforeRequest,
     } = args;
-    const handle = await this.runWithPermit(permit, ctx, () =>
-      this.provider
-        .startCall({
-          assistantId: agent.providerAssistantId!,
-          callingAppId,
-          from,
-          to,
-          // The assistant is long-lived, but the clock is not. Override the
-          // Ringee-owned runtime values on every dial so web, public API, CLI
-          // and MCP calls all interpret dates in the agent's selected time
-          // zone.
-          variables: {
-            ...variables,
-            ...voiceAgentRuntimeVariables(agent.timezone),
-          },
-          conversationCallbackUrl: this.conversationCallbackUrl(),
-          statusCallbackUrl: this.statusCallbackUrl(
-            agentCall.id,
-            callbackToken,
-          ),
-          ringTimeoutSeconds: RING_TIMEOUT_SECONDS,
-          timeLimitSeconds: Math.min(
-            apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS,
-            (
-              agentCall.qualificationSnapshot as {
-                config?: { conversation?: { maxCallSeconds?: number } };
-              } | null
-            )?.config?.conversation?.maxCallSeconds ??
+    const handle = await this.runWithPermit(
+      permit,
+      ctx,
+      () => {
+        beforeRequest?.();
+        return this.provider
+          .startCall({
+            assistantId: agent.providerAssistantId!,
+            callingAppId,
+            from,
+            to,
+            // The assistant is long-lived, but the clock is not. Override the
+            // Ringee-owned runtime values on every dial so web, public API, CLI
+            // and MCP calls all interpret dates in the agent's selected time
+            // zone.
+            variables: {
+              ...variables,
+              ...voiceAgentRuntimeVariables(agent.timezone),
+            },
+            conversationCallbackUrl: this.conversationCallbackUrl(),
+            statusCallbackUrl: this.statusCallbackUrl(
+              agentCall.id,
+              callbackToken,
+            ),
+            ringTimeoutSeconds: RING_TIMEOUT_SECONDS,
+            timeLimitSeconds: Math.min(
               apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS,
-          ),
-          record: true,
-        })
-        .catch((error: unknown) => {
-          // Only a refusal the provider stated proves no leg exists. A
-          // timeout, a dropped connection or a 5xx may have placed one: it is
-          // left for the call's own callbacks to reconcile, never dialed
-          // again (AGENT-019).
-          if (error instanceof VoiceAgentCallRefusedError) throw error;
-          // Refused for capacity before anything was sent: no leg exists.
-          if (error instanceof ProviderDispatchDeferredError) throw error;
-          throw new VoiceAgentCallStartError(
-            VoiceAgentCallStartOutcome.placed_pending_reconciliation,
-            error,
-            agentCall.id,
-          );
-        }),
+              (
+                agentCall.qualificationSnapshot as {
+                  config?: { conversation?: { maxCallSeconds?: number } };
+                } | null
+              )?.config?.conversation?.maxCallSeconds ??
+                apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS,
+            ),
+            record: true,
+          })
+          .catch((error: unknown) => {
+            // Only a refusal the provider stated proves no leg exists. A
+            // timeout, a dropped connection or a 5xx may have placed one: it is
+            // left for the call's own callbacks to reconcile, never dialed
+            // again (AGENT-019).
+            if (error instanceof VoiceAgentCallRefusedError) throw error;
+            // Refused for capacity before anything was sent: no leg exists.
+            if (error instanceof ProviderDispatchDeferredError) throw error;
+            throw new VoiceAgentCallStartError(
+              VoiceAgentCallStartOutcome.placed_pending_reconciliation,
+              error,
+              agentCall.id,
+            );
+          });
+      },
+      beforeRequest,
     );
 
     // Whatever handles the provider gives back are written the moment they
@@ -895,13 +908,31 @@ export class VoiceAgentCallService {
     permit: DispatchPermit | undefined,
     ctx: OwnershipContext,
     fn: () => Promise<T>,
+    beforeRequest?: () => undefined,
   ): Promise<T> {
     if (!this.dispatch) return fn();
-    if (permit) return this.dispatch.runWithPermit(permit, fn);
+    const check = beforeRequest
+      ? (): undefined => {
+          try {
+            return beforeRequest();
+          } catch (error) {
+            throw new VoiceAgentCallRefusedError(
+              error instanceof HttpException
+                ? error
+                : new BadRequestException(
+                    "Call authorization changed before placement.",
+                    { cause: error },
+                  ),
+            );
+          }
+        }
+      : undefined;
+    if (permit) return this.dispatch.runWithPermit(permit, fn, check);
     // No permit means the request asks for capacity itself, at the last moment.
     return this.dispatch.runInScope(
       { source: "agent_dashboard", workspace: ctx },
       fn,
+      check,
     );
   }
 

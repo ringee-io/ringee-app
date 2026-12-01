@@ -19,6 +19,7 @@ function harness(
     failEventOnce?: boolean;
     commitResult?: "committed" | "defer" | "refused";
     campaignWindowClosed?: boolean;
+    closeWindowAfterCommit?: boolean;
   } = {},
 ) {
   const config = qualificationTemplate("basic");
@@ -66,6 +67,8 @@ function harness(
   let created = 0;
   const events: unknown[] = [];
   let windowChecks = 0;
+  let committed = false;
+  let placements = 0;
   const deferrals: unknown[][] = [],
     finishes: unknown[][] = [];
   const exclusions: unknown[] = [];
@@ -87,8 +90,10 @@ function harness(
         return callback;
       },
       beginAgentDial: async () => ({ ...callback, dialTries: 1 }),
-      commitQualificationDispatch: async () =>
-        options.commitResult ?? "committed",
+      commitQualificationDispatch: async () => {
+        committed = true;
+        return options.commitResult ?? "committed";
+      },
       holdsAgentClaim: async () => true,
       deferAgentCallback: async (...args: unknown[]) => {
         deferrals.push(args);
@@ -140,13 +145,15 @@ function harness(
         guard: (placement: {
           agentCallId: string;
           callId: string;
-        }) => Promise<void>,
+        }) => Promise<void | (() => void)>,
       ) => {
         try {
-          await guard({
+          const beforeRequest = await guard({
             agentCallId: "preparing-call",
             callId: "preparing-parent",
           });
+          beforeRequest?.();
+          placements++;
         } catch (error) {
           throw new VoiceAgentCallStartError(
             VoiceAgentCallStartOutcome.terminal_rejection,
@@ -164,6 +171,7 @@ function harness(
       isOnDNC: async () => options.dnc ?? false,
       isWithinCallingWindow: () =>
         !options.campaignWindowClosed &&
+        !(options.closeWindowAfterCommit && committed) &&
         (!options.temporaryWindowClose || ++windowChecks === 1),
     } as never,
     {
@@ -203,10 +211,57 @@ function harness(
     decide,
     exclusions,
     created: () => created,
+    placements: () => placements,
   };
 }
 
 describe("qualification follow-up authorization", () => {
+  it("defers a committed callback when its window closes before the provider request", async (t) => {
+    t.mock.timers.enable({
+      apis: ["Date"],
+      now: Date.parse("2026-11-30T18:00:00Z"),
+    });
+    const h = harness({ closeWindowAfterCommit: true });
+    const executed = await (
+      h.service as unknown as {
+        runAgentCallback: (callback: CallbackTask) => Promise<boolean>;
+      }
+    ).runAgentCallback(h.callback);
+    assert.equal(executed, false);
+    assert.equal(h.placements(), 0);
+    assert.equal(h.finishes.length, 0);
+    assert.equal(h.deferrals[0][3], "calling_window_closed");
+    assert.equal(h.deferrals[0][4], true);
+  });
+  it("uses campaign hours alone when lead-local scheduling is disabled", async (t) => {
+    t.mock.timers.enable({
+      apis: ["Date"],
+      now: Date.parse("2026-11-30T18:00:00Z"),
+    });
+    const h = harness();
+    h.source.toNumber = "+12125550123";
+    Object.assign(h.source.metadata, {
+      campaignId: "11111111-1111-4111-8111-111111111111",
+    });
+    const campaign = {
+      organizationId: "org",
+      status: "active",
+      respectLeadTimezone: false,
+      timezone: "America/Los_Angeles",
+      workStartMin: 8 * 60,
+      workEndMin: 12 * 60,
+      workDays: [1],
+    };
+    (
+      h.service as unknown as {
+        campaignRepo: { findById: () => Promise<typeof campaign> };
+      }
+    ).campaignRepo.findById = async () => campaign;
+    const decision = await h.decide();
+    assert.equal(decision.action, "dial");
+    campaign.respectLeadTimezone = true;
+    assert.equal((await h.decide()).action, "defer");
+  });
   it("rejects a different agreed time on replay and on concurrent result reuse", async () => {
     const h = harness();
     const ctx = { userId: "user", organizationId: "org" };

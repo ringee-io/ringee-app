@@ -664,6 +664,7 @@
     "title": "Lead qualification",
     "intro": "Configure a natural conversation, measurable criteria and the next step for each lead.",
     "loading": "Loading qualification settings…",
+    "settingsLoadError": "Impossible de charger les paramètres de qualification.",
     "questionNumber": "Question {number}",
     "moveUp": "Move question up",
     "moveDown": "Move question down",

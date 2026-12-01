@@ -276,6 +276,8 @@ export class CallAttemptRepository {
         id,
         qualificationKey: { not: null },
         qualificationAgentCallId: null,
+        status: { in: ["created", "dialing"] },
+        dispositionedAt: null,
       },
       data: {
         qualificationAgentCallId: agentCallId,
@@ -392,6 +394,35 @@ export class CallAttemptRepository {
       });
       return true;
     });
+  }
+
+  /** Retirement takes this same attempt lock. Keep it through the provider
+   * request so the key and pending-state checks cannot race with retirement. */
+  async withQualificationPlacementFence<T>(
+    ctx: OwnershipContext,
+    id: string,
+    key: string,
+    place: () => Promise<T>,
+  ): Promise<T | null> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT a."id" FROM "CallAttempt" a JOIN "Campaign" c ON c."id"=a."campaignId" WHERE a."id"=${id}::uuid AND ${workspaceOwnershipSql(ctx, "c")} FOR UPDATE OF a`;
+        const attempt = await tx.callAttempt.findFirst({
+          where: {
+            id,
+            agentUserId: ctx.userId,
+            qualificationKey: key,
+            qualificationAgentCallId: null,
+            callId: null,
+            status: "created",
+            dispositionedAt: null,
+            campaign: buildOwnershipFilter(ctx),
+          },
+        });
+        return attempt ? place() : null;
+      },
+      { timeout: 60_000 },
+    );
   }
 
   async isPendingQualificationAttempt(

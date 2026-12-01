@@ -1,7 +1,10 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { AiVoiceAgentCall } from "@ringee/database";
+import type {
+  AiVoiceAgentCall,
+  AiVoiceAgentCallRepository,
+} from "@ringee/database";
 import type {
   LeadQualificationResult,
   OwnershipContext,
@@ -25,10 +28,18 @@ function harness(
     dnc?: boolean;
     foreignTag?: boolean;
     callbackStatus?: string;
+    answerDuringCallback?: boolean;
+    afterEventClaim?: () => Promise<void>;
+    telephonyStartedAt?: Date;
   } = {},
 ) {
   const config = qualificationTemplate("basic");
   config.scheduling.enabled = true;
+  config.questions.find((q) => q.id === "need")!.contactFieldId =
+    "11111111-1111-4111-8111-111111111111";
+  const contactFields = new Map<string, unknown>([
+    ["11111111-1111-4111-8111-111111111111", null],
+  ]);
   let row = {
     id: "agent-call",
     agentId: "agent",
@@ -74,11 +85,8 @@ function harness(
     updateQualification: async (
       _ctx: OwnershipContext,
       id: string,
-      derive: (r: AiVoiceAgentCall) => {
-        data: object;
-        actions?: Array<{ id: string; configuration: object }>;
-        doNotContact?: boolean;
-      } | null,
+      derive: Parameters<AiVoiceAgentCallRepository["updateQualification"]>[2],
+      read: { includeTelephony?: boolean } = {},
     ) => {
       let release!: () => void;
       const previous = queue;
@@ -89,9 +97,18 @@ function harness(
       try {
         if (_ctx.organizationId !== row.organizationId || id !== row.id)
           return null;
-        const change = derive(row);
+        const change = derive(
+          row,
+          read.includeTelephony
+            ? {
+                answeredAt: options.reached === false ? null : new Date(),
+                endedAt: null,
+                startedAt: options.telephonyStartedAt ?? row.createdAt,
+              }
+            : null,
+        );
         if (change) {
-          row = { ...row, ...change.data, updatedAt: new Date() };
+          row = { ...row, ...(change.data as object), updatedAt: new Date() };
           if (change.doNotContact) suppressed++;
           for (const a of change.actions ?? [])
             if (!journal.has(a.id))
@@ -109,11 +126,13 @@ function harness(
       }
     },
     listQualificationActions: async () => [...journal.values()],
+    findByIdForOwner: async () => ({ ...row }),
     claimQualificationAction: async (id: string) => {
       const a = journal.get(id)!;
       if (a.status !== "pending" && a.status !== "failed") return null;
       a.status = "running";
       a.attempts++;
+      if (id === "system:events") await options.afterEventClaim?.();
       return { ...a };
     },
     finishQualificationAction: async (
@@ -128,8 +147,25 @@ function harness(
       )
         current.status = status;
     },
-    listPendingQualificationAnalysis: async () =>
-      row.qualificationAnalysis && !row.qualificationCompletedAt ? [row] : [],
+    listPendingQualificationAnalysis: async (
+      _take: number,
+      missingBefore?: Date,
+    ) =>
+      !row.qualificationCompletedAt &&
+      (row.qualificationAnalysis ||
+        (missingBefore &&
+          row.createdAt <= missingBefore &&
+          [
+            "completed",
+            "no_answer",
+            "busy",
+            "voicemail",
+            "failed",
+            "cancelled",
+            "expired",
+          ].includes(row.status)))
+        ? [row]
+        : [],
     listPendingQualificationCalls: async () => [],
     listQualificationHistory: async () => [row],
     listQualifications: async () => [0, []],
@@ -162,10 +198,19 @@ function harness(
       }),
     } as never,
     {
-      listDefinitions: async () => [],
+      listDefinitions: async () => [
+        { id: "11111111-1111-4111-8111-111111111111", fieldType: "text" },
+      ],
       listContactValues: async () => [],
-      fillContactValueIfEmpty: async () => {
+      fillContactValueIfEmpty: async (
+        contactId: string,
+        fieldId: string,
+        value: { valueText: string },
+      ) => {
+        assert.equal(contactId, "contact");
         mappings++;
+        if (contactFields.get(fieldId) == null)
+          contactFields.set(fieldId, value.valueText);
       },
     } as never,
     {
@@ -204,15 +249,17 @@ function harness(
     } as never,
     { notify: async () => ({ delivered: true, duplicate: false }) } as never,
     { previousInteractions: async () => "" } as never,
-    {
-      findById: async () => ({
-        answeredAt: options.reached === false ? null : new Date(),
-      }),
-    } as never,
     undefined,
     {
-      findQualificationCallback: async () =>
-        options.callbackStatus ? { status: options.callbackStatus } : null,
+      findQualificationCallback: async () => {
+        if (options.answerDuringCallback) {
+          options.reached = true;
+          row.status = "completed";
+        }
+        return options.callbackStatus
+          ? { status: options.callbackStatus }
+          : null;
+      },
     } as never,
   );
   const complete = service.complete.bind(service);
@@ -229,11 +276,74 @@ function harness(
     call: () => row,
     events,
     journal,
+    contactFields,
     counts: () => ({ suppressed, tagWrites, mappings }),
   };
 }
 
 describe("qualification service safety and reconciliation", () => {
+  it("does not age out answer recovery using time spent queued before placement", async () => {
+    const h = harness({
+      reached: false,
+      pendingAnswer: true,
+      telephonyStartedAt: new Date(),
+    });
+    h.call().createdAt = new Date(Date.now() - 24 * 3600_000);
+    h.call().status = "completed";
+    await h.service.complete(h.call(), { answers: [] });
+    assert.equal(h.call().qualificationCompletedAt, null);
+    assert.ok(h.call().qualificationAnalysis);
+  });
+  it("finalizes a terminal call with no analysis after the recovery window", async () => {
+    const h = harness({ reached: false });
+    h.call().status = "voicemail";
+    h.call().createdAt = new Date(Date.now() - 24 * 3600_000);
+    await h.service.sweep();
+    assert.ok(h.call().qualificationCompletedAt);
+    assert.equal(
+      (h.call().qualificationResult as unknown as LeadQualificationResult)
+        .status,
+      "incomplete",
+    );
+    assert.equal(h.counts().mappings, 0);
+  });
+  it("publishes suppression accepted while an older executor claims its system event", async () => {
+    const h = harness();
+    h.options.afterEventClaim = async () => {
+      await h.service.collect(ctx, h.call(), { doNotContact: true });
+    };
+    await h.service.complete(h.call(), {
+      answers: [
+        confirmed("need", "Reliable calls"),
+        confirmed("interest", true),
+      ],
+    });
+    const events = h.events as Array<{
+      eventEnum: string;
+      data: { qualification: LeadQualificationResult };
+    }>;
+    assert.ok(events.length > 0);
+    assert.ok(events.every((event) => event.data.qualification.doNotContact));
+    assert.ok(events.every((event) => event.eventEnum !== "lead_qualified"));
+  });
+  it("uses answer evidence recorded while finalization waits for related data", async () => {
+    const h = harness({
+      reached: false,
+      pendingAnswer: true,
+      answerDuringCallback: true,
+    });
+    await h.service.complete(h.call(), {
+      answers: [
+        confirmed("need", "Reliable calls"),
+        confirmed("interest", true),
+      ],
+    });
+    assert.equal(
+      (h.call().qualificationResult as unknown as LeadQualificationResult)
+        .classificationId,
+      "hot",
+    );
+  });
   it("retains final analysis until answer evidence arrives and reconciles on sweep", async () => {
     const h = harness({ reached: false, pendingAnswer: true });
     await h.service.complete(h.call(), {
@@ -315,6 +425,143 @@ describe("qualification service safety and reconciliation", () => {
       "incomplete",
     );
     assert.equal(h.counts().mappings, 0);
+    assert.equal(
+      h.contactFields.get("11111111-1111-4111-8111-111111111111"),
+      null,
+    );
+    const reached = harness();
+    await reached.service.complete(reached.call(), {
+      answers: [
+        confirmed("need", "Reliable calls"),
+        confirmed("interest", true),
+      ],
+    });
+    assert.equal(
+      reached.contactFields.get("11111111-1111-4111-8111-111111111111"),
+      "Reliable calls",
+    );
+  });
+  it("finalizes terminal calls without answer evidence after a bounded grace period", async (t) => {
+    t.mock.timers.enable({
+      apis: ["Date"],
+      now: Date.parse("2026-12-01T18:00:00Z"),
+    });
+    const h = harness({ reached: false, pendingAnswer: true });
+    h.call().providerConversationId = "conversation";
+    await h.service.complete(h.call(), {
+      answers: [confirmed("need", "Reliable calls")],
+    });
+    assert.ok(h.call().qualificationAnalysis);
+    h.call().status = "completed";
+    await h.service.sweep();
+    assert.equal(h.call().qualificationCompletedAt, null);
+    t.mock.timers.tick(24 * 3600_000);
+    await h.service.sweep();
+    assert.ok(h.call().qualificationCompletedAt);
+    assert.equal(
+      (h.call().qualificationResult as unknown as LeadQualificationResult)
+        .status,
+      "incomplete",
+    );
+    assert.equal(
+      h.contactFields.get("11111111-1111-4111-8111-111111111111"),
+      null,
+    );
+    const revision = h.call().updatedAt;
+    await h.service.sweep();
+    assert.equal(h.call().updatedAt, revision);
+  });
+  it("accepts an answer delivered after terminal state during the grace period", async () => {
+    const h = harness({ reached: false, pendingAnswer: true });
+    h.call().status = "completed";
+    await h.service.complete(h.call(), {
+      answers: [
+        confirmed("need", "Reliable calls"),
+        confirmed("interest", true),
+      ],
+    });
+    assert.equal(h.call().qualificationCompletedAt, null);
+    h.options.reached = true;
+    await h.service.sweep();
+    assert.equal(
+      (h.call().qualificationResult as unknown as LeadQualificationResult)
+        .classificationId,
+      "hot",
+    );
+  });
+  it("preserves a DNC request stored only in legacy deferred analysis", async () => {
+    for (const collectFirst of [false, true]) {
+      const h = harness();
+      h.call().qualificationAnalysis = {
+        configurationVersion: 1,
+        doNotContact: true,
+      };
+      if (collectFirst)
+        await h.service.collect(ctx, h.call(), { doNotContact: false });
+      await h.service.complete(h.call(), {
+        doNotContact: false,
+        answers: [
+          confirmed("need", "Reliable calls"),
+          confirmed("interest", true),
+        ],
+      });
+      assert.equal(
+        (h.call().qualificationResult as unknown as LeadQualificationResult)
+          .doNotContact,
+        true,
+      );
+      assert.ok(
+        (h.events as Array<{ eventEnum: string }>).every(
+          (event) => event.eventEnum !== "lead_qualified",
+        ),
+      );
+    }
+  });
+  it("keeps deferred DNC through collection, replacement extraction and campaign fallback", async () => {
+    for (const fallback of [false, true]) {
+      const h = harness({ reached: false, pendingAnswer: true });
+      await h.service.complete(h.call(), { doNotContact: true, answers: [] });
+      assert.equal(
+        (h.call().qualificationResult as unknown as LeadQualificationResult)
+          .doNotContact,
+        true,
+      );
+      await h.service.collect(ctx, h.call(), {
+        answers: [
+          confirmed("need", "Reliable calls"),
+          confirmed("interest", true),
+        ],
+        doNotContact: false,
+      });
+      h.options.reached = true;
+      h.call().status = "completed";
+      await h.service.complete(
+        h.call(),
+        fallback
+          ? { conversationStatus: "reached", answers: [] }
+          : {
+              answers: [
+                confirmed("need", "Reliable calls"),
+                confirmed("interest", true),
+              ],
+              doNotContact: false,
+            },
+      );
+      const result = h.call()
+        .qualificationResult as unknown as LeadQualificationResult;
+      assert.equal(result.doNotContact, true);
+      assert.equal(result.qualified, false);
+      assert.equal(result.status, "disqualified");
+      assert.equal(h.counts().mappings, 0);
+      assert.ok(!h.journal.has("system:fields"));
+      const events = h.events as Array<{
+        eventEnum: string;
+        data: { qualification: LeadQualificationResult };
+      }>;
+      assert.ok(events.length > 0);
+      assert.ok(events.every((event) => event.data.qualification.doNotContact));
+      assert.ok(events.every((event) => event.eventEnum !== "lead_qualified"));
+    }
   });
   it("executes explicitly configured incomplete actions only after reaching the prospect", async () => {
     for (const reached of [true, false]) {

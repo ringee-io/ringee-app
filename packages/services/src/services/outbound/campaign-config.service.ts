@@ -468,6 +468,16 @@ export class CampaignConfigService {
       // or — failing those — any of the organization's purchased numbers.
       // Activation only requires that *some* number can be resolved.
       if (
+        campaign.qualificationSettings &&
+        !campaign.numberPurchasedId &&
+        !campaign.callerIdId &&
+        !campaign.rotationNumberIds.length
+      )
+        throw new BadRequestException(
+          "Choose a caller ID or caller-ID pool before activating a qualification campaign.",
+        );
+      if (
+        !campaign.qualificationSettings &&
         !campaign.externalNumberId &&
         !campaign.numberPurchasedId &&
         !campaign.callerIdId

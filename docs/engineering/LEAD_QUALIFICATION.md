@@ -65,7 +65,18 @@ it does not depend on provider transcripts including tool-response bodies.
 Each configuration version uses a distinct qualification insight ID. Saving a
 new version never changes the definition used by an older call. Older insight
 definitions remain available for delayed extraction, and stale versions cannot
-finalize a result. Final extraction fills unknowns and semantic evidence; it does not
+finalize a result. Provider sync writes are conditional on the saved configuration
+version. Retired insight IDs remain in analysis settings until housekeeping sees
+no unfinished calls pinned to them, then removes the provider definitions.
+Call admission verifies the pinned version and insight ID under the same agent
+row lock used by publication, including queued calls. An unpublished insight
+from a superseded synchronization is retained for cleanup; concurrent syncs
+merge retirement records rather than replacing them.
+Publication also compares the previously read insight ID so concurrent syncs
+of one version have one winner. The provider's mutation shares the agent lock
+with configuration saves; slow provider reads stay outside that lock. Queued
+pin admission takes the agent lock before the global queue-admission lock.
+Final extraction fills unknowns and semantic evidence; it does not
 replace confirmed answers collected on the live call. Semantic backfill requires
 the final value to agree with the live confirmation. Live collection can record
 an explicit correction during the conversation.
@@ -73,6 +84,20 @@ an explicit correction during the conversation.
 Final extraction is persisted while answer evidence is pending; housekeeping
 reconciles it after the telephony state settles. A definitive no-answer result
 remains Incomplete. Late DNC preserves the completed summary and booking facts.
+Calls without answer evidence finalize as Incomplete after a bounded grace
+period: 15 minutes after the telephony end, or after the maximum call duration
+plus 15 minutes from placement when no end timestamp is available. Queue time
+does not age out this recovery window. This preserves delayed
+answer events without waiting indefinitely. Answer evidence is read after
+acquiring the qualification
+lock so a lock wait cannot combine a newer terminal state with an older missing
+answer. Deferred DNC is persisted in the result and remains in
+force through collection, replacement extraction and campaign fallback.
+Deferred DNC flags saved by older versions are also retained. The final
+calling-window predicate runs again after provider egress pacing, before HTTP.
+Terminal calls with no delivered analysis use the shared campaign fallback
+after this recovery window. Every unfinished pin, including voicemail before
+its conversation event arrives, retains the definition until finalization.
 
 Post-call processing persists the technical outcome before qualification, checks
 that the intended prospect meaningfully participated, then atomically stores the
@@ -146,6 +171,15 @@ same attempt and correlation key without spending a prospect retry. Bounded
 campaign and pending-attempt scans advance by ID and wrap, so paused or disabled
 work cannot permanently hide later rows. Existing call billing reconciliation
 runs before these optional automation sweeps.
+
+Placement and retirement share the attempt row lock through provider placement.
+The fenced callback never awaits an attempt write on another connection;
+binding and settlement run after the fence returns.
+A retired or dispositioned attempt cannot be placed or rebound. Caller-ID
+selection refusals retire the unplaced attempt and return its lead to the queue
+without spending a retry; the caller never substitutes a fixed number after a
+rotation refusal. Callback placement checks the calling window once more at the
+provider request, after its commitment and lease checks.
 
 ## Read surfaces and testing
 

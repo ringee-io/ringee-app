@@ -5,6 +5,7 @@ import type {
   VoiceClone,
   VoiceCloneInput,
   VoiceAgentAssistant,
+  VoiceAgentAssistantWriteFence,
   VoiceAgentCallHandle,
   VoiceAgentCallingAppSettings,
   VoiceAgentCallRequest,
@@ -189,14 +190,17 @@ export class TelnyxVoiceAgentService implements VoiceAgentProvider {
   async updateAssistant(
     assistantId: string,
     config: VoiceAgentConfig,
+    writeFence?: VoiceAgentAssistantWriteFence,
   ): Promise<VoiceAgentAssistant> {
     // Telnyx updates an assistant with POST, not PATCH.
-    await this.telnyxClient.post(
-      `/ai/assistants/${assistantId}`,
-      toAssistantPayload(config, {
-        unauthenticatedWebCalls: await this.readWebCallFlag(assistantId),
-      }),
-    );
+    const payload = toAssistantPayload(config, {
+      unauthenticatedWebCalls: await this.readWebCallFlag(assistantId),
+    });
+    const write = async () => {
+      await this.telnyxClient.post(`/ai/assistants/${assistantId}`, payload);
+    };
+    if (writeFence) await writeFence(write);
+    else await write();
     const updated = await this.getAssistant(assistantId);
     if (!updated) {
       throw new Error(`Assistant ${assistantId} vanished during update`);
