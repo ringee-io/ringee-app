@@ -24,6 +24,35 @@ function build() {
 }
 
 describe("TelnyxVoiceAgentService insights", () => {
+  it("fences only the assistant mutation after preparing its payload", async () => {
+    const { service, client } = build();
+    client.get.mockResolvedValue({
+      data: { id: "assistant-1", name: "Assistant" },
+    });
+    const fence = vi.fn(async (write: () => Promise<void>) => {
+      expect(client.get).toHaveBeenCalledTimes(1);
+      expect(client.post).not.toHaveBeenCalled();
+      await write();
+      expect(client.post).toHaveBeenCalledTimes(1);
+      expect(client.get).toHaveBeenCalledTimes(1);
+    });
+    await service.updateAssistant(
+      "assistant-1",
+      {
+        name: "Assistant",
+        instructions: "Qualify",
+        greeting: "Hello",
+        modelId: "model",
+        language: "en",
+        voiceId: "voice",
+        recordCalls: true,
+        tools: [],
+      },
+      fence,
+    );
+    expect(fence).toHaveBeenCalledTimes(1);
+    expect(client.get).toHaveBeenCalledTimes(2);
+  });
   it("updates an insight with PUT, not POST", async () => {
     const { service, client } = build();
 

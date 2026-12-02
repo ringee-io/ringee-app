@@ -862,6 +862,37 @@ describe("VoiceAgentCallService.startCallForClient (HOOK-008)", () => {
 });
 
 describe("VoiceAgentCallService final placement guard", () => {
+  it("rechecks a synchronous placement predicate at the provider request", async () => {
+    const { service, placed, forciblyEnded } = build({
+      usable: [NUMBERS.miami],
+    });
+    const internals = service as unknown as {
+      runWithPermit: (
+        _permit: unknown,
+        _ctx: unknown,
+        request: () => Promise<unknown>,
+      ) => Promise<unknown>;
+    };
+    let windowOpen = true;
+    internals.runWithPermit = async (_permit, _ctx, request) => {
+      windowOpen = false;
+      return request();
+    };
+    await assert.rejects(
+      service.startCall(CTX, "agent-1", { to: TO }, async () => {
+        assert.equal(windowOpen, true);
+        return () => {
+          if (!windowOpen)
+            throw new BadRequestException("calling_window_closed");
+        };
+      }),
+      (error: unknown) =>
+        error instanceof VoiceAgentCallStartError &&
+        error.outcome === VoiceAgentCallStartOutcome.terminal_rejection,
+    );
+    assert.equal(placed.length, 0);
+    assert.deepEqual(forciblyEnded, ["call-1"]);
+  });
   it("runs the guard after provider preparation and never dials when it refuses", async () => {
     const { service, placed, deliveryEvents, forciblyEnded } = build({
       usable: [NUMBERS.miami],

@@ -17,6 +17,8 @@ export const PUBLIC_API_VERSION = 1;
  * and dials again on every retry.
  */
 export const PUBLIC_API_CAPABILITIES = {
+  /** Versioned qualification configuration and structured results. */
+  leadQualification: true,
   /** `GET /v1/ai-voice-agents/:id`. */
   agentDetail: true,
   /** `/v1/contacts`. */

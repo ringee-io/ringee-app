@@ -144,8 +144,11 @@ ringee dnc remove +E164 --yes                                     # destructive
 ringee pipelines list
 ringee pipelines results <pipeline> [--campaign <id> | --org | --personal] [--status pending]
 
-# AI voice agents (list + trigger; creation/editing stays in the dashboard)
+# AI voice agents
 ringee voice-agents list
+ringee voice-agents create-qualification --name "Sales qualification" --template bant
+ringee voice-agents update-qualification <agentId> --config qualification.json
+ringee voice-agents qualifications --min-score 80 --status completed
 ringee voice-agents call <agentId> --to +E164 [--from <numberId>] [--var name=value] --yes
 ringee voice-agents call-result <callId>
 
@@ -154,6 +157,12 @@ ringee tools | flow | prompt          # knowledge helpers (no connection)
 ```
 
 Add `--json` to any command for raw machine-readable output.
+
+Qualification configuration requires organization administrator authority.
+Creating or updating an agent does not place calls. The dashboard offers the
+visual question and scoring builder; the CLI accepts its complete configuration
+JSON. See the [qualification guide](../../docs/developer/LEAD_QUALIFICATION_API.md)
+for templates, result fields and webhook events.
 
 `--campaign none` (on `calls list`, `analytics calls`, `analytics day`) isolates
 calls made **outside** any campaign — the manual dialer, extension, call

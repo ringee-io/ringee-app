@@ -16,6 +16,34 @@ import {
 import { PrismaService } from "../prisma.service";
 import { workspaceOwnershipSql } from "./workspace-scope";
 
+function mergeRetiredInsights(
+  analysis: unknown,
+  retired: unknown,
+): Prisma.InputJsonValue {
+  const base =
+    analysis && typeof analysis === "object" && !Array.isArray(analysis)
+      ? (analysis as Record<string, unknown>)
+      : {};
+  const ids = new Map<string, { insightGroupId: string; insightId: string }>();
+  for (const item of [
+    ...(Array.isArray(base.retiredQualificationInsights)
+      ? base.retiredQualificationInsights
+      : []),
+    ...(Array.isArray(retired) ? retired : []),
+  ]) {
+    if (
+      item &&
+      typeof item.insightGroupId === "string" &&
+      typeof item.insightId === "string"
+    )
+      ids.set(`${item.insightGroupId}:${item.insightId}`, item);
+  }
+  return {
+    ...base,
+    ...(ids.size ? { retiredQualificationInsights: [...ids.values()] } : {}),
+  } as Prisma.InputJsonValue;
+}
+
 export interface AiVoiceAgentWithSources extends AiVoiceAgent {
   knowledgeSources: AiVoiceAgentKnowledgeSource[];
 }
@@ -231,6 +259,173 @@ export class AiVoiceAgentRepository {
     data: Prisma.AiVoiceAgentUncheckedUpdateInput,
   ): Promise<AiVoiceAgent> {
     return this.prisma.aiVoiceAgent.update({ where: { id }, data });
+  }
+
+  /** Provider work for an older qualification must never publish over a newer save. */
+  async updateIfQualificationVersion(
+    ctx: OwnershipContext,
+    id: string,
+    qualificationVersion: number,
+    data: Prisma.AiVoiceAgentUncheckedUpdateInput,
+    expectedQualificationInsightId?: string | null,
+  ): Promise<AiVoiceAgent | null> {
+    const where = {
+      id,
+      qualificationVersion,
+      deletedAt: null,
+      ...buildOwnershipFilter(ctx),
+    };
+    if (data.analysisSettings === undefined) {
+      const [row] = await this.prisma.aiVoiceAgent.updateManyAndReturn({
+        where,
+        data,
+      });
+      return row ?? null;
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "AiVoiceAgent" WHERE "id"=${id}::uuid AND ${workspaceOwnershipSql(ctx)} FOR UPDATE`;
+      const current = await tx.aiVoiceAgent.findFirst({ where });
+      if (!current) return null;
+      const currentInsightId =
+        (
+          current.analysisSettings as {
+            insightIds?: { qualification?: string };
+          } | null
+        )?.insightIds?.qualification ?? null;
+      if (
+        expectedQualificationInsightId !== undefined &&
+        currentInsightId !== expectedQualificationInsightId
+      )
+        return null;
+      const retired = (
+        current.analysisSettings as {
+          retiredQualificationInsights?: unknown;
+        } | null
+      )?.retiredQualificationInsights;
+      const [row] = await tx.aiVoiceAgent.updateManyAndReturn({
+        where,
+        data: {
+          ...data,
+          analysisSettings: mergeRetiredInsights(
+            data.analysisSettings,
+            retired,
+          ),
+        },
+      });
+      return row ?? null;
+    });
+  }
+
+  /** Unpublished resources still need a durable owner after a superseded sync. */
+  async retainRetiredQualificationInsights(
+    ctx: OwnershipContext,
+    id: string,
+    retired: Array<{ insightGroupId: string; insightId: string }>,
+  ) {
+    if (!retired.length) return;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "AiVoiceAgent" WHERE "id"=${id}::uuid AND ${workspaceOwnershipSql(ctx)} FOR UPDATE`;
+      const row = await tx.aiVoiceAgent.findFirst({
+        where: { id, ...buildOwnershipFilter(ctx) },
+      });
+      if (row)
+        await tx.aiVoiceAgent.update({
+          where: { id },
+          data: {
+            analysisSettings: mergeRetiredInsights(
+              row.analysisSettings,
+              retired,
+            ),
+          },
+        });
+    });
+  }
+
+  listWithRetiredQualificationInsights(afterId?: string) {
+    return this.prisma.aiVoiceAgent.findMany({
+      where: {
+        ...(afterId ? { id: { gt: afterId } } : {}),
+        AND: [
+          {
+            analysisSettings: {
+              path: ["retiredQualificationInsights"],
+              not: Prisma.AnyNull,
+            },
+          },
+          {
+            analysisSettings: {
+              path: ["retiredQualificationInsights"],
+              not: [],
+            },
+          },
+        ],
+      },
+      orderBy: { id: "asc" },
+      take: 50,
+    });
+  }
+
+  /** Serialize the provider mutation with configuration saves. Provider reads
+   * stay outside this fence; its single HTTP write has a 30-second timeout. */
+  withQualificationSyncFence(
+    ctx: OwnershipContext,
+    id: string,
+    version: number,
+    insightId: string | undefined,
+    write: () => Promise<void>,
+  ) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "AiVoiceAgent" WHERE "id"=${id}::uuid AND ${workspaceOwnershipSql(ctx)} FOR UPDATE`;
+        const current = await tx.aiVoiceAgent.findFirst({
+          where: {
+            id,
+            qualificationVersion: version,
+            deletedAt: null,
+            ...buildOwnershipFilter(ctx),
+            ...(insightId
+              ? {
+                  analysisSettings: {
+                    path: ["insightIds", "qualification"],
+                    equals: insightId,
+                  },
+                }
+              : {}),
+          },
+          select: { id: true },
+        });
+        if (current) await write();
+      },
+      { timeout: 60_000 },
+    );
+  }
+
+  /** Every pinned call retains its definition until finalization, including
+   * terminal rows whose conversation/analysis delivery has not arrived yet. */
+  async hasPendingQualificationInsight(agentId: string, insightId: string) {
+    return !!(await this.prisma.aiVoiceAgentCall.findFirst({
+      where: {
+        agentId,
+        qualificationCompletedAt: null,
+        qualificationSnapshot: {
+          path: ["insightIds", "qualification"],
+          equals: insightId,
+        },
+      },
+      select: { id: true },
+    }));
+  }
+
+  /** Preserve a concurrent sync's analysis and retirement list. */
+  async removeRetiredQualificationInsight(
+    id: string,
+    expectedAnalysis: Prisma.InputJsonValue,
+    analysis: Prisma.InputJsonValue,
+  ) {
+    return this.prisma.aiVoiceAgent.updateMany({
+      where: { id, analysisSettings: { equals: expectedAnalysis } },
+      data: { analysisSettings: analysis },
+    });
   }
 
   softDelete(id: string): Promise<AiVoiceAgent> {

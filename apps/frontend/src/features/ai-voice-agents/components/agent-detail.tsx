@@ -1,5 +1,8 @@
 'use client';
 
+import { QualificationBuilder } from './qualification/qualification-builder';
+import { QualificationDashboard } from './qualification/qualification-dashboard';
+
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -424,6 +427,16 @@ function AgentDetailView({
 
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className='h-auto flex-wrap justify-start rounded-lg'>
+            {agent.type === 'lead_qualification' ? (
+              <>
+                <TabsTrigger value='qualification'>
+                  {t('tabs.qualification')}
+                </TabsTrigger>
+                <TabsTrigger value='qualification-analytics'>
+                  {t('tabs.qualificationAnalytics')}
+                </TabsTrigger>
+              </>
+            ) : null}
             {TABS.map(({ value, icon: Icon }) => (
               <TabsTrigger
                 key={value}
@@ -436,6 +449,19 @@ function AgentDetailView({
             ))}
           </TabsList>
 
+          {agent.type === 'lead_qualification' ? (
+            <>
+              <TabsContent value='qualification' className='pt-6'>
+                <QualificationBuilder draft={draft} />
+              </TabsContent>
+              <TabsContent value='qualification-analytics' className='pt-6'>
+                <QualificationDashboard
+                  agentId={agent.id}
+                  config={draft.qualificationConfig}
+                />
+              </TabsContent>
+            </>
+          ) : null}
           <TabsContent value='setup' className='pt-6'>
             <SetupSection draft={draft} type={agent.type} />
           </TabsContent>

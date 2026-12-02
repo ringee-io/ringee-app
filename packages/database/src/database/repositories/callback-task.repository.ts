@@ -1,3 +1,5 @@
+import { workspaceOwnershipSql } from "./workspace-scope";
+import type { OwnershipContext } from "@ringee/platform";
 import { automaticContactDispatchAvailable } from "./contact.repository";
 import {
   lockAgreedCallbackMeeting,
@@ -9,6 +11,7 @@ import {
   appendFollowUpEvent,
 } from "./pending-action-follow-up.persistence";
 import { Injectable } from "@nestjs/common";
+import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "crypto";
 import {
   buildOwnershipFilter,
@@ -175,6 +178,140 @@ export class CallbackTaskRepository {
    * Creates an agent callback under its creation key, and returns the row a
    * replayed tool call already created instead of a second callback.
    */
+  findQualificationCallback(
+    sourceCallId: string,
+  ): Promise<CallbackTask | null> {
+    return this.prisma.callbackTask.findUnique({
+      where: { qualificationSourceCallId: sourceCallId },
+    });
+  }
+
+  /** The existing per-contact dispatch fence also covers qualification callbacks. */
+  async commitQualificationDispatch(
+    ctx: OwnershipContext,
+    input: {
+      callbackId: string;
+      claimToken: string;
+      sourceCallId: string;
+      expectedSourceUpdatedAt: Date;
+      expectedQualificationResult?: object | null;
+      agentCallId: string;
+      timezone: string;
+      now: Date;
+      callingWindowOpen: (now: Date) => boolean;
+    },
+  ): Promise<"committed" | "defer" | "refused"> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "AiVoiceAgentCall" WHERE "id" = ${input.sourceCallId}::uuid AND ${workspaceOwnershipSql(ctx)} FOR UPDATE`;
+      const source = await tx.aiVoiceAgentCall.findFirst({
+        where: { id: input.sourceCallId, ...buildOwnershipFilter(ctx) },
+      });
+      if (
+        !source ||
+        source.updatedAt.getTime() !==
+          input.expectedSourceUpdatedAt.getTime() ||
+        (input.expectedQualificationResult !== undefined &&
+          !isDeepStrictEqual(
+            source.qualificationResult,
+            input.expectedQualificationResult,
+          )) ||
+        !source.contactId
+      )
+        return "refused";
+      const [callback] = await tx.$queryRaw<
+        CallbackTask[]
+      >`SELECT * FROM "CallbackTask" WHERE "id" = ${input.callbackId}::uuid AND "qualificationSourceCallId" = ${source.id}::uuid AND "claimToken" = ${input.claimToken}::uuid AND "status" = 'in_progress' FOR UPDATE`;
+      if (!callback) return "refused";
+      let committedAt = input.now;
+      if (
+        !(await automaticContactDispatchAvailable(tx, {
+          workspace: ctx,
+          contactId: source.contactId,
+          timezone: input.timezone,
+          now: input.now,
+          callbackId: callback.id,
+          agreed: callback.agentCallbackKind === "agreed",
+          dailyLimit: 2,
+          admit: (now) => {
+            committedAt = now;
+            return (
+              !!callback.leaseExpiresAt &&
+              callback.leaseExpiresAt > now &&
+              input.callingWindowOpen(now)
+            );
+          },
+        }))
+      )
+        return "defer";
+      await tx.callbackTask.update({
+        where: { id: callback.id },
+        data: {
+          dispatchCommittedAt: callback.dispatchCommittedAt ?? committedAt,
+          agentCallId: input.agentCallId,
+        },
+      });
+      return "committed";
+    });
+  }
+
+  /** Same callback queue and lease engine, bound to an authorized qualification. */
+  async createQualificationCallbackOnce(
+    ctx: OwnershipContext,
+    input: {
+      sourceCallId: string;
+      expectedUpdatedAt: Date;
+      expectedQualificationResult?: object | null;
+      agentId: string;
+      contactId: string;
+      callId: string;
+      scheduledAt: Date;
+      key: string;
+      kind: CallbackAgentKind;
+      note?: string;
+    },
+  ): Promise<CallbackTask> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "AiVoiceAgentCall" WHERE "id" = ${input.sourceCallId}::uuid AND ${workspaceOwnershipSql(ctx)} FOR UPDATE`;
+      const source = await tx.aiVoiceAgentCall.findFirst({
+        where: { id: input.sourceCallId, ...buildOwnershipFilter(ctx) },
+      });
+      if (
+        !source ||
+        source.contactId !== input.contactId ||
+        source.callId !== input.callId ||
+        source.agentId !== input.agentId
+      )
+        throw new Error("Callback source mismatch");
+      const existing = await tx.callbackTask.findUnique({
+        where: { qualificationSourceCallId: source.id },
+      });
+      if (existing) return existing;
+      if (
+        source.updatedAt.getTime() !== input.expectedUpdatedAt.getTime() ||
+        (input.expectedQualificationResult !== undefined &&
+          !isDeepStrictEqual(
+            source.qualificationResult,
+            input.expectedQualificationResult,
+          ))
+      )
+        throw new Error("Qualification changed before callback creation");
+      return tx.callbackTask.create({
+        data: {
+          userId: source.userId,
+          organizationId: source.organizationId,
+          contactId: input.contactId,
+          callId: input.callId,
+          agentId: input.agentId,
+          qualificationSourceCallId: source.id,
+          scheduledAt: input.scheduledAt,
+          agentCallbackKind: input.kind,
+          agentCallbackKey: input.key,
+          note: input.note,
+        },
+      });
+    });
+  }
+
   async createAgentCallbackOnce(
     data: CreateAgentCallbackInput,
   ): Promise<{ callback: CallbackTask; created: boolean }> {

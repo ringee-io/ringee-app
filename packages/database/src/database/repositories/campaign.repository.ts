@@ -30,16 +30,57 @@ export class CampaignRepository {
     });
   }
 
+  hasOpenQualificationLeads(campaignId: string): Promise<number> {
+    return this.prisma.campaignLead.count({
+      where: {
+        campaignId,
+        status: {
+          in: [
+            "pending",
+            "queued",
+            "locked",
+            "dialing",
+            "in_call",
+            "wrap_up",
+            "scheduled",
+          ],
+        },
+      },
+    });
+  }
+
+  listActiveQualificationCampaigns(
+    take = 25,
+    afterId?: string,
+  ): Promise<Campaign[]> {
+    return this.prisma.campaign.findMany({
+      where: {
+        status: "active",
+        organizationId: { not: null },
+        qualificationSettings: { not: Prisma.DbNull },
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+      orderBy: { id: "asc" },
+      take,
+    });
+  }
+
   async create(
     userId: string,
     organizationId: string,
-    data: { name: string; description?: string; respectLeadTimezone?: boolean },
+    data: {
+      name: string;
+      description?: string;
+      respectLeadTimezone?: boolean;
+      qualificationSettings?: Prisma.InputJsonValue;
+    },
   ): Promise<Campaign> {
     return this.prisma.campaign.create({
       data: {
         name: data.name,
         description: data.description,
         respectLeadTimezone: data.respectLeadTimezone,
+        qualificationSettings: data.qualificationSettings,
         status: "draft",
         user: { connect: { id: userId } },
         organization: { connect: { id: organizationId } },
@@ -197,7 +238,12 @@ export class CampaignRepository {
    * without the per-campaign lead count {@link findAllActive} pays for.
    */
   async findActiveForDialer(): Promise<Campaign[]> {
-    return this.prisma.campaign.findMany({ where: { status: "active" } });
+    return this.prisma.campaign.findMany({
+      where: {
+        status: "active",
+        qualificationSettings: { equals: Prisma.DbNull },
+      },
+    });
   }
 
   /**
@@ -233,10 +279,18 @@ export class CampaignRepository {
         | "wrapUpTimeSec"
         | "retryDelayMin"
       >
-    >,
+    > & {
+      qualificationSettings?:
+        | Prisma.InputJsonValue
+        | Prisma.NullableJsonNullValueInput;
+    },
+    expectedStatuses?: string[],
   ): Promise<Campaign> {
     return this.prisma.campaign.update({
-      where: { id },
+      where: {
+        id,
+        ...(expectedStatuses ? { status: { in: expectedStatuses } } : {}),
+      },
       data,
     });
   }

@@ -96,11 +96,13 @@ assistants that cached the old schema. The CLI mirrors it:
 
 ### AI voice agents: list and trigger surfaces
 
-External agent surfaces deliberately expose execution, not configuration.
-Creation and editing stay in the authenticated dashboard; no MCP tool, typed
-agent-client method or CLI command creates, updates or deletes a voice agent.
-Every surface requires an active organization workspace (AGENT-011); personal
-workspace requests are rejected before any provider command or billed call.
+External agent surfaces expose listing and execution for existing voice-agent
+types. Lead Qualification also exposes configuration, simulation and result
+operations through public REST, MCP, the typed agent client and CLI; configuration
+changes require a current organization administrator. Other agent types are
+created and edited in the authenticated dashboard. Access follows AGENT-011:
+organization workspaces and enrolled personal workspaces can execute agents;
+Lead Qualification configuration requires an organization.
 
 | Surface            | List                                          | Trigger                                                                                     |
 | ------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -396,6 +398,9 @@ The generic, customer-facing integration surface.
   (`<callId>:outcome:<outcome>:<Call.updatedAt>`), so an outbox replay is one
   event and a later change — another outcome, or a note on the same one — is a
   new one. Keyed on the call alone, every change after the first was dropped.
+- A same-key producer replay reopens a failed outbox delivery with its original
+  envelope and a fresh retry budget. Sent rows, sending rows and future leases
+  are preserved; a replay never changes a delivery's payload or destination.
 - A note written with an outcome (post-call view, campaign wrap-up, session) is
   also saved on the call's contact (`ContactService.addCallNote`, as the mobile
   app always did) and so publishes `note.created`, named after its author. It

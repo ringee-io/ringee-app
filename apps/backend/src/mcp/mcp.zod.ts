@@ -1276,3 +1276,38 @@ export type GetAiVoiceAgentCallInput = {
     (typeof GetAiVoiceAgentCallSchema)[K]
   >;
 };
+
+export const CreateLeadQualificationAgentSchema = {
+  name: z.string().trim().min(1).max(60),
+  templateId: z
+    .enum(["bant", "basic", "b2b", "real_estate", "agency", "saas", "custom"])
+    .optional(),
+  companyName: z.string().max(120).optional(),
+  companyDescription: z.string().max(4000).optional(),
+  voiceId: z.string().max(200).optional(),
+  qualificationConfig: z.record(z.string(), z.unknown()).optional(),
+};
+export type CreateLeadQualificationAgentInput = z.infer<
+  z.ZodObject<typeof CreateLeadQualificationAgentSchema>
+>;
+export const UpdateLeadQualificationAgentSchema = {
+  agentId: z.string().uuid(),
+  qualificationConfig: z.record(z.string(), z.unknown()),
+};
+export type UpdateLeadQualificationAgentInput = z.infer<
+  z.ZodObject<typeof UpdateLeadQualificationAgentSchema>
+>;
+export const ListLeadQualificationsSchema = {
+  agentId: z.string().uuid().optional(),
+  classification: z.string().max(80).optional(),
+  status: z
+    .enum(["completed", "incomplete", "disqualified", "in_progress"])
+    .optional(),
+  minScore: z.number().int().min(0).max(100).optional(),
+  maxScore: z.number().int().min(0).max(100).optional(),
+  page: z.number().int().min(1).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+};
+export type ListLeadQualificationsInput = z.infer<
+  z.ZodObject<typeof ListLeadQualificationsSchema>
+>;

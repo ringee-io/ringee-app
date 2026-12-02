@@ -28,23 +28,11 @@ export class CustomIntegrationDeliveryRepository {
     payload: Record<string, unknown>;
     dedupeKey: string;
   }): Promise<CustomIntegrationDelivery> {
-    const existing = await this.prisma.customIntegrationDelivery.findUnique({
-      where: { dedupeKey: input.dedupeKey },
-    });
-    if (existing) {
-      if (existing.status === "sent") return existing;
-      return this.prisma.customIntegrationDelivery.update({
-        where: { id: existing.id },
-        data: {
-          destinationUrl: input.destinationUrl,
-          payload: input.payload as Prisma.InputJsonValue,
-          status: "pending",
-          nextAttemptAt: new Date(),
-          lastError: null,
-        },
-      });
-    }
-    return this.prisma.customIntegrationDelivery.create({
+    // The envelope is immutable for a dedupe key, including while sending.
+    // ON CONFLICT DO NOTHING serializes concurrent producers without an update
+    // of an envelope that may already have been delivered.
+    await this.prisma.customIntegrationDelivery.createMany({
+      skipDuplicates: true,
       data: {
         integrationId: input.integrationId,
         eventType: input.eventType,
@@ -55,6 +43,26 @@ export class CustomIntegrationDeliveryRepository {
         status: "pending",
         nextAttemptAt: new Date(),
       },
+    });
+    // A producer replay explicitly retries a failed delivery with its original
+    // envelope and a fresh retry budget. Pending/sending leases and sent rows
+    // are never reset, even when producers replay concurrently with a drain.
+    const now = new Date();
+    await this.prisma.customIntegrationDelivery.updateMany({
+      where: {
+        dedupeKey: input.dedupeKey,
+        status: "failed",
+        nextAttemptAt: { lte: now },
+      },
+      data: {
+        status: "pending",
+        attemptCount: 0,
+        nextAttemptAt: now,
+        lastError: null,
+      },
+    });
+    return this.prisma.customIntegrationDelivery.findUniqueOrThrow({
+      where: { dedupeKey: input.dedupeKey },
     });
   }
 
@@ -98,6 +106,7 @@ export class CustomIntegrationDeliveryRepository {
       where: { id },
       data: {
         status: "sent",
+        nextAttemptAt: new Date(),
         sentAt: new Date(),
         signature,
         lastError: null,
@@ -126,6 +135,7 @@ export class CustomIntegrationDeliveryRepository {
       where: { id },
       data: {
         status: "failed",
+        nextAttemptAt: new Date(),
         attemptCount: { increment: 1 },
         lastError: error,
       },

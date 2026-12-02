@@ -60,6 +60,7 @@ import { AgentTypeCards } from './agent-type-cards';
 const TYPE_ICONS: Record<VoiceAgentType, typeof CalendarCheck> = {
   appointment_booking: CalendarCheck,
   reminders_notifications: BellRing,
+  lead_qualification: PhoneCall,
   receptionist: PhoneIncoming
 };
 

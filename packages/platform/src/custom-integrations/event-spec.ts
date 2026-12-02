@@ -276,6 +276,10 @@ export const INBOUND_EVENT_SPECS: CustomIntegrationEventSpec[] = [
 
 /** Maps wire name (dot.notation) ↔ Prisma enum value (snake_case). */
 export const OUTBOUND_EVENT_NAME_TO_ENUM = {
+  "lead.qualification.completed": "lead_qualification_completed",
+  "lead.qualification.updated": "lead_qualification_updated",
+  "lead.qualified": "lead_qualified",
+  "lead.disqualified": "lead_disqualified",
   "call.completed": "call_completed",
   "call.outcome.updated": "call_outcome_updated",
   "note.created": "note_created",
@@ -346,6 +350,68 @@ const CALL_DETAIL_NOTE =
   "may show them as pending or leave them out; later events carry whatever exists by then.";
 
 export const OUTBOUND_EVENT_SPECS: CustomIntegrationEventSpec[] = [
+  ...[
+    "lead.qualification.completed",
+    "lead.qualification.updated",
+    "lead.qualified",
+    "lead.disqualified",
+  ].map(
+    (name): CustomIntegrationEventSpec => ({
+      name,
+      direction: "outbound",
+      description:
+        "Persisted lead qualification result, separate from the technical call outcome.",
+      whenItFires:
+        name === "lead.qualification.updated"
+          ? "After an administrator changes a classification with an audit reason."
+          : "Only after structured answers, deterministic scoring, classification and their configuration version have committed.",
+      requiredFields: [
+        {
+          name: "data.qualification",
+          type: "object",
+          description:
+            "Score (0–100 or null for unknown), classificationId, status, reason, answers keyed by questionId, evidence, missingQuestionIds and conversation summary.",
+        },
+        {
+          name: "data.configurationVersion",
+          type: "number",
+          description:
+            "Immutable qualification configuration version used for this call.",
+        },
+      ],
+      optionalFields: [
+        ENTITY_CONTACT,
+        ENTITY_USER,
+        ENTITY_VOICE_AGENT,
+        ENTITY_CALL_DETAIL,
+        VOICE_AGENT_EXTERNAL_ID,
+      ],
+      examplePayload: {
+        event: name,
+        eventId: "evt_qualification_1",
+        occurredAt: "2026-11-30T12:00:00.000Z",
+        data: {
+          contactId: "contact-id",
+          configurationVersion: 1,
+          qualification: {
+            score: 100,
+            classificationId: "hot",
+            classification: "Hot",
+            status: "completed",
+            qualified: true,
+            answers: [],
+            missingQuestionIds: [],
+          },
+        },
+      },
+      notes: [
+        ENVELOPE_NOTE,
+        ACTOR_NOTE,
+        CALL_DETAIL_NOTE,
+        "No answer, busy, voicemail and failed calls never classify a lead as Cold. Events are idempotent per persisted qualification or manual revision.",
+      ],
+    }),
+  ),
   {
     name: "call.completed",
     direction: "outbound",

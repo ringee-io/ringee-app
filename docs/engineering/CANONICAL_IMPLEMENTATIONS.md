@@ -314,3 +314,16 @@ Adding a provider means registering it, not branching on a string:
   `EmailInterface.send`, which says explicitly whether the provider took it
   (`DEBT-021`)
 - Telephony — `TelephonyService.getServiceProvider()`
+
+## Lead qualification
+
+- Configuration validation, typed answers and deterministic scoring:
+  `voice-agents/qualification/qualification-scoring.ts`.
+- Templates, live/final reconciliation, authorized actions and reporting:
+  `LeadQualificationService` and `LeadQualificationBlueprint`.
+- Persistence and action journal: `AiVoiceAgentCallRepository`; no parallel
+  contact score or voice-call engine.
+- Qualification campaign execution: `QualificationCampaignService`, reusing
+  `LeadQueueService`, `CallAttemptRepository`, `RetryEngine` and `VoiceAgentCallService`.
+- Qualification follow-ups: `CallbackService` and the existing claimed
+  `CallbackTask` queue. See [LEAD_QUALIFICATION.md](LEAD_QUALIFICATION.md).

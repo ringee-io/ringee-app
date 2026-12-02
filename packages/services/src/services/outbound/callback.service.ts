@@ -1,5 +1,11 @@
 import {
+  ComplianceService,
+  evaluateLeadCallingWindow,
+} from "./compliance.service";
+import {
   forwardRef,
+  BadRequestException,
+  Optional,
   ConflictException,
   Inject,
   Injectable,
@@ -20,12 +26,18 @@ import {
   CampaignLeadStatus,
   ReminderSubjectType,
   CampaignAttemptAssignment,
+  AiVoiceAgentRepository,
+  OrganizationRepository,
 } from "@ringee/database";
 import { ReminderService } from "../reminders/reminder.service";
 import { ContactRepository } from "@ringee/database";
 import { CustomIntegrationOutboundService } from "../custom-integrations/custom-integration-outbound.service";
 import { buildCallbackEventData } from "../custom-integrations/custom-integration-event-builders";
-import type { OwnershipContext } from "@ringee/platform";
+import type {
+  OwnershipContext,
+  QualificationSnapshot,
+  LeadQualificationResult,
+} from "@ringee/platform";
 import {
   VoiceAgentCallService,
   VoiceAgentCallStartError,
@@ -73,24 +85,32 @@ export class CallbackService {
     private readonly callRepo: CallRepository,
     private readonly handoffs: VoiceAgentHandoffService,
     private readonly pendingActions: PendingActionService,
+    @Optional() private readonly qualificationCompliance?: ComplianceService,
+    @Optional()
+    private readonly qualificationOrganizations?: OrganizationRepository,
+    @Optional() private readonly qualificationAgents?: AiVoiceAgentRepository,
   ) {}
 
-  private async enqueueCallbackCreated(callback: {
-    id: string;
-    userId: string;
-    organizationId: string | null;
-    contactId: string;
-    scheduledAt: Date;
-    status: CallbackStatus;
-    createdAt: Date;
-    note: string | null;
-  }) {
+  private async enqueueCallbackCreated(
+    callback: {
+      id: string;
+      userId: string;
+      organizationId: string | null;
+      contactId: string;
+      scheduledAt: Date;
+      status: CallbackStatus;
+      createdAt: Date;
+      note: string | null;
+    },
+    strict = false,
+  ) {
     const contact = await this.contactRepo
       .findById(callback.contactId)
       .catch(() => null);
     await this.customIntegrationOutbound.enqueue({
       ctx: { userId: callback.userId, organizationId: callback.organizationId },
       eventEnum: "callback_created",
+      throwOnError: strict,
       subjectId: callback.id,
       data: buildCallbackEventData(callback as any, contact),
     });
@@ -258,6 +278,13 @@ export class CallbackService {
     )
       throw new NotFoundException("Callback source not found");
 
+    if (agentCall.qualificationSnapshot)
+      return this.scheduleQualificationCallback(
+        ctx,
+        agentCall.id,
+        data.scheduledAt,
+      );
+
     const objectiveCallback =
       await this.pendingActions.scheduleHumanObjectiveCallback(
         ctx,
@@ -311,6 +338,279 @@ export class CallbackService {
     }
 
     return callback;
+  }
+
+  async scheduleQualificationCallback(
+    ctx: OwnershipContext,
+    sourceCallId: string,
+    scheduledAt: Date,
+    actionId?: string,
+  ): Promise<CallbackTask> {
+    const source = await this.agentCalls.findByIdForOwner(ctx, sourceCallId);
+    if (!source?.qualificationSnapshot || !source.contactId || !source.callId)
+      throw new NotFoundException("Qualification callback source not found.");
+    const snapshot =
+      source.qualificationSnapshot as unknown as QualificationSnapshot;
+    const result =
+      source.qualificationResult as unknown as LeadQualificationResult | null;
+    const contact = await this.contactRepo.findByIdForOwner(
+      ctx,
+      source.contactId,
+    );
+    const parent = await this.callRepo.findByIdForOwner(ctx, source.callId);
+    if (
+      !contact ||
+      !parent ||
+      source.userId !== ctx.userId ||
+      contact.phoneNumber !== source.toNumber ||
+      contact.doNotCall ||
+      result?.doNotContact ||
+      (await this.qualificationCompliance!.isOnDNC(ctx, source.toNumber))
+    )
+      throw new BadRequestException(
+        "Do-not-contact or changed contact information prohibits this callback.",
+      );
+    if (
+      actionId &&
+      !snapshot.config.actions.some(
+        (a) =>
+          a.id === actionId &&
+          a.type === "schedule_follow_up" &&
+          a.classificationId === result?.classificationId,
+      )
+    )
+      throw new BadRequestException(
+        "This follow-up action is not configured for the qualification.",
+      );
+    if (
+      !(await this.qualificationOrganizations!.isWorkspaceAdmin({
+        ...ctx,
+        userId: snapshot.authorizedByUserId,
+      }))
+    )
+      throw new BadRequestException(
+        "The configuring administrator no longer has authority.",
+      );
+    const existing = await this.callbackRepo.findQualificationCallback(
+      source.id,
+    );
+    const kind = actionId ? CallbackAgentKind.policy : CallbackAgentKind.agreed;
+    const key = actionId
+      ? `qualification:${source.id}:${actionId}`
+      : `qualification-agreed:${source.id}`;
+    const assertReplay = (stored: CallbackTask) => {
+      if (
+        stored.agentCallbackKind !== kind ||
+        stored.agentCallbackKey !== key ||
+        stored.scheduledAt.getTime() !== scheduledAt.getTime()
+      )
+        throw new ConflictException(
+          "A different callback is already scheduled. Reschedule it explicitly.",
+        );
+    };
+    if (existing) {
+      assertReplay(existing);
+      await this.enqueueCallbackCreated(existing, true);
+      return existing;
+    }
+    if (
+      !Number.isFinite(scheduledAt.getTime()) ||
+      (!actionId && scheduledAt.getTime() <= Date.now())
+    )
+      throw new BadRequestException("Choose a future callback time.");
+    // A policy action may be recovered after its due time. Preserve that time;
+    // the existing due queue still rechecks local hours and dispatch authority.
+    const callback = await this.callbackRepo.createQualificationCallbackOnce(
+      ctx,
+      {
+        sourceCallId: source.id,
+        expectedUpdatedAt: source.updatedAt,
+        expectedQualificationResult: source.qualificationResult as
+          | object
+          | null,
+        agentId: source.agentId,
+        contactId: source.contactId,
+        callId: source.callId,
+        scheduledAt,
+        key,
+        kind,
+        note: actionId
+          ? "Follow-up configured by the organization after qualification. Not an agreed callback."
+          : "The prospect agreed to this callback time.",
+      },
+    );
+    assertReplay(callback);
+    await this.enqueueCallbackCreated(callback, true);
+    return callback;
+  }
+
+  /** Qualification callbacks use the same claimed queue, dial keys and recovery. */
+  private async decideQualificationCallback(
+    callback: CallbackTask,
+    excludeAgentCallId?: string,
+  ): Promise<
+    | { action: "skip"; status: CallbackStatus; reason: string }
+    | { action: "defer"; until: Date; reason: string }
+    | {
+        action: "dial";
+        ctx: OwnershipContext;
+        agentId: string;
+        to: string;
+        variables: Record<string, string>;
+        responsibleUserId: string | null;
+        qualificationSource: AiVoiceAgentCall;
+        metadata: Record<string, unknown>;
+        timezone: string;
+        callingWindowOpen: (now: Date) => boolean;
+      }
+  > {
+    const skip = (reason: string) => ({
+      action: "skip" as const,
+      status: CallbackStatus.cancelled,
+      reason,
+    });
+    const ctx = {
+      userId: callback.userId,
+      organizationId: callback.organizationId,
+    };
+    const source = callback.qualificationSourceCallId
+      ? await this.agentCalls.findByIdForOwner(
+          ctx,
+          callback.qualificationSourceCallId,
+        )
+      : null;
+    if (
+      !source?.qualificationSnapshot ||
+      source.contactId !== callback.contactId ||
+      source.agentId !== callback.agentId
+    )
+      return skip("qualification_source_unavailable");
+    const snapshot =
+      source.qualificationSnapshot as unknown as QualificationSnapshot;
+    const result =
+      source.qualificationResult as unknown as LeadQualificationResult | null;
+    if (
+      !this.qualificationOrganizations ||
+      !(await this.qualificationOrganizations.isWorkspaceAdmin({
+        ...ctx,
+        userId: snapshot.authorizedByUserId,
+      })) ||
+      !(await this.qualificationOrganizations.isWorkspaceMember(
+        ctx,
+        ctx.userId,
+      ))
+    )
+      return skip("authorization_revoked");
+    const agent = await this.qualificationAgents!.findByIdForOwner(
+      ctx,
+      source.agentId,
+    );
+    const contact = await this.contactRepo.findByIdForOwner(
+      ctx,
+      callback.contactId,
+    );
+    if (
+      !agent ||
+      agent.status !== "active" ||
+      !contact ||
+      contact.phoneNumber !== source.toNumber ||
+      contact.doNotCall ||
+      result?.doNotContact ||
+      (await this.qualificationCompliance!.isOnDNC(ctx, source.toNumber))
+    )
+      return skip("contact_or_agent_unavailable");
+    if (callback.agentCallbackKind !== CallbackAgentKind.agreed) {
+      const configured = snapshot.config.actions.find(
+        (a) =>
+          a.type === "schedule_follow_up" &&
+          callback.agentCallbackKey === `qualification:${source.id}:${a.id}`,
+      );
+      const current =
+        agent.qualificationConfig as unknown as QualificationSnapshot["config"];
+      if (
+        !configured ||
+        configured.classificationId !== result?.classificationId ||
+        !current?.actions.some(
+          (a) =>
+            a.id === configured.id &&
+            a.type === "schedule_follow_up" &&
+            a.classificationId === configured.classificationId &&
+            a.delayMinutes === configured.delayMinutes,
+        )
+      )
+        return skip("qualification_action_withdrawn");
+    }
+    const metadata = { ...this.objectRecord(source.metadata) };
+    delete metadata.callAttemptId;
+    delete metadata.campaignLeadId;
+    const depth =
+      typeof metadata.qualification_followup_depth === "number" &&
+      Number.isInteger(metadata.qualification_followup_depth) &&
+      metadata.qualification_followup_depth >= 0
+        ? metadata.qualification_followup_depth
+        : 0;
+    if (callback.agentCallbackKind !== CallbackAgentKind.agreed && depth >= 1)
+      return skip("automatic_follow_up_limit");
+    let leadLocalOnly = false;
+    let schedule = {
+      timezone: agent.timezone ?? "UTC",
+      workStartMin: 480,
+      workEndMin: 1260,
+      workDays: [0, 1, 2, 3, 4, 5, 6],
+      respectLeadTimezone: true,
+    };
+    if (typeof metadata.campaignId === "string") {
+      if (
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          metadata.campaignId,
+        )
+      )
+        return skip("invalid_campaign_correlation");
+      const campaign = await this.campaignRepo.findById(metadata.campaignId);
+      if (
+        !campaign ||
+        campaign.organizationId !== ctx.organizationId ||
+        !["active", "completed"].includes(campaign.status)
+      )
+        return skip("campaign_paused_or_unavailable");
+      schedule = campaign;
+      leadLocalOnly = campaign.respectLeadTimezone;
+    }
+    const eligibility = schedule.respectLeadTimezone
+      ? evaluateLeadCallingWindow(schedule, source.toNumber)
+      : null;
+    if (
+      (!leadLocalOnly &&
+        !this.qualificationCompliance!.isWithinCallingWindow(schedule)) ||
+      (eligibility !== null && !eligibility.eligible) ||
+      (await this.agentCalls.hasLiveCallToNumber(
+        ctx,
+        source.toNumber,
+        new Date(Date.now() - 24 * 3600_000),
+        excludeAgentCallId,
+      ))
+    )
+      return {
+        action: "defer",
+        until: new Date(Date.now() + 5 * 60_000),
+        reason: "calling_window_or_live_call",
+      };
+    return {
+      action: "dial",
+      ctx,
+      agentId: agent.id,
+      to: source.toNumber,
+      variables: this.stringRecord(source.variables),
+      responsibleUserId: source.responsibleUserId,
+      qualificationSource: source,
+      timezone: eligibility?.timezone ?? schedule.timezone,
+      callingWindowOpen: (now: Date) =>
+        (leadLocalOnly ||
+          this.qualificationCompliance!.isWithinCallingWindow(schedule, now)) &&
+        (!schedule.respectLeadTimezone ||
+          evaluateLeadCallingWindow(schedule, source.toNumber, now).eligible),
+      metadata: { ...metadata, qualification_followup_depth: depth + 1 },
+    };
   }
 
   /**
@@ -456,7 +756,7 @@ export class CallbackService {
     // Only a call can record a new receipt, so a person cannot move it here.
     if (
       callback.agentCallbackKind === CallbackAgentKind.agreed &&
-      callback.handoffId &&
+      (callback.handoffId || callback.qualificationSourceCallId) &&
       callback.callId
     )
       throw new ConflictException(
@@ -805,8 +1105,9 @@ export class CallbackService {
         return false;
       }
     }
-    const decision =
-      callback.followUpId && !callback.handoffId
+    const decision = callback.qualificationSourceCallId
+      ? await this.decideQualificationCallback(callback)
+      : callback.followUpId && !callback.handoffId
         ? await this.pendingActions.decideHumanCallback(callback, new Date())
         : await this.handoffs.decideCallback(callback, new Date());
     if (decision.action === "skip") {
@@ -833,6 +1134,8 @@ export class CallbackService {
     if (!dialing) return false;
 
     let started: { id: string };
+    let qualificationDeferral: { until: Date; reason: string } | undefined;
+    let qualificationWindow: ((now: Date) => boolean) | undefined;
     try {
       started = await this.voiceAgentCalls.startCall(
         decision.ctx,
@@ -840,7 +1143,7 @@ export class CallbackService {
         {
           to: decision.to,
           variables: decision.variables,
-          metadata: {},
+          metadata: "qualificationSource" in decision ? decision.metadata : {},
           idempotencyKey: agentDialKey(dialing, dialing.dialTries),
           responsibleUserId: decision.responsibleUserId ?? undefined,
           dispatch: { source: "agent_callback" },
@@ -849,7 +1152,44 @@ export class CallbackService {
           // The commit point: re-checked after all provider preparation,
           // immediately before the leg. It also binds the new call's tools to
           // the request before the agent says a word.
-          if ("handoff" in decision)
+          if ("qualificationSource" in decision) {
+            const current = await this.decideQualificationCallback(
+              dialing,
+              placement.agentCallId,
+            );
+            if (current.action !== "dial") {
+              if (current.action === "defer") qualificationDeferral = current;
+              throw new HandoffDialRefused(
+                CallbackStatus.cancelled,
+                current.reason,
+              );
+            }
+            const committed =
+              await this.callbackRepo.commitQualificationDispatch(current.ctx, {
+                callbackId: callback.id,
+                claimToken,
+                sourceCallId: current.qualificationSource.id,
+                expectedSourceUpdatedAt: current.qualificationSource.updatedAt,
+                expectedQualificationResult: current.qualificationSource
+                  .qualificationResult as object | null,
+                agentCallId: placement.agentCallId,
+                timezone: current.timezone,
+                now: new Date(),
+                callingWindowOpen: current.callingWindowOpen,
+              });
+            if (committed !== "committed") {
+              if (committed === "defer")
+                qualificationDeferral = {
+                  until: new Date(Date.now() + 5 * 60_000),
+                  reason: "calling_window_or_contact_contention",
+                };
+              throw new HandoffDialRefused(
+                CallbackStatus.cancelled,
+                "qualification_dispatch_changed",
+              );
+            }
+            qualificationWindow = current.callingWindowOpen;
+          } else if ("handoff" in decision)
             await this.handoffs.authorizeCallbackDial(
               dialing,
               decision,
@@ -873,6 +1213,20 @@ export class CallbackService {
               "claim_lost",
             );
           }
+          // Executed synchronously by startCall at the provider request,
+          // after the commit, claim check and provider dispatch scope.
+          return (): undefined => {
+            if (qualificationWindow && !qualificationWindow(new Date())) {
+              qualificationDeferral = {
+                until: new Date(Date.now() + 5 * 60_000),
+                reason: "calling_window_closed",
+              };
+              throw new HandoffDialRefused(
+                CallbackStatus.cancelled,
+                qualificationDeferral.reason,
+              );
+            }
+          };
         },
       );
     } catch (error) {
@@ -914,6 +1268,16 @@ export class CallbackService {
 
       const refusal = dialRefusalOf(error);
       if (refusal) {
+        if (qualificationDeferral) {
+          await this.callbackRepo.deferAgentCallback(
+            callback.id,
+            claimToken,
+            qualificationDeferral.until,
+            qualificationDeferral.reason,
+            true,
+          );
+          return false;
+        }
         await finish(refusal.callbackStatus, { reason: refusal.reason });
         return false;
       }

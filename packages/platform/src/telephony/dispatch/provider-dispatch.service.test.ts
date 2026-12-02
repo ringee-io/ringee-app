@@ -62,6 +62,24 @@ function build(
 const workspace = { userId: "u1", organizationId: "o1" };
 
 describe("admission by traffic class", () => {
+  it("rechecks authorization after the asynchronous egress wait, including off mode", async () => {
+    for (const mode of ["off", "enforce"] as const) {
+      const { service } = build({ mode });
+      let open = true;
+      let checked = false;
+      const pending = service.runInScope(
+        { source: "agent_callback", workspace },
+        () => service.beginEgress("POST", "/texml/ai_calls/app", {}),
+        (): undefined => {
+          checked = true;
+          if (!open) throw new Error("window_closed");
+        },
+      );
+      open = false;
+      await expect(pending).rejects.toThrow("window_closed");
+      expect(checked).toBe(true);
+    }
+  });
   it("expires a queued operation instead of waiting past its dispatch deadline", async () => {
     const { service, redis } = build();
     await service.admit({ source: "web_dial" });

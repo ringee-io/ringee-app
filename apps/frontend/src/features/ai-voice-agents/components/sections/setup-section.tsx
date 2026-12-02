@@ -46,7 +46,8 @@ export function SetupSection({
   const t = useTranslations('aiVoiceAgents.setup');
   const tCommon = useTranslations('aiVoiceAgents.common');
   const openSettings = useSettingsDialogStore((state) => state.openSettings);
-  const booking = type === 'appointment_booking';
+  const booking =
+    type === 'appointment_booking' || type === 'lead_qualification';
   // A receptionist never places calls, so it has no number to call from. Its
   // incoming numbers are assigned from the agent's header once it is active.
   const receptionist = type === 'receptionist';

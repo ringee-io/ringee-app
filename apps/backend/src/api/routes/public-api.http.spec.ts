@@ -20,6 +20,7 @@ import {
   VoiceAgentCallService,
   VoiceAgentResultService,
   VoiceAgentService,
+  LeadQualificationService,
 } from "@ringee/services";
 import { CustomIntegrationApiKeyGuard } from "../guards/custom-integration-api-key.guard";
 import { PublicApiRateLimitGuard } from "../guards/public-api-rate-limit.guard";
@@ -53,6 +54,8 @@ const state = {
   contactDeletedWith: undefined as string | undefined,
   contactPatches: [] as unknown[],
   started: [] as unknown[],
+  qualificationWrites: [] as unknown[],
+  qualificationQueries: [] as unknown[],
 };
 
 const contactRow = {
@@ -107,6 +110,20 @@ const contactRow = {
     {
       provide: VoiceAgentService,
       useValue: {
+        create: async (ctx: unknown, input: { name: string; type: string }) => {
+          state.qualificationWrites.push({ ctx, input });
+          return {
+            id: AGENT,
+            ...input,
+            status: "draft",
+            qualificationConfig: {},
+            qualificationVersion: 1,
+          };
+        },
+        update: async (ctx: unknown, id: string, input: object) => {
+          state.qualificationWrites.push({ ctx, id, input });
+          return { id, status: "draft", ...input, qualificationVersion: 2 };
+        },
         list: async () => ({ data: [], total: 0, page: 1, limit: 20 }),
         listCallerNumbers: async () => [
           {
@@ -165,6 +182,19 @@ const contactRow = {
         },
         requireCall: async () => ({}),
         listCalls: async () => ({ data: [], total: 0, page: 1, limit: 20 }),
+      },
+    },
+    {
+      provide: LeadQualificationService,
+      useValue: {
+        templates: () => [],
+        list: async (ctx: unknown, query: unknown) => {
+          state.qualificationQueries.push({
+            ctx,
+            query: { ...(query as object) },
+          });
+          return { data: [], total: 0, page: 1, limit: 20 };
+        },
       },
     },
     { provide: VoiceAgentResultService, useValue: { toResult: () => ({}) } },
@@ -313,12 +343,89 @@ describe("public API over HTTP: capabilities (HOOK-011)", () => {
     assert.deepEqual(await response.json(), {
       apiVersion: 1,
       capabilities: {
+        leadQualification: true,
         agentDetail: true,
         contacts: true,
         calls: true,
         idempotentCalls: true,
         queuedCalls: true,
       },
+    });
+  });
+});
+
+describe("public API over HTTP: lead qualification", () => {
+  it("resolves template and result routes before dynamic agent IDs", async () => {
+    const templates = await call("/v1/ai-voice-agents/qualification/templates");
+    assert.equal(templates.status, 200);
+    assert.deepEqual(await templates.json(), []);
+    const response = await call(
+      "/v1/ai-voice-agents/qualification/results?minScore=80&status=completed",
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(state.qualificationQueries.at(-1), {
+      ctx: CTX,
+      query: { minScore: "80", status: "completed" },
+    });
+  });
+  it("validates creation and derives workspace identity from the integration key", async () => {
+    const missing = await call("/v1/ai-voice-agents", {
+      method: "POST",
+      body: JSON.stringify({ name: "", type: "lead_qualification" }),
+    });
+    assert.equal(missing.status, 400);
+    const otherType = await call("/v1/ai-voice-agents", {
+      method: "POST",
+      body: JSON.stringify({ name: "Sales", type: "receptionist" }),
+    });
+    assert.equal(otherType.status, 400);
+    const response = await call("/v1/ai-voice-agents", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Sales",
+        type: "lead_qualification",
+        qualificationTemplateId: "bant",
+      }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).qualificationVersion, 1);
+    assert.deepEqual(
+      (state.qualificationWrites.at(-1) as { ctx: unknown }).ctx,
+      CTX,
+    );
+  });
+  it("requires a config object and valid agent ID for an update", async () => {
+    assert.equal(
+      (
+        await call(`/v1/ai-voice-agents/${AGENT}/qualification`, {
+          method: "PATCH",
+          body: "{}",
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await call("/v1/ai-voice-agents/invalid/qualification", {
+          method: "PATCH",
+          body: JSON.stringify({ qualificationConfig: {} }),
+        })
+      ).status,
+      400,
+    );
+    const config = { schemaVersion: 1 };
+    const response = await call(`/v1/ai-voice-agents/${AGENT}/qualification`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        qualificationConfig: config,
+        name: "Ignored by the qualification route",
+      }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(state.qualificationWrites.at(-1), {
+      ctx: CTX,
+      id: AGENT,
+      input: { qualificationConfig: config },
     });
   });
 });

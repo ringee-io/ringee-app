@@ -1,8 +1,10 @@
 import {
   Injectable,
+  Optional,
   BadRequestException,
   NotFoundException,
   ForbiddenException,
+  ConflictException,
 } from "@nestjs/common";
 import {
   CampaignRepository,
@@ -10,10 +12,14 @@ import {
   CampaignListRepository,
   NumberPurchasedRepository,
   Campaign,
+  AiVoiceAgentRepository,
+  OrganizationRepository,
+  Prisma,
   DialerMode,
 } from "@ringee/database";
 import {
   CampaignStatus,
+  QualificationCampaignSettings,
   isCampaignStatus,
   OwnershipContext,
 } from "@ringee/platform";
@@ -22,6 +28,7 @@ import { LeadQueueService } from "./lead-queue.service";
 import { ExternalCarrierService } from "../external-carrier/external-carrier.service";
 
 export interface CreateCampaignFullDto {
+  qualificationSettings?: QualificationCampaignSettings | null;
   name: string;
   description?: string;
   dialerMode?: DialerMode;
@@ -47,6 +54,7 @@ export interface CreateCampaignFullDto {
 }
 
 export interface UpdateCampaignSettingsDto {
+  qualificationSettings?: QualificationCampaignSettings | null;
   name?: string;
   description?: string;
   dialerMode?: DialerMode;
@@ -112,7 +120,69 @@ export class CampaignConfigService {
     private readonly dispositionService: DispositionService,
     private readonly leadQueueService: LeadQueueService,
     private readonly externalCarriers: ExternalCarrierService,
+    @Optional() private readonly voiceAgents?: AiVoiceAgentRepository,
+    @Optional() private readonly organizations?: OrganizationRepository,
   ) {}
+
+  private async qualificationSettings(
+    ctx: OwnershipContext,
+    raw: unknown,
+  ): Promise<QualificationCampaignSettings | null> {
+    if (
+      !this.organizations ||
+      !(await this.organizations.isWorkspaceAdmin(ctx))
+    )
+      throw new ForbiddenException(
+        "An administrator must configure qualification campaigns.",
+      );
+    if (raw === null) return null;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw))
+      throw new BadRequestException("Invalid qualification campaign settings.");
+    const value = raw as Record<string, unknown>;
+    if (
+      typeof value.agentId !== "string" ||
+      !/^[0-9a-f-]{36}$/i.test(value.agentId)
+    )
+      throw new BadRequestException("Choose a qualification agent.");
+    const agent = await this.voiceAgents!.findByIdForOwner(ctx, value.agentId);
+    if (
+      !agent ||
+      agent.type !== "lead_qualification" ||
+      agent.status !== "active"
+    )
+      throw new BadRequestException(
+        "Select an active Lead Qualification agent from this workspace.",
+      );
+    if (
+      value.consentConfirmed !== true ||
+      typeof value.excludePreviouslyQualified !== "boolean" ||
+      typeof value.requalify !== "boolean" ||
+      typeof value.completion !== "string" ||
+      !["qualification", "qualified", "meeting"].includes(value.completion) ||
+      !Array.isArray(value.statuses) ||
+      value.statuses.length > 4 ||
+      value.statuses.some(
+        (s) =>
+          typeof s !== "string" ||
+          !["unqualified", "completed", "incomplete", "disqualified"].includes(
+            s,
+          ),
+      )
+    )
+      throw new BadRequestException(
+        "Confirm calling consent and choose valid qualification campaign settings.",
+      );
+    return {
+      agentId: agent.id,
+      excludePreviouslyQualified: value.excludePreviouslyQualified,
+      requalify: value.requalify,
+      completion:
+        value.completion as QualificationCampaignSettings["completion"],
+      statuses: value.statuses as string[],
+      consentConfirmed: true,
+      configuredByUserId: ctx.userId,
+    };
+  }
 
   private ensureOrganization(ctx: OwnershipContext): void {
     if (!ctx.organizationId) {
@@ -193,6 +263,14 @@ export class CampaignConfigService {
     const dispositionIds = dto.dispositionIds ?? [];
     await this.dispositionService.assertPickable(ctx, dispositionIds);
 
+    const qualificationSettings =
+      dto.qualificationSettings === undefined
+        ? undefined
+        : await this.qualificationSettings(ctx, dto.qualificationSettings);
+    if (qualificationSettings && dto.externalNumberId)
+      throw new BadRequestException(
+        "Qualification campaigns require a Ringee outbound number.",
+      );
     const campaign = await this.campaignRepo.create(
       ctx.userId,
       ctx.organizationId!,
@@ -200,6 +278,9 @@ export class CampaignConfigService {
         name: dto.name,
         description: dto.description,
         respectLeadTimezone: dto.respectLeadTimezone,
+        ...(qualificationSettings
+          ? { qualificationSettings: qualificationSettings as object }
+          : {}),
       },
     );
 
@@ -264,14 +345,60 @@ export class CampaignConfigService {
       }
     }
 
-    return this.campaignRepo.update(
-      campaignId,
-      pickCampaignSettings(dto, [
-        "name",
-        "description",
-        ...CAMPAIGN_SETTINGS_FIELDS,
-      ]),
-    );
+    const qualificationSettings =
+      dto.qualificationSettings === undefined
+        ? undefined
+        : await this.qualificationSettings(ctx, dto.qualificationSettings);
+    if (
+      (qualificationSettings === undefined
+        ? campaign.qualificationSettings
+        : qualificationSettings) &&
+      (dto.externalNumberId === undefined
+        ? campaign.externalNumberId
+        : dto.externalNumberId)
+    )
+      throw new BadRequestException(
+        "Qualification campaigns require a Ringee outbound number.",
+      );
+    const settings = pickCampaignSettings(dto, [
+      "name",
+      "description",
+      ...CAMPAIGN_SETTINGS_FIELDS,
+    ]);
+    if (qualificationSettings !== undefined)
+      settings.qualificationSettings =
+        qualificationSettings === null
+          ? Prisma.DbNull
+          : (qualificationSettings as object);
+    try {
+      return await this.campaignRepo.update(
+        campaignId,
+        settings,
+        qualificationSettings !== undefined ? ["draft", "paused"] : undefined,
+      );
+    } catch (error) {
+      if (
+        qualificationSettings !== undefined &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2025"
+      )
+        throw new ConflictException(
+          "The campaign became active. Pause it before changing qualification settings.",
+        );
+      const constraintFailure =
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2004"
+          ? String(error.meta?.database_error ?? "")
+          : error instanceof Prisma.PrismaClientUnknownRequestError &&
+              error.message.includes("23514")
+            ? error.message
+            : "";
+      if (constraintFailure.includes("Campaign_qualification_ringee_number"))
+        throw new ConflictException(
+          "Campaign number or qualification settings changed concurrently. Reload the campaign and try again.",
+        );
+      throw error;
+    }
   }
 
   private validateLeadTimezoneSetting(dto: {
@@ -341,6 +468,16 @@ export class CampaignConfigService {
       // or — failing those — any of the organization's purchased numbers.
       // Activation only requires that *some* number can be resolved.
       if (
+        campaign.qualificationSettings &&
+        !campaign.numberPurchasedId &&
+        !campaign.callerIdId &&
+        !campaign.rotationNumberIds.length
+      )
+        throw new BadRequestException(
+          "Choose a caller ID or caller-ID pool before activating a qualification campaign.",
+        );
+      if (
+        !campaign.qualificationSettings &&
         !campaign.externalNumberId &&
         !campaign.numberPurchasedId &&
         !campaign.callerIdId

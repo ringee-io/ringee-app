@@ -1,4 +1,9 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { LeadQualificationService } from "./qualification/lead-qualification.service";
+import type {
+  LeadQualificationResult,
+  QualificationSnapshot,
+} from "@ringee/platform";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import {
   AiVoiceAgentCall,
   AiVoiceAgentCallRepository,
@@ -67,6 +72,8 @@ export interface VoiceAgentCallResult {
   sentiment: string | null;
   extracted_data: Record<string, unknown>;
   metadata: Record<string, unknown>;
+  qualification?: LeadQualificationResult;
+  qualification_configuration_version?: number;
   appointment?: {
     id: string;
     start: string;
@@ -95,6 +102,7 @@ export class VoiceAgentResultService {
     private readonly customIntegrationOutbound: CustomIntegrationOutboundService,
     private readonly reminderExecutions: MeetingReminderExecutionRepository,
     private readonly handoffs: AiVoiceAgentHandoffRepository,
+    @Optional() private readonly qualification?: LeadQualificationService,
   ) {}
 
   /**
@@ -318,7 +326,9 @@ export class VoiceAgentResultService {
 
     const analysis: VoiceAgentAnalysisSettings =
       this.agentService.readAnalysis(agent);
-    const bySlot = this.invert(analysis.insightIds);
+    const snapshot =
+      agentCall.qualificationSnapshot as unknown as QualificationSnapshot | null;
+    const bySlot = this.invert(snapshot?.insightIds ?? analysis.insightIds);
 
     const update: {
       summary?: string;
@@ -327,11 +337,17 @@ export class VoiceAgentResultService {
       extractedData?: object;
     } = {};
 
+    let qualificationExtraction: unknown;
     for (const insight of results) {
       const slot = bySlot.get(insight.insightId);
       if (!slot) continue;
 
       switch (slot) {
+        case "qualification": {
+          if (snapshot && options.analysisAgentId === undefined)
+            qualificationExtraction = this.parse(insight.result);
+          break;
+        }
         case "summary":
           update.summary = insight.result.trim();
           break;
@@ -389,7 +405,11 @@ export class VoiceAgentResultService {
       }
     }
 
-    if (Object.keys(update).length === 0) return;
+    if (
+      Object.keys(update).length === 0 &&
+      qualificationExtraction === undefined
+    )
+      return;
 
     // The non-outcome fields may legitimately be refreshed by a replay. The
     // outcome itself is a transition: claim it atomically so concurrent copies
@@ -398,17 +418,21 @@ export class VoiceAgentResultService {
     if (Object.keys(otherUpdates).length > 0) {
       await this.agentCalls.update(agentCall.id, otherUpdates);
     }
-    if (!proposedOutcome) return;
-
-    let outcome = proposedOutcome;
-    if (outcome === AiVoiceAgentOutcome.no_conversation && agentCall.callId) {
-      const call = await this.callRepository.findById(agentCall.callId);
-      if (call && !call.answeredAt) {
-        outcome = AiVoiceAgentOutcome.no_answer;
+    let qualificationCall = agentCall;
+    if (proposedOutcome) {
+      let outcome = proposedOutcome;
+      if (outcome === AiVoiceAgentOutcome.no_conversation && agentCall.callId) {
+        const call = await this.callRepository.findById(agentCall.callId);
+        if (call && !call.answeredAt) outcome = AiVoiceAgentOutcome.no_answer;
       }
+      const updated = await this.applyKnownOutcome(agentCall, outcome, true);
+      qualificationCall = updated ?? { ...agentCall, outcome };
     }
-
-    await this.applyKnownOutcome(agentCall, outcome, true);
+    if (qualificationExtraction !== undefined)
+      await this.qualification?.complete(
+        qualificationCall,
+        qualificationExtraction,
+      );
   }
 
   /**
@@ -699,6 +723,15 @@ export class VoiceAgentResultService {
       extracted_data:
         (agentCall.extractedData as Record<string, unknown>) ?? {},
       metadata: (agentCall.metadata as Record<string, unknown>) ?? {},
+      ...(agentCall.qualificationResult
+        ? {
+            qualification:
+              agentCall.qualificationResult as unknown as LeadQualificationResult,
+            qualification_configuration_version: (
+              agentCall.qualificationSnapshot as unknown as QualificationSnapshot
+            ).version,
+          }
+        : {}),
     };
   }
 

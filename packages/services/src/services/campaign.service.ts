@@ -135,6 +135,10 @@ export class CampaignService {
       );
     }
 
+    if (campaign.qualificationSettings)
+      throw new ForbiddenException(
+        "This campaign is executed by its Lead Qualification agent.",
+      );
     return campaign;
   }
 

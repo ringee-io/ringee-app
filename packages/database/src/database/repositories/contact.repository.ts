@@ -1153,6 +1153,8 @@ export async function automaticContactDispatchAvailable(
     reminderId?: string;
     agreed: boolean;
     dailyLimit: number;
+    /** Service-owned admission evaluated after the contact dispatch lock. */
+    admit?: (now: Date) => boolean;
   },
 ): Promise<boolean> {
   const locked = await tx.$queryRaw<
@@ -1161,6 +1163,8 @@ export async function automaticContactDispatchAvailable(
     WHERE "id" = ${input.contactId}::uuid AND ${workspaceOwnershipSql(input.workspace)}
       AND "deletedAt" IS NULL FOR NO KEY UPDATE`;
   if (!locked.length) return false;
+  const now = input.admit ? new Date() : input.now;
+  if (input.admit && !input.admit(now)) return false;
   const [usage] = await tx.$queryRaw<Array<{ count: number; active: number }>>`
     WITH attempts AS (
       SELECT cb."dispatchCommittedAt" AS at, cb."status"::text AS state,
@@ -1177,7 +1181,7 @@ export async function automaticContactDispatchAvailable(
         AND r."dispatchCommittedAt" IS NOT NULL
         AND r.id <> ${input.reminderId ?? "00000000-0000-0000-0000-000000000000"}::uuid
     ) SELECT count(*) FILTER (WHERE at >=
-      ((date_trunc('day', ${input.now}::timestamptz AT TIME ZONE ${input.timezone})
+      ((date_trunc('day', ${now}::timestamptz AT TIME ZONE ${input.timezone})
         AT TIME ZONE ${input.timezone}) AT TIME ZONE 'UTC')
         AND (call_state IS DISTINCT FROM 'failed' OR leg IS NOT NULL))::int AS count,
       count(*) FILTER (WHERE call_state IN ('created', 'initiating', 'ringing', 'in_progress')

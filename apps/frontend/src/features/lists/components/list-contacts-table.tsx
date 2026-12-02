@@ -32,14 +32,28 @@ import { useDataTable } from '@ringee/frontend-shared/hooks/use-data-table';
 import { describeApiError } from '@/features/ai-voice-agents/lib/api-error';
 import { useDial } from '@/features/calls/hooks/use.dial';
 import { getInitials } from '@/features/calls/lib/initials';
-import type { ContactList, ContactListContact } from '../types';
+import type { Option } from '@ringee/frontend-shared/types/data-table';
+import type {
+  ContactList,
+  ContactListContact,
+  ContactListDispositionBreakdown
+} from '../types';
 import { LocalDate } from './list-bits';
+import {
+  DispositionCell,
+  ListDispositionBar,
+  useDispositionLabel
+} from './list-dispositions';
 
 type Translate = (key: string) => string;
 
+/** The column the disposition filter lives on; its URL key is the same. */
+const DISPOSITION_COLUMN = 'disposition';
+
 function contactColumns(
   t: Translate,
-  list: ContactList
+  list: ContactList,
+  dispositionOptions: Option[]
 ): ColumnDef<ContactListContact>[] {
   return [
     {
@@ -65,6 +79,22 @@ function contactColumns(
         <span className='text-muted-foreground font-mono text-sm whitespace-nowrap'>
           {row.original.phoneNumber}
         </span>
+      )
+    },
+    {
+      id: DISPOSITION_COLUMN,
+      // TanStack only filters a column that reads a value.
+      accessorFn: (contact) => contact.disposition.key,
+      header: t('contacts.disposition'),
+      enableSorting: false,
+      enableColumnFilter: true,
+      meta: {
+        label: t('contacts.disposition'),
+        variant: 'multiSelect',
+        options: dispositionOptions
+      },
+      cell: ({ row }) => (
+        <DispositionCell disposition={row.original.disposition} />
       )
     },
     {
@@ -234,21 +264,41 @@ function EmptyListState({ list }: { list: ContactList }) {
   );
 }
 
-/** A list's contacts, in the order it is worked in, each callable in place. */
+/**
+ * A list's contacts, in the order it is worked in, each callable in place —
+ * and, above them, how many stand at each disposition (LIST-006).
+ */
 export function ListContactsTable({
   list,
   data,
   totalItems,
+  breakdown,
   searching
 }: {
   list: ContactList;
   data: ContactListContact[];
   totalItems: number;
+  /** Null when the counts could not be read: the table still shows. */
+  breakdown: ContactListDispositionBreakdown | null;
+  /** A search or a filter is on: an empty page is not an empty list. */
   searching: boolean;
 }) {
   const t = useTranslations('lists');
+  const labelOf = useDispositionLabel();
   const [pageSize] = useQueryState('perPage', parseAsInteger.withDefault(10));
-  const columns = useMemo(() => contactColumns(t, list), [t, list]);
+  const dispositionOptions = useMemo<Option[]>(
+    () =>
+      (breakdown?.buckets ?? []).map((bucket) => ({
+        value: bucket.key,
+        label: labelOf(bucket),
+        count: bucket.count
+      })),
+    [breakdown, labelOf]
+  );
+  const columns = useMemo(
+    () => contactColumns(t, list, dispositionOptions),
+    [t, list, dispositionOptions]
+  );
 
   const { table } = useDataTable({
     data,
@@ -261,8 +311,26 @@ export function ListContactsTable({
 
   if (totalItems === 0 && !searching) return <EmptyListState list={list} />;
 
+  const dispositionColumn = table.getColumn(DISPOSITION_COLUMN);
+  const filterValue = dispositionColumn?.getFilterValue();
+  const selected = Array.isArray(filterValue) ? (filterValue as string[]) : [];
+  const toggle = (key: string) => {
+    const next = selected.includes(key)
+      ? selected.filter((value) => value !== key)
+      : [...selected, key];
+    dispositionColumn?.setFilterValue(next.length > 0 ? next : undefined);
+  };
+
   return (
     <DataTable table={table}>
+      {breakdown && breakdown.total > 0 ? (
+        <ListDispositionBar
+          breakdown={breakdown}
+          selected={selected}
+          onToggle={toggle}
+          onClear={() => dispositionColumn?.setFilterValue(undefined)}
+        />
+      ) : null}
       <DataTableToolbar table={table} />
     </DataTable>
   );
