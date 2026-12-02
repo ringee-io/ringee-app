@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import type { DialerMode } from '@/features/campaigns/types/campaign.types';
 import {
   Dialog,
   DialogContent,
@@ -26,12 +27,14 @@ import { AgentWorkspace } from './agent-workspace';
 export function AgentSessionDialog({
   campaignId,
   campaignName,
+  dialerMode,
   open,
   onClose,
   autoStart = false
 }: {
   campaignId: string;
   campaignName?: string;
+  dialerMode?: DialerMode;
   open: boolean;
   onClose: () => void;
   /** The session starts on opening: the press that opened it was the start. */
@@ -66,6 +69,7 @@ export function AgentSessionDialog({
         <AgentWorkspace
           campaignId={campaignId}
           campaignName={campaignName}
+          campaignMode={dialerMode}
           onExit={onClose}
           autoStart={autoStart}
           className='h-dvh'

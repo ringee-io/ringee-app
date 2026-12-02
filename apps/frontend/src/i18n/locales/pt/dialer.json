@@ -87,6 +87,8 @@
     "endDisabled": "Desligue antes de encerrar a sessão"
   },
   "disposition": {
+    "submitNext": "Salvar e próximo contato",
+    "submitStop": "Salvar e parar",
     "title": "Resultado da chamada",
     "select": "Resultado da chamada",
     "pickWhileTalking": "Escolha o resultado enquanto fala: ele é salvo ao desligar.",
@@ -156,6 +158,7 @@
     "lead_local_scheduleDescription": "Os leads estão fora do horário local de chamadas ou têm um fuso horário não identificado. As chamadas são retomadas automaticamente quando um lead estiver elegível."
   },
   "softphone": {
+    "ready": "Pronto para ligar",
     "dialFailed": "Não foi possível iniciar a chamada.",
     "skipFailed": "Não foi possível pular este lead.",
     "paused": "Sessão em pausa",

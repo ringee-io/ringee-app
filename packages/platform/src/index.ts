@@ -25,3 +25,4 @@ export * from "./enrichment";
 export * from "./custom-integrations";
 export * from "./api-keys";
 export * from "./sdk";
+export * from "./calendar/google-calendar-events";

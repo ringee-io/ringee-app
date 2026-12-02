@@ -145,6 +145,10 @@ export function createActivities(app: INestApplicationContext) {
       await crmBulkSyncService.syncAllActiveConnections();
     },
 
+    async syncCalendars() {
+      await meetings.syncGoogleCalendars();
+    },
+
     async drainEnrichment() {
       const count = await enrichmentDrainService.drain(
         ENRICHMENT_DRAIN_BATCH_SIZE,

@@ -127,7 +127,9 @@ The full active-call modal keeps contact, script and booking panels mounted
 through wrap-up. Call notes use the shared store's `outcomeNote` during both
 phases; do not create a second notes draft or replace the workspace on hang-up.
 The extension uses the same modal in `compact` mode. Availability and bookings
-use the selected Ringee calendar; an external calendar is an optional copy.
+use the selected Ringee calendar and its connected Google calendar's busy events.
+Imported Google events have no Meeting/contact record and never receive voice
+follow-up; keep their calendar entries outside booking and confirmation actions.
 
 **A live call is ended by the hang-up button or by the person on the other end,
 and by nothing else.** That includes a dialog's corner close: the active-call
@@ -150,6 +152,13 @@ outbound call" onto the attempt — a second leg's hangup used to clear the live
 call. A leg that ends before the provider acknowledged it (`trying`) never
 reached the server: report it through `POST /dialer/abandon`, or the agent is
 left `dialing` (`CMP-013`).
+
+`DispositionPanel` owns the campaign's single outcome and notes draft, rendered
+across the outcome band, script and session footer. Notes belong to the lead,
+including preview before an attempt exists, and survive hang-up. Booking and
+disposition submission share an operation gate: a save cannot advance the lead
+while its meeting is being committed. Keep the resolved call id through wrap-up
+so bookings still link to that attempt's call.
 
 A campaign session is started by the workspace's own `useDialerSession`, and
 by nothing else. A "Start calling" outside it (the Call page's Campaigns tab)

@@ -20,6 +20,11 @@ export type CalendarView = 'day' | 'week' | 'month';
 
 /** A meeting as `GET /meetings` returns it. */
 export interface CalendarMeeting {
+  /** Imports are calendar reservations, outside Meeting/voice automation APIs. */
+  source?: 'google_calendar';
+  aiFollowUpEligible?: boolean;
+  externalUrl?: string | null;
+  allDay?: boolean;
   id: string;
   title: string | null;
   scheduledAt: string;
@@ -54,6 +59,20 @@ export interface CalendarMeeting {
   attendanceNote?: string | null;
   createdAt: string;
 }
+
+export type ImportedCalendarEvent = Pick<
+  CalendarMeeting,
+  | 'id'
+  | 'title'
+  | 'scheduledAt'
+  | 'duration'
+  | 'location'
+  | 'calendarId'
+  | 'calendar'
+  | 'createdAt'
+  | 'externalUrl'
+  | 'allDay'
+> & { source: 'google_calendar'; aiFollowUpEligible: false };
 
 export interface MeetingsResponse {
   data: CalendarMeeting[];

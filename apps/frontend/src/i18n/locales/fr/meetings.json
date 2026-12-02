@@ -58,7 +58,7 @@
   "calendars": {
     "title": "Agendas",
     "description": "Chaque espace de travail a un agenda global. Ajoutez-en d'autres quand des agents ont besoin de leurs propres plages, fuseau horaire ou capacité.",
-    "agentHint": "Ringee est la seule source de disponibilité. Google est facultatif et ne reçoit qu'une copie d'une réservation qui existe déjà ici.",
+    "agentHint": "Google Agenda se synchronise dans les deux sens toutes les cinq minutes. Les événements importés portent [Google Calendar] et ne reçoivent aucun suivi vocal par IA.",
     "add": "Ajouter un agenda",
     "newName": "Nouvel agenda",
     "created": "Agenda créé",
@@ -80,7 +80,7 @@
     "archiveFailed": "Impossible d'archiver l'agenda.",
     "archivedHint": "Archivé. Ses réunions et son historique sont conservés, mais il n'accepte plus de réservation et n'est pas proposé aux agents.",
     "connection": "Google Agenda (facultatif)",
-    "connectionHint": "Où les réservations faites ici sont copiées. Cela ne détermine jamais les créneaux proposés par Ringee, et un agenda sans connexion réserve normalement.",
+    "connectionHint": "Connectez un agenda Google pour synchroniser les événements et vérifier ses périodes occupées. Sans connexion, les disponibilités Ringee sont utilisées.",
     "connectGoogle": "Connecter Google Agenda",
     "disconnect": "Déconnecter",
     "disconnectFailed": "Impossible de déconnecter le compte.",
@@ -144,6 +144,14 @@
       "reasonPlaceholder": "Présentation des tarifs",
       "startTime": "Heure de début",
       "taken": "Ce créneau vient d’être réservé. Choisissez-en un autre."
+    },
+    "detail": {
+      "importedFromGoogle": "Importé de Google Agenda",
+      "noVoiceFollowUp": "Cet événement ne reçoit aucun suivi vocal par IA.",
+      "openInGoogle": "Ouvrir dans Google Agenda"
     }
+  },
+  "availability": {
+    "agentHint": "Les agents utilisent ces horaires Ringee et les périodes occupées du calendrier Google connecté."
   }
 }

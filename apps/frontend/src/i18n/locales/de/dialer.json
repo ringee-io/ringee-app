@@ -87,6 +87,8 @@
     "endDisabled": "Lege auf, bevor du die Sitzung beendest"
   },
   "disposition": {
+    "submitNext": "Speichern und weiter",
+    "submitStop": "Speichern und stoppen",
     "title": "Anrufergebnis",
     "select": "Anrufergebnis",
     "pickWhileTalking": "Wähle das Ergebnis schon während des Gesprächs – es wird beim Auflegen gespeichert.",
@@ -156,6 +158,7 @@
     "lead_local_scheduleDescription": "Leads liegen außerhalb ihrer lokalen Anrufzeiten oder ihre Zeitzone ist ungeklärt. Anrufe werden automatisch fortgesetzt, sobald ein Lead berechtigt ist."
   },
   "softphone": {
+    "ready": "Bereit zum Anrufen",
     "dialFailed": "Der Anruf konnte nicht gestartet werden.",
     "skipFailed": "Dieser Lead konnte nicht übersprungen werden.",
     "paused": "Sitzung pausiert",

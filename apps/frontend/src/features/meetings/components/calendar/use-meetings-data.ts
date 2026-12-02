@@ -7,6 +7,7 @@ import { useVoiceAgentsRail } from '@/features/ai-voice-agents/automations/store
 import { browserTimeZone, dateKey } from './calendar-utils';
 import type {
   CalendarMeeting,
+  ImportedCalendarEvent,
   MeetingsResponse,
   ReminderPlan,
   RingeeCalendar
@@ -15,6 +16,22 @@ import type {
 /** A month grid holds six weeks: most fit in one page, all of them load. */
 const RANGE_PAGE_SIZE = 500;
 const UPCOMING_LIMIT = 50;
+
+/** A display contact only: imports never create a CRM contact or a Meeting. */
+function importedEntry(event: ImportedCalendarEvent): CalendarMeeting {
+  return {
+    ...event,
+    status: 'scheduled',
+    notes: null,
+    contact: {
+      id: '',
+      name: event.title,
+      phoneNumber: '',
+      company: null,
+      email: null
+    }
+  };
+}
 
 /**
  * The meetings a view shows (`from`–`to`), the upcoming ones for the side
@@ -47,7 +64,14 @@ export function useMeetingsData(range: { from: Date; to: Date }) {
           })}`
         );
       // Every page or none: a grid missing some meetings would read as free.
-      const first = await page(1);
+      const [first, imported] = await Promise.all([
+        page(1),
+        api
+          .get<
+            ImportedCalendarEvent[]
+          >(`/calendar/external-events?${new URLSearchParams({ from: fromIso, to: toIso })}`)
+          .catch(() => null)
+      ]);
       if (id !== request.current) return;
       const rest = await Promise.all(
         Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, i) =>
@@ -58,8 +82,24 @@ export function useMeetingsData(range: { from: Date; to: Date }) {
       const byId = new Map<string, CalendarMeeting>();
       for (const res of [first, ...rest])
         for (const m of res.data) byId.set(m.id, m);
-      setMeetings([...byId.values()]);
-      setFailed(false);
+      if (imported)
+        for (const event of imported) byId.set(event.id, importedEntry(event));
+      setMeetings((previous) => [
+        ...byId.values(),
+        ...(imported === null
+          ? previous.filter(
+              (meeting) =>
+                meeting.source === 'google_calendar' &&
+                meeting.scheduledAt < toIso &&
+                new Date(meeting.scheduledAt).getTime() +
+                  meeting.duration * 60_000 >
+                  new Date(fromIso).getTime()
+            )
+          : [])
+      ]);
+      // A Google outage must not hide the workspace's actual Ringee bookings.
+      // Keep prior imports and the error visible; slot validation still fails closed.
+      setFailed(imported === null);
     } catch {
       if (id === request.current) setFailed(true);
     } finally {
@@ -89,6 +129,11 @@ export function useMeetingsData(range: { from: Date; to: Date }) {
 
   useEffect(() => {
     void loadRange();
+    const timer = window.setInterval(() => void loadRange(), 60_000);
+    return () => {
+      window.clearInterval(timer);
+      request.current += 1;
+    };
   }, [loadRange]);
 
   useEffect(() => {
@@ -236,11 +281,16 @@ export function useOpenSlots({
 
   useEffect(() => {
     void load();
+    if (!enabled) return;
+    const timer = window.setInterval(() => void load(), 60_000);
+    window.addEventListener('focus', load);
     // A disabled query or an unmount also invalidates an in-flight answer.
     return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', load);
       request.current += 1;
     };
-  }, [load]);
+  }, [enabled, load]);
 
   // Never expose the previous calendar/day/duration's times during a new query.
   const current = enabled && result?.key === key ? result : null;

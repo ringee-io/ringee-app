@@ -285,6 +285,7 @@ function MeetingsCalendarReady({ now }: { now: Date }) {
 
   const dropMeeting = useCallback(
     (m: CalendarMeeting, date: Date, minutes: number) => {
+      if (m.source === 'google_calendar') return;
       const time = hhmm(minutes);
       const when = atTime(date, time);
       if (when < new Date()) {

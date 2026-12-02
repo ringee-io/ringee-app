@@ -30,6 +30,12 @@ interface ScheduleDef {
  */
 const SCHEDULES: ScheduleDef[] = [
   {
+    id: "ringee.calendar-sync",
+    workflow: WORKFLOW_NAMES.calendarSync,
+    every: "5m",
+    catchupWindow: "15m",
+  },
+  {
     id: "ringee.retry-scheduler",
     workflow: WORKFLOW_NAMES.retryScheduler,
     every: "60s",

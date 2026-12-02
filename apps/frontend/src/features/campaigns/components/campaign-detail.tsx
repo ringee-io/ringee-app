@@ -562,6 +562,7 @@ export function CampaignDetail({ campaignId }: Props) {
       <AgentSessionDialog
         campaignId={campaignId}
         campaignName={campaign.name}
+        dialerMode={campaign.dialerMode}
         open={sessionOpen}
         onClose={() => {
           setSessionOpen(false);

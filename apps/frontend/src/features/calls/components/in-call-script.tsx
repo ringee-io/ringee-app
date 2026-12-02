@@ -12,8 +12,8 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 /**
- * The workspace's read-only script. The call workspace shows every section;
- * campaign panels retain their section picker. Laid out by
+ * The workspace's read-only script. Calling workspaces show every section;
+ * compact hosts can retain the section picker. Laid out by
  * the room it is given rather than the screen: from a 28rem container the
  * sections are a list beside the text, below that a row of chips above it —
  * a 180px list would leave a narrow column no room for the words.
