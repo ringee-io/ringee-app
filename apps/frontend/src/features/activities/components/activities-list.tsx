@@ -78,6 +78,7 @@ interface ActivityCall {
   createdAt: string;
   outcome: CallOutcome | null;
   outcomeNote: string | null;
+  dispositionName?: string | null;
   contact: CallContact | null;
   meetings?: MeetingData[];
   recordings?: { id: string; url?: string | null; status?: string | null }[];
@@ -497,13 +498,14 @@ function ActivityCallCard({
               )}
             </div>
 
-            <div className='flex shrink-0 items-center gap-2'>
+            <div className='flex max-w-1/2 min-w-0 shrink-0 items-center gap-2'>
               {/* Outcome badge */}
               {call.outcome && (
                 <Badge
                   variant='outline'
+                  title={outcomeLabel(call.outcome)}
                   className={cn(
-                    'gap-1 text-[11px] font-medium',
+                    'max-w-full gap-1 text-[11px] font-medium break-words whitespace-normal',
                     OUTCOME_BADGE_CLASSES[call.outcome]
                   )}
                 >
@@ -511,7 +513,7 @@ function ActivityCallCard({
                     const Icon = OUTCOME_ICONS[call.outcome!];
                     return <Icon className='h-3 w-3' />;
                   })()}
-                  {outcomeLabel(call.outcome)}
+                  {call.dispositionName || outcomeLabel(call.outcome)}
                 </Badge>
               )}
 

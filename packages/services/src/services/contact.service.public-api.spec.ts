@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { ContactService } from "./contact.service";
+import { normalizePhoneE164 } from "@ringee/platform";
 
 type Row = Record<string, any>;
 
@@ -36,7 +37,10 @@ function setup(initial: Row[] = []) {
     repo: {
       findByPhone: async (_ctx: unknown, phone: string) =>
         [...rows.values()].find(
-          (row) => row.phoneNumber === phone && !row.deletedAt,
+          (row) =>
+            (row.phoneNumber === phone ||
+              row.phoneNumber === normalizePhoneE164(phone)) &&
+            !row.deletedAt,
         ) ?? null,
       findByIdForOwner: async (_ctx: unknown, id: string) => {
         const found = live(byId(id));
@@ -164,6 +168,59 @@ function stripUndefined(data: Row): Row {
     Object.entries(data).filter(([, value]) => value !== undefined),
   );
 }
+
+describe("ContactService.findOrCreateByPhone lookup order", () => {
+  it("reuses an existing contact by its original local phone before normalization", async () => {
+    const phoneNumber = "4155552671";
+    const s = setup([{ id: "local", phoneNumber, name: "Existing contact" }]);
+    const contact = await s.service.findOrCreateByPhone(CTX, phoneNumber);
+    assert.equal(contact.id, "local");
+    assert.equal(contact.phoneNumber, phoneNumber);
+    assert.equal(s.created.length, 0);
+  });
+
+  it("reuses the existing international contact for a local input without needing CRM", async () => {
+    const s = setup([
+      {
+        id: "international",
+        phoneNumber: "+14155552671",
+        name: "Existing contact",
+      },
+    ]);
+    const contact = await s.service.findOrCreateByPhone(CTX, "4155552671");
+    assert.equal(contact.id, "international");
+    assert.equal(s.rows.size, 1);
+    assert.equal(s.created.length, 0);
+  });
+
+  for (const [raw, expected] of [
+    ["4155552671", "+14155552671"],
+    ["withheld", "withheld"],
+  ]) {
+    it(`normalizes only a missing contact, retaining the original when normalization fails (${raw})`, async () => {
+      const rows = new Map<string, Row>();
+      const service = Object.assign(Object.create(ContactService.prototype), {
+        repo: {
+          findByPhone: async () => null,
+          createUnlessPhoneTaken: async (
+            _ctx: unknown,
+            phone: string,
+            data: Row,
+          ) => {
+            const contact = { id: "new", ...data, phoneNumber: phone };
+            rows.set(contact.id, contact);
+            return { contact, created: true };
+          },
+        },
+        crmConnections: { listActive: async () => [] },
+      }) as ContactService;
+      const contact = await service.findOrCreateByPhone(CTX, raw);
+      assert.equal(rows.size, 1);
+      assert.equal(rows.get(contact.id)!.phoneNumber, expected);
+      assert.equal(contact.phoneNumber, expected);
+    });
+  }
+});
 
 const ADA = {
   id: "contact-ada",

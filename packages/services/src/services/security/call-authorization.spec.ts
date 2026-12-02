@@ -33,7 +33,10 @@ function setup() {
           hangups.push(id);
         },
       },
-      callRepository: { findById: async () => state.sdkRow },
+      callRepository: {
+        findById: async () => state.sdkRow,
+        findByControlId: async () => null,
+      },
       replayParkedCallEvents: async () => undefined,
       ensureCallAffordable: async (ctx: unknown) => {
         admitted.push(ctx);

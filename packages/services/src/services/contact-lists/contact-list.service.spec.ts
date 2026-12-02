@@ -194,7 +194,7 @@ function build() {
     contactRepo as never,
     organizations as never,
   );
-  return { service, lists, entries, contacts };
+  return { service, lists, entries, contacts, repo };
 }
 
 describe("ContactListService — who a list goes to (LIST-002)", () => {
@@ -465,6 +465,193 @@ describe("ContactListService onboarding cleanup", () => {
     assert.equal(lists.has(empty.id), false);
     await assert.rejects(
       service.remove(bruno, list.id, { onlyIfEmpty: true }),
+      NotFoundException,
+    );
+  });
+});
+
+describe("ContactListService — a list's contacts by disposition (LIST-006)", () => {
+  const INTERESTED = "6f1f0d4e-3a0a-4b8e-9b55-3f6f4c1f2a01";
+  const NO_ANSWER = "6f1f0d4e-3a0a-4b8e-9b55-3f6f4c1f2a02";
+  const disposition = (id: string, label: string, sortOrder: number) => ({
+    id,
+    label,
+    color: "#3B82F6",
+    category: "neutral" as const,
+    canonicalOutcome: (id === INTERESTED ? "interested" : "no_answer") as never,
+    sortOrder,
+  });
+  const entry = (id: string, contactId: string) => ({
+    id,
+    source: "csv",
+    createdAt: new Date("2026-11-01T10:00:00.000Z"),
+    contact: {
+      id: contactId,
+      name: `Contact ${contactId}`,
+      firstName: null,
+      lastName: null,
+      phoneNumber: "+18095550001",
+      email: null,
+      company: null,
+      jobTitle: null,
+      lastCallAt: null,
+      doNotCall: false,
+    },
+  });
+
+  let ctx: ReturnType<typeof build>;
+  let listId: string;
+  let scopes: unknown[];
+  beforeEach(async () => {
+    ctx = build();
+    scopes = [];
+    const { list } = await ctx.service.create(admin, {
+      name: "Assigned",
+      assignedToId: "bruno",
+    });
+    listId = list.id;
+    Object.assign(ctx.repo, {
+      listEntries: async () => ({
+        data: [entry("e1", "c1"), entry("e2", "c2"), entry("e3", "c3")],
+        total: 3,
+      }),
+      findEntryDispositions: async (
+        _listId: string,
+        scope: unknown,
+        ids: string[],
+      ) => {
+        scopes.push(scope);
+        assert.deepEqual(ids, ["e1", "e2", "e3"]);
+        return [
+          {
+            entryId: "e1",
+            key: INTERESTED,
+            disposition: disposition(INTERESTED, "Interesado", 2),
+          },
+          { entryId: "e2", key: "outcome:gatekeeper", disposition: null },
+        ];
+      },
+      listEntriesByDisposition: async (
+        _listId: string,
+        scope: unknown,
+        options: { keys: string[] },
+      ) => {
+        scopes.push(scope);
+        assert.deepEqual(options.keys, ["teammate", NO_ANSWER]);
+        return {
+          data: [entry("e3", "c3")],
+          total: 1,
+          keys: [{ entryId: "e3", key: "teammate", disposition: null }],
+        };
+      },
+      countByDisposition: async (_listId: string, scope: unknown) => {
+        scopes.push(scope);
+        return [
+          { key: "no_disposition", count: 1, disposition: null },
+          { key: "teammate", count: 0, disposition: null },
+          { key: "outcome:gatekeeper", count: 2, disposition: null },
+          {
+            key: NO_ANSWER,
+            count: 4,
+            disposition: disposition(NO_ANSWER, "No contesta", 6),
+          },
+          { key: "not_called", count: 10, disposition: null },
+          {
+            key: INTERESTED,
+            count: 3,
+            disposition: disposition(INTERESTED, "Interesado", 2),
+          },
+        ];
+      },
+    });
+  });
+
+  it("names where each contact stands; one the read missed is still to call", async () => {
+    const page = await ctx.service.listContacts(admin, listId, {});
+    assert.deepEqual(
+      page.data.map((contact) => contact.disposition),
+      [
+        {
+          key: INTERESTED,
+          kind: "disposition",
+          label: "Interesado",
+          color: "#3B82F6",
+          outcome: "interested",
+        },
+        {
+          key: "outcome:gatekeeper",
+          kind: "outcome",
+          label: null,
+          color: null,
+          outcome: "gatekeeper",
+        },
+        {
+          key: "not_called",
+          kind: "not_called",
+          label: null,
+          color: null,
+          outcome: null,
+        },
+      ],
+    );
+    assert.deepEqual(page.meta, {
+      total: 3,
+      page: 1,
+      limit: 20,
+      totalPages: 1,
+    });
+  });
+
+  it("filters by the breakdown's keys, deduplicated", async () => {
+    const page = await ctx.service.listContacts(bruno, listId, {
+      dispositions: ["teammate", NO_ANSWER, " teammate ", ""],
+    });
+    assert.equal(page.meta.total, 1);
+    assert.equal(page.data[0]!.disposition.kind, "teammate");
+  });
+
+  it("refuses a filter naming too many dispositions", async () => {
+    await assert.rejects(
+      ctx.service.listContacts(admin, listId, {
+        dispositions: Array.from({ length: 51 }, (_, i) => `outcome:x${i}`),
+      }),
+      BadRequestException,
+    );
+  });
+
+  it("reads a member's own calls, and the workspace's for whoever runs it", async () => {
+    await ctx.service.listContacts(bruno, listId, {});
+    await ctx.service.listContacts(admin, listId, {});
+    await ctx.service.dispositionBreakdown(bruno, listId);
+    assert.deepEqual(scopes, [
+      { userId: "bruno", organizationId: ORG, callsUserId: "bruno" },
+      { userId: "admin", organizationId: ORG },
+      { userId: "bruno", organizationId: ORG, callsUserId: "bruno" },
+    ]);
+  });
+
+  it("counts every bucket that holds somebody, in the list's order", async () => {
+    const breakdown = await ctx.service.dispositionBreakdown(admin, listId);
+    assert.equal(breakdown.total, 20);
+    assert.deepEqual(
+      breakdown.buckets.map((bucket) => [bucket.key, bucket.count]),
+      [
+        ["not_called", 10],
+        [INTERESTED, 3],
+        [NO_ANSWER, 4],
+        ["outcome:gatekeeper", 2],
+        ["no_disposition", 1],
+      ],
+    );
+  });
+
+  it("hides a teammate's list, counts included", async () => {
+    await assert.rejects(
+      ctx.service.dispositionBreakdown(ana, listId),
+      NotFoundException,
+    );
+    await assert.rejects(
+      ctx.service.listContacts(ana, listId, { dispositions: ["not_called"] }),
       NotFoundException,
     );
   });

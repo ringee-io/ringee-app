@@ -579,6 +579,8 @@ export class McpFunc {
       undefined,
       input.page ?? 1,
       input.limit ?? 10,
+      undefined,
+      await this.callHistoryUserId(ctx),
     );
 
     return text({
@@ -623,6 +625,7 @@ export class McpFunc {
     const contact = await this.contactService.getContactActivities(
       ctx,
       input.contactId,
+      await this.callHistoryUserId(ctx),
     );
     return text(contact);
   }

@@ -500,7 +500,10 @@ export class CampaignConfigService {
     return this.campaignRepo.updateStatus(campaignId, newStatus);
   }
 
-  async deleteCampaign(ctx: OwnershipContext, campaignId: string) {
+  async deleteCampaign(
+    ctx: OwnershipContext,
+    campaignId: string,
+  ): Promise<Campaign> {
     this.ensureOrganization(ctx);
     const campaign = await this.getCampaignWithAuth(ctx, campaignId);
 

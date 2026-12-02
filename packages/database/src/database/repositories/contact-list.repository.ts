@@ -1,14 +1,99 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { CallOutcome, DispositionCategory, Prisma } from "@prisma/client";
 import {
   OwnershipContext,
   buildOwnershipData,
   buildOwnershipFilter,
 } from "@ringee/platform";
 import { PrismaService } from "../prisma.service";
+import { workspaceOwnershipSql } from "./workspace-scope";
 
 /** How a contact got into a list. */
 export type ContactListEntrySource = "csv" | "manual";
+
+/**
+ * Where a contact stands in a list, by the last call to them since they
+ * joined it (LIST-006). A disposition's own id is its key; the rest are these.
+ */
+export const LIST_DISPOSITION_KEY = {
+  /** Nobody has called them since they joined the list. */
+  notCalled: "not_called",
+  /** Called, and the call recorded no outcome or disposition. */
+  noDisposition: "no_disposition",
+  /** Called only by teammates, whose calls the reader does not see. */
+  teammate: "teammate",
+  /** `outcome:<CallOutcome>`: a call whose outcome no disposition names. */
+  outcomePrefix: "outcome:",
+} as const;
+
+/**
+ * Whose calls a list's dispositions are read from: the workspace's, or — for
+ * an organization member — only `callsUserId`'s own (`resolveMemberFilter`).
+ */
+export interface ContactListCallScope extends OwnershipContext {
+  callsUserId?: string;
+}
+
+/** The disposition a key names. */
+export interface ContactListDispositionInfo {
+  id: string;
+  label: string;
+  color: string | null;
+  category: DispositionCategory;
+  canonicalOutcome: CallOutcome | null;
+  sortOrder: number;
+}
+
+/** One entry's place in the breakdown. */
+export interface ContactListEntryDisposition {
+  entryId: string;
+  /** A disposition's id, or one of {@link LIST_DISPOSITION_KEY}. */
+  key: string;
+  /** Set when the key is a disposition. */
+  disposition: ContactListDispositionInfo | null;
+}
+
+/** How many of a list's contacts stand at one key. */
+export interface ContactListDispositionCount {
+  key: string;
+  count: number;
+  /** Set when the key is a disposition. */
+  disposition: ContactListDispositionInfo | null;
+}
+
+/** The columns of `"Disposition" d` a key's disposition is read from. */
+const DISPOSITION_COLUMNS = Prisma.sql`
+  d.id AS "dispositionId",
+  d.label,
+  d.color,
+  d.category,
+  d."canonicalOutcome",
+  d."sortOrder"`;
+
+interface DispositionColumns {
+  dispositionId: string | null;
+  label: string | null;
+  color: string | null;
+  category: DispositionCategory | null;
+  canonicalOutcome: CallOutcome | null;
+  sortOrder: number | null;
+}
+
+function dispositionOf(
+  row: DispositionColumns,
+): ContactListDispositionInfo | null {
+  if (!row.dispositionId || row.label === null || row.category === null) {
+    return null;
+  }
+  return {
+    id: row.dispositionId,
+    label: row.label,
+    color: row.color,
+    category: row.category,
+    canonicalOutcome: row.canonicalOutcome,
+    sortOrder: row.sortOrder ?? 0,
+  };
+}
 
 /** Rows per `createMany` when filing contacts into a list. */
 const ENTRY_BATCH_SIZE = 1000;
@@ -115,6 +200,106 @@ const ENTRY_TO_CALL_SELECT = {
 export type ContactListEntryToCall = Prisma.ContactListEntryGetPayload<{
   select: typeof ENTRY_TO_CALL_SELECT;
 }>;
+
+/**
+ * Each live entry of the list with its key (LIST-006), as the CTE `entry`
+ * (`entryId`, `sequence`, `dispositionId`, `key`), for the statement that
+ * follows it to read. `where` narrows the entries, over `e` (the entry) and
+ * `ct` (its contact).
+ *
+ * The call that decides an entry is the latest one to its number since it
+ * joined the list — outbound, in the workspace, one that reached the carrier:
+ * the calls LIST-005 counts. A call that carries a disposition stands under
+ * it; one with only an outcome (an unanswered call, an AI agent's, a bare
+ * outcome logged through the API) under the workspace's first disposition
+ * for that outcome, so an unanswered call and a "No answer" picked by hand
+ * fall together. An entry LIST-005 recorded as called whose call is not
+ * matched here — its number stored in another format — still counts as
+ * called.
+ */
+function entryDispositionsSql(
+  listId: string,
+  scope: ContactListCallScope,
+  where: Prisma.Sql = Prisma.empty,
+): Prisma.Sql {
+  const ownCallsOnly = scope.callsUserId
+    ? Prisma.sql`AND c."userId" = ${scope.callsUserId}::uuid`
+    : Prisma.empty;
+  // A member's teammates may have called the contact: the list knows it was
+  // called, but the call is not the member's to see.
+  const calledByTeammate = scope.callsUserId
+    ? Prisma.sql`WHEN EXISTS (
+          SELECT 1
+          FROM "Call" o
+          WHERE o."toNumber" = ct."phoneNumber"
+            AND ${workspaceOwnershipSql(scope, "o")}
+            AND o.direction = 'outbound'
+            AND o."callControlId" IS NOT NULL
+            AND o."createdAt" >= e."createdAt"
+        ) THEN ${LIST_DISPOSITION_KEY.teammate}::text`
+    : Prisma.empty;
+
+  return Prisma.sql`
+    WITH fold AS (
+      SELECT DISTINCT ON (d."canonicalOutcome") d."canonicalOutcome" AS outcome, d.id
+      FROM "Disposition" d
+      WHERE ${workspaceOwnershipSql(scope, "d")}
+        AND d."campaignId" IS NULL
+        AND d."canonicalOutcome" IS NOT NULL
+      ORDER BY d."canonicalOutcome", d."isActive" DESC, d."isDefault" DESC,
+        d."sortOrder" ASC, d.id ASC
+    ),
+    entry AS (
+      SELECT
+        e.id AS "entryId",
+        e.sequence,
+        COALESCE(lc."dispositionId", f.id) AS "dispositionId",
+        CASE
+          WHEN lc.id IS NOT NULL THEN COALESCE(
+            lc."dispositionId"::text,
+            f.id::text,
+            ${LIST_DISPOSITION_KEY.outcomePrefix}::text || lc.outcome::text,
+            ${LIST_DISPOSITION_KEY.noDisposition}::text
+          )
+          ${calledByTeammate}
+          WHEN e."calledAt" IS NOT NULL THEN ${LIST_DISPOSITION_KEY.noDisposition}::text
+          ELSE ${LIST_DISPOSITION_KEY.notCalled}::text
+        END AS key
+      FROM "ContactListEntry" e
+      JOIN "Contact" ct ON ct.id = e."contactId" AND ct."deletedAt" IS NULL
+      LEFT JOIN LATERAL (
+        SELECT c.id, c.outcome, c."dispositionId"
+        FROM "Call" c
+        WHERE c."toNumber" = ct."phoneNumber"
+          AND ${workspaceOwnershipSql(scope, "c")}
+          AND c.direction = 'outbound'
+          AND c."callControlId" IS NOT NULL
+          AND c."createdAt" >= e."createdAt"
+          ${ownCallsOnly}
+        ORDER BY c."createdAt" DESC, c.id DESC
+        LIMIT 1
+      ) lc ON TRUE
+      LEFT JOIN fold f ON lc."dispositionId" IS NULL AND f.outcome = lc.outcome
+      WHERE e."listId" = ${listId}::uuid
+      ${where}
+    )`;
+}
+
+/**
+ * The contact search of {@link ContactListRepository.listEntries} in SQL: the
+ * same columns, matched the way Prisma's `contains` matches them.
+ */
+function contactSearchSql(search: string): Prisma.Sql {
+  const pattern = `%${search}%`;
+  return Prisma.sql`AND (
+    ct.name ILIKE ${pattern}
+    OR ct."firstName" ILIKE ${pattern}
+    OR ct."lastName" ILIKE ${pattern}
+    OR ct."phoneNumber" LIKE ${pattern}
+    OR ct.email ILIKE ${pattern}
+    OR ct.company ILIKE ${pattern}
+  )`;
+}
 
 @Injectable()
 export class ContactListRepository {
@@ -285,6 +470,126 @@ export class ContactListRepository {
       }),
     ]);
     return { data, total };
+  }
+
+  /**
+   * {@link listEntries}, narrowed to the entries whose key (LIST-006) is one
+   * of `keys`, each with its key.
+   */
+  async listEntriesByDisposition(
+    listId: string,
+    scope: ContactListCallScope,
+    options: { keys: string[]; search?: string; page: number; limit: number },
+  ): Promise<{
+    data: ContactListEntryRecord[];
+    keys: ContactListEntryDisposition[];
+    total: number;
+  }> {
+    const search = options.search?.trim();
+    const rows = await this.prisma.$queryRaw<
+      ({
+        total: number;
+        entryId: string | null;
+        key: string | null;
+      } & DispositionColumns)[]
+    >(Prisma.sql`
+      ${entryDispositionsSql(
+        listId,
+        scope,
+        search ? contactSearchSql(search) : Prisma.empty,
+      )},
+      matched AS MATERIALIZED (
+        SELECT entry."entryId", entry.sequence, entry.key, entry."dispositionId"
+        FROM entry
+        WHERE entry.key = ANY(${options.keys}::text[])
+      )
+      SELECT counted.total, page."entryId", page.key, ${DISPOSITION_COLUMNS}
+      FROM (SELECT COUNT(*)::int AS total FROM matched) counted
+      LEFT JOIN LATERAL (
+        SELECT matched.*
+        FROM matched
+        ORDER BY matched.sequence ASC
+        OFFSET ${(options.page - 1) * options.limit}
+        LIMIT ${options.limit}
+      ) page ON TRUE
+      LEFT JOIN "Disposition" d ON d.id = page."dispositionId"
+      ORDER BY page.sequence ASC
+    `);
+
+    const keys = rows.flatMap((row) =>
+      row.entryId && row.key
+        ? [
+            {
+              entryId: row.entryId,
+              key: row.key,
+              disposition: dispositionOf(row),
+            },
+          ]
+        : [],
+    );
+    const found = keys.length
+      ? await this.prisma.contactListEntry.findMany({
+          where: {
+            listId,
+            id: { in: keys.map((row) => row.entryId) },
+            ...LIVE_ENTRY,
+          },
+          select: ENTRY_SELECT,
+        })
+      : [];
+    const byId = new Map(found.map((entry) => [entry.id, entry]));
+    return {
+      data: keys.flatMap((row) => byId.get(row.entryId) ?? []),
+      keys,
+      total: rows[0]?.total ?? 0,
+    };
+  }
+
+  /** The key (LIST-006) of each of the list's entries in `entryIds`. */
+  async findEntryDispositions(
+    listId: string,
+    scope: ContactListCallScope,
+    entryIds: string[],
+  ): Promise<ContactListEntryDisposition[]> {
+    if (entryIds.length === 0) return [];
+    const rows = await this.prisma.$queryRaw<
+      ({ entryId: string; key: string } & DispositionColumns)[]
+    >(Prisma.sql`
+      ${entryDispositionsSql(
+        listId,
+        scope,
+        Prisma.sql`AND e.id = ANY(${entryIds}::uuid[])`,
+      )}
+      SELECT entry."entryId", entry.key, ${DISPOSITION_COLUMNS}
+      FROM entry
+      LEFT JOIN "Disposition" d ON d.id = entry."dispositionId"
+    `);
+    return rows.map((row) => ({
+      entryId: row.entryId,
+      key: row.key,
+      disposition: dispositionOf(row),
+    }));
+  }
+
+  /** How many of the list's live contacts stand at each key (LIST-006). */
+  async countByDisposition(
+    listId: string,
+    scope: ContactListCallScope,
+  ): Promise<ContactListDispositionCount[]> {
+    const rows = await this.prisma.$queryRaw<
+      ({ key: string; count: number } & DispositionColumns)[]
+    >(Prisma.sql`
+      ${entryDispositionsSql(listId, scope)}
+      SELECT entry.key, COUNT(*)::int AS count, ${DISPOSITION_COLUMNS}
+      FROM entry
+      LEFT JOIN "Disposition" d ON d.id = entry."dispositionId"
+      GROUP BY entry.key, d.id
+    `);
+    return rows.map((row) => ({
+      key: row.key,
+      count: row.count,
+      disposition: dispositionOf(row),
+    }));
   }
 
   /** The workspace's lists assigned to `userId`, newest first. */

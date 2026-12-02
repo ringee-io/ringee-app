@@ -126,19 +126,33 @@ export class ContactListController {
     return { success: true };
   }
 
+  /** `disposition` takes the breakdown's keys, comma-separated or repeated. */
   @Get(":id/contacts")
   listContacts(
     @CurrentUser() user: CurrentUserData,
     @Param("id", ParseUUIDPipe) id: string,
     @Query("search") search?: string,
+    @Query("disposition") disposition?: string | string[],
     @Query("page") page?: string,
     @Query("limit") limit?: string,
   ) {
     return this.lists.listContacts(actorOf(user), id, {
       search,
+      dispositions: [disposition ?? []]
+        .flat()
+        .flatMap((value) => String(value).split(",")),
       page: Number(page),
       limit: Number(limit),
     });
+  }
+
+  /** How the list's contacts stand, by the last call to each (LIST-006). */
+  @Get(":id/dispositions")
+  dispositions(
+    @CurrentUser() user: CurrentUserData,
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return this.lists.dispositionBreakdown(actorOf(user), id);
   }
 
   @Post(":id/import")

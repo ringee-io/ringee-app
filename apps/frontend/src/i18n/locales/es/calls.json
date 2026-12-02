@@ -9,7 +9,8 @@
     "viaRingGroup": "vía {name}",
     "alreadyAnswered": "Otra persona atendió esta llamada.",
     "noLongerRinging": "Esta llamada ya no está sonando.",
-    "notOffered": "Esta llamada no se te ofreció."
+    "notOffered": "Esta llamada no se te ofreció.",
+    "finishNotesToAnswer": "Guarda y cierra esta llamada para contestar. Tus notas se conservan hasta que las guardes."
   },
   "outgoingCall": "Llamada saliente",
   "missedCall": "Llamada perdida",
@@ -732,7 +733,9 @@
     "successfulOutcomes": "Resultados positivos",
     "otherDispositions": "Otros resultados",
     "bookMeeting": "Agendar una reunión",
-    "quickNotePlaceholder": "Añade una nota rápida…"
+    "quickNotePlaceholder": "Añade una nota rápida…",
+    "saveAndRedial": "Guardar y volver a llamar",
+    "redialFailed": "La llamada se guardó, pero no se pudo iniciar la siguiente. Intenta llamar de nuevo."
   },
   "contactContext": {
     "notes": "Notas del contacto",
@@ -745,6 +748,7 @@
     "outgoingCall": "Llamada saliente",
     "meeting": "Reunión",
     "minutes": "{count} min",
-    "call": "Llamada"
+    "call": "Llamada",
+    "noOutcome": "Sin resultado registrado"
   }
 }

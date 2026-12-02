@@ -1263,6 +1263,36 @@ on each person, the caller's own lists that hold them — never a teammate's.
 - **Risk if violated:** an agent works a teammate's list; one person reached
   twice by two surfaces; a Do Not Call number offered as the next call.
 
+### LIST-006 — A list counts its contacts by the last call to each
+
+The list page shows how many of a list's contacts stand at each disposition,
+and filters its contacts by them. A contact stands where the latest call to
+their number since they joined the list left them — the calls `LIST-005`
+counts: outbound, in the workspace, from any surface, with a carrier leg:
+
+- the disposition the call recorded;
+- with only an outcome (an unanswered call, a voice agent's, a bare outcome
+  logged through the API), the workspace's first disposition for that
+  outcome — active before inactive, default set first, then its order — so an
+  unanswered call and a "No answer" picked by hand count together; an outcome
+  no disposition names stands on its own;
+- "No disposition" when the call recorded neither, or when `LIST-005` recorded
+  the contact as called but the call is not found by its number;
+- "Not called" when nobody has called them since they joined.
+
+Inside an organization a member reads only their own calls
+(`resolveMemberFilter`): a contact called only by teammates counts as "Teammate
+called", never under the teammate's disposition. Whoever runs the
+workspace reads the team's calls. The counts cover the whole list, whatever
+the page shows, and only buckets that hold somebody are listed.
+
+- **Source of truth:** `ContactListService.listContacts` /
+  `dispositionBreakdown`, `ContactListRepository.countByDisposition` /
+  `listEntriesByDisposition` / `findEntryDispositions`
+- **Risk if violated:** a member reads the outcome of a teammate's call; the
+  same result counted twice under two names; a list's counts disagreeing with
+  who "Call next" still offers.
+
 ---
 
 ## Call sessions / magic links (`SESS`)

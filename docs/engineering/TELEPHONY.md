@@ -216,6 +216,16 @@ in Redis and replayed once the row exists (`CALL-009`).
 surface: `web`, `chrome_extension`, `mobile`, `campaign`, `session`, `sip_device`,
 `ai_voice_agent` (plus `sdk` for SDK-created rows); null means legacy web.
 
+Ordinary outbound webhooks resolve or create their contact on the server before
+persisting the call; a browser's contact lookup must never be required for history.
+`completeCall` advances `Contact.lastCallAt` to the call's creation time in the same
+transaction, only if it is newer, so replays and out-of-order hangups cannot move
+it backwards. Contact history also reads legacy unlinked calls by an unambiguous
+full international number in the same workspace, applying the caller's member
+filter. It never reassigns an existing link or guesses from a national suffix.
+Hangup completion and outcome saves lock the contact before the call. Completion
+rereads the call under that lock before applying an automatic unanswered outcome.
+
 ## One call at a time (`CALL-001`..`CALL-006`)
 
 The rule binds the **personal workspace only**: it exists to stop a solo account

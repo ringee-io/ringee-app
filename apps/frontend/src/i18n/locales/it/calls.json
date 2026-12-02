@@ -9,7 +9,8 @@
     "viaRingGroup": "tramite {name}",
     "alreadyAnswered": "Qualcun altro ha risposto a questa chiamata.",
     "noLongerRinging": "Questa chiamata non sta più squillando.",
-    "notOffered": "Questa chiamata non ti è stata offerta."
+    "notOffered": "Questa chiamata non ti è stata offerta.",
+    "finishNotesToAnswer": "Salva e chiudi questa chiamata per rispondere. Le note restano qui finché non le salvi."
   },
   "outgoingCall": "Chiamata in uscita",
   "missedCall": "Chiamata persa",
@@ -696,7 +697,9 @@
     "successfulOutcomes": "Esiti positivi",
     "otherDispositions": "Altri esiti",
     "bookMeeting": "Pianifica una riunione",
-    "quickNotePlaceholder": "Aggiungi una nota rapida…"
+    "quickNotePlaceholder": "Aggiungi una nota rapida…",
+    "saveAndRedial": "Salva e richiama",
+    "redialFailed": "La chiamata è stata salvata, ma non è stato possibile avviare la successiva. Prova a richiamare."
   },
   "contactContext": {
     "notes": "Note del contatto",
@@ -709,7 +712,8 @@
     "outgoingCall": "Chiamata in uscita",
     "meeting": "Riunione",
     "minutes": "{count} min",
-    "call": "Chiamata"
+    "call": "Chiamata",
+    "noOutcome": "Nessun esito registrato"
   },
   "automaticFollowUp": {
     "preparing": "Salvataggio dell’esito e preparazione del ricontatto…",

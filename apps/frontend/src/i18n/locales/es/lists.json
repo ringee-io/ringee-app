@@ -57,6 +57,7 @@
   "contacts": {
     "name": "Nombre",
     "phone": "Teléfono",
+    "disposition": "Disposición",
     "lastCall": "Última llamada",
     "added": "Agregado",
     "never": "Nunca",
@@ -73,6 +74,14 @@
     "emptyTitle": "Esta lista está vacía",
     "emptyDescription": "Sube un CSV o agrega contactos uno a uno.",
     "emptyReadOnly": "Todavía no hay a quién llamar en esta lista."
+  },
+  "dispositions": {
+    "barLabel": "Contactos por disposición",
+    "all": "Todos",
+    "notCalled": "Sin llamar",
+    "noDisposition": "Sin disposición",
+    "teammate": "Llamó un compañero",
+    "other": "Otro"
   },
   "import": {
     "title": "Subir CSV",
