@@ -87,6 +87,8 @@
     "endDisabled": "Hang up before ending the session"
   },
   "disposition": {
+    "submitNext": "Save & next contact",
+    "submitStop": "Save & stop",
     "title": "Call outcome",
     "select": "Call outcome",
     "pickWhileTalking": "Pick the outcome while you talk — it is saved when the call ends.",
@@ -156,6 +158,7 @@
     "lead_local_scheduleDescription": "Leads are outside their local calling hours or have an unresolved phone time zone. Dialing resumes automatically when a lead is eligible."
   },
   "softphone": {
+    "ready": "Ready to call",
     "dialFailed": "Could not start the call.",
     "skipFailed": "Could not skip this lead.",
     "paused": "Session paused",

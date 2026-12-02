@@ -87,7 +87,10 @@ export function SoftphonePanel({
 }: Props) {
   const api = useApi();
   const t = useTranslations('dialer.softphone');
+  const tWorkspace = useTranslations('calls.workspace');
+  const tStatus = useTranslations('dialer.statusBar.statuses');
   const status = useDialerSessionStore((s) => s.status);
+  const dialerMode = useDialerSessionStore((s) => s.dialerMode);
   const dialBlocked = useDialerSessionStore((s) => s.dialBlocked);
   const currentLead = useDialerLeadStore((s) => s.currentLead);
   const callStatus = useDialerAttemptStore((s) => s.callStatus);
@@ -108,6 +111,7 @@ export function SoftphonePanel({
   } = useDialerCall();
   const lineReady = useTelnyxStore((s) => s.status === 'registered');
   const [dialRequested, setDialRequested] = useState(false);
+  const dialRequest = useRef(false);
 
   const [showDTMF, setShowDTMF] = useState(false);
   const [showSubtitles, setShowSubtitles] = useState(true);
@@ -139,14 +143,15 @@ export function SoftphonePanel({
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
-      if (!isDialingWebRTC) {
-        setLocalTimer(0);
-      }
     }
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [isConnected, isDialingWebRTC]);
+
+  useEffect(() => {
+    setLocalTimer(0);
+  }, [currentLead?.id]);
 
   const displayDuration = callDuration > 0 ? callDuration : localTimer;
 
@@ -187,25 +192,29 @@ export function SoftphonePanel({
   // One Dial / Skip request at a time: a double click used to race two dials
   // for the same lead.
   async function handleDial() {
-    if (dialRequested) return;
+    if (dialRequest.current) return;
+    dialRequest.current = true;
     setDialRequested(true);
     try {
       await api.post('/dialer/dial', { sessionId, campaignId });
     } catch (err: any) {
       toast.error(err?.message || t('dialFailed'));
     } finally {
+      dialRequest.current = false;
       setDialRequested(false);
     }
   }
 
   async function handleSkip() {
-    if (dialRequested) return;
+    if (dialRequest.current) return;
+    dialRequest.current = true;
     setDialRequested(true);
     try {
       await api.post('/dialer/skip', { sessionId, campaignId });
     } catch (err: any) {
       toast.error(err?.message || t('skipFailed'));
     } finally {
+      dialRequest.current = false;
       setDialRequested(false);
     }
   }
@@ -215,7 +224,11 @@ export function SoftphonePanel({
   }
 
   // Preview mode: Enter dials the lead on screen, S skips it.
-  const previewing = !!currentLead && !activeCall && status === 'reserved';
+  const previewing =
+    dialerMode === 'preview' &&
+    !!currentLead &&
+    !activeCall &&
+    status === 'reserved';
   const shortcutActions = useRef({ handleDial, handleSkip });
   shortcutActions.current = { handleDial, handleSkip };
   useEffect(() => {
@@ -260,8 +273,11 @@ export function SoftphonePanel({
     : null;
 
   return (
-    <div className='bg-background flex min-h-16 shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b px-4 py-2'>
-      <audio ref={audioRef} autoPlay playsInline className='hidden' />
+    <section
+      aria-label={tWorkspace('controls')}
+      className='bg-card flex min-h-[68px] shrink-0 flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border px-4 py-3 shadow-sm'
+    >
+      <audio ref={audioRef} autoPlay className='hidden' />
       <TranscriptDialog
         open={transcriptDialogOpen}
         onOpenChange={setTranscriptDialogOpen}
@@ -273,10 +289,10 @@ export function SoftphonePanel({
       />
 
       {/* Who is on the line — or what the session is waiting for */}
-      <div className='flex min-w-0 items-center gap-3'>
+      <div className='mr-auto flex min-w-0 items-center gap-3 max-sm:w-[calc(100%_-_7.5rem)] max-sm:shrink-0'>
         <span
           className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-full',
+            'flex size-10 shrink-0 items-center justify-center rounded-full',
             stateIconClass
           )}
         >
@@ -292,7 +308,7 @@ export function SoftphonePanel({
               {leadName ?? contact.phoneNumber}
             </p>
             {leadName ? (
-              <p className='text-muted-foreground truncate text-xs tabular-nums'>
+              <p className='text-muted-foreground mt-0.5 truncate font-mono text-xs tabular-nums'>
                 {contact.phoneNumber}
               </p>
             ) : null}
@@ -308,29 +324,32 @@ export function SoftphonePanel({
         )}
       </div>
 
-      {/* Where the call is */}
-      {state === 'live' || state === 'dialing' || state === 'ended' ? (
-        <div className='flex flex-wrap items-center gap-2'>
-          {state === 'live' ? (
-            <span className='font-mono text-xl font-semibold tabular-nums'>
+      {/* The duration remains visible through wrap-up. */}
+      {contact ? (
+        <div className='flex min-w-24 flex-col gap-0.5'>
+          <span
+            className={cn(
+              'text-xs',
+              state === 'live'
+                ? 'font-medium text-emerald-700 dark:text-emerald-400'
+                : 'text-muted-foreground'
+            )}
+          >
+            {isOnHold
+              ? t('onHold')
+              : state === 'live'
+                ? tStatus('in_call')
+                : state === 'dialing'
+                  ? t('dialing')
+                  : state === 'ended'
+                    ? t('ended')
+                    : status === 'paused'
+                      ? t('paused')
+                      : t('ready')}
+          </span>
+          {state === 'live' || state === 'ended' ? (
+            <span className='font-mono text-xl font-medium tabular-nums'>
               {formatDuration(displayDuration)}
-            </span>
-          ) : state === 'dialing' ? (
-            <span className='text-muted-foreground animate-pulse text-sm'>
-              {t('dialing')}
-            </span>
-          ) : (
-            <span className='text-muted-foreground text-sm'>{t('ended')}</span>
-          )}
-          {isRecording ? (
-            <span className='inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-600 dark:text-red-400'>
-              <Circle className='h-2 w-2 fill-current' />
-              {t('recording')}
-            </span>
-          ) : null}
-          {isOnHold ? (
-            <span className='rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400'>
-              {t('onHold')}
             </span>
           ) : null}
         </div>
@@ -343,7 +362,7 @@ export function SoftphonePanel({
             onClick={handleDial}
             disabled={dialRequested || !lineReady}
             aria-keyshortcuts='Enter'
-            className='h-10 bg-emerald-600 px-4 text-white hover:bg-emerald-700'
+            className='h-11 cursor-pointer bg-emerald-700 px-4 text-white hover:bg-emerald-800'
           >
             {dialRequested ? <Loader2 className='animate-spin' /> : <Phone />}
             {t('dial')}
@@ -356,7 +375,7 @@ export function SoftphonePanel({
             onClick={handleSkip}
             disabled={dialRequested}
             aria-keyshortcuts='S'
-            className='h-10 px-4'
+            className='h-11 cursor-pointer px-4'
           >
             <SkipForward />
             {t('skip')}
@@ -369,11 +388,10 @@ export function SoftphonePanel({
 
       {/* During the call */}
       {showControls ? (
-        <div className='ml-auto flex flex-wrap items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-1 max-sm:w-full sm:gap-2'>
           <Button
-            variant={isMuted ? 'destructive' : 'outline'}
-            size='icon'
-            className='h-10 w-10 rounded-full'
+            variant={isMuted ? 'secondary' : 'ghost'}
+            className='h-auto min-h-11 min-w-11 cursor-pointer flex-col gap-1 rounded-lg px-2 py-1.5 [&_svg]:size-[18px]'
             onClick={toggleMute}
             disabled={!isInCall}
             title={isMuted ? t('unmute') : t('mute')}
@@ -381,11 +399,13 @@ export function SoftphonePanel({
             aria-pressed={isMuted}
           >
             {isMuted ? <MicOff /> : <Mic />}
+            <span className='hidden text-[11px] xl:block'>
+              {isMuted ? t('unmute') : t('mute')}
+            </span>
           </Button>
           <Button
-            variant={isOnHold ? 'secondary' : 'outline'}
-            size='icon'
-            className='h-10 w-10 rounded-full'
+            variant={isOnHold ? 'secondary' : 'ghost'}
+            className='h-auto min-h-11 min-w-11 cursor-pointer flex-col gap-1 rounded-lg px-2 py-1.5 [&_svg]:size-[18px]'
             onClick={toggleHold}
             disabled={!isInCall}
             title={isOnHold ? t('resume') : t('hold')}
@@ -393,11 +413,13 @@ export function SoftphonePanel({
             aria-pressed={isOnHold}
           >
             {isOnHold ? <Play /> : <Pause />}
+            <span className='hidden text-[11px] xl:block'>
+              {isOnHold ? t('resume') : t('hold')}
+            </span>
           </Button>
           <Button
-            variant={isRecording ? 'destructive' : 'outline'}
-            size='icon'
-            className='h-10 w-10 rounded-full'
+            variant={isRecording ? 'secondary' : 'ghost'}
+            className='h-auto min-h-11 min-w-11 cursor-pointer flex-col gap-1 rounded-lg px-2 py-1.5 [&_svg]:size-[18px]'
             onClick={toggleRecord}
             disabled={
               !isInCall ||
@@ -414,19 +436,29 @@ export function SoftphonePanel({
             aria-label={isRecording ? t('stopRecording') : t('startRecording')}
             aria-pressed={isRecording}
           >
-            <Circle className={cn(isRecording && 'fill-white')} />
+            <Circle
+              className={cn(
+                isRecording &&
+                  'fill-emerald-500 text-emerald-600 dark:text-emerald-400'
+              )}
+            />
+            <span className='hidden text-[11px] xl:block'>
+              {isRecording ? t('recording') : tWorkspace('record')}
+            </span>
           </Button>
           <Popover open={showDTMF} onOpenChange={setShowDTMF}>
             <PopoverTrigger asChild>
               <Button
-                variant={showDTMF ? 'secondary' : 'outline'}
-                size='icon'
-                className='h-10 w-10 rounded-full'
+                variant={showDTMF ? 'secondary' : 'ghost'}
+                className='h-auto min-h-11 min-w-11 cursor-pointer flex-col gap-1 rounded-lg px-2 py-1.5 [&_svg]:size-[18px]'
                 disabled={!isInCall}
                 title={t('sendDtmf')}
                 aria-label={t('sendDtmf')}
               >
                 <Grid3X3 />
+                <span className='hidden text-[11px] xl:block'>
+                  {tWorkspace('keypad')}
+                </span>
               </Button>
             </PopoverTrigger>
             <PopoverContent align='end' className='w-auto p-3'>
@@ -443,19 +475,21 @@ export function SoftphonePanel({
             callId={transcriptionCallId}
             mode='active'
             autoTranscribeEnabled={recordingSettings.transcribeRealtime}
-            className='h-10 rounded-full px-4'
+            className='h-11 cursor-pointer rounded-lg px-3 text-xs'
             onView={() => setTranscriptDialogOpen(true)}
           />
           <Button
-            variant={showSubtitles ? 'secondary' : 'outline'}
-            size='icon'
-            className='h-10 w-10 rounded-full'
+            variant={showSubtitles ? 'secondary' : 'ghost'}
+            className='h-auto min-h-11 min-w-11 cursor-pointer flex-col gap-1 rounded-lg px-2 py-1.5 [&_svg]:size-[18px]'
             onClick={() => setShowSubtitles((prev) => !prev)}
             title={showSubtitles ? t('hideSubtitles') : t('showSubtitles')}
             aria-label={showSubtitles ? t('hideSubtitles') : t('showSubtitles')}
             aria-pressed={showSubtitles}
           >
             {showSubtitles ? <Captions /> : <CaptionsOff />}
+            <span className='hidden text-[11px] xl:block'>
+              {tWorkspace('subtitles')}
+            </span>
           </Button>
 
           <span
@@ -465,7 +499,7 @@ export function SoftphonePanel({
 
           <Button
             variant='destructive'
-            className='h-10 rounded-full px-5'
+            className='h-11 cursor-pointer rounded-lg border border-red-500/30 bg-red-500/15 px-4 text-red-700 hover:bg-red-500/25 dark:text-red-300'
             onClick={handleHangup}
           >
             <PhoneOff />
@@ -473,6 +507,6 @@ export function SoftphonePanel({
           </Button>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

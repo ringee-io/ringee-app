@@ -319,6 +319,19 @@ export class CalendarController {
 
   // --- Ringee calendars ---
 
+  @Get("external-events")
+  async listImportedEvents(
+    @CurrentUser() user: CurrentUserData,
+    @Query("from") from: string,
+    @Query("to") to: string,
+  ) {
+    return this.calendarService.listImportedEvents(
+      createOwnershipContext(user),
+      from,
+      to,
+    );
+  }
+
   @Get("calendars")
   async listCalendars(
     @CurrentUser() user: CurrentUserData,
@@ -464,8 +477,8 @@ export class CalendarController {
     );
   }
 
-  // Ringee availability is authoritative. External providers are optional
-  // outbound sync targets and never decide which times this picker may offer.
+  // Shared by both human dialers and AI booking tools: Ringee hours/capacity
+  // plus freshly verified reservations on the connected Google calendar.
   @Get("availability")
   async getAvailability(
     @Query("date") date: string,

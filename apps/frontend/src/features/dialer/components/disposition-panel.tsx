@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useDialerAttemptStore } from '../store/dialer-attempt.store';
 import { useDialerSessionStore } from '../store/dialer-session.store';
 import { useDialerLeadStore } from '../store/dialer-lead.store';
@@ -12,14 +12,8 @@ import { Button } from '@ringee/frontend-shared/components/ui/button';
 import { Textarea } from '@ringee/frontend-shared/components/ui/textarea';
 import { Label } from '@ringee/frontend-shared/components/ui/label';
 import { Input } from '@ringee/frontend-shared/components/ui/input';
-import { Separator } from '@ringee/frontend-shared/components/ui/separator';
-import {
-  Loader2,
-  ClipboardList,
-  Calendar,
-  Voicemail,
-  Check
-} from 'lucide-react';
+import { BookMeetingForm } from '@/features/calls/components/book-meeting.form';
+import { Loader2, Calendar, Voicemail, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 
@@ -54,10 +48,28 @@ function presetDate(preset: CallbackPreset, now = new Date()): Date {
   return date;
 }
 
-export function DispositionPanel() {
+interface DispositionSlots {
+  outcomes: ReactNode;
+  notes: ReactNode;
+  scheduling: ReactNode;
+  submit: ReactNode;
+  busy: boolean;
+  hasPendingOutcome: boolean;
+  contactRefreshKey: number;
+}
+
+/** One draft and write path, laid out across the workspace's band, script and footer. */
+export function DispositionPanel({
+  callId,
+  children
+}: {
+  callId: string | null;
+  children: (slots: DispositionSlots) => ReactNode;
+}) {
   const t = useTranslations('dialer.disposition');
   const tFollow = useTranslations('calls.automaticFollowUp');
   const tVoicemail = useTranslations('voicemail');
+  const tWorkspace = useTranslations('calls.workspace');
   const attemptId = useDialerAttemptStore((s) => s.attemptId);
   const dispositionRequired = useDialerAttemptStore(
     (s) => s.dispositionRequired
@@ -67,6 +79,7 @@ export function DispositionPanel() {
   );
   const callStatus = useDialerAttemptStore((s) => s.callStatus);
   const status = useDialerSessionStore((s) => s.status);
+  const closeAfterLead = useDialerSessionStore((s) => s.closeAfterLead);
 
   const currentLead = useDialerLeadStore((s) => s.currentLead);
 
@@ -76,7 +89,13 @@ export function DispositionPanel() {
   const [callbackNote, setCallbackNote] = useState('');
   const [showVoicemail, setShowVoicemail] = useState(false);
   const [voicemailSent, setVoicemailSent] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [bookingPending, setBookingPending] = useState(false);
+  const [contactRefreshKey, setContactRefreshKey] = useState(0);
+  const pendingOperation = useRef<'booking' | 'saving' | null>(null);
   const { dispose, submitting } = useDisposeLead();
+  const busy = submitting || bookingPending;
+  const leadId = currentLead?.id ?? null;
 
   const selectedDispo = availableDispositions.find(
     (d) => d.code === selectedCode
@@ -91,33 +110,49 @@ export function DispositionPanel() {
     setCallbackNote('');
     setShowVoicemail(false);
     setVoicemailSent(false);
+    setSaveFailed(false);
   }
 
   async function handleSubmit() {
-    if (!attemptId || !selectedCode) return;
-    // A callback disposition needs a scheduled date to actually create the callback.
+    if (!attemptId || !selectedCode || pendingOperation.current) return;
+    // A choice never ends a live call or moves the queue under it.
+    if (callLive) return;
     if (showCallbackFields && !callbackDate) {
       toast.error(t('callbackRequired'));
       return;
     }
-    const saved = await dispose({
-      dispositionId: selectedDispo?.id,
-      dispositionCode: selectedCode,
-      note,
-      ...(showCallbackFields && callbackDate
-        ? { callbackScheduledAt: callbackDate, callbackNote }
-        : {})
-    });
-    if (!saved) return;
-
-    // Reset local state — SSE session.state event will transition us to ready
-    resetForm();
+    pendingOperation.current = 'saving';
+    setSaveFailed(false);
+    try {
+      const saved = await dispose({
+        dispositionId: selectedDispo?.id,
+        dispositionCode: selectedCode,
+        note,
+        ...(showCallbackFields && callbackDate
+          ? { callbackScheduledAt: callbackDate, callbackNote }
+          : {})
+      });
+      if (!saved && useDialerAttemptStore.getState().attemptId === attemptId) {
+        setSaveFailed(true);
+      }
+      // Only the next lead resets the draft. A late response for this attempt
+      // must not clear notes already being written for the next one.
+    } finally {
+      pendingOperation.current = null;
+    }
   }
 
-  // A new lead means a blank form, whatever became of the last one.
+  // Preview notes belong to the lead too, before its attempt has been created.
   useEffect(() => {
     resetForm();
-  }, [attemptId]);
+  }, [leadId]);
+
+  function onBookingPendingChange(pending: boolean) {
+    if (pending && pendingOperation.current) return false;
+    pendingOperation.current = pending ? 'booking' : null;
+    setBookingPending(pending);
+    return true;
+  }
 
   // Read by the call-ended effect below, which fires on one transition and has
   // to see these as they are at that instant without re-running as they change.
@@ -140,7 +175,12 @@ export function DispositionPanel() {
   // form up and the session waiting for the agent, which is the point.
   const settledAttemptRef = useRef<string | null>(null);
   useEffect(() => {
-    if (callStatus !== 'ended' || !attemptId) return;
+    if (
+      (callStatus !== 'ended' && !dispositionRequired) ||
+      !attemptId ||
+      bookingPending
+    )
+      return;
     if (settledAttemptRef.current === attemptId) return;
     settledAttemptRef.current = attemptId;
 
@@ -149,7 +189,7 @@ export function DispositionPanel() {
     if (!selectedCode) return;
     if (showCallbackFields && !callbackDate) return;
     void handleSubmit();
-  }, [callStatus, attemptId]);
+  }, [callStatus, dispositionRequired, attemptId, bookingPending]);
 
   // Show the panel from the moment the call is under way — dialing, ringing,
   // live, or over — so the agent can pick the outcome while they are still
@@ -178,7 +218,7 @@ export function DispositionPanel() {
   // 1–9 picks an outcome (during the call too — it is saved at hang-up), and
   // Enter saves it once the call is over. Neither ever ends the call.
   useEffect(() => {
-    if (!showPanel) return;
+    if (!showPanel || busy) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (/^[1-9]$/.test(event.key)) {
         if (!shortcutAllowed(event, 'digit')) return;
@@ -197,171 +237,215 @@ export function DispositionPanel() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showPanel, availableDispositions, callLive, submitting]);
+  }, [showPanel, availableDispositions, callLive, submitting, busy]);
 
-  // The column is already titled by the workspace; the panel only says what to
-  // do with it right now.
-  if (!showPanel) {
-    return (
-      <div className='flex h-full flex-col items-center justify-center p-6 text-center'>
-        <ClipboardList className='text-muted-foreground mb-3 h-10 w-10' />
-        <p className='text-muted-foreground max-w-xs text-sm'>
-          {attemptId ? t('availableOnDial') : t('selectAfterCall')}
+  const outcomes = showPanel ? (
+    <div className='bg-card shrink-0 border-b px-4 py-3'>
+      <div className='mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1'>
+        <h2 className='text-sm font-semibold'>{tWorkspace('selectOutcome')}</h2>
+        <p className='text-muted-foreground text-xs'>
+          {callLive ? t('pickWhileTalking') : t('pickToContinue')}
         </p>
       </div>
-    );
-  }
-
-  return (
-    <div className='flex h-full flex-col p-4'>
-      <p className='text-muted-foreground mb-3 text-xs'>
-        {callLive ? t('pickWhileTalking') : t('pickToContinue')}
-      </p>
-
       <DispositionGrid
         dispositions={availableDispositions}
         selectedCode={selectedCode}
         onSelect={(d) => setSelectedCode(d.code)}
+        disabled={busy}
         showShortcuts
+        className='grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]'
       />
-
-      <Separator className='my-4' />
-
-      {/* Notes */}
-      <div className='space-y-3'>
-        <div className='space-y-1'>
-          <Label htmlFor='dispo-note' className='text-xs'>
-            {t('notes')}
-          </Label>
-          <Textarea
-            id='dispo-note'
-            placeholder={t('notesPlaceholder')}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={3}
-          />
-        </div>
-
-        {/* Callback fields */}
-        {showCallbackFields && (
-          <>
-            <Separator />
-            <div className='space-y-2'>
-              <div className='flex items-center gap-2 text-sm font-medium'>
-                <Calendar className='h-4 w-4' />
-                {t('scheduleCallback')}
-              </div>
-              <div className='flex flex-wrap gap-1.5'>
-                {CALLBACK_PRESETS.map((preset) => (
-                  <Button
-                    key={preset}
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    className='h-7 px-2.5 text-xs'
-                    onClick={() =>
-                      setCallbackDate(toLocalInput(presetDate(preset)))
-                    }
-                  >
-                    {t(`presets.${preset}`)}
-                  </Button>
-                ))}
-              </div>
-              <div className='space-y-1'>
-                <Label htmlFor='callback-date' className='text-xs'>
-                  {t('dateTime')}
-                </Label>
-                <Input
-                  id='callback-date'
-                  type='datetime-local'
-                  min={toLocalInput(new Date())}
-                  value={callbackDate}
-                  onChange={(e) => setCallbackDate(e.target.value)}
-                />
-              </div>
-              <div className='space-y-1'>
-                <Label htmlFor='callback-note' className='text-xs'>
-                  {t('callbackNote')}
-                </Label>
-                <Textarea
-                  id='callback-note'
-                  placeholder={t('callbackPlaceholder')}
-                  value={callbackNote}
-                  onChange={(e) => setCallbackNote(e.target.value)}
-                  rows={2}
-                />
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Voicemail drop — same conditional-section shape as the callback
-            fields above, so wrap-up reads as one column of steps. */}
-        {currentLead?.contact.phoneNumber && (
-          <>
-            <Separator />
-            {voicemailSent ? (
-              <div className='text-muted-foreground flex items-center gap-2 text-xs'>
-                <Check className='h-3.5 w-3.5' />
-                {tVoicemail('sent')}
-              </div>
-            ) : showVoicemail ? (
-              <VoicemailDropSlot
-                phoneNumber={currentLead.contact.phoneNumber}
-                contactId={currentLead.contact.id}
-                source='campaign'
-                destinationLabel={
-                  currentLead.contact.name || currentLead.contact.phoneNumber
-                }
-                onSent={() => {
-                  setVoicemailSent(true);
-                  setShowVoicemail(false);
-                  toast.success(tVoicemail('sent'));
-                }}
-                onCancel={() => setShowVoicemail(false)}
-              />
-            ) : (
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                className='w-full justify-start'
-                onClick={() => setShowVoicemail(true)}
-              >
-                <Voicemail className='mr-2 h-4 w-4' />
-                {tVoicemail('title')}
-              </Button>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* Submit. Disabled while the call is live: saving now would hand the
-          agent their next lead mid-conversation. It is saved for them the
-          moment the call ends instead. */}
-      <div className='mt-auto pt-4'>
-        <Button
-          className='w-full'
-          disabled={!selectedCode || submitting || callLive}
-          onClick={handleSubmit}
-          aria-keyshortcuts='Enter'
+      {showCallbackFields ? (
+        <fieldset
+          disabled={busy}
+          className='bg-background mt-3 grid gap-3 rounded-lg border p-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)]'
         >
-          {submitting && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
-          {submitting
-            ? tFollow('preparing')
-            : callLive && selectedCode
-              ? t('submitOnHangup')
-              : t('submit')}
-          {!callLive && selectedCode && !submitting ? (
-            <kbd className='ml-2 rounded border border-current/30 px-1 font-mono text-[10px] opacity-70'>
-              Enter
-            </kbd>
-          ) : null}
-        </Button>
-        <p className='text-muted-foreground mt-2 text-center text-[11px]'>
-          {t('shortcutsHint')}
-        </p>
+          <legend className='sr-only'>{t('scheduleCallback')}</legend>
+          <div className='space-y-2'>
+            <p className='flex items-center gap-2 text-xs font-medium'>
+              <Calendar className='size-4' />
+              {t('scheduleCallback')}
+            </p>
+            <div className='flex flex-wrap gap-1.5'>
+              {CALLBACK_PRESETS.map((preset) => (
+                <Button
+                  key={preset}
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  className='min-h-11 cursor-pointer px-2 text-xs'
+                  onClick={() =>
+                    setCallbackDate(toLocalInput(presetDate(preset)))
+                  }
+                >
+                  {t(`presets.${preset}`)}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className='space-y-1.5'>
+            <Label htmlFor='callback-date' className='text-xs'>
+              {t('dateTime')}
+            </Label>
+            <Input
+              id='callback-date'
+              type='datetime-local'
+              className='h-11'
+              min={toLocalInput(new Date())}
+              value={callbackDate}
+              onChange={(e) => setCallbackDate(e.target.value)}
+              aria-describedby='callback-timezone'
+            />
+            <p id='callback-timezone' className='text-muted-foreground text-xs'>
+              {Intl.DateTimeFormat()
+                .resolvedOptions()
+                .timeZone.replaceAll('_', ' ')}
+            </p>
+          </div>
+          <div className='space-y-1.5'>
+            <Label htmlFor='callback-note' className='text-xs'>
+              {t('callbackNote')}
+            </Label>
+            <Textarea
+              id='callback-note'
+              placeholder={t('callbackPlaceholder')}
+              value={callbackNote}
+              onChange={(e) => setCallbackNote(e.target.value)}
+              rows={2}
+            />
+          </div>
+        </fieldset>
+      ) : null}
+    </div>
+  ) : null;
+
+  const notes = (
+    <div className='bg-card shrink-0 space-y-2 border-t px-4 py-3'>
+      <div className='flex flex-wrap items-center justify-between gap-1'>
+        <Label htmlFor='dispo-note' className='text-xs font-medium'>
+          {tWorkspace('callNotes')}
+        </Label>
+        <span className='text-muted-foreground text-xs'>
+          {tWorkspace('notesHint')}
+        </span>
       </div>
+      <Textarea
+        id='dispo-note'
+        placeholder={tWorkspace('notesPlaceholder')}
+        value={note}
+        readOnly={busy}
+        onChange={(e) => {
+          if (!pendingOperation.current) setNote(e.target.value);
+        }}
+        disabled={!currentLead}
+        className='bg-background min-h-16 resize-none text-base sm:text-sm'
+        rows={2}
+      />
     </div>
   );
+
+  const scheduling = currentLead ? (
+    <div className='space-y-5 p-4'>
+      <BookMeetingForm
+        key={currentLead.id}
+        contactId={currentLead.contact.id}
+        callId={callId}
+        layout='workspace'
+        disabled={submitting}
+        onPendingChange={onBookingPendingChange}
+        onBooked={() => setContactRefreshKey((value) => value + 1)}
+        onCancel={() => {}}
+      />
+      {showPanel && currentLead.contact.phoneNumber ? (
+        <div className='border-t pt-4'>
+          {voicemailSent ? (
+            <p
+              role='status'
+              className='text-muted-foreground flex items-center gap-2 text-xs'
+            >
+              <Check className='size-4' />
+              {tVoicemail('sent')}
+            </p>
+          ) : showVoicemail ? (
+            <VoicemailDropSlot
+              phoneNumber={currentLead.contact.phoneNumber}
+              contactId={currentLead.contact.id}
+              source='campaign'
+              destinationLabel={
+                currentLead.contact.name || currentLead.contact.phoneNumber
+              }
+              onSent={() => {
+                setVoicemailSent(true);
+                setShowVoicemail(false);
+                toast.success(tVoicemail('sent'));
+              }}
+              onCancel={() => setShowVoicemail(false)}
+            />
+          ) : (
+            <Button
+              type='button'
+              variant='outline'
+              disabled={busy || callLive}
+              className='min-h-11 w-full cursor-pointer justify-start'
+              onClick={() => setShowVoicemail(true)}
+            >
+              <Voicemail className='size-4' />
+              {tVoicemail('title')}
+            </Button>
+          )}
+        </div>
+      ) : null}
+    </div>
+  ) : (
+    <p className='text-muted-foreground p-6 text-center text-sm'>
+      {tWorkspace('noCalendar')}
+    </p>
+  );
+
+  const submit = showPanel ? (
+    <div className='max-sm:w-full'>
+      <Button
+        className='disabled:bg-muted disabled:text-muted-foreground h-11 w-full cursor-pointer bg-emerald-700 px-5 text-white hover:bg-emerald-800 disabled:opacity-100 sm:w-auto'
+        disabled={
+          !selectedCode ||
+          busy ||
+          callLive ||
+          (!!showCallbackFields && !callbackDate)
+        }
+        onClick={() => void handleSubmit()}
+        aria-keyshortcuts='Enter'
+        title={t('shortcutsHint')}
+      >
+        {submitting ? (
+          <Loader2 className='size-4 animate-spin motion-reduce:animate-none' />
+        ) : null}
+        {submitting
+          ? tFollow('preparing')
+          : callLive
+            ? t('submitOnHangup')
+            : t(closeAfterLead ? 'submitStop' : 'submitNext')}
+        {!callLive && selectedCode && !busy ? (
+          <kbd className='ml-1 rounded border border-current/30 px-1 font-mono text-[10px]'>
+            Enter
+          </kbd>
+        ) : null}
+      </Button>
+      {saveFailed ? (
+        <p role='alert' className='text-destructive mt-1 max-w-sm text-xs'>
+          {tWorkspace('saveFailed')}
+        </p>
+      ) : null}
+    </div>
+  ) : null;
+
+  return children({
+    outcomes,
+    notes,
+    scheduling,
+    submit,
+    busy,
+    hasPendingOutcome:
+      !!attemptId && (showPanel || dispositionRequired || status === 'wrap_up'),
+    contactRefreshKey
+  });
 }

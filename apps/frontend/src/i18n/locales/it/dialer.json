@@ -87,6 +87,8 @@
     "endDisabled": "Riaggancia prima di terminare la sessione"
   },
   "disposition": {
+    "submitNext": "Salva e prossimo contatto",
+    "submitStop": "Salva e termina",
     "title": "Esito della chiamata",
     "select": "Esito della chiamata",
     "pickWhileTalking": "Scegli l'esito mentre parli: viene salvato quando riagganci.",
@@ -156,6 +158,7 @@
     "lead_local_scheduleDescription": "I lead sono fuori dal loro orario locale di chiamata o hanno un fuso orario non risolto. Le chiamate riprendono automaticamente quando un lead è idoneo."
   },
   "softphone": {
+    "ready": "Pronto a chiamare",
     "dialFailed": "Impossibile avviare la chiamata.",
     "skipFailed": "Impossibile saltare questo lead.",
     "paused": "Sessione in pausa",

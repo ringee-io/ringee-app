@@ -58,7 +58,7 @@
   "calendars": {
     "title": "Kalender",
     "description": "Jeder Workspace hat einen globalen Kalender. Weitere hinzufügen, wenn Agenten eigene Zeitfenster, Zeitzone oder Kapazität brauchen.",
-    "agentHint": "Ringee ist die einzige Quelle für Verfügbarkeit. Google ist optional und erhält nur eine Kopie einer Buchung, die hier bereits existiert.",
+    "agentHint": "Google Kalender wird alle fünf Minuten in beide Richtungen synchronisiert. Importierte Termine tragen [Google Calendar] und erhalten keine KI-Sprachnachverfolgung.",
     "add": "Kalender hinzufügen",
     "newName": "Neuer Kalender",
     "created": "Kalender erstellt",
@@ -80,7 +80,7 @@
     "archiveFailed": "Kalender konnte nicht archiviert werden.",
     "archivedHint": "Archiviert. Termine und Verlauf bleiben erhalten, aber es werden keine neuen Buchungen angenommen und Agenten wird er nicht angeboten.",
     "connection": "Google Kalender (optional)",
-    "connectionHint": "Wohin hier gemachte Buchungen kopiert werden. Es entscheidet nie, welche Zeiten Ringee anbietet, und ein Kalender ohne Verbindung bucht normal.",
+    "connectionHint": "Verbinden Sie einen Google-Kalender, um Termine zu synchronisieren und belegte Zeiten zu prüfen. Ohne Verbindung gilt die Ringee-Verfügbarkeit.",
     "connectGoogle": "Google Kalender verbinden",
     "disconnect": "Trennen",
     "disconnectFailed": "Konto konnte nicht getrennt werden.",
@@ -144,6 +144,14 @@
       "reasonPlaceholder": "Preisübersicht besprechen",
       "startTime": "Startzeit",
       "taken": "Diese Zeit wurde gerade gebucht. Wähle eine andere."
+    },
+    "detail": {
+      "importedFromGoogle": "Aus Google Kalender importiert",
+      "noVoiceFollowUp": "Für diesen Termin erfolgt keine Nachverfolgung durch KI-Sprachagenten.",
+      "openInGoogle": "In Google Kalender öffnen"
     }
+  },
+  "availability": {
+    "agentHint": "Agenten verwenden diese Ringee-Zeiten und die belegten Zeiten des verbundenen Google-Kalenders."
   }
 }

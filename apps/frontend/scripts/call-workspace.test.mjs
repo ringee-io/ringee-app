@@ -86,7 +86,7 @@ function harness(file, exported, overrides) {
     }
   ).outputText;
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', js)(
+  new Function('require', 'module', 'exports', 'window', js)(
     (name) => {
       if (name === 'react') return hooks;
       if (name === 'react/jsx-runtime') return native(name);
@@ -96,7 +96,8 @@ function harness(file, exported, overrides) {
       return new Proxy({}, { get: (_target, key) => String(key) });
     },
     module,
-    module.exports
+    module.exports,
+    overrides.__window ?? globalThis.window
   );
   const render = (...next) => {
     if (next.length) args = next;
@@ -453,6 +454,8 @@ test('redial waits for a completed callback and respects the booking operation g
 
 function availability() {
   const requests = [];
+  const timers = new Map();
+  const listeners = new Map();
   const api = {
     get: (url) => {
       const request = deferred();
@@ -464,6 +467,18 @@ function availability() {
     '../src/features/meetings/components/calendar/use-meetings-data.ts',
     'useOpenSlots',
     {
+      __window: {
+        setInterval: (fn) => {
+          const id = Symbol();
+          timers.set(id, fn);
+          return id;
+        },
+        clearInterval: (id) => timers.delete(id),
+        addEventListener: (name, fn) => listeners.set(name, fn),
+        removeEventListener: (name, fn) => {
+          if (listeners.get(name) === fn) listeners.delete(name);
+        }
+      },
       '@ringee/frontend-shared/hooks/use.api': { useApi: () => api },
       './calendar-utils': {
         browserTimeZone: () => 'America/New_York',
@@ -476,8 +491,78 @@ function availability() {
     date: new Date('2027-01-04T12:00:00Z'),
     duration: 30
   };
-  return { ...h, requests, args };
+  return { ...h, requests, args, timers, listeners };
 }
+
+test('availability refreshes during a call and on focus, then retires its polling when disabled', async () => {
+  const h = availability();
+  h.render(h.args);
+  h.requests[0].resolve([{ time: '09:00', available: true }]);
+  assert.deepEqual((await h.settle()).slots, ['09:00']);
+  [...h.timers.values()][0]();
+  h.requests[1].resolve([]);
+  assert.deepEqual((await h.settle()).slots, []);
+  h.listeners.get('focus')();
+  h.requests[2].reject(new Error('provider unavailable'));
+  assert.equal((await h.settle()).failed, true);
+  h.render({ ...h.args, enabled: false });
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.listeners.size, 0);
+});
+
+test('an imported Google reservation never advertises an AI confirmation call', () => {
+  const h = harness(
+    '../src/features/meetings/components/calendar/calendar-utils.ts',
+    'aiCallAt',
+    {}
+  );
+  const meeting = {
+    source: 'google_calendar',
+    aiFollowUpEligible: false,
+    scheduledAt: '2099-01-05T10:00:00Z'
+  };
+  assert.equal(
+    h.render(
+      meeting,
+      { calendarIds: new Set(['calendar']), offsetMinutes: 15 },
+      'calendar',
+      new Date('2099-01-05T08:00:00Z')
+    ),
+    null
+  );
+});
+
+test('a Google read failure keeps Ringee appointments visible and reports the incomplete refresh', async () => {
+  const meeting = {
+    id: 'ringee-booking',
+    scheduledAt: '2099-01-05T10:00:00Z',
+    duration: 30
+  };
+  const h = harness(
+    '../src/features/meetings/components/calendar/use-meetings-data.ts',
+    'useMeetingsData',
+    {
+      __window: { setInterval: () => 1, clearInterval: () => {} },
+      '@ringee/frontend-shared/hooks/use.api': { useApi: () => api }
+    }
+  );
+  const api = {
+    get: async (url) => {
+      if (url.startsWith('/calendar/external-events'))
+        throw new Error('Google unavailable');
+      if (url.startsWith('/meetings'))
+        return { data: [meeting], meta: { totalPages: 1, total: 1 } };
+      return [];
+    }
+  };
+  h.render({
+    from: new Date('2099-01-05T00:00:00Z'),
+    to: new Date('2099-01-06T00:00:00Z')
+  });
+  const result = await h.settle();
+  assert.equal(result.meetings[0].id, meeting.id);
+  assert.equal(result.failed, true);
+});
 
 test('changing calendar, day or duration immediately hides earlier times and ignores late replies', async () => {
   for (const patch of [
@@ -616,4 +701,285 @@ test('the live workspace atomically excludes saving and booking and locks the su
   assert.equal(wrapUp(tree).pending, true);
   assert.equal(wrapUp(tree).canClose(), false);
   wrapUp(tree).onBookingPendingChange(false);
+});
+
+function campaignDisposition(t) {
+  const attempt = {
+    attemptId: 'attempt-1',
+    callStatus: 'in_call',
+    dispositionRequired: false,
+    availableDispositions: [
+      { id: 'interested', code: 'interested', label: 'Interested' },
+      {
+        id: 'callback',
+        code: 'callback',
+        label: 'Call back',
+        triggersCallback: true
+      }
+    ]
+  };
+  const session = { status: 'in_call' };
+  const lead = {
+    currentLead: {
+      id: 'lead-1',
+      contact: { id: 'contact-1', phoneNumber: '+13125550187' }
+    }
+  };
+  const writes = [];
+  let accept = async () => true;
+  const listeners = new Map();
+  const previousWindow = globalThis.window;
+  globalThis.window = {
+    addEventListener: (type, handler) => listeners.set(type, handler),
+    removeEventListener: (type, handler) => {
+      if (listeners.get(type) === handler) listeners.delete(type);
+    }
+  };
+  t.after(() => {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  });
+  const h = harness(
+    '../src/features/dialer/components/disposition-panel.tsx',
+    'DispositionPanel',
+    {
+      'next-intl': { useTranslations: () => (key) => key },
+      '../store/dialer-attempt.store': {
+        useDialerAttemptStore: Object.assign((select) => select(attempt), {
+          getState: () => attempt
+        })
+      },
+      '../store/dialer-session.store': {
+        useDialerSessionStore: (select) => select(session)
+      },
+      '../store/dialer-lead.store': {
+        useDialerLeadStore: (select) => select(lead)
+      },
+      '../hooks/use-dispose-lead': {
+        useDisposeLead: () => ({
+          submitting: false,
+          dispose: (input) => {
+            writes.push(input);
+            return accept(input);
+          }
+        })
+      },
+      '@ringee/frontend-shared/lib/shortcuts': { shortcutAllowed: () => true },
+      sonner: { toast: { error: () => {}, success: () => {} } }
+    }
+  );
+  const render = () =>
+    h.render({ callId: 'call-1', children: (slots) => slots });
+  const grid = (tree) =>
+    nodes(tree.outcomes, (node) => node.type === 'DispositionGrid')[0].props;
+  const notes = (tree) =>
+    nodes(tree.notes, (node) => node.props?.id === 'dispo-note')[0].props;
+  const booking = (tree) =>
+    nodes(tree.scheduling, (node) => node.type === 'BookMeetingForm')[0].props;
+  return {
+    ...h,
+    render,
+    attempt,
+    session,
+    lead,
+    writes,
+    listeners,
+    grid,
+    notes,
+    booking,
+    setAccept: (fn) => {
+      accept = fn;
+    }
+  };
+}
+
+test('campaign outcomes never hang up; save once at hang-up and preserve the draft after failure', async (t) => {
+  const f = campaignDisposition(t);
+  let tree = f.render();
+  f.grid(tree).onSelect(f.attempt.availableDispositions[0]);
+  f.notes(tree).onChange({ target: { value: 'Send the logistics proposal.' } });
+  tree = f.render();
+  assert.equal(f.writes.length, 0);
+  assert.equal(button(tree.submit, 'submitOnHangup').disabled, true);
+  f.setAccept(async () => false);
+  f.attempt.callStatus = 'ended';
+  f.attempt.dispositionRequired = true;
+  f.session.status = 'wrap_up';
+  f.render();
+  tree = await f.settle();
+  assert.equal(f.writes.length, 1);
+  assert.equal(f.writes[0].note, 'Send the logistics proposal.');
+  assert.equal(f.grid(tree).selectedCode, 'interested');
+  assert.equal(f.notes(tree).value, 'Send the logistics proposal.');
+  assert.equal(
+    nodes(tree.submit, (node) => node.props?.role === 'alert').length,
+    1
+  );
+  f.setAccept(async () => true);
+  await button(tree.submit, 'submitNextEnter').onClick();
+  assert.equal(f.writes.length, 2);
+});
+
+test('campaign preview notes survive attempt creation and clear only for the next lead', async (t) => {
+  const f = campaignDisposition(t);
+  f.attempt.attemptId = null;
+  f.attempt.callStatus = null;
+  f.session.status = 'reserved';
+  let tree = f.render();
+  f.notes(tree).onChange({
+    target: { value: 'Ask about their Chicago office.' }
+  });
+  f.attempt.attemptId = 'attempt-1';
+  f.attempt.callStatus = 'dialing';
+  f.session.status = 'dialing';
+  tree = f.render();
+  assert.equal(f.notes(tree).value, 'Ask about their Chicago office.');
+  f.lead.currentLead = { ...f.lead.currentLead, id: 'lead-2' };
+  f.render();
+  tree = await f.settle();
+  assert.equal(f.notes(tree).value, '');
+});
+
+test('campaign booking and saving exclude each other and deferred auto-save waits for the booking', async (t) => {
+  const f = campaignDisposition(t);
+  let tree = f.render();
+  f.grid(tree).onSelect(f.attempt.availableDispositions[0]);
+  tree = f.render();
+  assert.equal(f.booking(tree).onPendingChange(true), true);
+  assert.equal(f.booking(tree).onPendingChange(true), false);
+  tree = f.render();
+  assert.equal(tree.busy, true);
+  assert.equal(f.notes(tree).readOnly, true);
+  f.attempt.callStatus = 'ended';
+  f.attempt.dispositionRequired = true;
+  f.session.status = 'wrap_up';
+  tree = f.render();
+  assert.equal(f.writes.length, 0);
+  f.booking(tree).onPendingChange(false);
+  f.render();
+  await f.settle();
+  assert.equal(f.writes.length, 1);
+});
+
+test('a campaign callback without its date waits for the agent after hang-up', async (t) => {
+  const f = campaignDisposition(t);
+  let tree = f.render();
+  f.grid(tree).onSelect(f.attempt.availableDispositions[1]);
+  tree = f.render();
+  f.attempt.callStatus = 'ended';
+  f.attempt.dispositionRequired = true;
+  f.session.status = 'wrap_up';
+  tree = f.render();
+  await f.settle();
+  assert.equal(f.writes.length, 0);
+  assert.equal(button(tree.submit, 'submitNextEnter').disabled, true);
+  assert.equal(tree.hasPendingOutcome, true);
+});
+
+test('the campaign disposition hook admits a single write until its request settles', async () => {
+  const request = deferred();
+  const writes = [];
+  const attempt = { attemptId: 'attempt-1', clear: () => {} };
+  const session = {
+    closeAfterLead: true,
+    clear: () => {},
+    setStatus: () => {}
+  };
+  const h = harness(
+    '../src/features/dialer/hooks/use-dispose-lead.ts',
+    'useDisposeLead',
+    {
+      'next-intl': { useTranslations: () => (key) => key },
+      '@ringee/frontend-shared/hooks/use.api': {
+        useApi: () => ({
+          post: (_url, body) => {
+            writes.push(body);
+            return request.promise;
+          }
+        })
+      },
+      '../store/dialer-attempt.store': {
+        useDialerAttemptStore: { getState: () => attempt }
+      },
+      '../store/dialer-session.store': {
+        useDialerSessionStore: { getState: () => session }
+      },
+      '../store/dialer-lead.store': {
+        useDialerLeadStore: { getState: () => ({ clear: () => {} }) }
+      },
+      sonner: { toast: { success: () => {}, error: () => {} } }
+    }
+  );
+  const hook = h.render();
+  const first = hook.dispose({
+    dispositionCode: 'interested',
+    note: 'Original note'
+  });
+  assert.equal(await hook.dispose({ dispositionCode: 'voicemail' }), false);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].closeSession, true);
+  assert.equal(writes[0].note, 'Original note');
+  request.resolve({ sessionClosed: true });
+  assert.equal(await first, true);
+});
+
+test('the campaign call lookup survives hang-up and a late webhook without leaking into the next lead', () => {
+  const lookupIds = [];
+  let resolved = false;
+  const attempt = { attemptId: 'attempt-1' };
+  const tracked = {
+    state: 'active',
+    attemptId: 'attempt-1',
+    call: { telnyxIDs: { telnyxSessionId: 'provider-session-1' } }
+  };
+  const h = harness(
+    '../src/features/dialer/components/agent-workspace.tsx',
+    'AgentWorkspace',
+    {
+      'next-intl': { useTranslations: () => (key) => key },
+      'next/navigation': { useRouter: () => ({ push: () => {} }) },
+      '../hooks/use-dialer-session': {
+        useDialerSession: () => ({ sessionId: 'session-1', status: 'wrap_up' })
+      },
+      '../hooks/use-dialer-events': { useDialerEvents: () => {} },
+      '../hooks/use-dialer-call': {
+        useDialerCallEngine: () => ({ dial: () => {} })
+      },
+      '../store/dialer-call.store': {
+        // The test focuses on lookup lifetime; browser unload prompts are
+        // covered separately and do not participate in this render harness.
+        isLiveCallState: () => false,
+        useDialerCallStore: (select) => select(tracked)
+      },
+      '../store/dialer-attempt.store': {
+        useDialerAttemptStore: (select) => select(attempt)
+      },
+      '../store/dialer-lead.store': {
+        useDialerLeadStore: (select) => select({ currentLead: null })
+      },
+      '@/features/calls/store/telnyx.store': {
+        useTelnyxStore: (select) => select({ status: 'registered' })
+      },
+      '@/features/transcription': {
+        useCallIdBySession: (id) => {
+          lookupIds.push(id);
+          return resolved && id ? 'ringee-call-1' : null;
+        }
+      }
+    }
+  );
+  const props = { campaignId: 'campaign-1' };
+  const callId = (tree) =>
+    nodes(tree, (node) => node.type === 'DispositionPanel')[0].props.callId;
+  assert.equal(callId(h.render(props)), null);
+  tracked.call = null;
+  tracked.attemptId = null;
+  tracked.state = 'destroy';
+  assert.equal(callId(h.render()), null);
+  assert.equal(lookupIds.at(-1), 'provider-session-1');
+  resolved = true;
+  assert.equal(callId(h.render()), 'ringee-call-1');
+  attempt.attemptId = 'attempt-2';
+  assert.equal(callId(h.render()), null);
+  assert.equal(lookupIds.at(-1), null);
 });

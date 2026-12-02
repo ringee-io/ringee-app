@@ -3,6 +3,7 @@ import {
   BadRequestException,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import {
   Calendar,
@@ -18,7 +19,13 @@ import {
   MeetingExternalSyncStatus,
 } from "@ringee/database";
 import { createHash, randomBytes } from "crypto";
-import { OwnershipContext, RedisService } from "@ringee/platform";
+import {
+  OwnershipContext,
+  RedisService,
+  readGoogleCalendarEvents,
+  readGoogleCalendarEvent,
+  type ExternalCalendarEvent,
+} from "@ringee/platform";
 import { apiConfiguration } from "@ringee/configuration";
 
 /** A connected calendar account as a client may see it: never its tokens. */
@@ -146,6 +153,8 @@ const DEFAULT_END_MINUTE = 18 * 60;
 const DEFAULT_CAPACITY = 1;
 const MAX_AVAILABILITY_WINDOWS = 50;
 const MAX_SLOT_CAPACITY = 10_000;
+export const GOOGLE_CALENDAR_TITLE_PREFIX = "[Google Calendar] ";
+export const RINGEE_CALENDAR_TITLE_PREFIX = "[Ringee] ";
 export const MIN_MEETING_DURATION_MINUTES = 1;
 export const MAX_MEETING_DURATION_MINUTES = 480;
 
@@ -356,6 +365,164 @@ export class CalendarService {
     private readonly redis: RedisService,
   ) {}
 
+  listGoogleConnectedCalendars(afterId?: string): Promise<Calendar[]> {
+    return this.calendars.listGoogleConnected(afterId);
+  }
+
+  /** Refresh before offering or committing a time; an unreadable connected
+   * calendar is unavailable, never silently interpreted as an empty calendar. */
+  async refreshExternalEvents(
+    ctx: OwnershipContext,
+    resolved: ResolvedCalendar,
+    start: Date,
+    end: Date,
+    retrySuperseded = true,
+  ): Promise<void> {
+    if (!resolved.destination) return;
+    const integration = await this.calendarRepo.findByIdForOwner(
+      ctx,
+      resolved.destination.integrationId,
+    );
+    if (!integration || integration.provider !== "google") return;
+    // Legacy agent-only destinations still push their booking; imports belong
+    // to an explicit Ringee calendar connection.
+    if (resolved.calendar.calendarIntegrationId !== integration.id) return;
+    const requestedAt = new Date();
+    try {
+      const externalCalendarId =
+        resolved.destination.externalCalendarId ??
+        integration.calendarId ??
+        "primary";
+      const events = await readGoogleCalendarEvents({
+        accessToken: await this.ensureValidToken(integration),
+        calendarId: externalCalendarId,
+        start,
+        end,
+      });
+      const rows = events
+        .filter((event) => !event.deleted)
+        .map((event) => {
+          const bounds = this.externalEventBounds(event);
+          if (!bounds)
+            throw new Error("Google Calendar returned invalid event times");
+          return {
+            externalEventId: event.id,
+            title: event.title.startsWith(GOOGLE_CALENDAR_TITLE_PREFIX)
+              ? event.title
+              : `${GOOGLE_CALENDAR_TITLE_PREFIX}${event.title}`,
+            ...bounds,
+            allDay: event.allDay,
+            blocksTime: event.blocksTime,
+            location: event.location,
+            externalUrl: event.url,
+          };
+        });
+      const published = await this.calendars.replaceExternalEvents(
+        ctx,
+        resolved.calendar,
+        { integrationId: integration.id, externalCalendarId },
+        { start, end, requestedAt },
+        rows,
+      );
+      if (!published && retrySuperseded)
+        return this.refreshExternalEvents(ctx, resolved, start, end, false);
+      if (!published)
+        throw new Error("Calendar changed during synchronization");
+    } catch {
+      throw new ServiceUnavailableException(
+        "Google Calendar availability could not be verified. Please try again.",
+      );
+    }
+  }
+
+  externalEventBounds(
+    event: ExternalCalendarEvent,
+  ): { start: Date; end: Date } | null {
+    const at = (value: string | null) => {
+      if (!value) return new Date(NaN);
+      return event.allDay
+        ? zonedTimeToUtc(value, 0, 0, event.timeZone)
+        : new Date(value);
+    };
+    const start = at(event.start);
+    const end = at(event.end);
+    return Number.isFinite(start.getTime()) && end > start
+      ? { start, end }
+      : null;
+  }
+
+  async readExternalMeetingEvent(
+    ctx: OwnershipContext,
+    meeting: Meeting,
+  ): Promise<ExternalCalendarEvent | null> {
+    if (!meeting.externalEventId || !meeting.externalCalendarIntegrationId)
+      return null;
+    const integration = await this.calendarRepo.findByIdForOwner(
+      ctx,
+      meeting.externalCalendarIntegrationId,
+    );
+    if (!integration || integration.provider !== "google") return null;
+    return readGoogleCalendarEvent({
+      accessToken: await this.ensureValidToken(integration),
+      calendarId:
+        meeting.externalCalendarTargetId ?? integration.calendarId ?? "primary",
+      eventId: meeting.externalEventId,
+    });
+  }
+
+  async listImportedEvents(ctx: OwnershipContext, from: string, to: string) {
+    const start = new Date(from);
+    const end = new Date(to);
+    if (
+      !Number.isFinite(start.getTime()) ||
+      !Number.isFinite(end.getTime()) ||
+      end <= start ||
+      end.getTime() - start.getTime() > 400 * 86_400_000
+    ) {
+      throw new BadRequestException(
+        "Choose a calendar range of no more than 400 days.",
+      );
+    }
+    const calendars = await this.calendars.list(ctx);
+    const imported = [];
+    for (const calendar of calendars) {
+      if (!calendar.calendarIntegrationId) continue;
+      const resolved = await this.resolveCalendar(ctx, {
+        calendarId: calendar.id,
+      });
+      if (!resolved.destination) continue;
+      await this.refreshExternalEvents(ctx, resolved, start, end);
+      const events = await this.calendars.findExternalEvents(
+        ctx,
+        resolved.scope,
+        start,
+        end,
+      );
+      imported.push(
+        ...events.map((event) => ({
+          id: event.id,
+          source: "google_calendar" as const,
+          aiFollowUpEligible: false as const,
+          calendarId: calendar.id,
+          calendar: {
+            id: calendar.id,
+            name: calendar.name,
+            isDefault: calendar.isDefault,
+          },
+          title: event.title,
+          scheduledAt: event.start.toISOString(),
+          duration: (event.end.getTime() - event.start.getTime()) / 60_000,
+          location: event.location,
+          externalUrl: event.externalUrl,
+          allDay: event.allDay,
+          blocksTime: event.blocksTime,
+          createdAt: event.syncedAt.toISOString(),
+        })),
+      );
+    }
+    return imported;
+  }
+
   // --- Ringee calendars ---
 
   /**
@@ -494,9 +661,8 @@ export class CalendarService {
 
   /**
    * Points a calendar at a connected account and one external calendar inside
-   * it, or clears the connection. Google is a destination for events booked
-   * here — never a source of availability — so this changes nothing about which
-   * times the calendar offers.
+   * it, or clears the connection. Connected Google events also reserve their
+   * times in this Ringee calendar (CAL-005).
    */
   async setCalendarConnection(
     ctx: OwnershipContext,
@@ -1062,11 +1228,9 @@ export class CalendarService {
    * Real, bookable slots for one day, as absolute times.
    *
    * This is the single availability lookup: the human picker and the agent's
-   * tool both read it. It reads the selected Ringee calendar's windows,
-   * capacity and existing meetings, and nothing else. External calendars are an
-   * outbound sync target after Ringee owns the booking — Google free/busy is
-   * deliberately never consulted, so an external outage can neither hide a real
-   * slot nor invent one.
+   * tool both read it. Ringee supplies windows and capacity; a connected Google
+   * calendar is refreshed before offering times, and its busy events block
+   * overlapping slots even when Ringee capacity is unlimited.
    */
   async getBookableSlots(
     ctx: OwnershipContext,
@@ -1193,8 +1357,16 @@ export class CalendarService {
       throw new BadRequestException(`"${opts.date}" is not a valid date.`);
     }
 
-    // No provider call belongs here. Ringee is the source of truth for agent
-    // bookings; Google/Microsoft receive the event only after it exists here.
+    await this.refreshExternalEvents(ctx, resolved, dayStart, dayEnd);
+    const externalBusy = resolved.calendar.calendarIntegrationId
+      ? await this.calendars.findExternalEvents(
+          ctx,
+          resolved.scope,
+          dayStart,
+          dayEnd,
+          true,
+        )
+      : [];
     const busy = await this.meetingRepo.findBusySlots(
       ctx,
       resolved.scope,
@@ -1215,6 +1387,11 @@ export class CalendarService {
         const start = new Date(startMs);
         const end = new Date(startMs + stepMs);
         if (startMs <= now) continue;
+
+        if (
+          externalBusy.some((event) => event.start < end && event.end > start)
+        )
+          continue;
 
         const occupied = busy.filter(
           (meeting) => meeting.start < end && meeting.end > start,
@@ -1464,14 +1641,22 @@ export class CalendarService {
             eventId,
             start,
             end,
+            current.title === null ? "Meeting via Ringee" : current.title,
           );
         } else {
-          await this.microsoftMoveEvent(accessToken, eventId, start, end);
+          await this.microsoftMoveEvent(
+            accessToken,
+            eventId,
+            start,
+            end,
+            current.title ?? undefined,
+          );
         }
         if (
           await this.meetingRepo.recordExternalMove(meeting.id, {
             scheduledAt: start,
             duration: current.duration,
+            ...(current.title !== undefined ? { title: current.title } : {}),
             externalEventId: eventId,
             integrationId: integration.id,
             targetCalendarId,
@@ -1685,7 +1870,9 @@ export class CalendarService {
     end: Date,
   ): Promise<CalendarEvent> {
     const body: Record<string, unknown> = {
-      summary: dto.summary,
+      summary: dto.summary.startsWith(RINGEE_CALENDAR_TITLE_PREFIX)
+        ? dto.summary
+        : `${RINGEE_CALENDAR_TITLE_PREFIX}${dto.summary}`,
       start: { dateTime: dto.start.toISOString() },
       end: { dateTime: end.toISOString() },
       conferenceData: {
@@ -1755,6 +1942,7 @@ export class CalendarService {
     eventId: string,
     start: Date,
     end: Date,
+    title?: string,
   ): Promise<void> {
     const res = await fetch(
       `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?sendUpdates=all`,
@@ -1767,6 +1955,13 @@ export class CalendarService {
         body: JSON.stringify({
           start: { dateTime: start.toISOString() },
           end: { dateTime: end.toISOString() },
+          ...(title !== undefined
+            ? {
+                summary: title.startsWith(RINGEE_CALENDAR_TITLE_PREFIX)
+                  ? title
+                  : `${RINGEE_CALENDAR_TITLE_PREFIX}${title}`,
+              }
+            : {}),
         }),
       },
     );
@@ -1926,6 +2121,7 @@ export class CalendarService {
     eventId: string,
     start: Date,
     end: Date,
+    title?: string,
   ): Promise<void> {
     const res = await fetch(
       `https://graph.microsoft.com/v1.0/me/events/${encodeURIComponent(eventId)}`,
@@ -1938,6 +2134,7 @@ export class CalendarService {
         body: JSON.stringify({
           start: { dateTime: start.toISOString(), timeZone: "UTC" },
           end: { dateTime: end.toISOString(), timeZone: "UTC" },
+          ...(title !== undefined ? { subject: title } : {}),
         }),
       },
     );
@@ -1986,6 +2183,7 @@ export class CalendarService {
         refresh_token: integration.refreshToken!,
         grant_type: "refresh_token",
       }),
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!res.ok) throw new Error("Failed to refresh Google token");

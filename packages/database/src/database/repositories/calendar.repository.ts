@@ -1,11 +1,12 @@
 import { Injectable } from "@nestjs/common";
-import { Calendar, Prisma } from "@prisma/client";
+import { Calendar, CalendarExternalEvent, Prisma } from "@prisma/client";
 import {
   OwnershipContext,
   buildOwnershipData,
   buildOwnershipFilter,
 } from "@ringee/platform";
 import { PrismaService } from "../prisma.service";
+import { workspaceOwnershipSql } from "./workspace-scope";
 
 export interface CalendarCreateData {
   name: string;
@@ -27,6 +28,133 @@ export interface CalendarUpdateData {
 @Injectable()
 export class CalendarRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Internal worker inventory, paged across workspaces; each item rebuilds its own scope. */
+  listGoogleConnected(afterId?: string, take = 50): Promise<Calendar[]> {
+    return this.prisma.calendar.findMany({
+      where: {
+        integration: { isActive: true, provider: "google" },
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+      orderBy: { id: "asc" },
+      take,
+    });
+  }
+
+  async replaceExternalEvents(
+    ctx: OwnershipContext,
+    calendar: Calendar,
+    target: { integrationId: string; externalCalendarId: string },
+    range: { start: Date; end: Date; requestedAt: Date },
+    events: Array<
+      Omit<
+        CalendarExternalEvent,
+        | "id"
+        | "calendarId"
+        | "integrationId"
+        | "externalCalendarId"
+        | "syncedAt"
+      >
+    >,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockWorkspace(tx, ctx);
+      const current = await tx.calendar.findFirst({
+        where: {
+          id: calendar.id,
+          ...buildOwnershipFilter(ctx),
+          updatedAt: calendar.updatedAt,
+          archivedAt: null,
+        },
+      });
+      const integration = await tx.calendarIntegration.findFirst({
+        where: {
+          id: target.integrationId,
+          ...buildOwnershipFilter(ctx),
+          isActive: true,
+          provider: "google",
+        },
+      });
+      if (
+        !current ||
+        !integration ||
+        current.calendarIntegrationId !== integration.id ||
+        (current.externalCalendarId ?? integration.calendarId ?? "primary") !==
+          target.externalCalendarId
+      )
+        return false;
+
+      const snapshot = await tx.calendarExternalSnapshot.findUnique({
+        where: { calendarId: calendar.id },
+      });
+      if (snapshot && snapshot.requestedAt >= range.requestedAt) return false;
+
+      const previous = events.length
+        ? await tx.calendarExternalEvent.findMany({
+            where: {
+              calendarId: calendar.id,
+              ...target,
+              externalEventId: {
+                in: events.map((event) => event.externalEventId),
+              },
+            },
+            select: { id: true, externalEventId: true },
+          })
+        : [];
+      const ids = new Map(
+        previous.map((event) => [event.externalEventId, event.id]),
+      );
+
+      // Publish a complete range atomically with bookings. A slower response
+      // may replace only rows older than its own request, never a newer snapshot.
+      await tx.calendarExternalEvent.deleteMany({
+        where: {
+          calendarId: calendar.id,
+          integrationId: integration.id,
+          externalCalendarId: target.externalCalendarId,
+          OR: [
+            { start: { lt: range.end }, end: { gt: range.start } },
+            {
+              externalEventId: {
+                in: events.map((event) => event.externalEventId),
+              },
+            },
+          ],
+          syncedAt: { lte: range.requestedAt },
+        },
+      });
+      if (events.length)
+        await tx.calendarExternalEvent.createMany({
+          data: events.map((event) => ({
+            id: ids.get(event.externalEventId),
+            ...event,
+            calendarId: calendar.id,
+            ...target,
+            syncedAt: range.requestedAt,
+          })),
+          skipDuplicates: true,
+        });
+      await tx.calendarExternalSnapshot.upsert({
+        where: { calendarId: calendar.id },
+        create: { calendarId: calendar.id, requestedAt: range.requestedAt },
+        update: { requestedAt: range.requestedAt },
+      });
+      return true;
+    });
+  }
+
+  findExternalEvents(
+    ctx: OwnershipContext,
+    scope: { calendarId: string; isDefault: boolean },
+    start: Date,
+    end: Date,
+    onlyBusy = false,
+  ): Promise<CalendarExternalEvent[]> {
+    return this.prisma.$queryRaw<CalendarExternalEvent[]>`
+      SELECT e.* ${externalCalendarEventsSql(ctx, scope, start, end, onlyBusy)}
+      ORDER BY e."start", e."id"
+    `;
+  }
 
   list(
     ctx: OwnershipContext,
@@ -151,6 +279,46 @@ export class CalendarRepository {
       orderBy: { name: "asc" },
     });
   }
+}
+
+/** Shared by the picker and the locked booking check. Imported events are
+ * reservations, including in windows with unlimited Ringee capacity. Events
+ * exported by this same calendar already have their own Meeting reservation. */
+export function externalCalendarEventsSql(
+  ctx: OwnershipContext,
+  scope: { calendarId: string; isDefault: boolean },
+  start: Date,
+  end: Date,
+  onlyBusy = true,
+): Prisma.Sql {
+  return Prisma.sql`
+    FROM "CalendarExternalEvent" e
+    JOIN "Calendar" c ON c."id" = e."calendarId"
+    JOIN "CalendarIntegration" i ON i."id" = e."integrationId"
+    WHERE c."id" = ${scope.calendarId}::uuid
+      AND ${workspaceOwnershipSql(ctx, "c")}
+      AND ${workspaceOwnershipSql(ctx, "i")}
+      AND i."isActive" = true AND i."provider" = 'google'
+      AND c."calendarIntegrationId" = i."id"
+      AND COALESCE(c."externalCalendarId", i."calendarId", 'primary') = e."externalCalendarId"
+      AND e."start" < (${end}::timestamptz AT TIME ZONE 'UTC')
+      AND e."end" > (${start}::timestamptz AT TIME ZONE 'UTC')
+      ${onlyBusy ? Prisma.sql`AND e."blocksTime" = true` : Prisma.empty}
+      AND NOT EXISTS (
+        SELECT 1 FROM "Meeting" m
+        WHERE ${workspaceOwnershipSql(ctx, "m")}
+          AND (m."calendarId" = c."id" ${scope.isDefault ? Prisma.sql`OR m."calendarId" IS NULL` : Prisma.empty})
+          AND m."status" IN ('scheduled', 'rescheduled')
+          AND m."scheduledAt" = e."start"
+          AND m."scheduledAt" + m."duration" * INTERVAL '1 minute' = e."end"
+          AND (
+            (m."externalEventId" = e."externalEventId"
+              AND m."externalCalendarIntegrationId" = e."integrationId"
+              AND m."externalCalendarTargetId" = e."externalCalendarId")
+            OR e."externalEventId" = 'ringee' || replace(m."id"::text, '-', '')
+          )
+      )
+  `;
 }
 
 /**

@@ -120,6 +120,8 @@ export function MeetingDetailDrawer({
   const sync = meeting.externalSyncStatus ?? 'not_required';
   const attendance = meeting.attendanceStatus ?? 'pending';
   const account = calendar?.integration?.email ?? null;
+  const imported = meeting.source === 'google_calendar';
+  const externalUrl = safeGoogleCalendarUrl(meeting.externalUrl);
 
   const status = cancelled
     ? { label: t('status.cancelled'), tone: 'danger' }
@@ -175,7 +177,8 @@ export function MeetingDetailDrawer({
     }
   };
 
-  const showAttendance = !cancelled && (pilot || attendance !== 'pending');
+  const showAttendance =
+    !imported && !cancelled && (pilot || attendance !== 'pending');
 
   return (
     <SideDrawer labelledBy='mt-detail-title'>
@@ -232,7 +235,11 @@ export function MeetingDetailDrawer({
           {meeting.title || t('untitled')}
         </h2>
         <p className='text-muted-foreground pr-1.5 text-[13px] leading-snug'>
-          {company ? t('withCompany', { name, company }) : t('with', { name })}
+          {imported
+            ? t('importedFromGoogle')
+            : company
+              ? t('withCompany', { name, company })
+              : t('with', { name })}
         </p>
       </div>
 
@@ -249,7 +256,9 @@ export function MeetingDetailDrawer({
               })}
             </p>
           </Fact>
-          {provider ? (
+          {imported ? (
+            <p className={muted}>{t('noVoiceFollowUp')}</p>
+          ) : provider ? (
             cancelled ? (
               sync === 'synced' ? (
                 <SyncLine>
@@ -357,38 +366,40 @@ export function MeetingDetailDrawer({
           </section>
         ) : null}
 
-        <section className='grid gap-2.5'>
-          <SectionLabel>{t('contact')}</SectionLabel>
-          <div className='bg-muted/30 grid gap-2.5 rounded-lg border px-3.5 py-3'>
-            <div className='flex min-w-0 items-center gap-2.5'>
-              <span className='bg-muted grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold'>
-                {initials(name)}
-              </span>
-              <div className='grid min-w-0 leading-[1.35]'>
-                <b className='truncate font-semibold'>{name}</b>
-                {company ? (
-                  <span className='text-muted-foreground truncate text-[12.8px]'>
-                    {company}
-                  </span>
-                ) : null}
+        {!imported && (
+          <section className='grid gap-2.5'>
+            <SectionLabel>{t('contact')}</SectionLabel>
+            <div className='bg-muted/30 grid gap-2.5 rounded-lg border px-3.5 py-3'>
+              <div className='flex min-w-0 items-center gap-2.5'>
+                <span className='bg-muted grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold'>
+                  {initials(name)}
+                </span>
+                <div className='grid min-w-0 leading-[1.35]'>
+                  <b className='truncate font-semibold'>{name}</b>
+                  {company ? (
+                    <span className='text-muted-foreground truncate text-[12.8px]'>
+                      {company}
+                    </span>
+                  ) : null}
+                </div>
               </div>
-            </div>
-            <p className='flex min-w-0 items-center gap-2 text-[13px]'>
-              <Phone className='text-muted-foreground size-3.5 shrink-0' />
-              <span className='font-mono tabular-nums'>
-                {fmt.phone(meeting.contact.phoneNumber)}
-              </span>
-            </p>
-            {email ? (
               <p className='flex min-w-0 items-center gap-2 text-[13px]'>
-                <Mail className='text-muted-foreground size-3.5 shrink-0' />
-                <span className='min-w-0 [overflow-wrap:anywhere]'>
-                  {email}
+                <Phone className='text-muted-foreground size-3.5 shrink-0' />
+                <span className='font-mono tabular-nums'>
+                  {fmt.phone(meeting.contact.phoneNumber)}
                 </span>
               </p>
-            ) : null}
-          </div>
-        </section>
+              {email ? (
+                <p className='flex min-w-0 items-center gap-2 text-[13px]'>
+                  <Mail className='text-muted-foreground size-3.5 shrink-0' />
+                  <span className='min-w-0 [overflow-wrap:anywhere]'>
+                    {email}
+                  </span>
+                </p>
+              ) : null}
+            </div>
+          </section>
+        )}
 
         {meeting.location || meeting.notes || meeting.call ? (
           <section className='grid gap-2.5'>
@@ -437,7 +448,15 @@ export function MeetingDetailDrawer({
         ) : null}
       </div>
 
-      {upcoming ? (
+      {imported && externalUrl ? (
+        <div className='border-t px-6 py-4'>
+          <Button asChild variant='outline'>
+            <a href={externalUrl} target='_blank' rel='noopener noreferrer'>
+              {t('openInGoogle')}
+            </a>
+          </Button>
+        </div>
+      ) : !imported && upcoming ? (
         <div className='flex items-center gap-[7px] border-t px-6 pt-4 pb-5'>
           <Button
             type='button'
@@ -466,6 +485,18 @@ export function MeetingDetailDrawer({
       ) : null}
     </SideDrawer>
   );
+}
+
+function safeGoogleCalendarUrl(value?: string | null): string | null {
+  try {
+    const url = new URL(value ?? '');
+    return url.protocol === 'https:' &&
+      ['calendar.google.com', 'www.google.com'].includes(url.hostname)
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function SyncLine({ children }: { children: React.ReactNode }) {

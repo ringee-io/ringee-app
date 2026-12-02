@@ -58,7 +58,7 @@
   "calendars": {
     "title": "Agenda's",
     "description": "Elke werkruimte heeft één globale agenda. Voeg er meer toe wanneer verschillende agents eigen tijdvakken, tijdzone of capaciteit nodig hebben.",
-    "agentHint": "Ringee is de enige bron van beschikbaarheid. Google is optioneel en krijgt alleen een kopie van een boeking die hier al bestaat.",
+    "agentHint": "Google Agenda synchroniseert elke vijf minuten in beide richtingen. Geïmporteerde afspraken krijgen [Google Calendar] en geen AI-spraakopvolging.",
     "add": "Agenda toevoegen",
     "newName": "Nieuwe agenda",
     "created": "Agenda aangemaakt",
@@ -80,7 +80,7 @@
     "archiveFailed": "Kon de agenda niet archiveren.",
     "archivedHint": "Gearchiveerd. Afspraken en geschiedenis blijven bewaard, maar er komen geen nieuwe boekingen bij en agents krijgen hem niet aangeboden.",
     "connection": "Google Agenda (optioneel)",
-    "connectionHint": "Waar boekingen die hier worden gemaakt naartoe gekopieerd worden. Het bepaalt nooit welke tijden Ringee aanbiedt, en een agenda zonder koppeling boekt gewoon.",
+    "connectionHint": "Koppel een Google-agenda om afspraken te synchroniseren en bezette tijden te controleren. Zonder koppeling geldt de Ringee-beschikbaarheid.",
     "connectGoogle": "Google Agenda koppelen",
     "disconnect": "Ontkoppelen",
     "disconnectFailed": "Kon het account niet ontkoppelen.",
@@ -144,6 +144,14 @@
       "reasonPlaceholder": "Prijzen bespreken",
       "startTime": "Begintijd",
       "taken": "Deze tijd is zojuist geboekt. Kies een andere."
+    },
+    "detail": {
+      "importedFromGoogle": "Geïmporteerd uit Google Agenda",
+      "noVoiceFollowUp": "Deze afspraak krijgt geen opvolging van AI-spraakagenten.",
+      "openInGoogle": "Openen in Google Agenda"
     }
+  },
+  "availability": {
+    "agentHint": "Agenten gebruiken deze Ringee-uren en de bezette tijden van de gekoppelde Google-agenda."
   }
 }

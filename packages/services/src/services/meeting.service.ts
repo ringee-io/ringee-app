@@ -32,6 +32,7 @@ import {
   CalendarService,
   ResolvedCalendar,
   validateMeetingDurationMinutes,
+  RINGEE_CALENDAR_TITLE_PREFIX,
 } from "./calendar.service";
 import { CrmCallLogService } from "./crm/crm-call-log.service";
 import { CrmMeetingSyncService } from "./crm/crm-meeting-sync.service";
@@ -74,6 +75,143 @@ export class MeetingService {
     private readonly organizations: OrganizationRepository,
     private readonly pendingActions: PendingActionService,
   ) {}
+
+  /** Scheduled by Temporal every five minutes. Ringee changes are published
+   * first; only settled versions accept subsequent edits from Google. */
+  async syncGoogleCalendars(): Promise<void> {
+    const now = Date.now();
+    const range = {
+      start: new Date(now - 30 * 86_400_000),
+      end: new Date(now + 365 * 86_400_000),
+    };
+    let afterCalendarId: string | undefined;
+    let failures = 0;
+    for (;;) {
+      const calendars =
+        await this.calendarService.listGoogleConnectedCalendars(
+          afterCalendarId,
+        );
+      if (!calendars.length) break;
+      for (const calendar of calendars) {
+        afterCalendarId = calendar.id;
+        const ctx = workspaceOf(calendar);
+        try {
+          const resolved = await this.calendarService.resolveCalendar(ctx, {
+            calendarId: calendar.id,
+            allowArchived: true,
+          });
+          let afterMeetingId: string | undefined;
+          for (;;) {
+            const meetings = await this.meetingRepo.listForCalendarSync(
+              ctx,
+              resolved.scope,
+              range,
+              afterMeetingId,
+            );
+            if (!meetings.length) break;
+            for (const meeting of meetings) {
+              afterMeetingId = meeting.id;
+              try {
+                if (
+                  meeting.status === "cancelled" ||
+                  !meeting.externalEventId ||
+                  meeting.externalSyncStatus !== "synced"
+                ) {
+                  await this.retryExternalSync(ctx, meeting.id);
+                } else {
+                  await this.pullExternalMeetingChange(ctx, meeting);
+                }
+              } catch {
+                failures += 1;
+                this.logger.warn(
+                  `Calendar synchronization failed for meeting ${meeting.id}`,
+                );
+              }
+            }
+          }
+          if (!calendar.archivedAt)
+            await this.calendarService.refreshExternalEvents(
+              ctx,
+              resolved,
+              range.start,
+              range.end,
+            );
+        } catch {
+          failures += 1;
+          this.logger.warn(
+            `Calendar synchronization failed for calendar ${calendar.id}`,
+          );
+        }
+      }
+    }
+    if (failures)
+      throw new Error(
+        `Calendar synchronization: ${failures} operations need retry`,
+      );
+  }
+
+  private async pullExternalMeetingChange(
+    ctx: OwnershipContext,
+    meeting: Meeting,
+  ): Promise<void> {
+    const event = await this.calendarService.readExternalMeetingEvent(
+      ctx,
+      meeting,
+    );
+    if (!event) return;
+    const bounds = event.deleted
+      ? null
+      : this.calendarService.externalEventBounds(event);
+    if (!event.deleted && !bounds)
+      throw new Error("Invalid external meeting time");
+    const scheduleChanged =
+      event.deleted ||
+      bounds?.start.getTime() !== meeting.scheduledAt.getTime() ||
+      (bounds &&
+        Math.ceil((bounds.end.getTime() - bounds.start.getTime()) / 60_000) !==
+          meeting.duration);
+    const title = event.title.startsWith(RINGEE_CALENDAR_TITLE_PREFIX)
+      ? event.title.slice(RINGEE_CALENDAR_TITLE_PREFIX.length)
+      : event.title;
+    const duration = bounds
+      ? Math.ceil((bounds.end.getTime() - bounds.start.getTime()) / 60_000)
+      : meeting.duration;
+    if (
+      !event.deleted &&
+      bounds?.start.getTime() === meeting.scheduledAt.getTime() &&
+      duration === meeting.duration &&
+      title === (meeting.title ?? "Meeting via Ringee") &&
+      event.location === meeting.location
+    )
+      return;
+    const updated = await this.meetingRepo.applyExternalCalendarChange(
+      ctx,
+      meeting,
+      {
+        cancelled: event.deleted,
+        scheduledAt: bounds?.start,
+        duration,
+        title,
+        location: event.location,
+        scheduleChanged: !!scheduleChanged,
+      },
+    );
+    if (!updated) return;
+    if (event.deleted) {
+      await this.reminderService.cancelForSubject(
+        ReminderSubjectType.meeting,
+        meeting.id,
+      );
+      await this.reminderService.cancelMeetingCalls(
+        meeting.id,
+        "external_calendar_cancelled",
+      );
+    } else if (scheduleChanged) {
+      // The event is already at this time; afterMove only replans reminders
+      // because applyExternalCalendarChange kept the external state synced.
+      await this.afterMove(ctx, updated);
+    }
+  }
 
   private async enqueueMeetingCreated(meeting: Meeting): Promise<void> {
     const ctx = {
@@ -479,6 +617,7 @@ export class MeetingService {
     await this.calendarService.syncMeetingToExternalCalendar(ctx, meeting, {
       destination,
       title: meeting.title ?? undefined,
+      attendeeEmail: meeting.leadEmail ?? undefined,
     });
     return this.getMeetingById(ctx, meetingId);
   }
@@ -501,16 +640,25 @@ export class MeetingService {
     const meeting = await this.getMeetingById(ctx, id);
 
     const scheduledAt = dto.scheduledAt ? new Date(dto.scheduledAt) : undefined;
+    if (scheduledAt && !Number.isFinite(scheduledAt.getTime()))
+      throw new BadRequestException(
+        "scheduledAt must be a valid date and time.",
+      );
+    const duration =
+      dto.duration === undefined
+        ? meeting.duration
+        : validateMeetingDurationMinutes(dto.duration);
     const moves =
-      scheduledAt !== undefined &&
-      !Number.isNaN(scheduledAt.getTime()) &&
-      scheduledAt.getTime() !== new Date(meeting.scheduledAt).getTime();
+      (scheduledAt !== undefined &&
+        scheduledAt.getTime() !== new Date(meeting.scheduledAt).getTime()) ||
+      duration !== meeting.duration;
+    const titleChanged = dto.title !== undefined && dto.title !== meeting.title;
 
     // A new time is a new schedule version (CAL-003): calls planned for the
     // old time are withdrawn, and an answer given for it no longer stands.
     const updated = moves
       ? await this.meetingRepo.reschedule(meeting.id, {
-          scheduledAt: scheduledAt!,
+          scheduledAt: scheduledAt ?? meeting.scheduledAt,
           title: dto.title,
           duration: dto.duration,
           location: dto.location,
@@ -522,6 +670,9 @@ export class MeetingService {
           duration: dto.duration,
           location: dto.location,
           notes: dto.notes,
+          ...(titleChanged && meeting.externalEventId
+            ? { externalSyncStatus: MeetingExternalSyncStatus.pending }
+            : {}),
         });
 
     if (moves) {
@@ -530,6 +681,8 @@ export class MeetingService {
     } else if (dto.scheduledAt) {
       await this.rescheduleSubjectReminders(updated, new Date(dto.scheduledAt));
     }
+    if (!moves && titleChanged && updated.externalEventId)
+      await this.calendarService.moveExternalEvent(ctx, updated);
 
     return updated;
   }

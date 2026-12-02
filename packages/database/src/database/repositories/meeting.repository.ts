@@ -22,7 +22,10 @@ import {
   isInWorkspace,
   workspaceOf,
 } from "@ringee/platform";
-import { lockWorkspace } from "./calendar.repository";
+import {
+  externalCalendarEventsSql,
+  lockWorkspace,
+} from "./calendar.repository";
 import {
   workspaceAdmissionWhere,
   workspaceOwnershipSql,
@@ -182,6 +185,131 @@ function ownershipSql(ctx: OwnershipContext): {
 @Injectable()
 export class MeetingRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  listForCalendarSync(
+    ctx: OwnershipContext,
+    scope: MeetingCalendarScope,
+    range: { start: Date; end: Date },
+    afterId?: string,
+  ): Promise<Meeting[]> {
+    return this.prisma.meeting.findMany({
+      where: {
+        ...buildOwnershipFilter(ctx),
+        AND: [
+          {
+            OR: [
+              { calendarId: scope.calendarId },
+              ...(scope.isDefault ? [{ calendarId: null }] : []),
+            ],
+          },
+          {
+            OR: [
+              {
+                scheduledAt: { gte: range.start, lt: range.end },
+                status: { in: ACTIVE_MEETING_STATUSES },
+              },
+              { externalSyncStatus: { in: ["pending", "failed"] } },
+              {
+                status: "cancelled",
+                externalEventId: { not: null },
+                OR: [
+                  { externalSyncedAt: null },
+                  {
+                    externalSyncedAt: {
+                      lt: this.prisma.meeting.fields.cancelledAt,
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+      orderBy: { id: "asc" },
+      take: 100,
+    });
+  }
+
+  /** A provider edit may update only the exact synced version that was read.
+   * Local pending writes win; a read racing a move never rolls it back. */
+  async applyExternalCalendarChange(
+    ctx: OwnershipContext,
+    expected: Meeting,
+    change: {
+      cancelled: boolean;
+      scheduledAt?: Date;
+      duration?: number;
+      title?: string;
+      location?: string | null;
+      scheduleChanged?: boolean;
+    },
+  ): Promise<Meeting | null> {
+    if (!expected.externalCalendarIntegrationId || !expected.externalEventId)
+      return null;
+    return this.prisma.$transaction(async (tx) => {
+      await lockWorkspace(tx, ctx);
+      if (
+        !(await tx.calendarIntegration.findFirst({
+          where: {
+            id: expected.externalCalendarIntegrationId ?? "",
+            ...buildOwnershipFilter(ctx),
+            isActive: true,
+            provider: "google",
+          },
+        }))
+      )
+        return null;
+      const { count } = await tx.meeting.updateMany({
+        where: {
+          id: expected.id,
+          ...buildOwnershipFilter(ctx),
+          updatedAt: expected.updatedAt,
+          scheduleVersion: expected.scheduleVersion,
+          externalSyncStatus: "synced",
+          externalEventId: expected.externalEventId,
+          status: { in: ACTIVE_MEETING_STATUSES },
+        },
+        data: {
+          ...(change.cancelled
+            ? { status: MeetingStatus.cancelled, cancelledAt: new Date() }
+            : {
+                scheduledAt: change.scheduledAt,
+                duration: change.duration,
+                title: change.title,
+                location: change.location,
+              }),
+          ...(change.cancelled || change.scheduleChanged !== false
+            ? { scheduleVersion: { increment: 1 }, ...ATTENDANCE_RESET }
+            : {}),
+          externalSyncedAt: new Date(),
+          externalSyncError: null,
+        },
+      });
+      if (!count) return null;
+      if (change.cancelled || change.scheduleChanged !== false)
+        await tx.meetingReminderExecution.updateMany({
+          where: {
+            meetingId: expected.id,
+            status: { in: ["scheduled", "claimed"] },
+            dispatchCommittedAt: null,
+          },
+          data: { status: "cancelled", reason: "external_calendar_changed" },
+        });
+      if (change.cancelled || change.scheduleChanged !== false)
+        await tx.meetingEmailDelivery.updateMany({
+          where: {
+            meetingId: expected.id,
+            status: { in: UNSENT_EMAIL_STATUSES },
+          },
+          data: { status: "cancelled", leaseExpiresAt: null },
+        });
+      return tx.meeting.findFirst({
+        where: { id: expected.id, ...buildOwnershipFilter(ctx) },
+        include: { contact: true },
+      });
+    });
+  }
 
   /**
    * Ringee meetings that occupy any part of the requested window.
@@ -491,6 +619,12 @@ export class MeetingRepository {
       if (configuredRuleCount !== 0) return false;
       capacity = 1;
     }
+
+    const external = await tx.$queryRaw<Array<{ count: number }>>`
+      SELECT COUNT(*)::int AS "count"
+      ${externalCalendarEventsSql(ctx, scope, window.start, window.end)}
+    `;
+    if (external[0]?.count) return false;
 
     // Only this calendar's bookings consume this calendar's capacity, so two
     // calendars stay independent and two agents that share one do not.
@@ -1519,6 +1653,7 @@ export class MeetingRepository {
     applied: {
       scheduledAt: Date;
       duration: number;
+      title?: string | null;
       externalEventId: string;
       integrationId: string;
       targetCalendarId: string;
@@ -1529,6 +1664,7 @@ export class MeetingRepository {
         id,
         scheduledAt: applied.scheduledAt,
         duration: applied.duration,
+        ...(applied.title !== undefined ? { title: applied.title } : {}),
         externalEventId: applied.externalEventId,
         // A meeting cancelled meanwhile is synced only by its event's deletion.
         status: { in: ACTIVE_MEETING_STATUSES },
@@ -1830,6 +1966,7 @@ export class MeetingRepository {
       status?: MeetingStatus;
       cancelledAt?: Date;
       externalEventId?: string;
+      externalSyncStatus?: MeetingExternalSyncStatus;
     },
   ): Promise<Meeting> {
     return this.prisma.meeting.update({
