@@ -37,6 +37,8 @@ export const searchParams = {
   memberId: parseAsString,
   // Tag filtering for contacts
   tags: parseAsArrayOf(parseAsString).withDefault([]),
+  // Disposition filtering inside a contact list (the breakdown's keys)
+  disposition: parseAsArrayOf(parseAsString).withDefault([]),
   // advanced filter
   // filters: getFiltersStateParser().withDefault([]),
   // joinOperator: parseAsStringEnum(['and', 'or']).withDefault('and')

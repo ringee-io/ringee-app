@@ -57,6 +57,7 @@
   "contacts": {
     "name": "Name",
     "phone": "Phone",
+    "disposition": "Disposition",
     "lastCall": "Last call",
     "added": "Added",
     "never": "Never",
@@ -73,6 +74,14 @@
     "emptyTitle": "This list is empty",
     "emptyDescription": "Upload a CSV or add contacts one by one.",
     "emptyReadOnly": "There's nobody to call in this list yet."
+  },
+  "dispositions": {
+    "barLabel": "Contacts by disposition",
+    "all": "All",
+    "notCalled": "Not called",
+    "noDisposition": "No disposition",
+    "teammate": "Teammate called",
+    "other": "Other"
   },
   "import": {
     "title": "Upload CSV",

@@ -27,6 +27,33 @@ export interface ContactList {
   permissions: ContactListPermissions;
 }
 
+/**
+ * Where a contact stands in a list, by the last call to them since they joined
+ * it (LIST-006). The server decides it; `key` is what the filter sends back.
+ */
+export type ContactListDispositionKind =
+  | 'not_called'
+  | 'disposition'
+  | 'outcome'
+  | 'no_disposition'
+  | 'teammate';
+
+export interface ContactListDisposition {
+  key: string;
+  kind: ContactListDispositionKind;
+  /** The workspace's name for it — set on a disposition. */
+  label: string | null;
+  color: string | null;
+  /** The canonical outcome it means, when it means one. */
+  outcome: string | null;
+}
+
+/** `GET /contact-lists/:id/dispositions`: only buckets that hold somebody. */
+export interface ContactListDispositionBreakdown {
+  total: number;
+  buckets: Array<ContactListDisposition & { count: number }>;
+}
+
 export interface ContactListContact {
   /** The contact's id. */
   id: string;
@@ -39,6 +66,7 @@ export interface ContactListContact {
   doNotCall: boolean;
   addedAt: string;
   source: string;
+  disposition: ContactListDisposition;
 }
 
 export interface ContactListImportSummary {

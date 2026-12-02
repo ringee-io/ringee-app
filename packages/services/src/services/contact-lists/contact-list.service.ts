@@ -5,11 +5,16 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import {
+  CallOutcome,
   Contact,
+  ContactListCallScope,
+  ContactListDispositionInfo,
+  ContactListEntryDisposition,
   ContactListEntryRecord,
   ContactListRecord,
   ContactListRepository,
   ContactRepository,
+  LIST_DISPOSITION_KEY,
   OrganizationRepository,
 } from "@ringee/database";
 import {
@@ -25,6 +30,13 @@ import { ContactService, ParsedContactsCsv } from "../contact.service";
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
+
+/** The most dispositions one filter may name, and the longest key. */
+const MAX_DISPOSITION_FILTER = 50;
+const MAX_DISPOSITION_KEY_LENGTH = 64;
+
+/** The canonical outcomes in the enum's order: how outcome buckets sort. */
+const OUTCOME_ORDER = Object.values(CallOutcome) as string[];
 
 /** Who is acting on a list: the workspace, and whether they run it. */
 export interface ContactListActor extends OwnershipContext {
@@ -65,6 +77,48 @@ export interface ContactListView {
   permissions: ContactListPermissions;
 }
 
+/**
+ * Where a contact stands in a list, by the last call to them since they
+ * joined it (LIST-006):
+ *
+ * - `not_called` — nobody has called them since.
+ * - `disposition` — the call's disposition, or the workspace's disposition for
+ *   the call's outcome.
+ * - `outcome` — a call whose outcome no disposition of the workspace names.
+ * - `no_disposition` — called, and nothing was recorded.
+ * - `teammate` — inside an organization, called only by the reader's
+ *   teammates, whose calls a member does not see.
+ */
+export type ContactListDispositionKind =
+  | "not_called"
+  | "disposition"
+  | "outcome"
+  | "no_disposition"
+  | "teammate";
+
+export interface ContactListDispositionView {
+  /** What the breakdown counts it under and the filter takes. */
+  key: string;
+  kind: ContactListDispositionKind;
+  /** The workspace's name for it — set on a disposition. */
+  label: string | null;
+  color: string | null;
+  /** The canonical outcome it means, when it means one. */
+  outcome: CallOutcome | null;
+}
+
+export interface ContactListDispositionBucket
+  extends ContactListDispositionView {
+  count: number;
+}
+
+/** How a list's contacts stand: every bucket that holds anyone, in order. */
+export interface ContactListDispositionBreakdown {
+  /** The list's contacts — the sum of the buckets. */
+  total: number;
+  buckets: ContactListDispositionBucket[];
+}
+
 /** A contact as a list shows it, with when it was added. */
 export interface ContactListContactView {
   /** The contact's id. */
@@ -78,6 +132,7 @@ export interface ContactListContactView {
   doNotCall: boolean;
   addedAt: Date;
   source: string;
+  disposition: ContactListDispositionView;
 }
 
 export interface ContactListImportSummary {
@@ -249,20 +304,80 @@ export class ContactListService {
     await this.lists.delete(list.id, options.onlyIfEmpty);
   }
 
-  /** The list's contacts, in the order it is worked in. */
+  /**
+   * The list's contacts, in the order it is worked in, each with where it
+   * stands (LIST-006). `dispositions` keeps only the contacts standing at one
+   * of those keys — the keys the breakdown gives.
+   */
   async listContacts(
     actor: ContactListActor,
     listId: string,
-    query: { search?: string } & PageQuery,
+    query: { search?: string; dispositions?: string[] } & PageQuery,
   ): Promise<ContactListPage<ContactListContactView>> {
     const list = await this.loadVisible(actor, listId);
     const { page, limit } = pageOf(query);
-    const { data, total } = await this.lists.listEntries(list.id, {
-      search: query.search,
-      page,
-      limit,
-    });
-    return { data: data.map(toContactView), meta: metaOf(total, page, limit) };
+    const scope = this.callScope(actor);
+    const keys = dispositionFilterOf(query.dispositions);
+
+    let data: ContactListEntryRecord[];
+    let total: number;
+    let dispositions: ContactListEntryDisposition[];
+    if (keys.length > 0) {
+      ({
+        data,
+        total,
+        keys: dispositions,
+      } = await this.lists.listEntriesByDisposition(list.id, scope, {
+        keys,
+        search: query.search,
+        page,
+        limit,
+      }));
+    } else {
+      ({ data, total } = await this.lists.listEntries(list.id, {
+        search: query.search,
+        page,
+        limit,
+      }));
+      dispositions = await this.lists.findEntryDispositions(
+        list.id,
+        scope,
+        data.map((entry) => entry.id),
+      );
+    }
+
+    const byEntry = new Map(dispositions.map((row) => [row.entryId, row]));
+    return {
+      data: data.map((entry) =>
+        toContactView(entry, dispositionViewOf(byEntry.get(entry.id))),
+      ),
+      meta: metaOf(total, page, limit),
+    };
+  }
+
+  /**
+   * How the list's contacts stand (LIST-006): not called yet, then the
+   * workspace's dispositions in their order, then outcomes no disposition
+   * names, then called without anything recorded — only buckets that hold
+   * somebody.
+   */
+  async dispositionBreakdown(
+    actor: ContactListActor,
+    listId: string,
+  ): Promise<ContactListDispositionBreakdown> {
+    const list = await this.loadVisible(actor, listId);
+    const counts = await this.lists.countByDisposition(
+      list.id,
+      this.callScope(actor),
+    );
+    const buckets = counts
+      .filter((row) => row.count > 0)
+      .map((row) => ({ ...dispositionViewOf(row), count: row.count }))
+      .sort(compareBuckets(counts));
+    return {
+      total: buckets.reduce((sum, bucket) => sum + bucket.count, 0),
+      buckets,
+    };
   }
 
   /**
@@ -406,6 +521,18 @@ export class ContactListService {
     return !actor.organizationId || actor.isOrgAdmin;
   }
 
+  /**
+   * Whose calls the list's dispositions come from: the workspace's for whoever
+   * runs it, a member's own inside an organization (`resolveMemberFilter`).
+   */
+  private callScope(actor: ContactListActor): ContactListCallScope {
+    return {
+      userId: actor.userId,
+      organizationId: actor.organizationId ?? null,
+      ...(this.runsWorkspace(actor) ? {} : { callsUserId: actor.userId }),
+    };
+  }
+
   private permissionsFor(
     actor: ContactListActor,
     list: Pick<ContactListRecord, "userId" | "assignedToId">,
@@ -534,7 +661,10 @@ function toPerson(user: ContactListRecord["user"]): ContactListPerson {
   };
 }
 
-function toContactView(entry: ContactListEntryRecord): ContactListContactView {
+function toContactView(
+  entry: ContactListEntryRecord,
+  disposition: ContactListDispositionView,
+): ContactListContactView {
   const { contact } = entry;
   const composed = [contact.firstName, contact.lastName]
     .filter(Boolean)
@@ -550,5 +680,87 @@ function toContactView(entry: ContactListEntryRecord): ContactListContactView {
     doNotCall: contact.doNotCall,
     addedAt: entry.createdAt,
     source: entry.source,
+    disposition,
   };
+}
+
+/**
+ * The keys a filter names, deduplicated. A key nothing stands at — a
+ * disposition since deleted — just matches nobody.
+ */
+function dispositionFilterOf(raw: string[] | undefined): string[] {
+  const keys = [
+    ...new Set((raw ?? []).map((key) => key.trim()).filter(Boolean)),
+  ];
+  if (
+    keys.length > MAX_DISPOSITION_FILTER ||
+    keys.some((key) => key.length > MAX_DISPOSITION_KEY_LENGTH)
+  ) {
+    throw new BadRequestException(
+      `Filter by at most ${MAX_DISPOSITION_FILTER} dispositions`,
+    );
+  }
+  return keys;
+}
+
+/** A key as the list shows it. An entry the read missed is still to call. */
+function dispositionViewOf(
+  row:
+    | { key: string; disposition: ContactListDispositionInfo | null }
+    | undefined,
+): ContactListDispositionView {
+  const key = row?.key ?? LIST_DISPOSITION_KEY.notCalled;
+  const view = { key, label: null, color: null, outcome: null };
+  if (row?.disposition) {
+    return {
+      ...view,
+      kind: "disposition",
+      label: row.disposition.label,
+      color: row.disposition.color,
+      outcome: row.disposition.canonicalOutcome,
+    };
+  }
+  if (key.startsWith(LIST_DISPOSITION_KEY.outcomePrefix)) {
+    const outcome = key.slice(LIST_DISPOSITION_KEY.outcomePrefix.length);
+    return {
+      ...view,
+      kind: "outcome",
+      outcome: OUTCOME_ORDER.includes(outcome)
+        ? (outcome as CallOutcome)
+        : null,
+    };
+  }
+  if (key === LIST_DISPOSITION_KEY.teammate) {
+    return { ...view, kind: "teammate" };
+  }
+  if (key === LIST_DISPOSITION_KEY.notCalled) {
+    return { ...view, kind: "not_called" };
+  }
+  return { ...view, kind: "no_disposition" };
+}
+
+const KIND_ORDER: ContactListDispositionKind[] = [
+  "not_called",
+  "disposition",
+  "outcome",
+  "no_disposition",
+  "teammate",
+];
+
+/** Buckets in the order the breakdown shows them. */
+function compareBuckets(
+  counts: { key: string; disposition: ContactListDispositionInfo | null }[],
+) {
+  const order = new Map(
+    counts.map((row) => [row.key, row.disposition?.sortOrder ?? 0]),
+  );
+  return (a: ContactListDispositionBucket, b: ContactListDispositionBucket) =>
+    KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
+    (a.kind === "disposition"
+      ? (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0) ||
+        (a.label ?? "").localeCompare(b.label ?? "")
+      : 0) ||
+    OUTCOME_ORDER.indexOf(a.outcome ?? "") -
+      OUTCOME_ORDER.indexOf(b.outcome ?? "") ||
+    a.key.localeCompare(b.key);
 }

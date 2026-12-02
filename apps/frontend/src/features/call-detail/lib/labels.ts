@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { humanize } from './format';
 
@@ -15,19 +16,23 @@ import { humanize } from './format';
 export function useEnumLabels() {
   const t = useTranslations('calls.detail');
 
-  const lookup = (group: string, value: string | null | undefined) => {
-    if (!value) return null;
-    const key = `${group}.${value}`;
-    return t.has(key) ? t(key) : humanize(value);
-  };
+  // Stable for as long as the messages are, so a memo can depend on it.
+  return useMemo(() => {
+    const lookup = (group: string, value: string | null | undefined) => {
+      if (!value) return null;
+      const key = `${group}.${value}`;
+      return t.has(key) ? t(key) : humanize(value);
+    };
 
-  return {
-    /** How the call was placed. A null source predates the column: web dialer. */
-    source: (value: string | null | undefined) =>
-      lookup('sources', value ?? 'web') ?? t('sources.web'),
-    outcome: (value: string | null | undefined) => lookup('outcomes', value),
-    agentOutcome: (value: string | null | undefined) =>
-      lookup('agentOutcomes', value),
-    sentiment: (value: string | null | undefined) => lookup('sentiments', value)
-  };
+    return {
+      /** How the call was placed. A null source predates the column: web dialer. */
+      source: (value: string | null | undefined) =>
+        lookup('sources', value ?? 'web') ?? t('sources.web'),
+      outcome: (value: string | null | undefined) => lookup('outcomes', value),
+      agentOutcome: (value: string | null | undefined) =>
+        lookup('agentOutcomes', value),
+      sentiment: (value: string | null | undefined) =>
+        lookup('sentiments', value)
+    };
+  }, [t]);
 }
