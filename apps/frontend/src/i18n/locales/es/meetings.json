@@ -252,6 +252,7 @@
     "failedTitle": "No se cargaron las reuniones",
     "failedHint": "Revisa tu conexión e inténtalo de nuevo.",
     "retry": "Reintentar",
+    "importFailed": "No se cargaron los eventos de Google Calendar. Se muestran tus reuniones de Ringee, pero pueden faltar horas ocupadas de Google.",
     "previousDay": "Día anterior",
     "nextDay": "Día siguiente",
     "providers": {

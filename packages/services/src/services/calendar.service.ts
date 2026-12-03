@@ -501,7 +501,7 @@ export class CalendarService {
       imported.push(
         ...events.map((event) => ({
           id: event.id,
-          source: "google_calendar" as const,
+          source: "external_calendar" as const,
           aiFollowUpEligible: false as const,
           calendarId: calendar.id,
           calendar: {
@@ -1870,9 +1870,9 @@ export class CalendarService {
     end: Date,
   ): Promise<CalendarEvent> {
     const body: Record<string, unknown> = {
-      summary: dto.summary.startsWith(RINGEE_CALENDAR_TITLE_PREFIX)
-        ? dto.summary
-        : `${RINGEE_CALENDAR_TITLE_PREFIX}${dto.summary}`,
+      // Always exactly one marker, which the pull strips: a title that itself
+      // starts with it stays distinct from one that does not.
+      summary: `${RINGEE_CALENDAR_TITLE_PREFIX}${dto.summary}`,
       start: { dateTime: dto.start.toISOString() },
       end: { dateTime: end.toISOString() },
       conferenceData: {
@@ -1956,11 +1956,7 @@ export class CalendarService {
           start: { dateTime: start.toISOString() },
           end: { dateTime: end.toISOString() },
           ...(title !== undefined
-            ? {
-                summary: title.startsWith(RINGEE_CALENDAR_TITLE_PREFIX)
-                  ? title
-                  : `${RINGEE_CALENDAR_TITLE_PREFIX}${title}`,
-              }
+            ? { summary: `${RINGEE_CALENDAR_TITLE_PREFIX}${title}` }
             : {}),
         }),
       },

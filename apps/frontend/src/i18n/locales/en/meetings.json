@@ -269,6 +269,7 @@
     "failedTitle": "Meetings didn't load",
     "failedHint": "Check your connection and try again.",
     "retry": "Try again",
+    "importFailed": "Google Calendar events didn't load. Your Ringee meetings are shown, but busy times from Google may be missing.",
     "previousDay": "Previous day",
     "nextDay": "Next day",
     "providers": {

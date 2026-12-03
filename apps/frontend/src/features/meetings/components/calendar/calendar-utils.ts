@@ -116,7 +116,7 @@ export function aiCallAt(
   now: Date,
   start: Date = meetingStart(m)
 ): Date | null {
-  if (m.source === 'google_calendar' || m.aiFollowUpEligible === false)
+  if (m.source === 'external_calendar' || m.aiFollowUpEligible === false)
     return null;
   if (!plan || !calendarId || !plan.calendarIds.has(calendarId)) return null;
   const at = new Date(start.getTime() - plan.offsetMinutes * 60_000);

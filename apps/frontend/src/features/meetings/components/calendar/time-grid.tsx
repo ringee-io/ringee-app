@@ -169,7 +169,7 @@ export function TimeGrid({
   ) => {
     if (
       !canDrag ||
-      m.source === 'google_calendar' ||
+      m.source === 'external_calendar' ||
       event.button !== 0 ||
       event.pointerType !== 'mouse' ||
       !isUpcoming(m, now)
@@ -239,7 +239,7 @@ export function TimeGrid({
               : 'bg-muted text-muted-foreground border-l-neutral-500',
           upcoming &&
             canDrag &&
-            m.source !== 'google_calendar' &&
+            m.source !== 'external_calendar' &&
             'cursor-grab',
           m.id === selectedId && 'ring-foreground z-[4] ring-2',
           dragging &&

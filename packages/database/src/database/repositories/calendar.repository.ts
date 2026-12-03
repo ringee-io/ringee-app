@@ -29,11 +29,18 @@ export interface CalendarUpdateData {
 export class CalendarRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Internal worker inventory, paged across workspaces; each item rebuilds its own scope. */
+  /** Internal worker inventory, paged across workspaces; each item rebuilds its own scope.
+   * A calendar repointed away from Google still has meetings whose events
+   * live in the account recorded on them: those keep synchronizing, while
+   * imports follow only the current connection (`refreshExternalEvents`). */
   listGoogleConnected(afterId?: string, take = 50): Promise<Calendar[]> {
+    const google = { isActive: true, provider: "google" as const };
     return this.prisma.calendar.findMany({
       where: {
-        integration: { isActive: true, provider: "google" },
+        OR: [
+          { integration: google },
+          { meetings: { some: { externalIntegration: google } } },
+        ],
         ...(afterId ? { id: { gt: afterId } } : {}),
       },
       orderBy: { id: "asc" },
@@ -234,18 +241,29 @@ export class CalendarRepository {
     });
   }
 
-  /** Scoped update: returns null when the id is not this workspace's. */
+  /**
+   * Scoped update: returns null when the id is not this workspace's. Under
+   * the workspace lock, like the booking it can invalidate: a repoint or an
+   * archive waits for a booking's capacity check, or lands before it and moves
+   * the `updatedAt` that check expects — never between its calendar read and
+   * its external-event read (CAL-005).
+   */
   async update(
     ctx: OwnershipContext,
     id: string,
     data: CalendarUpdateData,
   ): Promise<Calendar | null> {
-    const { count } = await this.prisma.calendar.updateMany({
-      where: { id, ...buildOwnershipFilter(ctx) },
-      data,
+    return this.prisma.$transaction(async (tx) => {
+      await lockWorkspace(tx, ctx);
+      const { count } = await tx.calendar.updateMany({
+        where: { id, ...buildOwnershipFilter(ctx) },
+        data,
+      });
+      if (count === 0) return null;
+      return tx.calendar.findFirst({
+        where: { id, ...buildOwnershipFilter(ctx) },
+      });
     });
-    if (count === 0) return null;
-    return this.findByIdForOwner(ctx, id);
   }
 
   /** How many agents point at each calendar, for the management screen. */

@@ -134,6 +134,7 @@
     "nextMonth": "Nächster Monat"
   },
   "page": {
+    "importFailed": "Termine aus Google Kalender konnten nicht geladen werden. Ihre Ringee-Meetings werden angezeigt, belegte Zeiten aus Google fehlen aber möglicherweise.",
     "new": {
       "book": "Termin vereinbaren",
       "calendar": "Kalender",

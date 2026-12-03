@@ -176,12 +176,14 @@ export class MeetingService {
     const duration = bounds
       ? Math.ceil((bounds.end.getTime() - bounds.start.getTime()) / 60_000)
       : meeting.duration;
+    // Location is not read back: Ringee never writes it to the event, and the
+    // event's location is its Meet link first, so importing it would revert
+    // a location edited in Ringee on the next run.
     if (
       !event.deleted &&
       bounds?.start.getTime() === meeting.scheduledAt.getTime() &&
       duration === meeting.duration &&
-      title === (meeting.title ?? "Meeting via Ringee") &&
-      event.location === meeting.location
+      title === (meeting.title ?? "Meeting via Ringee")
     )
       return;
     const updated = await this.meetingRepo.applyExternalCalendarChange(
@@ -192,7 +194,6 @@ export class MeetingService {
         scheduledAt: bounds?.start,
         duration,
         title,
-        location: event.location,
         scheduleChanged: !!scheduleChanged,
       },
     );
@@ -648,17 +649,19 @@ export class MeetingService {
       dto.duration === undefined
         ? meeting.duration
         : validateMeetingDurationMinutes(dto.duration);
-    const moves =
-      (scheduledAt !== undefined &&
-        scheduledAt.getTime() !== new Date(meeting.scheduledAt).getTime()) ||
-      duration !== meeting.duration;
+    const startMoves =
+      scheduledAt !== undefined &&
+      scheduledAt.getTime() !== new Date(meeting.scheduledAt).getTime();
+    const moves = startMoves || duration !== meeting.duration;
     const titleChanged = dto.title !== undefined && dto.title !== meeting.title;
 
     // A new time is a new schedule version (CAL-003): calls planned for the
     // old time are withdrawn, and an answer given for it no longer stands.
+    // A new length alone never writes the start this request read, which a
+    // concurrent move may already have changed.
     const updated = moves
       ? await this.meetingRepo.reschedule(meeting.id, {
-          scheduledAt: scheduledAt ?? meeting.scheduledAt,
+          scheduledAt: startMoves ? scheduledAt : undefined,
           title: dto.title,
           duration: dto.duration,
           location: dto.location,

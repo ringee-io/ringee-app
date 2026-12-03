@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { PrismaClient } from "@prisma/client";
-import { CalendarRepository } from "./calendar.repository";
+import { CalendarRepository, lockWorkspace } from "./calendar.repository";
 import { CalendarIntegrationRepository } from "./calendar-integration.repository";
 import { MeetingRepository } from "./meeting.repository";
 
@@ -133,7 +133,8 @@ describe(
       assert.equal(await snapshot(), true);
       assert.equal(await book("2099-01-05T09:00:00Z"), null);
       assert.equal(await book("2099-01-05T10:00:00Z"), null);
-      assert.ok(await book("2099-01-05T10:30:00Z"));
+      // The imported event ends at 10:15, exclusively: that minute is free.
+      assert.ok(await book("2099-01-05T10:15:00Z"));
     });
 
     it("never imports a contact, meeting or voice execution, and isolates personal and organization scopes", async () => {
@@ -412,6 +413,11 @@ describe(
         meeting,
         { cancelled: false, scheduleChanged: false, title: "New title" },
       );
+      assert.equal(renamed?.title, "New title");
+      assert.equal(
+        (await prisma.meeting.findUnique({ where: { id: meeting.id } }))?.title,
+        "New title",
+      );
       assert.equal(renamed?.attendanceStatus, "confirmed");
       assert.equal(renamed?.scheduleVersion, meeting.scheduleVersion);
       const cancelled = await meetings.applyExternalCalendarChange(
@@ -427,6 +433,57 @@ describe(
         }),
         null,
       );
+    });
+
+    it("keeps a repointed calendar in the sync inventory while its meetings live in Google", async () => {
+      const repointed = await calendars.create(organization, {
+        name: "Repointed",
+        timezone: "UTC",
+      });
+      const listed = async () =>
+        (await calendars.listGoogleConnected()).map((row) => row.id);
+      assert.ok((await listed()).includes(calendar.id));
+      assert.equal((await listed()).includes(repointed.id), false);
+      await prisma.meeting.create({
+        data: {
+          userId,
+          organizationId,
+          contactId,
+          calendarId: repointed.id,
+          scheduledAt: start,
+          externalEventId: "still-in-google",
+          externalSyncStatus: "synced",
+          externalCalendarIntegrationId: integrationId,
+          externalCalendarTargetId: "primary",
+        },
+      });
+      assert.ok((await listed()).includes(repointed.id));
+      await prisma.meeting.deleteMany({ where: { calendarId: repointed.id } });
+      await prisma.calendar.delete({ where: { id: repointed.id } });
+    });
+
+    it("makes a calendar repoint wait for a booking that holds the workspace lock", async () => {
+      const order: string[] = [];
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let locked!: () => void;
+      const lockTaken = new Promise<void>((resolve) => (locked = resolve));
+      const booking = prisma.$transaction(async (tx) => {
+        await lockWorkspace(tx, organization);
+        locked();
+        await held;
+        order.push("booking");
+      });
+      await lockTaken;
+      const repoint = calendars
+        .update(organization, calendar.id, { externalCalendarId: null })
+        .then(() => order.push("repoint"));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      assert.deepEqual(order, []);
+      release();
+      await Promise.all([booking, repoint]);
+      assert.deepEqual(order, ["booking", "repoint"]);
+      calendar = (await calendars.findByIdForOwner(organization, calendar.id))!;
     });
 
     it("applies the tracked SQL migration on a disposable schema", async () => {

@@ -134,6 +134,7 @@
     "nextMonth": "Volgende maand"
   },
   "page": {
+    "importFailed": "Afspraken uit Google Agenda zijn niet geladen. Je Ringee-afspraken worden getoond, maar bezette tijden uit Google kunnen ontbreken.",
     "new": {
       "book": "Afspraak plannen",
       "calendar": "Agenda",

@@ -97,7 +97,7 @@ export function AgentWorkspace({
   const callLive = useDialerCallStore((s) => isLiveCallState(s.state));
   const currentLead = useDialerLeadStore((s) => s.currentLead);
   // The Ringee call behind the leg, which its transcript is keyed by. Resolved
-  // once, here, for both the call bar and the script column's transcript tab.
+  // once, here, for the call bar during the call and the script column after.
   const telnyxSessionId = useDialerCallStore(
     (s) => (s.call as any)?.telnyxIDs?.telnyxSessionId as string | undefined
   );
@@ -365,7 +365,10 @@ export function AgentWorkspace({
                       minSize={25}
                       className='flex min-w-0 max-lg:!min-h-[30rem] max-lg:!flex-none max-lg:!overflow-visible'
                     >
-                      <ScriptPanel notes={notes} />
+                      <ScriptPanel
+                        notes={notes}
+                        transcriptionCallId={callLive ? null : workspaceCallId}
+                      />
                     </ResizablePanel>
                     <ResizableHandle
                       withHandle

@@ -55,6 +55,24 @@ function eventsUrl(calendarId: string): string {
   return `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`;
 }
 
+/** The calendar's own zone, which date-only boundaries are read in. The event
+ * list carries it; a single event does not. */
+async function calendarTimeZone(input: {
+  accessToken: string;
+  calendarId: string;
+}): Promise<string> {
+  const response = await fetch(
+    `${eventsUrl(input.calendarId)}?maxResults=1&fields=timeZone`,
+    {
+      headers: { Authorization: `Bearer ${input.accessToken}` },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (!response.ok)
+    throw new Error(`Google Calendar read error: ${response.status}`);
+  return ((await response.json()) as { timeZone?: string }).timeZone ?? "UTC";
+}
+
 /** Fetch every page before publishing a snapshot; partial calendars never look free. */
 export async function readGoogleCalendarEvents(input: {
   accessToken: string;
@@ -125,5 +143,12 @@ export async function readGoogleCalendarEvent(input: {
     return normalize({ id: input.eventId, status: "cancelled" }, "UTC");
   if (!response.ok)
     throw new Error(`Google Calendar read error: ${response.status}`);
-  return normalize((await response.json()) as GoogleEvent, "UTC");
+  const event = (await response.json()) as GoogleEvent;
+  // An all-day event moved in Google starts at midnight in its calendar's
+  // zone, as in the list read; a timed event carries its own offset.
+  const timeZone =
+    event.start?.date && !event.start.timeZone
+      ? await calendarTimeZone(input)
+      : "UTC";
+  return normalize(event, timeZone);
 }

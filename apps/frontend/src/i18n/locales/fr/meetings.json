@@ -134,6 +134,7 @@
     "nextMonth": "Mois suivant"
   },
   "page": {
+    "importFailed": "Les événements de Google Agenda n'ont pas pu être chargés. Vos réunions Ringee sont affichées, mais des créneaux occupés dans Google peuvent manquer.",
     "new": {
       "book": "Planifier la réunion",
       "calendar": "Agenda",

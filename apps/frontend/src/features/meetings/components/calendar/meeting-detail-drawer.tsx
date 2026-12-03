@@ -110,8 +110,10 @@ export function MeetingDetailDrawer({
   const [confirming, setConfirming] = useState(false);
   const [confirmPlaced, setConfirmPlaced] = useState(false);
 
-  const start = meetingStart(meeting);
-  const end = meetingEnd(meeting);
+  // A longer import is drawn a day at a time; its details are the whole event.
+  const whole = meeting.span ? { ...meeting, ...meeting.span } : meeting;
+  const start = meetingStart(whole);
+  const end = meetingEnd(whole);
   const upcoming = isUpcoming(meeting, now);
   const cancelled = meeting.status === 'cancelled';
   const name = contactName(meeting);
@@ -120,7 +122,7 @@ export function MeetingDetailDrawer({
   const sync = meeting.externalSyncStatus ?? 'not_required';
   const attendance = meeting.attendanceStatus ?? 'pending';
   const account = calendar?.integration?.email ?? null;
-  const imported = meeting.source === 'google_calendar';
+  const imported = meeting.source === 'external_calendar';
   const externalUrl = safeGoogleCalendarUrl(meeting.externalUrl);
 
   const status = cancelled
@@ -252,7 +254,7 @@ export function MeetingDetailDrawer({
               {t('timeRange', {
                 start: fmt.time(start),
                 end: fmt.time(end),
-                minutes: meeting.duration
+                minutes: whole.duration
               })}
             </p>
           </Fact>

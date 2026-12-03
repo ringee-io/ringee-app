@@ -134,6 +134,7 @@
     "nextMonth": "Mese successivo"
   },
   "page": {
+    "importFailed": "Non è stato possibile caricare gli eventi di Google Calendar. Le riunioni Ringee sono visibili, ma potrebbero mancare gli orari occupati di Google.",
     "new": {
       "book": "Pianifica riunione",
       "calendar": "Calendario",

@@ -241,7 +241,6 @@ export class MeetingRepository {
       scheduledAt?: Date;
       duration?: number;
       title?: string;
-      location?: string | null;
       scheduleChanged?: boolean;
     },
   ): Promise<Meeting | null> {
@@ -277,7 +276,6 @@ export class MeetingRepository {
                 scheduledAt: change.scheduledAt,
                 duration: change.duration,
                 title: change.title,
-                location: change.location,
               }),
           ...(change.cancelled || change.scheduleChanged !== false
             ? { scheduleVersion: { increment: 1 }, ...ATTENDANCE_RESET }
@@ -1444,7 +1442,8 @@ export class MeetingRepository {
   async reschedule(
     id: string,
     data: {
-      scheduledAt: Date;
+      /** Omitted when only the length changes: the start stays as stored. */
+      scheduledAt?: Date;
       title?: string;
       duration?: number;
       location?: string;

@@ -134,6 +134,7 @@
     "nextMonth": "Próximo mês"
   },
   "page": {
+    "importFailed": "Os eventos do Google Agenda não foram carregados. Suas reuniões do Ringee são exibidas, mas podem faltar horários ocupados do Google.",
     "new": {
       "book": "Agendar reunião",
       "calendar": "Calendário",

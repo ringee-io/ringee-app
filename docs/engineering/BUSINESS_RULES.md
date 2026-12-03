@@ -1689,9 +1689,11 @@ pointer in place, so reconnecting restores every calendar that used it at once.
 ### CAL-005 — Connected Google calendars synchronize both ways; imports never receive voice follow-up
 
 `ringee.calendar-sync` runs every five minutes through Temporal. It publishes
-pending Ringee bookings, moves and cancellations to their recorded destinations,
-accepts Google edits only while the exact local version is still `synced`, and
-refreshes external reservations for the previous 30 days and next 365 days.
+pending Ringee bookings, moves and cancellations to their recorded destinations
+(also on a calendar since repointed away from Google), accepts Google edits to
+time, length, title and cancellation only while the exact local version is still
+`synced`, and refreshes external reservations for the previous 30 days and next
+365 days. Location is never read back: Ringee does not write it to the event.
 Local pending changes win over a provider read racing them. Google-origin moves
 and cancellations advance the meeting's schedule version and retire stale
 reminders just like changes made in Ringee.
@@ -1709,8 +1711,9 @@ of inventing free time. Busy imports block all overlapping slots, including
 unlimited-capacity windows; transparent events and self-declined invitations do
 not. Date-only events use Google's calendar zone and exclusive end date, and
 recurrences are expanded. An exported event at the same time as its own Ringee
-booking counts once. Publishing snapshots and checking booking capacity take
-the same workspace lock; incomplete pages and older snapshots never replace a
+booking counts once. Publishing snapshots, changing a calendar (its connection
+included) and checking booking capacity take the same workspace lock;
+incomplete pages and older snapshots never replace a
 newer complete snapshot. Disconnected or repointed sources cease reserving time.
 
 - **Source of truth:** `MeetingService.syncGoogleCalendars`,

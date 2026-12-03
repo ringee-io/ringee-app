@@ -177,7 +177,7 @@ describe("Connected Google calendar availability (CAL-005)", () => {
       "2099-01-05T00:00:00Z",
       "2099-01-06T00:00:00Z",
     );
-    assert.equal(events[0].source, "google_calendar");
+    assert.equal(events[0].source, "external_calendar");
     assert.equal(events[0].aiFollowUpEligible, false);
     assert.equal(events[0].title, "[Google Calendar] Demo");
     assert.equal("contactId" in events[0], false);
@@ -215,6 +215,20 @@ describe("Connected Google calendar availability (CAL-005)", () => {
     });
     assert.equal(bodies[0].summary, "[Ringee] Demo");
     assert.equal(bodies[0].id, "ringee12345678123412341234123456789abc");
+
+    // A Ringee title that itself starts with the marker keeps it: the pull
+    // strips exactly one, so both titles survive the round trip.
+    await service.syncMeetingToExternalCalendar(
+      ctx,
+      { ...meeting, title: "[Ringee] Demo" } as never,
+      {
+        destination: {
+          integrationId: integration.id,
+          externalCalendarId: "primary",
+        },
+      },
+    );
+    assert.equal(bodies[1].summary, "[Ringee] [Ringee] Demo");
   });
 });
 
@@ -326,5 +340,18 @@ describe("Periodic two-way calendar synchronization", () => {
     await h.service.syncGoogleCalendars();
     assert.deepEqual(h.events, ["import"]);
     assert.deepEqual(h.changes, []);
+  });
+
+  it("keeps a location edited in Ringee: the event's location is never read back over it", async () => {
+    const h = worker([
+      {
+        id: "located",
+        scheduledAt: new Date("2099-01-05T10:00:00Z"),
+        location: "Office 3",
+      },
+    ]);
+    await h.service.syncGoogleCalendars();
+    assert.deepEqual(h.changes, []);
+    assert.deepEqual(h.events, ["import"]);
   });
 });

@@ -517,7 +517,7 @@ test('an imported Google reservation never advertises an AI confirmation call', 
     {}
   );
   const meeting = {
-    source: 'google_calendar',
+    source: 'external_calendar',
     aiFollowUpEligible: false,
     scheduledAt: '2099-01-05T10:00:00Z'
   };
@@ -561,7 +561,179 @@ test('a Google read failure keeps Ringee appointments visible and reports the in
   });
   const result = await h.settle();
   assert.equal(result.meetings[0].id, meeting.id);
-  assert.equal(result.failed, true);
+  assert.equal(result.failed, false);
+  assert.equal(result.importFailed, true);
+
+  // The calendar draws that result: the grid with the Ringee booking, and the
+  // failed import reported beside it rather than in its place.
+  let data = result;
+  const calendar = harness(
+    '../src/features/meetings/components/calendar/meetings-calendar.tsx',
+    'MeetingsCalendarReady',
+    calendarPageStubs(() => data)
+  );
+  const now = new Date('2099-01-05T08:00:00Z');
+  let tree = calendar.render({ now });
+  const grid = () => nodes(tree, (node) => node.type === 'TimeGrid')[0];
+  assert.deepEqual(
+    grid().props.meetings.map((m) => m.id),
+    [meeting.id]
+  );
+  const notice = nodes(tree, (node) => node.props?.role === 'status')[0];
+  assert.match(text(notice), /importFailed/);
+  assert.doesNotMatch(text(tree), /failedTitle/);
+
+  // Only a failure to read Ringee's own meetings replaces the grid.
+  data = { ...result, failed: true };
+  tree = calendar.render({ now });
+  assert.equal(grid(), undefined);
+  assert.match(text(tree), /failedTitle/);
+});
+
+/** What the calendar page needs around it, with its data supplied by `data`. */
+function calendarPageStubs(data) {
+  const store = (state) =>
+    Object.assign((select) => select(state), { getState: () => state });
+  const from = new Date('2099-01-05T00:00:00Z');
+  return {
+    __window: {
+      location: { search: '', href: 'https://ringee.test/dashboard/meetings' },
+      history: { replaceState: () => {} },
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    },
+    'next-intl': { useTranslations: () => (key) => key },
+    'date-fns': { startOfDay: (date) => date },
+    '@/features/ai-voice-agents/automations/store': {
+      useVoiceAgentsRail: store({ open: false, setOpen: () => {} })
+    },
+    '@/features/calls/store/dialer.store': {
+      useDialerStore: store({ quickDial: false, setQuickDial: () => {} })
+    },
+    '@/features/settings/store/settings-dialog.store': {
+      useSettingsDialogStore: store({ openSettings: () => {} })
+    },
+    './calendar-parts': {
+      DrawerEdge: 'DrawerEdge',
+      Segmented: 'Segmented',
+      useDrawerExit: () => ({ shown: null, leaving: false })
+    },
+    './calendar-utils': {
+      aiCallAt: () => null,
+      atTime: () => from,
+      calendarIdOf: (m, fallback) => m.calendarId ?? fallback,
+      contactName: () => '',
+      findCalendar: () => null,
+      hhmm: () => '00:00',
+      inView: () => true,
+      isUpcoming: () => true,
+      meetingStart: (m) => new Date(m.scheduledAt),
+      viewRange: () => ({ from, to: new Date('2099-01-12T00:00:00Z') }),
+      weekDays: () => Array.from({ length: 7 }, () => from),
+      useCalendarFormat: () => ({
+        longDay: () => '',
+        monthYear: () => '',
+        weekEnds: () => ({})
+      })
+    },
+    './use-meetings-data': {
+      useMeetingsData: () => data(),
+      useReminderPlan: () => ({ plan: null, pilot: false, remindersOn: false })
+    }
+  };
+}
+
+test('a multi-day import is drawn in every day it covers, its details still the whole event', async () => {
+  // Local dates: the grid draws in the browser's zone, whatever it is.
+  const at = (day, hour = 0) => new Date(2099, 0, day, hour);
+  const multiDay = {
+    id: 'offsite',
+    source: 'external_calendar',
+    aiFollowUpEligible: false,
+    title: '[Google Calendar] Offsite',
+    scheduledAt: at(5, 12).toISOString(),
+    duration: 2 * 24 * 60,
+    location: null,
+    calendarId: 'calendar',
+    calendar: null,
+    createdAt: at(1).toISOString()
+  };
+  const sameDay = {
+    ...multiDay,
+    id: 'lunch',
+    scheduledAt: at(8, 12).toISOString(),
+    duration: 60
+  };
+  const api = {
+    get: async (url) =>
+      url.startsWith('/calendar/external-events')
+        ? [multiDay, sameDay]
+        : { data: [], meta: { totalPages: 1, total: 0 } }
+  };
+  const h = harness(
+    '../src/features/meetings/components/calendar/use-meetings-data.ts',
+    'useMeetingsData',
+    {
+      __window: { setInterval: () => 1, clearInterval: () => {} },
+      '@ringee/frontend-shared/hooks/use.api': { useApi: () => api }
+    }
+  );
+  h.render({ from: at(4), to: at(11) });
+  const { meetings } = await h.settle();
+  const pieces = meetings.filter((m) => m.span);
+  assert.deepEqual(
+    pieces.map((m) => [m.scheduledAt, m.duration]),
+    [
+      [at(5, 12).toISOString(), 12 * 60],
+      [at(6).toISOString(), 24 * 60],
+      [at(7).toISOString(), 12 * 60]
+    ]
+  );
+  assert.equal(new Set(pieces.map((m) => m.id)).size, 3);
+  for (const piece of pieces)
+    assert.deepEqual(piece.span, {
+      scheduledAt: multiDay.scheduledAt,
+      duration: multiDay.duration
+    });
+  const lunch = meetings.find((m) => m.id === 'lunch');
+  assert.equal(lunch.duration, 60);
+  assert.equal(lunch.span, undefined);
+});
+
+test('the side column refreshes its upcoming meetings on the grid clock', async () => {
+  const urls = [];
+  const timers = [];
+  const api = {
+    get: async (url) => {
+      urls.push(url);
+      return url.startsWith('/calendar/')
+        ? []
+        : { data: [], meta: { totalPages: 1, total: 0 } };
+    }
+  };
+  const h = harness(
+    '../src/features/meetings/components/calendar/use-meetings-data.ts',
+    'useMeetingsData',
+    {
+      __window: {
+        setInterval: (fn) => timers.push(fn),
+        clearInterval: () => {}
+      },
+      '@ringee/frontend-shared/hooks/use.api': { useApi: () => api }
+    }
+  );
+  h.render({
+    from: new Date('2099-01-05T00:00:00Z'),
+    to: new Date('2099-01-06T00:00:00Z')
+  });
+  await h.settle();
+  const upcoming = () =>
+    urls.filter((url) => url.startsWith('/meetings?upcoming=true')).length;
+  assert.equal(timers.length, 1);
+  assert.equal(upcoming(), 1);
+  timers[0]();
+  await h.settle();
+  assert.equal(upcoming(), 2);
 });
 
 test('changing calendar, day or duration immediately hides earlier times and ignores late replies', async () => {
@@ -982,4 +1154,66 @@ test('the campaign call lookup survives hang-up and a late webhook without leaki
   attempt.attemptId = 'attempt-2';
   assert.equal(callId(h.render()), null);
   assert.equal(lookupIds.at(-1), null);
+});
+
+test('the script column offers the transcript of the call just ended, and leaves the live call to the call bar', () => {
+  const tracked = {
+    state: 'active',
+    attemptId: 'attempt-1',
+    call: { telnyxIDs: { telnyxSessionId: 'provider-session-1' } }
+  };
+  const h = harness(
+    '../src/features/dialer/components/agent-workspace.tsx',
+    'AgentWorkspace',
+    {
+      __window: { addEventListener: () => {}, removeEventListener: () => {} },
+      'next-intl': { useTranslations: () => (key) => key },
+      'next/navigation': { useRouter: () => ({ push: () => {} }) },
+      '../hooks/use-dialer-session': {
+        useDialerSession: () => ({ sessionId: 'session-1', status: 'wrap_up' })
+      },
+      '../hooks/use-dialer-events': { useDialerEvents: () => {} },
+      '../hooks/use-dialer-call': {
+        useDialerCallEngine: () => ({ dial: () => {} })
+      },
+      '../store/dialer-call.store': {
+        isLiveCallState: (state) => state === 'active',
+        useDialerCallStore: (select) => select(tracked)
+      },
+      '../store/dialer-attempt.store': {
+        useDialerAttemptStore: (select) => select({ attemptId: 'attempt-1' })
+      },
+      '../store/dialer-lead.store': {
+        useDialerLeadStore: (select) =>
+          select({
+            currentLead: { id: 'lead-1', contact: { id: 'contact-1' } }
+          })
+      },
+      '@/features/calls/store/telnyx.store': {
+        useTelnyxStore: (select) => select({ status: 'registered' })
+      },
+      '@/features/transcription': {
+        useCallIdBySession: (id) => (id ? 'ringee-call-1' : null)
+      }
+    }
+  );
+  const scriptCallId = (tree) => {
+    const workspace = nodes(
+      tree,
+      (node) => node.type === 'DispositionPanel'
+    )[0].props.children({
+      outcomes: null,
+      notes: 'notes',
+      scheduling: null,
+      submit: null,
+      busy: false,
+      hasPendingOutcome: false,
+      contactRefreshKey: 0
+    });
+    return nodes(workspace, (node) => node.type === 'ScriptPanel')[0].props
+      .transcriptionCallId;
+  };
+  assert.equal(scriptCallId(h.render({ campaignId: 'campaign-1' })), null);
+  tracked.state = 'hangup';
+  assert.equal(scriptCallId(h.render()), 'ringee-call-1');
 });

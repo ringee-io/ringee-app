@@ -87,7 +87,7 @@ export function MeetingsCalendar() {
   return <MeetingsCalendarReady now={now} />;
 }
 
-function MeetingsCalendarReady({ now }: { now: Date }) {
+export function MeetingsCalendarReady({ now }: { now: Date }) {
   const t = useTranslations('meetings.page');
   const tProvider = useTranslations('meetings.page.providers');
   const fmt = useCalendarFormat();
@@ -285,7 +285,7 @@ function MeetingsCalendarReady({ now }: { now: Date }) {
 
   const dropMeeting = useCallback(
     (m: CalendarMeeting, date: Date, minutes: number) => {
-      if (m.source === 'google_calendar') return;
+      if (m.source === 'external_calendar') return;
       const time = hhmm(minutes);
       const when = atTime(date, time);
       if (when < new Date()) {
@@ -491,6 +491,25 @@ function MeetingsCalendarReady({ now }: { now: Date }) {
           aria-label={t('calendarLabel')}
           className='bg-card min-w-0 overflow-hidden rounded-xl border'
         >
+          {/* Only the connected calendar failed: Ringee's own meetings stay
+              on the grid below, and this says what is missing from it. */}
+          {data.importFailed && !data.failed ? (
+            <div
+              role='status'
+              className='flex flex-wrap items-center justify-between gap-2 border-b bg-amber-500/10 px-4 py-2'
+            >
+              <p className='text-sm'>{t('importFailed')}</p>
+              <Button
+                type='button'
+                variant='ghost'
+                size='sm'
+                onClick={() => void data.refresh()}
+              >
+                <RotateCw />
+                {t('retry')}
+              </Button>
+            </div>
+          ) : null}
           {data.failed ? (
             <div className='grid place-items-center gap-3 px-6 py-24 text-center'>
               <p className='font-semibold'>{t('failedTitle')}</p>
