@@ -14,7 +14,92 @@ import {
   createOwnershipContext,
 } from "@ringee/platform";
 import { CallbackService } from "@ringee/services";
-import { CallbackStatus } from "@ringee/database";
+import {
+  CallbackStatus,
+  utcClock,
+  type CallbackBucket,
+  type CallbackHistoryFilters,
+} from "@ringee/database";
+import {
+  historyViewer,
+  optionalChoice,
+  optionalInstant,
+  optionalText,
+  optionalUuid,
+} from "./history.query";
+import { parsePagination } from "./public-api.query";
+
+/** The query parameters of the callback list and its summary. */
+interface CallbackListQuery {
+  status?: string;
+  page?: string;
+  limit?: string;
+  userId?: string;
+  search?: string;
+  line?: string;
+  campaignId?: string;
+  listId?: string;
+  company?: string;
+  callbackId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  bucket?: string;
+  dayStart?: string;
+  dayEnd?: string;
+  sort?: string;
+  include?: string;
+}
+
+const CALLBACK_STATUSES = Object.values(CallbackStatus) as CallbackStatus[];
+const CALLBACK_BUCKETS: readonly CallbackBucket[] = [
+  "overdue",
+  "today",
+  "upcoming",
+  "completed",
+];
+/** A calendar day is 23 to 25 hours long; a little slack for the bounds. */
+const MAX_DAY_MS = 26 * 60 * 60 * 1000;
+
+/**
+ * The callback list's filters, checked: whose callbacks (`historyViewer` — a
+ * member is always narrowed to themselves), a search, a line, a campaign, a
+ * list, a company, a status, a date range, a tab and the viewer's day.
+ */
+function callbackHistoryFilters(
+  user: CurrentUserData,
+  query: CallbackListQuery,
+): CallbackHistoryFilters {
+  const viewer = historyViewer(user, query.userId);
+  const now = new Date();
+  const dayStart = optionalInstant(query.dayStart, "dayStart");
+  const dayEnd = optionalInstant(query.dayEnd, "dayEnd");
+  if (!dayStart !== !dayEnd)
+    throw new BadRequestException("dayStart and dayEnd go together");
+  if (
+    dayStart &&
+    dayEnd &&
+    (dayEnd <= dayStart || dayEnd.getTime() - dayStart.getTime() > MAX_DAY_MS)
+  )
+    throw new BadRequestException("dayStart and dayEnd must bound one day");
+
+  return {
+    userId: viewer.userId,
+    viewerMemberId: viewer.viewerMemberId,
+    status: optionalChoice(query.status, "status", CALLBACK_STATUSES),
+    search: optionalText(query.search, "search", 100),
+    line: optionalText(query.line, "line", 32),
+    campaignId: optionalUuid(query.campaignId, "campaignId"),
+    listId: optionalUuid(query.listId, "listId"),
+    company: optionalText(query.company, "company"),
+    callbackId: optionalUuid(query.callbackId, "callbackId"),
+    scheduledFrom: optionalInstant(query.dateFrom, "dateFrom"),
+    scheduledTo: optionalInstant(query.dateTo, "dateTo"),
+    bucket: optionalChoice(query.bucket, "bucket", CALLBACK_BUCKETS),
+    // Overdue is measured on the server's clock; only "today" needs the
+    // viewer's own day.
+    clock: dayStart && dayEnd ? { now, dayStart, dayEnd } : utcClock(now),
+  };
+}
 
 interface CreateCallbackBody {
   contactId: string;
@@ -30,21 +115,74 @@ export class CallbackController {
   /**
    * List callbacks visible to the current ownership context.
    * - Freelancer (no activeOrgId): personal callbacks only.
-   * - Organization: all callbacks within the organization.
+   * - Organization admin: every callback in the organization, or one
+   *   member's with `userId`.
+   * - Organization member: only their own (`resolveMemberFilter`), whatever
+   *   `userId` they send.
+   *
+   * The Callbacks screen also searches, filters (number, campaign, list,
+   * company), picks a tab (`bucket`) against the viewer's own day
+   * (`dayStart`/`dayEnd`, which only the browser knows), orders "Next to
+   * call" (`sort=next`) and asks for each callback's context
+   * (`include=context`).
    */
   @Get()
   async listCallbacks(
     @CurrentUser() user: CurrentUserData,
-    @Query("status") status?: string,
-    @Query("page") page = "1",
-    @Query("limit") limit = "20",
+    @Query() query: CallbackListQuery = {},
   ) {
     const ctx = createOwnershipContext(user);
-    return this.callbackService.listForOwner(ctx, {
-      status: status as CallbackStatus | undefined,
-      page: Number(page),
-      limit: Number(limit),
+    const { page, limit } = parsePagination(query.page, query.limit, {
+      maxLimit: 100,
     });
+    return this.callbackService.listForOwner(ctx, {
+      ...callbackHistoryFilters(user, query),
+      page: page ?? 1,
+      limit: limit ?? 20,
+      sort: optionalChoice(query.sort, "sort", ["next", "latest"] as const),
+      includeContext: query.include === "context",
+    });
+  }
+
+  /**
+   * The counts above the Callbacks list, over every callback the filters
+   * match: how many each tab holds, and within the chosen one how many are
+   * overdue, due today and upcoming.
+   */
+  @Get("summary")
+  async summary(
+    @CurrentUser() user: CurrentUserData,
+    @Query() query: CallbackListQuery = {},
+  ) {
+    return this.callbackService.summarizeHistory(
+      createOwnershipContext(user),
+      callbackHistoryFilters(user, query),
+    );
+  }
+
+  /**
+   * What the Callbacks filters offer: the people, numbers, campaigns,
+   * companies and statuses in the callbacks the caller may see in the
+   * period, and the lists they may see. A member is offered only what is in
+   * their own callbacks, and no other people.
+   */
+  @Get("filter-options")
+  async filterOptions(
+    @CurrentUser() user: CurrentUserData,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
+  ) {
+    const viewer = historyViewer(user);
+    return this.callbackService.historyFilterOptions(
+      createOwnershipContext(user),
+      {
+        userId: viewer.userId,
+        viewerMemberId: viewer.viewerMemberId,
+        scheduledFrom: optionalInstant(dateFrom, "dateFrom"),
+        scheduledTo: optionalInstant(dateTo, "dateTo"),
+      },
+      { includeUsers: viewer.seesTeam },
+    );
   }
 
   /**

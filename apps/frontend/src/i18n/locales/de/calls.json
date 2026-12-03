@@ -144,6 +144,108 @@
       },
       "previousWeek": "Vorherige Woche",
       "nextWeek": "Nächste Woche"
+    },
+    "page": {
+      "title": "Rückrufe",
+      "description": "Halte jeden versprochenen Anruf ein.",
+      "metrics": {
+        "label": "Übersicht für die aktuellen Filter",
+        "total": "Rückrufe",
+        "overdue": "Überfällig",
+        "today": "Heute fällig",
+        "upcoming": "Anstehend"
+      },
+      "tabs": {
+        "all": "Alle",
+        "overdue": "Überfällig",
+        "today": "Heute",
+        "upcoming": "Anstehend",
+        "completed": "Erledigt"
+      },
+      "sort": {
+        "next": "Als Nächstes anrufen",
+        "latest": "Geplantes Datum · neueste"
+      },
+      "columns": {
+        "contact": "Kontakt",
+        "scheduled": "Geplant für",
+        "status": "Status",
+        "source": "Kampagne / Liste",
+        "user": "Benutzer",
+        "details": "Details"
+      },
+      "statuses": {
+        "scheduled": "Geplant",
+        "due": "Überfällig",
+        "in_progress": "Läuft",
+        "completed": "Erledigt",
+        "missed": "Verpasst",
+        "cancelled": "Storniert"
+      },
+      "manualCallback": "Manueller Anruf",
+      "results": "{from}–{to} von {total} Rückrufen",
+      "openCallback": "Rückruf von {name} öffnen",
+      "filters": {
+        "title": "Rückrufe filtern",
+        "user": "Benutzer",
+        "allUsers": "Alle Benutzer",
+        "line": "Ringee-Nummer",
+        "myLine": "Meine Ringee-Nummer",
+        "allLines": "Alle Nummern",
+        "campaign": "Kampagne",
+        "allCampaigns": "Alle Kampagnen",
+        "list": "Liste",
+        "allLists": "Alle Listen",
+        "company": "Firma",
+        "allCompanies": "Alle Firmen",
+        "status": "Status",
+        "allStatuses": "Alle Status"
+      },
+      "states": {
+        "empty": "Keine Rückrufe gefunden",
+        "error": "Deine Rückrufe konnten nicht geladen werden"
+      },
+      "scope": {
+        "team": "Der gesamte Workspace · Zeiten in {zone}",
+        "mine": "Nur deine Einträge · Zeiten in {zone}",
+        "personal": "Zeiten in {zone}"
+      },
+      "toasts": {
+        "notFound": "Dieser Rückruf ist nicht mehr verfügbar."
+      },
+      "detail": {
+        "eyebrow": "Rückrufdetails",
+        "schedule": "Planung",
+        "when": "Wann",
+        "timeZone": "Zeitzone",
+        "responsible": "Verantwortlich",
+        "line": "Ringee-Nummer",
+        "note": "Rückrufnotiz",
+        "noNote": "Es wurde keine Notiz hinzugefügt.",
+        "contact": "Kontakt",
+        "phone": "Telefon",
+        "email": "E-Mail",
+        "noEmail": "Keine E-Mail",
+        "source": "Herkunft",
+        "campaign": "Kampagne",
+        "list": "Liste",
+        "originalActivity": "Ursprüngliche Aktivität",
+        "originalActivityHint": "Sieh dir das Gespräch an, das zu diesem Rückruf geführt hat",
+        "viewActivity": "Aktivität ansehen",
+        "manage": "Verwalten",
+        "cancel": "Rückruf stornieren",
+        "recordId": "Datensatz-ID"
+      },
+      "cancel": {
+        "title": "Diesen Rückruf stornieren?",
+        "description": "Er wird aus der Anrufwarteschlange entfernt und bleibt im Verlauf als Storniert.",
+        "keep": "Rückruf behalten",
+        "confirm": "Rückruf stornieren",
+        "done": "Rückruf storniert",
+        "doneHint": "Aus der Warteschlange entfernt und im Verlauf behalten.",
+        "beingPlaced": "Der KI-Sprachagent führt diesen Rückruf gerade durch.",
+        "failed": "Der Rückruf konnte nicht storniert werden. Versuche es erneut."
+      }
     }
   },
   "dnc": {

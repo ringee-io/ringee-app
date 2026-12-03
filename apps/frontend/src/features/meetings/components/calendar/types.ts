@@ -95,6 +95,19 @@ export interface RingeeCalendar {
   } | null;
 }
 
+/** A saved contact, as `GET /contacts` lists it. */
+export interface NewMeetingContact {
+  id: string;
+  name: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  phoneNumber: string;
+  email: string | null;
+  company: string | null;
+  timezone: string | null;
+  locationCity: string | null;
+}
+
 /** The time a new meeting is being booked for, shown on the calendar too. */
 export interface NewMeetingDraft {
   date: Date;
@@ -104,6 +117,10 @@ export interface NewMeetingDraft {
   calendarId: string | null;
   /** What the calendar's dashed preview says: the name as it is typed. */
   label: string | null;
+  /** Who it is with, when another screen already chose (Activities). */
+  contact?: NewMeetingContact;
+  /** The call it is booked from, so the meeting links back to it. */
+  callId?: string;
 }
 
 /** Who the AI agent calls to confirm, and when (the reminders setup). */

@@ -46,5 +46,109 @@
   "empty": {
     "title": "Nog geen activiteit",
     "description": "Leg je eerste activiteit vast om je geschiedenis op te bouwen."
+  },
+  "history": {
+    "title": "Activiteiten",
+    "description": "Elk gesprek, met de context om op te volgen.",
+    "metrics": {
+      "label": "Samenvatting voor de huidige filters",
+      "total": "Gesprekken",
+      "connected": "Verbonden",
+      "talkTime": "Gesprekstijd",
+      "meetingsBooked": "Geboekte afspraken"
+    },
+    "tabs": {
+      "all": "Alle gesprekken",
+      "outbound": "Uitgaand",
+      "inbound": "Inkomend"
+    },
+    "sort": {
+      "newest": "Nieuwste eerst",
+      "oldest": "Oudste eerst"
+    },
+    "columns": {
+      "contact": "Contact",
+      "call": "Gesprek",
+      "outcome": "Resultaat",
+      "source": "Campagne / lijst",
+      "user": "Gebruiker",
+      "duration": "Duur",
+      "details": "Details"
+    },
+    "direction": {
+      "outbound": "Uitgaand",
+      "inbound": "Inkomend"
+    },
+    "status": {
+      "pending": "In afwachting",
+      "ringing": "Gaat over",
+      "answered": "Bezig",
+      "recording": "Bezig",
+      "completed": "Afgerond",
+      "failed": "Mislukt",
+      "missed": "Gemist"
+    },
+    "noOutcome": "Geen resultaat",
+    "manualCall": "Handmatig gesprek",
+    "agentCall": "AI-agent · {agent}",
+    "results": "{from}–{to} van {total} activiteiten",
+    "openActivity": "Activiteit van {name} openen",
+    "filters": {
+      "title": "Activiteiten filteren",
+      "user": "Gebruiker",
+      "allUsers": "Alle gebruikers",
+      "line": "Ringee-nummer",
+      "myLine": "Mijn Ringee-nummer",
+      "allLines": "Alle nummers",
+      "campaign": "Campagne",
+      "allCampaigns": "Alle campagnes",
+      "list": "Lijst",
+      "allLists": "Alle lijsten",
+      "company": "Bedrijf",
+      "allCompanies": "Alle bedrijven",
+      "outcome": "Resultaat",
+      "allOutcomes": "Alle resultaten"
+    },
+    "states": {
+      "empty": "Geen activiteiten gevonden",
+      "error": "Je activiteiten konden niet worden geladen"
+    },
+    "scope": {
+      "team": "De hele workspace · Tijden in {zone}",
+      "mine": "Alleen je eigen gegevens · Tijden in {zone}",
+      "personal": "Tijden in {zone}"
+    },
+    "toasts": {
+      "notFound": "Deze activiteit is niet meer beschikbaar."
+    },
+    "detail": {
+      "eyebrow": "Activiteitdetails",
+      "call": "Gesprek",
+      "when": "Wanneer",
+      "status": "Status",
+      "from": "Van",
+      "to": "Naar",
+      "user": "Gebruiker",
+      "outcomeAndNotes": "Resultaat en notities",
+      "noNotes": "Er zijn geen notities aan dit gesprek toegevoegd.",
+      "contact": "Contact",
+      "phone": "Telefoon",
+      "email": "E-mail",
+      "noEmail": "Geen e-mail",
+      "source": "Herkomst",
+      "campaign": "Campagne",
+      "list": "Lijst",
+      "meeting": "Afspraak",
+      "meetingUntitled": "Afspraak",
+      "meetingWhen": "{when} · {minutes} min",
+      "viewMeeting": "Afspraak bekijken",
+      "nextStep": "Volgende stap",
+      "noMeetingYet": "Nog geen afspraak geboekt",
+      "noMeetingHint": "Houd het gesprek gaande door samen een moment te vinden.",
+      "scheduleMeeting": "Afspraak plannen",
+      "callback": "Terugbelverzoek",
+      "viewCallback": "Terugbelverzoek bekijken",
+      "recordId": "Record-ID"
+    }
   }
 }

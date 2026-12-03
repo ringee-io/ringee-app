@@ -1,7 +1,5 @@
 import PageContainer from '@/components/layout/page-container';
-import { Heading } from '@ringee/frontend-shared/components/ui/heading';
-import { Separator } from '@ringee/frontend-shared/components/ui/separator';
-import { ActivitiesList } from '@/features/activities/components/activities-list';
+import { ActivitiesView } from '@/features/activities/components/activities-view';
 import { getTranslations } from 'next-intl/server';
 
 export async function generateMetadata() {
@@ -12,16 +10,11 @@ export async function generateMetadata() {
   };
 }
 
-export default async function ActivitiesPage() {
-  const t = await getTranslations('activities');
+export default function ActivitiesPage() {
   return (
     <PageContainer scrollable={true}>
-      <div className='flex flex-1 flex-col space-y-4'>
-        <div className='flex items-start justify-between'>
-          <Heading title={t('title')} description={t('description')} />
-        </div>
-        <Separator />
-        <ActivitiesList />
+      <div className='flex min-w-0 flex-1 flex-col'>
+        <ActivitiesView />
       </div>
     </PageContainer>
   );

@@ -289,7 +289,8 @@
       "goTo": "Go to {day}",
       "cancelledSynced": "Meeting cancelled. It was removed from {provider}.",
       "cancelledNotRemoved": "Meeting cancelled, but it couldn't be removed from {provider}. Delete it there.",
-      "cancelled": "Meeting cancelled."
+      "cancelled": "Meeting cancelled.",
+      "linkNotFound": "That meeting or contact isn't available anymore."
     },
     "grid": {
       "cancelledLabel": "cancelled",

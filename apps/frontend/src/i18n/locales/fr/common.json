@@ -111,5 +111,84 @@
     "fri": "Ven",
     "sat": "Sam"
   },
-  "openActions": "Ouvrir le menu d’actions"
+  "openActions": "Ouvrir le menu d’actions",
+  "history": {
+    "today": "Aujourd’hui",
+    "minutes": "{minutes} min",
+    "hoursMinutes": "{hours} h {minutes} min",
+    "refresh": "Actualiser les résultats",
+    "sortLabel": "Trier les résultats",
+    "quickFilters": "Filtres rapides",
+    "unnamedUser": "Utilisateur sans nom",
+    "search": {
+      "label": "Rechercher un contact, une entreprise ou un numéro",
+      "placeholder": "Rechercher un contact, une entreprise ou un numéro…"
+    },
+    "dates": {
+      "all": "Toutes les dates",
+      "title": "Période",
+      "close": "Fermer la période",
+      "previousMonth": "Mois précédent",
+      "nextMonth": "Mois suivant",
+      "from": "Du",
+      "to": "Au",
+      "presets": {
+        "today": "Aujourd’hui",
+        "last7": "7 derniers jours",
+        "last30": "30 derniers jours",
+        "week": "Cette semaine",
+        "all": "Toutes les dates"
+      },
+      "zone": "Heures en {zone}",
+      "inclusive": "Dates de début et de fin incluses",
+      "cancel": "Annuler",
+      "apply": "Appliquer la période",
+      "errorPartial": "Choisissez une date de début et une date de fin, ou sélectionnez Toutes les dates.",
+      "errorOrder": "La date de fin doit être égale ou postérieure à la date de début."
+    },
+    "filters": {
+      "button": "Filtres",
+      "buttonCount": "Filtres · {count}",
+      "close": "Fermer les filtres",
+      "reset": "Réinitialiser",
+      "apply": "Appliquer les filtres",
+      "acrossWorkspace": "Dans tout cet espace de travail",
+      "onlyYours": "Uniquement les options de vos enregistrements",
+      "failed": "Impossible de charger les options de filtre.",
+      "retry": "Réessayer"
+    },
+    "chips": {
+      "search": "Recherche : {value}",
+      "remove": "Retirer {label}",
+      "clear": "Effacer les filtres"
+    },
+    "pagination": {
+      "label": "Pagination",
+      "rowsPerPage": "Lignes par page",
+      "previous": "Page précédente",
+      "next": "Page suivante",
+      "page": "Page {page}",
+      "loading": "Chargement des résultats…",
+      "unavailable": "Résultats indisponibles",
+      "none": "0 résultat"
+    },
+    "states": {
+      "loading": "Chargement des résultats",
+      "emptyHint": "Essayez une autre période ou retirez un filtre pour voir plus de résultats.",
+      "reset": "Réinitialiser les filtres",
+      "errorHint": "Vos filtres sont conservés. Réessayez de charger les résultats.",
+      "retry": "Réessayer"
+    },
+    "drawer": {
+      "close": "Fermer",
+      "closeDetails": "Fermer le détail",
+      "copyId": "Copier l’ID de l’enregistrement",
+      "idCopied": "ID copié",
+      "idCopyFailed": "Impossible de copier l’ID",
+      "previous": "Enregistrement précédent",
+      "next": "Enregistrement suivant",
+      "position": "{index} sur {total}",
+      "notSet": "Non défini"
+    }
+  }
 }

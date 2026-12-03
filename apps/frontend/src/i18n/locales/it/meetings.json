@@ -150,6 +150,9 @@
       "importedFromGoogle": "Importato da Google Calendar",
       "noVoiceFollowUp": "Questo evento non riceve follow-up dagli agenti vocali IA.",
       "openInGoogle": "Apri in Google Calendar"
+    },
+    "toasts": {
+      "linkNotFound": "Questa riunione o questo contatto non è più disponibile."
     }
   },
   "availability": {

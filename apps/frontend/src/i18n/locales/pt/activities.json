@@ -46,5 +46,109 @@
   "empty": {
     "title": "Ainda sem atividade",
     "description": "Registe a sua primeira atividade para começar a construir o seu histórico."
+  },
+  "history": {
+    "title": "Atividades",
+    "description": "Cada conversa, com o contexto para dar continuidade.",
+    "metrics": {
+      "label": "Resumo dos filtros atuais",
+      "total": "Chamadas",
+      "connected": "Conectadas",
+      "talkTime": "Tempo de conversa",
+      "meetingsBooked": "Reuniões agendadas"
+    },
+    "tabs": {
+      "all": "Todas",
+      "outbound": "Realizadas",
+      "inbound": "Recebidas"
+    },
+    "sort": {
+      "newest": "Mais recentes primeiro",
+      "oldest": "Mais antigas primeiro"
+    },
+    "columns": {
+      "contact": "Contato",
+      "call": "Chamada",
+      "outcome": "Resultado",
+      "source": "Campanha / lista",
+      "user": "Usuário",
+      "duration": "Duração",
+      "details": "Detalhes"
+    },
+    "direction": {
+      "outbound": "Realizada",
+      "inbound": "Recebida"
+    },
+    "status": {
+      "pending": "Pendente",
+      "ringing": "Tocando",
+      "answered": "Em andamento",
+      "recording": "Em andamento",
+      "completed": "Concluída",
+      "failed": "Falhou",
+      "missed": "Perdida"
+    },
+    "noOutcome": "Sem resultado",
+    "manualCall": "Chamada manual",
+    "agentCall": "Agente de IA · {agent}",
+    "results": "{from}–{to} de {total} atividades",
+    "openActivity": "Abrir a atividade de {name}",
+    "filters": {
+      "title": "Filtrar atividades",
+      "user": "Usuário",
+      "allUsers": "Todos os usuários",
+      "line": "Número Ringee",
+      "myLine": "Meu número Ringee",
+      "allLines": "Todos os números",
+      "campaign": "Campanha",
+      "allCampaigns": "Todas as campanhas",
+      "list": "Lista",
+      "allLists": "Todas as listas",
+      "company": "Empresa",
+      "allCompanies": "Todas as empresas",
+      "outcome": "Resultado",
+      "allOutcomes": "Todos os resultados"
+    },
+    "states": {
+      "empty": "Nenhuma atividade encontrada",
+      "error": "Não foi possível carregar suas atividades"
+    },
+    "scope": {
+      "team": "Todo o espaço de trabalho · Horários em {zone}",
+      "mine": "Somente seus registros · Horários em {zone}",
+      "personal": "Horários em {zone}"
+    },
+    "toasts": {
+      "notFound": "Essa atividade não está mais disponível."
+    },
+    "detail": {
+      "eyebrow": "Detalhes da atividade",
+      "call": "Chamada",
+      "when": "Quando",
+      "status": "Status",
+      "from": "De",
+      "to": "Para",
+      "user": "Usuário",
+      "outcomeAndNotes": "Resultado e notas",
+      "noNotes": "Nenhuma nota foi adicionada a esta chamada.",
+      "contact": "Contato",
+      "phone": "Telefone",
+      "email": "E-mail",
+      "noEmail": "Sem e-mail",
+      "source": "Origem",
+      "campaign": "Campanha",
+      "list": "Lista",
+      "meeting": "Reunião",
+      "meetingUntitled": "Reunião",
+      "meetingWhen": "{when} · {minutes} min",
+      "viewMeeting": "Ver reunião",
+      "nextStep": "Próximo passo",
+      "noMeetingYet": "Nenhuma reunião agendada ainda",
+      "noMeetingHint": "Mantenha a conversa avançando encontrando um horário juntos.",
+      "scheduleMeeting": "Agendar reunião",
+      "callback": "Retorno de chamada",
+      "viewCallback": "Ver retorno",
+      "recordId": "ID do registro"
+    }
   }
 }

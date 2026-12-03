@@ -18,6 +18,7 @@ import {
   Search
 } from 'lucide-react';
 import { Button } from '@ringee/frontend-shared/components/ui/button';
+import { useApi } from '@ringee/frontend-shared/hooks/use.api';
 import { Kbd } from '@ringee/frontend-shared/components/ui/kbd';
 import { Skeleton } from '@ringee/frontend-shared/components/ui/skeleton';
 import { useVoiceAgentsRail } from '@/features/ai-voice-agents/automations/store';
@@ -47,7 +48,12 @@ import { MonthGrid } from './month-grid';
 import { NewMeetingDrawer } from './new-meeting-drawer';
 import { TimeGrid } from './time-grid';
 import { useMeetingsData, useReminderPlan } from './use-meetings-data';
-import type { CalendarMeeting, CalendarView, NewMeetingDraft } from './types';
+import type {
+  CalendarMeeting,
+  CalendarView,
+  NewMeetingContact,
+  NewMeetingDraft
+} from './types';
 
 /** The clock the grid reads: set on the client, then every 30 seconds. */
 function useClock(): Date | null {
@@ -105,6 +111,14 @@ export function MeetingsCalendarReady({ now }: { now: Date }) {
   } | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  // A link's lookup (`?meeting=`, `?book=`) still in flight loses to whatever
+  // the person does first: picking a meeting, opening or closing a drawer.
+  const linkLookup = useRef(0);
+  const closeDrawer = useCallback(() => {
+    linkLookup.current++;
+    setSelected(null);
+    setDraft(null);
+  }, []);
 
   const range = useMemo(() => viewRange(view, anchor), [view, anchor]);
   const data = useMeetingsData(range);
@@ -203,11 +217,8 @@ export function MeetingsCalendarReady({ now }: { now: Date }) {
       (quickDial && !edge.current.quickDial) ||
       (railOpen && !edge.current.railOpen);
     edge.current = { quickDial, railOpen };
-    if (opened) {
-      setSelected(null);
-      setDraft(null);
-    }
-  }, [quickDial, railOpen]);
+    if (opened) closeDrawer();
+  }, [closeDrawer, quickDial, railOpen]);
 
   // ── Navigation ───────────────────────────────────────────────
   const step = useCallback(
@@ -241,14 +252,19 @@ export function MeetingsCalendarReady({ now }: { now: Date }) {
         next.delete(id);
         setHidden(next);
       }
+      linkLookup.current++;
       setSelected(m);
     },
     [calendarOf, draft, hidden, t]
   );
 
   const openNew = useCallback(
-    (at?: { date: Date; time: string }) => {
+    (
+      at?: { date: Date; time: string },
+      from?: { contact: NewMeetingContact; callId?: string }
+    ) => {
       const visibleCalendars = data.calendars.filter((c) => !hidden.has(c.id));
+      linkLookup.current++;
       setSelected(null);
       setDraft({
         date: startOfDay(at?.date ?? addDays(new Date(), 1)),
@@ -258,11 +274,52 @@ export function MeetingsCalendarReady({ now }: { now: Date }) {
           visibleCalendars.length === 1
             ? visibleCalendars[0]!.id
             : defaultCalendarId,
-        label: null
+        label: null,
+        ...(from ? { contact: from.contact, callId: from.callId } : {})
       });
     },
     [data.calendars, defaultCalendarId, hidden]
   );
+
+  // A link from Activities: `?meeting=<id>` opens that meeting on its week;
+  // `?book=<contact id>&call=<call id>` opens New meeting with them chosen,
+  // linked to the call it comes from. Read once, then taken off the address.
+  const api = useApi();
+  const linked = useRef(false);
+  useEffect(() => {
+    if (linked.current || data.loading) return;
+    linked.current = true;
+    const url = new URL(window.location.href);
+    const meetingId = url.searchParams.get('meeting');
+    const contactId = url.searchParams.get('book');
+    const callId = url.searchParams.get('call') ?? undefined;
+    if (!meetingId && !contactId) return;
+    ['meeting', 'book', 'call'].forEach((key) => url.searchParams.delete(key));
+    window.history.replaceState({}, '', url.toString());
+    const lookup = ++linkLookup.current;
+    const notFound = () => {
+      if (lookup === linkLookup.current) toast.error(t('toasts.linkNotFound'));
+    };
+    if (meetingId) {
+      api
+        .get<CalendarMeeting>(`/meetings/${encodeURIComponent(meetingId)}`)
+        .then((meeting) => {
+          if (lookup !== linkLookup.current) return;
+          setView('week');
+          setAnchor(startOfDay(new Date(meeting.scheduledAt)));
+          setSelected(meeting);
+        })
+        .catch(notFound);
+      return;
+    }
+    api
+      .get<NewMeetingContact>(`/contacts/${encodeURIComponent(contactId!)}`)
+      .then((contact) => {
+        if (lookup === linkLookup.current)
+          openNew(undefined, { contact, callId });
+      })
+      .catch(notFound);
+  }, [api, data.loading, openNew, t]);
 
   const updateDraft = useCallback(
     (patch: Partial<NewMeetingDraft>) =>
@@ -293,6 +350,7 @@ export function MeetingsCalendarReady({ now }: { now: Date }) {
         return;
       }
       if (when.getTime() === meetingStart(m).getTime()) return;
+      linkLookup.current++;
       setSelected(m);
       setEditing({ id: m.id, initial: { date, time } });
     },
@@ -313,8 +371,7 @@ export function MeetingsCalendarReady({ now }: { now: Date }) {
         // the drawer: Escape there is not "discard".
         if (dialogOpen || event.defaultPrevented || isTyping(event.target))
           return;
-        if (draft) setDraft(null);
-        else if (selected) setSelected(null);
+        if (draft || selected) closeDrawer();
         return;
       }
       if (dialogOpen || event.defaultPrevented || event.repeat) return;
@@ -335,6 +392,7 @@ export function MeetingsCalendarReady({ now }: { now: Date }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [
     cancellingId,
+    closeDrawer,
     draft,
     editing,
     filterOpen,
@@ -596,7 +654,7 @@ export function MeetingsCalendarReady({ now }: { now: Date }) {
               )}
               pilot={pilot}
               remindersOn={remindersOn}
-              onClose={() => setSelected(null)}
+              onClose={closeDrawer}
               onEdit={() =>
                 current && setEditing({ id: current.id, initial: null })
               }
@@ -610,7 +668,7 @@ export function MeetingsCalendarReady({ now }: { now: Date }) {
               calendars={data.calendars}
               plan={plan}
               now={now}
-              onClose={() => setDraft(null)}
+              onClose={closeDrawer}
               onBooked={(meeting, first) => {
                 setDraft(null);
                 setSelected(meeting);
