@@ -1,5 +1,8 @@
 'use client';
 
+import type { ReactNode } from 'react';
+import type { DialerMode } from '@/features/campaigns/types/campaign.types';
+
 import {
   useDialerSessionStore,
   type AgentSessionStatus
@@ -18,42 +21,45 @@ const STATUS_COLORS: Record<AgentSessionStatus, string> = {
   ready: 'bg-green-500',
   reserved: 'bg-yellow-500',
   dialing: 'bg-orange-500',
-  in_call: 'bg-red-500',
+  in_call: 'bg-emerald-500',
   wrap_up: 'bg-purple-500',
   paused: 'bg-gray-400',
   offline: 'bg-gray-300'
 };
 
-function formatTalkTime(sec: number): string {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s}s`;
-  return `${s}s`;
-}
-
 interface Props {
   campaignName?: string;
+  campaignMode?: DialerMode;
   status: AgentSessionStatus;
   /** Leave the workspace; the workspace confirms and refuses over a live call. */
   onBack: () => void;
   onPause: () => void;
   onResume: () => void;
   onEnd: () => void;
+  blocked?: boolean;
+  pending?: boolean;
+  sessionActive?: boolean;
+  children?: ReactNode;
 }
 
 export function DialerStatusBar({
   campaignName,
+  campaignMode,
   status,
   onBack,
   onPause,
   onResume,
-  onEnd
+  onEnd,
+  blocked = false,
+  pending = false,
+  sessionActive = true,
+  children
 }: Props) {
   const t = useTranslations('dialer.statusBar');
-  const stats = useDialerSessionStore((s) => s.stats);
-  const dialerMode = useDialerSessionStore((s) => s.dialerMode);
+  const tDialer = useTranslations('dialer');
+  const tWorkspace = useTranslations('dialer.workspace');
+  const sessionMode = useDialerSessionStore((s) => s.dialerMode);
+  const dialerMode = sessionMode ?? campaignMode;
   const closeAfterLead = useDialerSessionStore((s) => s.closeAfterLead);
   const setCloseAfterLead = useDialerSessionStore((s) => s.setCloseAfterLead);
   // The leg itself, not only the session status: ending or pausing the
@@ -61,95 +67,95 @@ export function DialerStatusBar({
   // and hands its lead to the queue while someone is on the line.
   const callLive = useDialerCallStore((s) => isLiveCallState(s.state));
   const onCall = callLive || status === 'in_call' || status === 'dialing';
-  const contactRate =
-    stats.callsAttempted > 0
-      ? Math.round((stats.callsConnected / stats.callsAttempted) * 100)
-      : 0;
 
   return (
-    <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-y-2 border-b px-4 py-2'>
-      <div className='flex min-w-0 items-center gap-4'>
+    <footer className='bg-card flex min-h-[68px] shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t px-4 py-3'>
+      <div className='flex min-w-0 flex-1 items-center gap-3'>
         <Button
-          variant='ghost'
+          variant='outline'
           size='icon'
-          disabled={callLive}
+          className='size-11 shrink-0 cursor-pointer rounded-lg'
+          disabled={onCall || blocked}
           onClick={onBack}
-          aria-label={callLive ? t('backDisabled') : t('back')}
-          title={callLive ? t('backDisabled') : t('back')}
+          aria-label={onCall ? t('backDisabled') : t('back')}
+          title={onCall ? t('backDisabled') : t('back')}
         >
-          <ArrowLeft className='h-4 w-4' />
+          <ArrowLeft className='size-4' />
         </Button>
-
-        <div className='flex min-w-0 items-center gap-2'>
-          <div
-            className={`h-2.5 w-2.5 shrink-0 rounded-full ${STATUS_COLORS[status]}`}
-          />
-          <span className='text-sm font-medium'>{t(`statuses.${status}`)}</span>
-          {campaignName ? (
-            <span className='text-muted-foreground hidden truncate text-sm md:inline'>
-              · {campaignName}
+        <div className='min-w-0'>
+          <h1 className='truncate text-sm font-semibold'>
+            {campaignName || tWorkspace('title')}
+          </h1>
+          <div className='text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs'>
+            <span className='inline-flex items-center gap-1.5'>
+              <span
+                className={`size-1.5 shrink-0 rounded-full ${STATUS_COLORS[status]}`}
+              />
+              {!sessionActive
+                ? tWorkspace('ready')
+                : status === 'reserved' && dialerMode === 'preview'
+                  ? tDialer('softphone.ready')
+                  : t(`statuses.${status}`)}
             </span>
-          ) : null}
-        </div>
-
-        <div className='text-muted-foreground hidden items-center gap-4 text-sm sm:flex'>
-          <span>{t('calls', { count: stats.callsAttempted })}</span>
-          <span>{t('connected', { count: stats.callsConnected })}</span>
-          <span>{t('rate', { rate: contactRate })}</span>
-          <span>{t('talk', { time: formatTalkTime(stats.totalTalkSec) })}</span>
+            {dialerMode ? (
+              <>
+                <span aria-hidden>·</span>
+                <span>
+                  {tDialer(
+                    dialerMode === 'preview'
+                      ? 'previewDialer'
+                      : 'progressiveDialer'
+                  )}
+                </span>
+              </>
+            ) : null}
+          </div>
         </div>
       </div>
-
-      <div className='flex items-center gap-2'>
-        {/* Progressive only: in preview mode the agent already decides when the
-            next lead is dialed, so "stop after this one" is just not dialing.
-            Ending mid-call is refused below, which is exactly why this exists —
-            it lets an agent leave cleanly without hanging up on someone. */}
-        {dialerMode === 'progressive' && (
-          <div className='mr-2 flex items-center gap-2'>
+      <div className='flex flex-wrap items-center justify-end gap-2 max-sm:w-full'>
+        {sessionActive && dialerMode === 'progressive' ? (
+          <Label
+            htmlFor='close-after-lead'
+            className='text-muted-foreground mr-2 flex min-h-11 cursor-pointer items-center gap-2 text-xs font-normal max-sm:mr-0 max-sm:w-full'
+          >
             <Checkbox
               id='close-after-lead'
               checked={closeAfterLead}
+              disabled={pending}
               onCheckedChange={(checked) => setCloseAfterLead(checked === true)}
             />
-            <Label
-              htmlFor='close-after-lead'
-              className='text-muted-foreground cursor-pointer text-xs font-normal'
+            {t('closeAfterLead')}
+          </Label>
+        ) : null}
+        {sessionActive ? (
+          <>
+            <Button
+              variant='outline'
+              className='h-11 cursor-pointer text-xs'
+              onClick={status === 'paused' ? onResume : onPause}
+              disabled={onCall || blocked}
             >
-              {t('closeAfterLead')}
-            </Label>
-          </div>
-        )}
-
-        {status === 'paused' ? (
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={onResume}
-            disabled={callLive}
-          >
-            <Play className='mr-1 h-3.5 w-3.5' />
-            {t('resume')}
-          </Button>
-        ) : (
-          !onCall && (
-            <Button variant='outline' size='sm' onClick={onPause}>
-              <Pause className='mr-1 h-3.5 w-3.5' />
-              {t('pause')}
+              {status === 'paused' ? (
+                <Play className='size-3.5' />
+              ) : (
+                <Pause className='size-3.5' />
+              )}
+              {status === 'paused' ? t('resume') : t('pause')}
             </Button>
-          )
-        )}
-        <Button
-          variant='destructive'
-          size='sm'
-          onClick={onEnd}
-          disabled={onCall}
-          title={onCall ? t('endDisabled') : undefined}
-        >
-          <Square className='mr-1 h-3.5 w-3.5' />
-          {t('endSession')}
-        </Button>
+            <Button
+              variant='ghost'
+              className='text-muted-foreground h-11 cursor-pointer text-xs'
+              onClick={onEnd}
+              disabled={onCall || blocked}
+              title={onCall ? t('endDisabled') : undefined}
+            >
+              <Square className='size-3.5' />
+              {t('endSession')}
+            </Button>
+          </>
+        ) : null}
+        {children}
       </div>
-    </div>
+    </footer>
   );
 }

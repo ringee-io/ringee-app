@@ -311,7 +311,7 @@ function CalendarDetail({
   }, [api, calendar.id]);
 
   // The external calendar list only exists once an account is connected, and it
-  // is only ever a destination picker — nothing here affects availability.
+  // selects the source of imported reservations as well as the booking destination.
   useEffect(() => {
     if (!calendar.integration) {
       setExternalOptions([]);

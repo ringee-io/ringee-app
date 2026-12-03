@@ -58,7 +58,7 @@
     "title": "Booking availability",
     "ringeeBadge": "Ringee calendar",
     "description": "Choose the recurring hours when Ringee may book meetings and how many people may share each time.",
-    "agentHint": "AI voice agents use these Ringee hours directly. Google Calendar is optional and only syncs a copy of a booking when connected.",
+    "agentHint": "Agents use these Ringee hours and busy times from the connected Google calendar.",
     "save": "Save availability",
     "saved": "Availability saved",
     "loadFailed": "Could not load booking availability.",
@@ -191,7 +191,7 @@
   "calendars": {
     "title": "Calendars",
     "description": "Every workspace has one global calendar. Add more when different agents need their own hours, time zone or capacity.",
-    "agentHint": "Ringee is the only source of availability. Google is optional and only receives a copy of a booking that already exists here.",
+    "agentHint": "Google Calendar syncs both ways every five minutes. Imported events use [Google Calendar] and receive no AI voice follow-up.",
     "add": "Add calendar",
     "newName": "New calendar",
     "created": "Calendar created",
@@ -213,7 +213,7 @@
     "archiveFailed": "Could not archive the calendar.",
     "archivedHint": "Archived. Its meetings and history are kept, but it takes no new bookings and is not offered to agents.",
     "connection": "Google Calendar (optional)",
-    "connectionHint": "Where bookings made here are copied. It never decides which times Ringee offers, and a calendar with no connection books normally.",
+    "connectionHint": "Connect a Google calendar to sync events and check its busy times. Without a connection, bookings use Ringee availability.",
     "connectGoogle": "Connect Google Calendar",
     "disconnect": "Disconnect",
     "disconnectFailed": "Could not disconnect the account.",
@@ -269,6 +269,7 @@
     "failedTitle": "Meetings didn't load",
     "failedHint": "Check your connection and try again.",
     "retry": "Try again",
+    "importFailed": "Google Calendar events didn't load. Your Ringee meetings are shown, but busy times from Google may be missing.",
     "previousDay": "Previous day",
     "nextDay": "Next day",
     "providers": {
@@ -383,7 +384,10 @@
       "callDuration": "Duration:",
       "cancel": "Cancel meeting",
       "edit": "Edit or move",
-      "call": "Call"
+      "call": "Call",
+      "importedFromGoogle": "Imported from Google Calendar",
+      "noVoiceFollowUp": "This event has no AI voice follow-up.",
+      "openInGoogle": "Open in Google Calendar"
     },
     "edit": {
       "title": "Edit meeting",

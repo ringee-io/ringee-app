@@ -58,7 +58,7 @@
   "calendars": {
     "title": "Calendari",
     "description": "Ogni spazio di lavoro ha un calendario globale. Aggiungine altri quando agenti diversi hanno bisogno di fasce, fuso orario o capacità propri.",
-    "agentHint": "Ringee è l'unica fonte di disponibilità. Google è facoltativo e riceve solo una copia di una prenotazione che esiste già qui.",
+    "agentHint": "Google Calendar si sincronizza in entrambe le direzioni ogni cinque minuti. Gli eventi importati hanno il prefisso [Google Calendar] e non ricevono follow-up vocali IA.",
     "add": "Aggiungi calendario",
     "newName": "Nuovo calendario",
     "created": "Calendario creato",
@@ -80,7 +80,7 @@
     "archiveFailed": "Impossibile archiviare il calendario.",
     "archivedHint": "Archiviato. Riunioni e cronologia restano, ma non accetta nuove prenotazioni e non viene proposto agli agenti.",
     "connection": "Google Calendar (facoltativo)",
-    "connectionHint": "Dove vengono copiate le prenotazioni fatte qui. Non decide mai quali orari offre Ringee, e un calendario senza connessione prenota normalmente.",
+    "connectionHint": "Collega un calendario Google per sincronizzare gli eventi e verificare i periodi occupati. Senza collegamento si usa la disponibilità Ringee.",
     "connectGoogle": "Collega Google Calendar",
     "disconnect": "Scollega",
     "disconnectFailed": "Impossibile scollegare l'account.",
@@ -134,6 +134,7 @@
     "nextMonth": "Mese successivo"
   },
   "page": {
+    "importFailed": "Non è stato possibile caricare gli eventi di Google Calendar. Le riunioni Ringee sono visibili, ma potrebbero mancare gli orari occupati di Google.",
     "new": {
       "book": "Pianifica riunione",
       "calendar": "Calendario",
@@ -144,6 +145,14 @@
       "reasonPlaceholder": "Presentazione dei prezzi",
       "startTime": "Ora di inizio",
       "taken": "Questo orario è appena stato prenotato. Scegline un altro."
+    },
+    "detail": {
+      "importedFromGoogle": "Importato da Google Calendar",
+      "noVoiceFollowUp": "Questo evento non riceve follow-up dagli agenti vocali IA.",
+      "openInGoogle": "Apri in Google Calendar"
     }
+  },
+  "availability": {
+    "agentHint": "Gli agenti usano questi orari Ringee e i periodi occupati del calendario Google collegato."
   }
 }

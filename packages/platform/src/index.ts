@@ -25,5 +25,5 @@ export * from "./enrichment";
 export * from "./custom-integrations";
 export * from "./api-keys";
 export * from "./sdk";
-
 export * from "./voice-agents/lead-qualification.types";
+export * from "./calendar/google-calendar-events";

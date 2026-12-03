@@ -1629,7 +1629,7 @@ calendar.
 - **Risk if violated:** an agent books on a calendar nobody is watching, or one
   calendar's bookings eat another's capacity
 
-### CAL-002 — The external calendar event is a copy, and never duplicated
+### CAL-002 — A Ringee booking is durable before external synchronization, and never duplicated
 
 A Ringee booking is confirmed the moment `MeetingRepository` writes it. Pushing
 it to the calendar's optional Google/Microsoft destination happens afterwards and
@@ -1685,6 +1685,42 @@ pointer in place, so reconnecting restores every calendar that used it at once.
   `recordExternalMove`
 - **Risk if violated:** duplicate events on a customer's real calendar, or a
   booking silently lost because an external API was down
+
+### CAL-005 — Connected Google calendars synchronize both ways; imports never receive voice follow-up
+
+`ringee.calendar-sync` runs every five minutes through Temporal. It publishes
+pending Ringee bookings, moves and cancellations to their recorded destinations
+(also on a calendar since repointed away from Google), accepts Google edits to
+time, length, title and cancellation only while the exact local version is still
+`synced`, and refreshes external reservations for the previous 30 days and next
+365 days. Location is never read back: Ringee does not write it to the event.
+Local pending changes win over a provider read racing them. Google-origin moves
+and cancellations advance the meeting's schedule version and retire stale
+reminders just like changes made in Ringee.
+
+Google events are stored as `CalendarExternalEvent`, scoped through their
+authorized calendar and active account, with `[Google Calendar]` in their Ringee
+title. They create neither contacts nor `Meeting` rows, so reminder policies,
+manual AI confirmations and automatic follow-up objectives cannot enroll them.
+The calendar UI opens the original in Google for editing. New Google events
+created by Ringee use `[Ringee]`; the stable provider event id prevents duplicates.
+
+Before offering or committing a slot, the shared availability service refreshes
+Google events for that window. A provider failure refuses availability instead
+of inventing free time. Busy imports block all overlapping slots, including
+unlimited-capacity windows; transparent events and self-declined invitations do
+not. Date-only events use Google's calendar zone and exclusive end date, and
+recurrences are expanded. An exported event at the same time as its own Ringee
+booking counts once. Publishing snapshots, changing a calendar (its connection
+included) and checking booking capacity take the same workspace lock;
+incomplete pages and older snapshots never replace a
+newer complete snapshot. Disconnected or repointed sources cease reserving time.
+
+- **Source of truth:** `MeetingService.syncGoogleCalendars`,
+  `CalendarService.refreshExternalEvents`, `CalendarRepository.replaceExternalEvents`,
+  `externalCalendarEventsSql`
+- **Risk if violated:** double bookings, cross-workspace calendar disclosure,
+  duplicated invitations, or AI calls to attendees who never enrolled in Ringee
 
 ### CAL-003 — Attendance is the lead's answer, kept apart from the meeting's status
 
@@ -1782,18 +1818,18 @@ able to set it.
 The booking agent may only offer a time returned by `get_available_slots`, and
 may only say a meeting is booked after `book_appointment` returns success. The
 tool path uses `CalendarService.getBookableSlots`, which reads the selected
-Ringee calendar's windows, capacity and active meetings — and nothing else.
-Google free/busy is never consulted, so an external outage can neither hide a
-real slot nor invent one. Ringee owns the booking first; Google or Microsoft is
-only a best-effort outbound sync target afterward.
+Ringee calendar's windows, capacity and active meetings, and refreshes busy
+reservations from its connected Google calendar (CAL-005). An unavailable Google
+connection refuses the lookup. Ringee owns a confirmed booking first; outbound
+provider synchronization remains best-effort afterward (CAL-002).
 
 `book_appointment` accepts only an exact slot returned by that same lookup and
 re-checks the overlap under a transaction-scoped workspace row lock before
 inserting. A recurring Ringee availability window may allow one, N, or unlimited
 simultaneous meetings; the slot remains bookable until that capacity is reached.
 Without saved windows, the backwards-compatible 09:00–18:00, capacity-one
-schedule applies. Google and Microsoft are optional outbound sync targets and
-never a prerequisite for activating or booking with an appointment agent.
+schedule applies. Connecting an external provider remains optional; an agent
+without one books from Ringee availability alone.
 
 - **Risk if violated:** the agent exceeds the configured group capacity or tells
   the person a time that was never available

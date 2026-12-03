@@ -58,7 +58,7 @@
   "calendars": {
     "title": "Calendários",
     "description": "Cada espaço de trabalho tem um calendário global. Adicione outros quando agentes diferentes precisarem das próprias faixas, fuso horário ou capacidade.",
-    "agentHint": "O Ringee é a única fonte de disponibilidade. O Google é opcional e só recebe uma cópia de uma reserva que já existe aqui.",
+    "agentHint": "O Google Agenda sincroniza nos dois sentidos a cada cinco minutos. Os eventos importados levam [Google Calendar] e não recebem acompanhamento de voz IA.",
     "add": "Adicionar calendário",
     "newName": "Novo calendário",
     "created": "Calendário criado",
@@ -80,7 +80,7 @@
     "archiveFailed": "Não foi possível arquivar o calendário.",
     "archivedHint": "Arquivado. As reuniões e o histórico ficam preservados, mas ele não aceita novas reservas nem é oferecido aos agentes.",
     "connection": "Google Calendar (opcional)",
-    "connectionHint": "Para onde as reservas feitas aqui são copiadas. Nunca decide quais horários o Ringee oferece, e um calendário sem conexão reserva normalmente.",
+    "connectionHint": "Conecte um calendário Google para sincronizar eventos e consultar os períodos ocupados. Sem conexão, é usada a disponibilidade do Ringee.",
     "connectGoogle": "Conectar o Google Calendar",
     "disconnect": "Desconectar",
     "disconnectFailed": "Não foi possível desconectar a conta.",
@@ -134,6 +134,7 @@
     "nextMonth": "Próximo mês"
   },
   "page": {
+    "importFailed": "Os eventos do Google Agenda não foram carregados. Suas reuniões do Ringee são exibidas, mas podem faltar horários ocupados do Google.",
     "new": {
       "book": "Agendar reunião",
       "calendar": "Calendário",
@@ -144,6 +145,14 @@
       "reasonPlaceholder": "Apresentação dos preços",
       "startTime": "Horário de início",
       "taken": "Esse horário acabou de ser reservado. Escolha outro."
+    },
+    "detail": {
+      "importedFromGoogle": "Importado do Google Agenda",
+      "noVoiceFollowUp": "Este evento não recebe acompanhamento por agentes de voz IA.",
+      "openInGoogle": "Abrir no Google Agenda"
     }
+  },
+  "availability": {
+    "agentHint": "Os agentes usam estes horários do Ringee e os períodos ocupados do calendário Google conectado."
   }
 }

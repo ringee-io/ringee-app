@@ -87,6 +87,8 @@
     "endDisabled": "Cuelga antes de terminar la sesión"
   },
   "disposition": {
+    "submitNext": "Guardar y siguiente",
+    "submitStop": "Guardar y detener",
     "title": "Resultado de la llamada",
     "select": "Resultado de la llamada",
     "pickWhileTalking": "Elige el resultado mientras hablas: se guarda al colgar.",
@@ -156,6 +158,7 @@
     "lead_local_scheduleDescription": "Los prospectos están fuera de su horario local de llamadas o tienen una zona horaria sin resolver. Las llamadas se reanudarán automáticamente cuando haya un prospecto disponible."
   },
   "softphone": {
+    "ready": "Listo para llamar",
     "dialFailed": "No se pudo iniciar la llamada.",
     "skipFailed": "No se pudo saltar este lead.",
     "paused": "Sesión en pausa",

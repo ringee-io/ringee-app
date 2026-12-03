@@ -135,6 +135,10 @@ export async function retrySchedulerWorkflow(): Promise<void> {
   await periodicJobs.runRetryQueue();
 }
 
+export async function calendarSyncWorkflow(): Promise<void> {
+  await bulkJobs.syncCalendars();
+}
+
 export async function callbackSchedulerWorkflow(): Promise<void> {
   await periodicJobs.processDueCallbacks();
 }

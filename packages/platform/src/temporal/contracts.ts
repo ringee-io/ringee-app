@@ -55,6 +55,7 @@ export const WORKFLOW_NAMES = {
   campaignCompletionCheck: "campaignCompletionCheckWorkflow",
   crmDrain: "crmDrainWorkflow",
   crmBulkSync: "crmBulkSyncWorkflow",
+  calendarSync: "calendarSyncWorkflow",
   enrichmentDrain: "enrichmentDrainWorkflow",
   reminderScheduler: "reminderSchedulerWorkflow",
   customIntegrationsDrain: "customIntegrationsDrainWorkflow",

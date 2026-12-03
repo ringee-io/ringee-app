@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useApi } from '@ringee/frontend-shared/hooks/use.api';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
@@ -22,23 +22,23 @@ export interface DisposeLeadInput {
 /**
  * The single path that writes a campaign disposition.
  *
- * Both surfaces go through it — the live popup that ends a call with one click
- * and the wrap-up panel that collects notes afterwards — so the "close the
- * session after this lead" flag and the attempt id are read the same way in
- * both, from the store at submit time rather than from a render-time prop. An
- * agent can tick the box while the call is still running and it still counts.
+ * The workspace submits a choice at hang-up or during wrap-up. The "close
+ * after this lead" flag and attempt id are read from the store at submit
+ * time, including a choice the agent made while the call was still running.
  */
 export function useDisposeLead() {
   const api = useApi();
   const t = useTranslations('dialer.disposition');
   const tFollow = useTranslations('calls.automaticFollowUp');
   const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
 
   const dispose = useCallback(
     async (input: DisposeLeadInput): Promise<boolean> => {
       const attemptId = useDialerAttemptStore.getState().attemptId;
-      if (!attemptId) return false;
+      if (!attemptId || inFlight.current) return false;
 
+      inFlight.current = true;
       setSubmitting(true);
       try {
         const result = await api.post<
@@ -99,6 +99,7 @@ export function useDisposeLead() {
         toast.error(err?.message || t('saveFailed'));
         return false;
       } finally {
+        inFlight.current = false;
         setSubmitting(false);
       }
     },

@@ -48,7 +48,7 @@
     "title": "Disponibilidad para reservas",
     "ringeeBadge": "Calendario de Ringee",
     "description": "Elige las horas recurrentes en las que Ringee puede agendar reuniones y cuántas personas pueden compartir cada horario.",
-    "agentHint": "Los agentes de voz con IA usan directamente estos horarios de Ringee. Google Calendar es opcional y solo sincroniza una copia de la reserva cuando está conectado.",
+    "agentHint": "Los agentes usan estos horarios de Ringee y los tiempos ocupados del calendario de Google conectado.",
     "save": "Guardar disponibilidad",
     "saved": "Disponibilidad guardada",
     "loadFailed": "No se pudo cargar la disponibilidad.",
@@ -149,7 +149,7 @@
   "calendars": {
     "title": "Calendarios",
     "description": "Cada espacio de trabajo tiene un calendario global. Añade más cuando distintos agentes necesiten sus propias franjas, zona horaria o capacidad.",
-    "agentHint": "Ringee es la única fuente de disponibilidad. Google es opcional y solo recibe una copia de una reserva que ya existe aquí.",
+    "agentHint": "Google Calendar se sincroniza en ambos sentidos cada cinco minutos. Los eventos importados llevan [Google Calendar] y no reciben seguimiento de voz IA.",
     "add": "Añadir calendario",
     "newName": "Calendario nuevo",
     "created": "Calendario creado",
@@ -171,7 +171,7 @@
     "archiveFailed": "No se pudo archivar el calendario.",
     "archivedHint": "Archivado. Conserva sus reuniones e historial, pero no acepta reservas nuevas ni se ofrece a los agentes.",
     "connection": "Google Calendar (opcional)",
-    "connectionHint": "A dónde se copian las reservas hechas aquí. Nunca decide qué horarios ofrece Ringee, y un calendario sin conexión reserva con normalidad.",
+    "connectionHint": "Conecta un calendario de Google para sincronizar eventos y consultar sus tiempos ocupados. Sin conexión, se usa la disponibilidad de Ringee.",
     "connectGoogle": "Conectar Google Calendar",
     "disconnect": "Desconectar",
     "disconnectFailed": "No se pudo desconectar la cuenta.",
@@ -252,6 +252,7 @@
     "failedTitle": "No se cargaron las reuniones",
     "failedHint": "Revisa tu conexión e inténtalo de nuevo.",
     "retry": "Reintentar",
+    "importFailed": "No se cargaron los eventos de Google Calendar. Se muestran tus reuniones de Ringee, pero pueden faltar horas ocupadas de Google.",
     "previousDay": "Día anterior",
     "nextDay": "Día siguiente",
     "providers": {
@@ -366,7 +367,10 @@
       "callDuration": "Duración:",
       "cancel": "Cancelar reunión",
       "edit": "Editar o mover",
-      "call": "Llamar"
+      "call": "Llamar",
+      "importedFromGoogle": "Importado de Google Calendar",
+      "noVoiceFollowUp": "Este evento no recibe seguimiento de agentes de voz IA.",
+      "openInGoogle": "Abrir en Google Calendar"
     },
     "edit": {
       "title": "Editar reunión",

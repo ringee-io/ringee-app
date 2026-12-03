@@ -7,6 +7,7 @@ import { useVoiceAgentsRail } from '@/features/ai-voice-agents/automations/store
 import { browserTimeZone, dateKey } from './calendar-utils';
 import type {
   CalendarMeeting,
+  ImportedCalendarEvent,
   MeetingsResponse,
   ReminderPlan,
   RingeeCalendar
@@ -15,6 +16,58 @@ import type {
 /** A month grid holds six weeks: most fit in one page, all of them load. */
 const RANGE_PAGE_SIZE = 500;
 const UPCOMING_LIMIT = 50;
+
+/** A display contact only: imports never create a CRM contact or a Meeting. */
+function importedEntry(event: ImportedCalendarEvent): CalendarMeeting {
+  return {
+    ...event,
+    status: 'scheduled',
+    notes: null,
+    contact: {
+      id: '',
+      name: event.title,
+      phoneNumber: '',
+      company: null,
+      email: null
+    }
+  };
+}
+
+/** The local midnight that ends the day `at` falls in. */
+const endOfLocalDay = (at: Date) =>
+  new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1).getTime();
+
+/**
+ * An import as the grid draws it. An event that runs past its own day becomes
+ * one entry per local day it covers in the range, each cut to that day, so a
+ * multi-day reservation shows in every column it blocks; `span` keeps the
+ * whole event for its details. Only the drawing is cut: availability is
+ * checked on the server against the stored event.
+ */
+function importedEntries(
+  event: ImportedCalendarEvent,
+  range: { from: number; to: number }
+): CalendarMeeting[] {
+  const entry = importedEntry(event);
+  const start = new Date(event.scheduledAt);
+  const end = start.getTime() + event.duration * 60_000;
+  if (endOfLocalDay(start) >= end) return [entry];
+  const last = Math.min(end, range.to);
+  const segments: CalendarMeeting[] = [];
+  let at = new Date(Math.max(start.getTime(), range.from));
+  while (at.getTime() < last) {
+    const until = Math.min(endOfLocalDay(at), last);
+    segments.push({
+      ...entry,
+      id: `${event.id}:${at.toISOString()}`,
+      scheduledAt: at.toISOString(),
+      duration: (until - at.getTime()) / 60_000,
+      span: { scheduledAt: event.scheduledAt, duration: event.duration }
+    });
+    at = new Date(until);
+  }
+  return segments;
+}
 
 /**
  * The meetings a view shows (`from`–`to`), the upcoming ones for the side
@@ -29,6 +82,7 @@ export function useMeetingsData(range: { from: Date; to: Date }) {
   const [calendars, setCalendars] = useState<RingeeCalendar[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [importFailed, setImportFailed] = useState(false);
   const request = useRef(0);
   const fromIso = range.from.toISOString();
   const toIso = range.to.toISOString();
@@ -47,7 +101,14 @@ export function useMeetingsData(range: { from: Date; to: Date }) {
           })}`
         );
       // Every page or none: a grid missing some meetings would read as free.
-      const first = await page(1);
+      const [first, imported] = await Promise.all([
+        page(1),
+        api
+          .get<
+            ImportedCalendarEvent[]
+          >(`/calendar/external-events?${new URLSearchParams({ from: fromIso, to: toIso })}`)
+          .catch(() => null)
+      ]);
       if (id !== request.current) return;
       const rest = await Promise.all(
         Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, i) =>
@@ -58,8 +119,32 @@ export function useMeetingsData(range: { from: Date; to: Date }) {
       const byId = new Map<string, CalendarMeeting>();
       for (const res of [first, ...rest])
         for (const m of res.data) byId.set(m.id, m);
-      setMeetings([...byId.values()]);
+      const shown = {
+        from: new Date(fromIso).getTime(),
+        to: new Date(toIso).getTime()
+      };
+      if (imported)
+        for (const event of imported)
+          for (const entry of importedEntries(event, shown))
+            byId.set(entry.id, entry);
+      setMeetings((previous) => [
+        ...byId.values(),
+        ...(imported === null
+          ? previous.filter(
+              (meeting) =>
+                meeting.source === 'external_calendar' &&
+                meeting.scheduledAt < toIso &&
+                new Date(meeting.scheduledAt).getTime() +
+                  meeting.duration * 60_000 >
+                  new Date(fromIso).getTime()
+            )
+          : [])
+      ]);
+      // A Google outage must not hide the workspace's actual Ringee bookings:
+      // the grid keeps them, with the prior imports, and reports the failed
+      // import beside them. Slot validation still fails closed.
       setFailed(false);
+      setImportFailed(imported === null);
     } catch {
       if (id === request.current) setFailed(true);
     } finally {
@@ -89,7 +174,16 @@ export function useMeetingsData(range: { from: Date; to: Date }) {
 
   useEffect(() => {
     void loadRange();
-  }, [loadRange]);
+    // The side column's upcoming meetings follow the same clock as the grid.
+    const timer = window.setInterval(() => {
+      void loadRange();
+      void loadUpcoming();
+    }, 60_000);
+    return () => {
+      window.clearInterval(timer);
+      request.current += 1;
+    };
+  }, [loadRange, loadUpcoming]);
 
   useEffect(() => {
     void loadUpcoming();
@@ -106,7 +200,10 @@ export function useMeetingsData(range: { from: Date; to: Date }) {
     upcomingTotal,
     calendars,
     loading,
+    /** The workspace's own meetings could not be read: nothing to draw. */
     failed,
+    /** Only the connected calendar's events failed; Ringee meetings stand. */
+    importFailed,
     refresh,
     /** Swap one meeting in place, the moment the server answers. */
     replace: useCallback((meeting: CalendarMeeting) => {
@@ -236,11 +333,16 @@ export function useOpenSlots({
 
   useEffect(() => {
     void load();
+    if (!enabled) return;
+    const timer = window.setInterval(() => void load(), 60_000);
+    window.addEventListener('focus', load);
     // A disabled query or an unmount also invalidates an in-flight answer.
     return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', load);
       request.current += 1;
     };
-  }, [load]);
+  }, [enabled, load]);
 
   // Never expose the previous calendar/day/duration's times during a new query.
   const current = enabled && result?.key === key ? result : null;
