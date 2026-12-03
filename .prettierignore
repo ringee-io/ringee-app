@@ -45,3 +45,6 @@ apps/frontend/public/.well-known
 
 # CI writes this in the architecture-boundary step.
 eslint-report.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/01-appointment-confirmation.json
