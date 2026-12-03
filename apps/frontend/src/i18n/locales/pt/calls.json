@@ -144,6 +144,108 @@
       },
       "previousWeek": "Semana anterior",
       "nextWeek": "Próxima semana"
+    },
+    "page": {
+      "title": "Retornos de chamada",
+      "description": "Cumpra cada ligação prometida.",
+      "metrics": {
+        "label": "Resumo dos filtros atuais",
+        "total": "Retornos",
+        "overdue": "Atrasados",
+        "today": "Para hoje",
+        "upcoming": "Próximos"
+      },
+      "tabs": {
+        "all": "Todos",
+        "overdue": "Atrasados",
+        "today": "Hoje",
+        "upcoming": "Próximos",
+        "completed": "Concluídos"
+      },
+      "sort": {
+        "next": "Próximo a ligar",
+        "latest": "Data agendada · mais recente"
+      },
+      "columns": {
+        "contact": "Contato",
+        "scheduled": "Agendado para",
+        "status": "Status",
+        "source": "Campanha / lista",
+        "user": "Usuário",
+        "details": "Detalhes"
+      },
+      "statuses": {
+        "scheduled": "Agendado",
+        "due": "Atrasado",
+        "in_progress": "Em andamento",
+        "completed": "Concluído",
+        "missed": "Perdido",
+        "cancelled": "Cancelado"
+      },
+      "manualCallback": "Chamada manual",
+      "results": "{from}–{to} de {total} retornos",
+      "openCallback": "Abrir o retorno de {name}",
+      "filters": {
+        "title": "Filtrar retornos",
+        "user": "Usuário",
+        "allUsers": "Todos os usuários",
+        "line": "Número Ringee",
+        "myLine": "Meu número Ringee",
+        "allLines": "Todos os números",
+        "campaign": "Campanha",
+        "allCampaigns": "Todas as campanhas",
+        "list": "Lista",
+        "allLists": "Todas as listas",
+        "company": "Empresa",
+        "allCompanies": "Todas as empresas",
+        "status": "Status",
+        "allStatuses": "Todos os status"
+      },
+      "states": {
+        "empty": "Nenhum retorno encontrado",
+        "error": "Não foi possível carregar seus retornos"
+      },
+      "scope": {
+        "team": "Todo o espaço de trabalho · Horários em {zone}",
+        "mine": "Somente seus registros · Horários em {zone}",
+        "personal": "Horários em {zone}"
+      },
+      "toasts": {
+        "notFound": "Esse retorno não está mais disponível."
+      },
+      "detail": {
+        "eyebrow": "Detalhes do retorno",
+        "schedule": "Agendamento",
+        "when": "Quando",
+        "timeZone": "Fuso horário",
+        "responsible": "Responsável",
+        "line": "Número Ringee",
+        "note": "Nota do retorno",
+        "noNote": "Nenhuma nota foi adicionada.",
+        "contact": "Contato",
+        "phone": "Telefone",
+        "email": "E-mail",
+        "noEmail": "Sem e-mail",
+        "source": "Origem",
+        "campaign": "Campanha",
+        "list": "Lista",
+        "originalActivity": "Atividade de origem",
+        "originalActivityHint": "Veja a conversa que levou a este retorno",
+        "viewActivity": "Ver atividade",
+        "manage": "Gerenciar",
+        "cancel": "Cancelar retorno",
+        "recordId": "ID do registro"
+      },
+      "cancel": {
+        "title": "Cancelar este retorno?",
+        "description": "Ele sairá da fila de chamadas e ficará no histórico como Cancelado.",
+        "keep": "Manter retorno",
+        "confirm": "Cancelar retorno",
+        "done": "Retorno cancelado",
+        "doneHint": "Saiu da fila e ficou no histórico.",
+        "beingPlaced": "O agente de voz de IA está fazendo esta ligação agora.",
+        "failed": "Não foi possível cancelar o retorno. Tente novamente."
+      }
     }
   },
   "dnc": {

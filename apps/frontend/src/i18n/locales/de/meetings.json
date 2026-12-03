@@ -150,6 +150,9 @@
       "importedFromGoogle": "Aus Google Kalender importiert",
       "noVoiceFollowUp": "Für diesen Termin erfolgt keine Nachverfolgung durch KI-Sprachagenten.",
       "openInGoogle": "In Google Kalender öffnen"
+    },
+    "toasts": {
+      "linkNotFound": "Dieses Meeting oder dieser Kontakt ist nicht mehr verfügbar."
     }
   },
   "availability": {

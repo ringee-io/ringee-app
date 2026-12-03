@@ -47,6 +47,8 @@ function build(
     }>;
     resolvedCalendar?: Record<string, unknown>;
     storedMeeting?: Record<string, unknown>;
+    /** Who the call a booking names was with. */
+    callContactId?: string | null;
   } = {},
 ) {
   const events: string[] = [];
@@ -79,7 +81,10 @@ function build(
       findById: async () => options.storedMeeting ?? STORED_MEETING,
     } as never,
     {
-      findByIdForOwner: async (_ctx: unknown, id: string) => ({ id }),
+      findByIdForOwner: async (_ctx: unknown, id: string) => ({
+        id,
+        contactId: options.callContactId ?? null,
+      }),
     } as never,
     {
       resolveCalendar: async (
@@ -279,6 +284,29 @@ describe("MeetingService Ringee-first calendar sync", () => {
         /time zone/.test(error.message),
     );
     assert.deepEqual(events, []);
+  });
+
+  it("refuses a call with another contact before booking or marking it", async () => {
+    const { service, events, resolveCalls } = build({
+      callContactId: "contact-2",
+    });
+
+    await assert.rejects(
+      () =>
+        service.createMeeting(
+          { userId: "user-1", organizationId: "org-1" },
+          {
+            contactId: "contact-1",
+            callId: "call-1",
+            scheduledAt: "2099-01-05T15:00:00.000Z",
+          },
+        ),
+      (error: unknown) =>
+        error instanceof BadRequestException &&
+        /another contact/.test(error.message),
+    );
+    assert.deepEqual(events, []);
+    assert.deepEqual(resolveCalls, []);
   });
 
   it("uses only the rule marker returned by CalendarService", async () => {

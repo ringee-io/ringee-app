@@ -144,6 +144,108 @@
       },
       "previousWeek": "Semana anterior",
       "nextWeek": "Semana siguiente"
+    },
+    "page": {
+      "title": "Devoluciones de llamada",
+      "description": "Cumple cada llamada que prometiste.",
+      "metrics": {
+        "label": "Resumen de los filtros actuales",
+        "total": "Devoluciones",
+        "overdue": "Vencidas",
+        "today": "Para hoy",
+        "upcoming": "Próximas"
+      },
+      "tabs": {
+        "all": "Todas",
+        "overdue": "Vencidas",
+        "today": "Hoy",
+        "upcoming": "Próximas",
+        "completed": "Completadas"
+      },
+      "sort": {
+        "next": "Próxima por llamar",
+        "latest": "Fecha programada · más reciente"
+      },
+      "columns": {
+        "contact": "Contacto",
+        "scheduled": "Programada para",
+        "status": "Estado",
+        "source": "Campaña / lista",
+        "user": "Usuario",
+        "details": "Detalle"
+      },
+      "statuses": {
+        "scheduled": "Programada",
+        "due": "Vencida",
+        "in_progress": "En curso",
+        "completed": "Completada",
+        "missed": "Perdida",
+        "cancelled": "Cancelada"
+      },
+      "manualCallback": "Llamada manual",
+      "results": "{from}–{to} de {total} devoluciones",
+      "openCallback": "Abrir la devolución de {name}",
+      "filters": {
+        "title": "Filtrar devoluciones",
+        "user": "Usuario",
+        "allUsers": "Todos los usuarios",
+        "line": "Número de Ringee",
+        "myLine": "Mi número de Ringee",
+        "allLines": "Todos los números",
+        "campaign": "Campaña",
+        "allCampaigns": "Todas las campañas",
+        "list": "Lista",
+        "allLists": "Todas las listas",
+        "company": "Empresa",
+        "allCompanies": "Todas las empresas",
+        "status": "Estado",
+        "allStatuses": "Todos los estados"
+      },
+      "states": {
+        "empty": "No se encontraron devoluciones",
+        "error": "No pudimos cargar tus devoluciones"
+      },
+      "scope": {
+        "team": "Todo el espacio de trabajo · Horas en {zone}",
+        "mine": "Solo tus registros · Horas en {zone}",
+        "personal": "Horas en {zone}"
+      },
+      "toasts": {
+        "notFound": "Esa devolución ya no está disponible."
+      },
+      "detail": {
+        "eyebrow": "Detalle de la devolución",
+        "schedule": "Programación",
+        "when": "Cuándo",
+        "timeZone": "Zona horaria",
+        "responsible": "Responsable",
+        "line": "Número de Ringee",
+        "note": "Nota de la devolución",
+        "noNote": "No se añadió ninguna nota.",
+        "contact": "Contacto",
+        "phone": "Teléfono",
+        "email": "Correo",
+        "noEmail": "Sin correo",
+        "source": "Origen",
+        "campaign": "Campaña",
+        "list": "Lista",
+        "originalActivity": "Actividad de origen",
+        "originalActivityHint": "Mira la conversación que llevó a esta devolución",
+        "viewActivity": "Ver actividad",
+        "manage": "Gestionar",
+        "cancel": "Cancelar devolución",
+        "recordId": "ID del registro"
+      },
+      "cancel": {
+        "title": "¿Cancelar esta devolución?",
+        "description": "Saldrá de la cola de llamadas y quedará en el historial como Cancelada.",
+        "keep": "Conservar devolución",
+        "confirm": "Cancelar devolución",
+        "done": "Devolución cancelada",
+        "doneHint": "Salió de la cola y quedó en el historial.",
+        "beingPlaced": "El agente de voz de IA está haciendo esta llamada ahora mismo.",
+        "failed": "No se pudo cancelar la devolución. Inténtalo de nuevo."
+      }
     }
   },
   "dnc": {

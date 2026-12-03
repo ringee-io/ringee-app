@@ -6,9 +6,20 @@ import {
   CallStatus,
   CallOutcome,
   InboundDestinationType,
+  MeetingStatus,
 } from "@prisma/client";
 import { PrismaService } from "../prisma.service";
 import { OwnershipContext, buildOwnershipFilter } from "@ringee/platform";
+import {
+  callLineWhere,
+  contactInListWhere,
+  contactSearchWhere,
+  inboundCallWhere,
+  listsHoldingContacts,
+  outboundCallWhere,
+  phoneDigitsOf,
+  visibleListWhere,
+} from "./history-filters";
 import {
   acceptHumanOutcome,
   type HumanOutcomeAssignment,
@@ -18,7 +29,10 @@ import {
   assertCampaignAttemptAssignment,
   type CampaignAttemptAssignment,
 } from "./call-attempt.repository";
-import { VOICEMAIL_DROP_STATE_PREFIX } from "./answered-call.sql";
+import {
+  VOICEMAIL_DROP_STATE_PREFIX,
+  answeredCallWhere,
+} from "./answered-call.sql";
 
 /**
  * The relations the call-detail screen reads.
@@ -58,6 +72,129 @@ function callSessionMatch(callSessionId: string): Prisma.CallWhereInput {
 const CALL_USER_SELECT = {
   select: { id: true, firstName: true, lastName: true, imageUrl: true },
 } satisfies Prisma.UserDefaultArgs;
+
+/** A meeting as the Activities detail names it. */
+const HISTORY_MEETING_SELECT = {
+  id: true,
+  title: true,
+  scheduledAt: true,
+  duration: true,
+  status: true,
+} satisfies Prisma.MeetingSelect;
+
+/** How many companies the Activities company filter offers at most. */
+const HISTORY_OPTION_LIMIT = 500;
+
+/**
+ * What a workspace's call history is narrowed to — the history screens, the
+ * Activities screen and the MCP day summary all read calls through it.
+ */
+export interface CallHistoryFilters {
+  status?: CallStatus[];
+  outcome?: CallOutcome[];
+  contactId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  /** Only calls dialed as part of this campaign (via CallAttempt). */
+  campaignId?: string;
+  excludeCampaignCalls?: boolean;
+  /** Narrow org-wide results to a single member (admin filter / member self). */
+  userId?: string;
+  /** A name, a company or a phone number, typed with or without signs. */
+  search?: string;
+  direction?: "inbound" | "outbound";
+  /** One of the workspace's numbers: the line the call went through. */
+  line?: string;
+  /** Calls to the contacts of one list the viewer may see (LIST-001). */
+  listId?: string;
+  /** Calls to the contacts of one company, as stored. */
+  company?: string;
+  /** One call by id: a link into the history from another screen. */
+  callId?: string;
+  /**
+   * Set when the viewer is an organization member: the lists and callbacks
+   * shown with a call are narrowed to theirs (LIST-001).
+   */
+  viewerMemberId?: string;
+}
+
+/** The counts above the Activities list (`summarizeHistory`). */
+export interface CallHistorySummary {
+  tabs: { all: number; outbound: number; inbound: number };
+  total: number;
+  connected: number;
+  talkSeconds: number;
+  meetingsBooked: number;
+}
+
+/** The values the Activities filters offer (`historyFilterOptions`). */
+export interface CallHistoryFilterOptions {
+  users: { id: string; name: string }[];
+  lines: string[];
+  campaigns: { id: string; name: string }[];
+  lists: { id: string; name: string }[];
+  companies: string[];
+  outcomes: CallOutcome[];
+}
+
+/**
+ * The calls of a workspace that a history query asks for. Each condition is
+ * its own member of `AND`, so a search, a direction and a line — all of them
+ * `OR`s — never overwrite one another.
+ */
+export function callHistoryWhere(
+  ctx: OwnershipContext,
+  filters: CallHistoryFilters = {},
+): Prisma.CallWhereInput {
+  const and: Prisma.CallWhereInput[] = [];
+
+  const term = filters.search?.trim();
+  if (term) {
+    const digits = phoneDigitsOf(term);
+    and.push({
+      OR: [
+        { contact: { OR: contactSearchWhere(term) } },
+        ...(digits
+          ? [
+              { fromNumber: { contains: digits } },
+              { toNumber: { contains: digits } },
+            ]
+          : []),
+      ],
+    });
+  }
+  if (filters.direction === "inbound") and.push(inboundCallWhere);
+  if (filters.direction === "outbound") and.push(outboundCallWhere);
+  if (filters.line) and.push(callLineWhere(filters.line));
+  if (filters.listId) {
+    and.push({
+      contact: contactInListWhere(ctx, filters.listId, filters.viewerMemberId),
+    });
+  }
+  if (filters.company) and.push({ contact: { company: filters.company } });
+  if (filters.campaignId) {
+    and.push({ callAttempts: { some: { campaignId: filters.campaignId } } });
+  }
+  if (filters.excludeCampaignCalls) and.push({ callAttempts: { none: {} } });
+
+  return {
+    ...buildOwnershipFilter(ctx),
+    ...(filters.callId ? { id: filters.callId } : {}),
+    ...(filters.userId ? { userId: filters.userId } : {}),
+    ...(filters.status ? { status: { in: filters.status } } : {}),
+    ...(filters.outcome ? { outcome: { in: filters.outcome } } : {}),
+    ...(filters.contactId ? { contactId: filters.contactId } : {}),
+    ...(filters.dateFrom || filters.dateTo
+      ? {
+          createdAt: {
+            ...(filters.dateFrom ? { gte: new Date(filters.dateFrom) } : {}),
+            ...(filters.dateTo ? { lte: new Date(filters.dateTo) } : {}),
+          },
+        }
+      : {}),
+    ...(and.length ? { AND: and } : {}),
+  };
+}
 
 export const CALL_DETAIL_INCLUDE = {
   automationActions: {
@@ -1399,21 +1536,17 @@ export class CallRepository {
 
   async listByOwnerPaginated(
     ctx: OwnershipContext,
-    options: {
+    options: CallHistoryFilters & {
       page?: number;
       limit?: number;
-      status?: CallStatus[];
-      outcome?: CallOutcome[];
-      contactId?: string;
-      dateFrom?: string;
-      dateTo?: string;
-      /** Only calls dialed as part of this campaign (via CallAttempt). */
-      campaignId?: string;
-      excludeCampaignCalls?: boolean;
       includeMeetings?: boolean;
       includeTranscriptions?: boolean;
-      /** Narrow org-wide results to a single member (admin filter / member self). */
-      userId?: string;
+      /**
+       * What the Activities screen shows beside each call: its campaign, the
+       * lists that hold its contact, the meeting it led to and the callback
+       * it scheduled.
+       */
+      includeActivityContext?: boolean;
       orderBy?: "createdAt" | "startedAt" | "endedAt";
       sortDirection?: "asc" | "desc";
     } = {},
@@ -1426,40 +1559,15 @@ export class CallRepository {
     const {
       page = 1,
       limit = 20,
-      status,
-      outcome,
-      contactId,
-      dateFrom,
-      dateTo,
-      campaignId,
-      excludeCampaignCalls,
       includeMeetings,
       includeTranscriptions,
-      userId,
+      includeActivityContext,
       orderBy = "createdAt",
       sortDirection = "desc",
     } = options;
 
     const skip = (Number(page) - 1) * Number(limit);
-
-    const ownershipFilter = buildOwnershipFilter(ctx);
-    const where: Prisma.CallWhereInput = {
-      ...ownershipFilter,
-      ...(userId ? { userId } : {}),
-      ...(status ? { status: { in: status } } : {}),
-      ...(outcome ? { outcome: { in: outcome } } : {}),
-      ...(contactId ? { contactId } : {}),
-      ...(dateFrom || dateTo
-        ? {
-            createdAt: {
-              ...(dateFrom ? { gte: new Date(dateFrom) } : {}),
-              ...(dateTo ? { lte: new Date(dateTo) } : {}),
-            },
-          }
-        : {}),
-      ...(campaignId ? { callAttempts: { some: { campaignId } } } : {}),
-      ...(excludeCampaignCalls ? { callAttempts: { none: {} } } : {}),
-    };
+    const where = callHistoryWhere(ctx, options);
 
     const [data, total] = await Promise.all([
       this.prisma.call.findMany({
@@ -1470,13 +1578,42 @@ export class CallRepository {
         // instant. The history detail navigator uses this exact ordering.
         orderBy: [{ [orderBy]: sortDirection }, { id: sortDirection }],
         include: {
-          contact: includeMeetings
+          contact: includeActivityContext
             ? {
-                include: {
-                  meetings: { orderBy: { scheduledAt: "desc" }, take: 1 },
+                select: {
+                  id: true,
+                  name: true,
+                  firstName: true,
+                  lastName: true,
+                  phoneNumber: true,
+                  email: true,
+                  company: true,
+                  // The meeting already booked with them, whichever call
+                  // booked it: the screen offers to book one only when
+                  // there is none.
+                  meetings: {
+                    where: {
+                      status: {
+                        in: [
+                          MeetingStatus.scheduled,
+                          MeetingStatus.rescheduled,
+                        ],
+                      },
+                      scheduledAt: { gte: new Date() },
+                    },
+                    orderBy: { scheduledAt: "asc" },
+                    take: 1,
+                    select: HISTORY_MEETING_SELECT,
+                  },
                 },
               }
-            : true,
+            : includeMeetings
+              ? {
+                  include: {
+                    meetings: { orderBy: { scheduledAt: "desc" }, take: 1 },
+                  },
+                }
+              : true,
           user: CALL_USER_SELECT,
           recordings: true,
           // Which agent placed the call. Always selected, and deliberately
@@ -1491,19 +1628,228 @@ export class CallRepository {
             },
           },
           ...(includeTranscriptions ? { callTranscriptions: true } : {}),
-          ...(includeMeetings
-            ? { meetings: { orderBy: { scheduledAt: "desc" }, take: 1 } }
-            : {}),
+          ...(includeActivityContext
+            ? {
+                meetings: {
+                  where: { status: { not: MeetingStatus.cancelled } },
+                  orderBy: { scheduledAt: "desc" },
+                  take: 1,
+                  select: HISTORY_MEETING_SELECT,
+                },
+                callAttempts: {
+                  orderBy: { createdAt: "desc" },
+                  take: 1,
+                  select: { campaign: { select: { id: true, name: true } } },
+                },
+                // An org member reads only their own callbacks.
+                callbacks: {
+                  where: options.viewerMemberId
+                    ? { userId: options.viewerMemberId }
+                    : {},
+                  orderBy: { createdAt: "desc" },
+                  take: 1,
+                  select: {
+                    id: true,
+                    scheduledAt: true,
+                    note: true,
+                    status: true,
+                  },
+                },
+              }
+            : includeMeetings
+              ? { meetings: { orderBy: { scheduledAt: "desc" }, take: 1 } }
+              : {}),
         },
       }),
       this.prisma.call.count({ where }),
     ]);
 
+    const rows = includeActivityContext
+      ? await this.withContactLists(ctx, data, options.viewerMemberId)
+      : data;
+
     return {
-      data,
+      data: rows,
       total,
       page,
       totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  /** Each call, with the lists the viewer may see that hold its contact. */
+  private async withContactLists<T extends { contactId: string | null }>(
+    ctx: OwnershipContext,
+    calls: T[],
+    viewerMemberId?: string,
+  ): Promise<(T & { lists: { id: string; name: string }[] })[]> {
+    const lists = await listsHoldingContacts(
+      this.prisma,
+      ctx,
+      calls.flatMap((call) => (call.contactId ? [call.contactId] : [])),
+      viewerMemberId,
+    );
+    return calls.map((call) => ({
+      ...call,
+      lists: (call.contactId && lists.get(call.contactId)) || [],
+    }));
+  }
+
+  /**
+   * The counts above the Activities list, over every call the filters match —
+   * not one page. `tabs` ignore the direction filter, so each tab can say how
+   * many calls it holds; the rest count within it.
+   *
+   * Connected is CALL-012's answered call, and talk time adds up the length
+   * of those calls only. Meetings booked counts the calls that booked one: a
+   * meeting on the call, or the outcome that says so.
+   */
+  async summarizeHistory(
+    ctx: OwnershipContext,
+    filters: CallHistoryFilters,
+  ): Promise<CallHistorySummary> {
+    const { direction, ...rest } = filters;
+    const base = callHistoryWhere(ctx, rest);
+    const scoped = direction ? callHistoryWhere(ctx, filters) : base;
+    const answered: Prisma.CallWhereInput = {
+      AND: [scoped, ...answeredCallWhere()],
+    };
+
+    // One snapshot for every count: a call written between two of them would
+    // otherwise make the tabs disagree, and outbound (all − inbound) negative.
+    const [all, inbound, connected, talk, meetingsBooked, total] =
+      await this.prisma.$transaction(
+        [
+          this.prisma.call.count({ where: base }),
+          this.prisma.call.count({ where: { AND: [base, inboundCallWhere] } }),
+          this.prisma.call.count({ where: answered }),
+          this.prisma.call.aggregate({
+            where: answered,
+            _sum: { durationSeconds: true },
+          }),
+          this.prisma.call.count({
+            where: {
+              AND: [
+                scoped,
+                {
+                  OR: [
+                    { outcome: CallOutcome.meeting_booked },
+                    {
+                      meetings: {
+                        some: { status: { not: MeetingStatus.cancelled } },
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          }),
+          ...(direction ? [this.prisma.call.count({ where: scoped })] : []),
+        ],
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      );
+
+    return {
+      tabs: { all, outbound: all - inbound, inbound },
+      total: total ?? all,
+      connected,
+      talkSeconds: talk._sum.durationSeconds ?? 0,
+      meetingsBooked,
+    };
+  }
+
+  /**
+   * What the Activities filters offer: the values present in the calls the
+   * viewer may see in the period, plus the lists they may see (LIST-001).
+   * `users` is filled only when asked — for whoever runs the workspace.
+   */
+  async historyFilterOptions(
+    ctx: OwnershipContext,
+    filters: Pick<
+      CallHistoryFilters,
+      "userId" | "dateFrom" | "dateTo" | "viewerMemberId"
+    >,
+    options: { includeUsers: boolean },
+  ): Promise<CallHistoryFilterOptions> {
+    const where = callHistoryWhere(ctx, {
+      userId: filters.userId,
+      dateFrom: filters.dateFrom,
+      dateTo: filters.dateTo,
+    });
+
+    const [userRows, outLines, inLines, campaigns, companies, outcomes, lists] =
+      await Promise.all([
+        options.includeUsers
+          ? this.prisma.call.groupBy({
+              by: ["userId"],
+              where: { AND: [where, { userId: { not: null } }] },
+            })
+          : Promise.resolve([]),
+        this.prisma.call.groupBy({
+          by: ["fromNumber"],
+          where: { AND: [where, outboundCallWhere] },
+        }),
+        this.prisma.call.groupBy({
+          by: ["toNumber"],
+          where: { AND: [where, inboundCallWhere] },
+        }),
+        this.prisma.campaign.findMany({
+          where: { callAttempts: { some: { call: where } } },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        }),
+        this.prisma.contact.findMany({
+          where: { calls: { some: where }, company: { not: null } },
+          distinct: ["company"],
+          select: { company: true },
+          orderBy: { company: "asc" },
+          take: HISTORY_OPTION_LIMIT,
+        }),
+        this.prisma.call.groupBy({
+          by: ["outcome"],
+          where: { AND: [where, { outcome: { not: null } }] },
+        }),
+        this.prisma.contactList.findMany({
+          where: visibleListWhere(ctx, filters.viewerMemberId),
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        }),
+      ]);
+
+    const userIds = userRows.flatMap((row) => (row.userId ? [row.userId] : []));
+    const users = userIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, firstName: true, lastName: true },
+        })
+      : [];
+
+    return {
+      users: users
+        .map((user) => ({
+          id: user.id,
+          // Empty for someone who never gave a name; the screen says so.
+          name: [user.firstName, user.lastName]
+            .filter(Boolean)
+            .join(" ")
+            .trim(),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      lines: [
+        ...new Set([
+          ...outLines.map((row) => row.fromNumber),
+          ...inLines.map((row) => row.toNumber),
+        ]),
+      ]
+        .filter(Boolean)
+        .sort(),
+      campaigns,
+      lists,
+      companies: companies.flatMap((row) =>
+        row.company?.trim() ? [row.company] : [],
+      ),
+      outcomes: outcomes
+        .flatMap((row) => (row.outcome ? [row.outcome] : []))
+        .sort(),
     };
   }
 

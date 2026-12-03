@@ -102,7 +102,11 @@ them from there.
 (`features/ai-voice-agents/automations`) share it: opening one closes the
 other. Closing the quick dialer only hides its keypad — the WebRTC client lives
 in the sidebar — so switching panels never ends or unmounts a call. Keep any
-new right-edge panel on the same rule.
+new right-edge panel on the same rule. The detail drawers of Meetings,
+Activities and Callbacks render through the shared `DrawerEdge`
+(`@ringee/frontend-shared/components/ui/side-drawer`), which also moves toasts
+to its left while it is open; the history screens take the rule from
+`useRightEdge` (`components/history`).
 
 **A manual call starts through `useDial`** (`features/calls/hooks/use.dial.ts`),
 wherever it is started from — keypad, contact, callback, recent call, call

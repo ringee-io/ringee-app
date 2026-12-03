@@ -339,6 +339,11 @@ export class MeetingService {
     if (dto.callId && !linkedCall) {
       throw new NotFoundException("Call not found");
     }
+    // A meeting booked on a call is with the person that call was with: the
+    // call is marked meeting_booked and its history names the meeting.
+    if (linkedCall?.contactId && linkedCall.contactId !== contact.id) {
+      throw new BadRequestException("That call was with another contact.");
+    }
 
     // Which calendar this booking belongs to is decided here, on the server,
     // from the caller's workspace — so every consumer that names none keeps

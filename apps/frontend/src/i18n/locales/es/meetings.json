@@ -272,7 +272,8 @@
       "goTo": "Ir al {day}",
       "cancelledSynced": "Reunión cancelada. Se quitó de {provider}.",
       "cancelledNotRemoved": "Reunión cancelada, pero no se pudo quitar de {provider}. Bórrala allí.",
-      "cancelled": "Reunión cancelada."
+      "cancelled": "Reunión cancelada.",
+      "linkNotFound": "Esa reunión o ese contacto ya no está disponible."
     },
     "grid": {
       "cancelledLabel": "cancelada",

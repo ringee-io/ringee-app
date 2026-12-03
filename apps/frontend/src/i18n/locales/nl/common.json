@@ -111,5 +111,84 @@
     "fri": "Vr",
     "sat": "Za"
   },
-  "openActions": "Actiemenu openen"
+  "openActions": "Actiemenu openen",
+  "history": {
+    "today": "Vandaag",
+    "minutes": "{minutes} min",
+    "hoursMinutes": "{hours} u {minutes} min",
+    "refresh": "Resultaten vernieuwen",
+    "sortLabel": "Resultaten sorteren",
+    "quickFilters": "Snelfilters",
+    "unnamedUser": "Naamloze gebruiker",
+    "search": {
+      "label": "Zoek contact, bedrijf of telefoonnummer",
+      "placeholder": "Zoek contact, bedrijf of telefoonnummer…"
+    },
+    "dates": {
+      "all": "Alle datums",
+      "title": "Periode",
+      "close": "Periode sluiten",
+      "previousMonth": "Vorige maand",
+      "nextMonth": "Volgende maand",
+      "from": "Van",
+      "to": "Tot en met",
+      "presets": {
+        "today": "Vandaag",
+        "last7": "Afgelopen 7 dagen",
+        "last30": "Afgelopen 30 dagen",
+        "week": "Deze week",
+        "all": "Alle datums"
+      },
+      "zone": "Tijden in {zone}",
+      "inclusive": "Begin- en einddatum inbegrepen",
+      "cancel": "Annuleren",
+      "apply": "Periode toepassen",
+      "errorPartial": "Kies een begin- en een einddatum, of selecteer Alle datums.",
+      "errorOrder": "De einddatum moet op of na de begindatum liggen."
+    },
+    "filters": {
+      "button": "Filters",
+      "buttonCount": "Filters · {count}",
+      "close": "Filters sluiten",
+      "reset": "Herstellen",
+      "apply": "Filters toepassen",
+      "acrossWorkspace": "In deze hele workspace",
+      "onlyYours": "Alleen opties uit je eigen gegevens",
+      "failed": "De filteropties konden niet worden geladen.",
+      "retry": "Opnieuw proberen"
+    },
+    "chips": {
+      "search": "Zoeken: {value}",
+      "remove": "{label} verwijderen",
+      "clear": "Filters wissen"
+    },
+    "pagination": {
+      "label": "Paginering",
+      "rowsPerPage": "Rijen per pagina",
+      "previous": "Vorige pagina",
+      "next": "Volgende pagina",
+      "page": "Pagina {page}",
+      "loading": "Resultaten laden…",
+      "unavailable": "Resultaten niet beschikbaar",
+      "none": "0 resultaten"
+    },
+    "states": {
+      "loading": "Resultaten laden",
+      "emptyHint": "Probeer een andere periode of verwijder een filter om meer resultaten te zien.",
+      "reset": "Filters herstellen",
+      "errorHint": "Je filters blijven staan. Probeer de resultaten opnieuw te laden.",
+      "retry": "Opnieuw proberen"
+    },
+    "drawer": {
+      "close": "Sluiten",
+      "closeDetails": "Details sluiten",
+      "copyId": "Record-ID kopiëren",
+      "idCopied": "ID gekopieerd",
+      "idCopyFailed": "De ID kon niet worden gekopieerd",
+      "previous": "Vorige record",
+      "next": "Volgende record",
+      "position": "{index} van {total}",
+      "notSet": "Niet ingesteld"
+    }
+  }
 }

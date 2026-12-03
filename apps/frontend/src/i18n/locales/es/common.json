@@ -111,5 +111,84 @@
     "thu": "Jue",
     "fri": "Vie",
     "sat": "Sáb"
+  },
+  "history": {
+    "today": "Hoy",
+    "minutes": "{minutes} min",
+    "hoursMinutes": "{hours} h {minutes} min",
+    "refresh": "Actualizar resultados",
+    "sortLabel": "Ordenar resultados",
+    "quickFilters": "Filtros rápidos",
+    "unnamedUser": "Usuario sin nombre",
+    "search": {
+      "label": "Buscar contacto, empresa o teléfono",
+      "placeholder": "Buscar contacto, empresa o teléfono…"
+    },
+    "dates": {
+      "all": "Todas las fechas",
+      "title": "Rango de fechas",
+      "close": "Cerrar rango de fechas",
+      "previousMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "from": "Desde",
+      "to": "Hasta",
+      "presets": {
+        "today": "Hoy",
+        "last7": "Últimos 7 días",
+        "last30": "Últimos 30 días",
+        "week": "Esta semana",
+        "all": "Todas las fechas"
+      },
+      "zone": "Horas en {zone}",
+      "inclusive": "Incluye el día de inicio y el de fin",
+      "cancel": "Cancelar",
+      "apply": "Aplicar rango",
+      "errorPartial": "Elige una fecha de inicio y una de fin, o selecciona Todas las fechas.",
+      "errorOrder": "La fecha de fin debe ser igual o posterior a la de inicio."
+    },
+    "filters": {
+      "button": "Filtros",
+      "buttonCount": "Filtros · {count}",
+      "close": "Cerrar filtros",
+      "reset": "Restablecer",
+      "apply": "Aplicar filtros",
+      "acrossWorkspace": "En todo este espacio de trabajo",
+      "onlyYours": "Solo opciones de tus registros",
+      "failed": "No pudimos cargar las opciones de filtro.",
+      "retry": "Reintentar"
+    },
+    "chips": {
+      "search": "Búsqueda: {value}",
+      "remove": "Quitar {label}",
+      "clear": "Limpiar filtros"
+    },
+    "pagination": {
+      "label": "Paginación",
+      "rowsPerPage": "Filas por página",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página {page}",
+      "loading": "Cargando resultados…",
+      "unavailable": "Resultados no disponibles",
+      "none": "0 resultados"
+    },
+    "states": {
+      "loading": "Cargando resultados",
+      "emptyHint": "Prueba otro rango de fechas o quita un filtro para ver más resultados.",
+      "reset": "Restablecer filtros",
+      "errorHint": "Tus filtros siguen aquí. Intenta cargar los resultados otra vez.",
+      "retry": "Reintentar"
+    },
+    "drawer": {
+      "close": "Cerrar",
+      "closeDetails": "Cerrar detalle",
+      "copyId": "Copiar ID del registro",
+      "idCopied": "ID copiado",
+      "idCopyFailed": "No se pudo copiar el ID",
+      "previous": "Registro anterior",
+      "next": "Registro siguiente",
+      "position": "{index} de {total}",
+      "notSet": "Sin definir"
+    }
   }
 }

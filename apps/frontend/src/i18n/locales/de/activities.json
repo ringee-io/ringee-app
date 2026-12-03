@@ -46,5 +46,109 @@
   "empty": {
     "title": "Noch keine Aktivität",
     "description": "Erfassen Sie Ihre erste Aktivität, um Ihren Verlauf aufzubauen."
+  },
+  "history": {
+    "title": "Aktivitäten",
+    "description": "Jedes Gespräch, mit dem Kontext für das Nachfassen.",
+    "metrics": {
+      "label": "Übersicht für die aktuellen Filter",
+      "total": "Anrufe",
+      "connected": "Verbunden",
+      "talkTime": "Gesprächszeit",
+      "meetingsBooked": "Gebuchte Meetings"
+    },
+    "tabs": {
+      "all": "Alle Anrufe",
+      "outbound": "Ausgehend",
+      "inbound": "Eingehend"
+    },
+    "sort": {
+      "newest": "Neueste zuerst",
+      "oldest": "Älteste zuerst"
+    },
+    "columns": {
+      "contact": "Kontakt",
+      "call": "Anruf",
+      "outcome": "Ergebnis",
+      "source": "Kampagne / Liste",
+      "user": "Benutzer",
+      "duration": "Dauer",
+      "details": "Details"
+    },
+    "direction": {
+      "outbound": "Ausgehend",
+      "inbound": "Eingehend"
+    },
+    "status": {
+      "pending": "Ausstehend",
+      "ringing": "Klingelt",
+      "answered": "Läuft",
+      "recording": "Läuft",
+      "completed": "Beendet",
+      "failed": "Fehlgeschlagen",
+      "missed": "Verpasst"
+    },
+    "noOutcome": "Kein Ergebnis",
+    "manualCall": "Manueller Anruf",
+    "agentCall": "KI-Agent · {agent}",
+    "results": "{from}–{to} von {total} Aktivitäten",
+    "openActivity": "Aktivität von {name} öffnen",
+    "filters": {
+      "title": "Aktivitäten filtern",
+      "user": "Benutzer",
+      "allUsers": "Alle Benutzer",
+      "line": "Ringee-Nummer",
+      "myLine": "Meine Ringee-Nummer",
+      "allLines": "Alle Nummern",
+      "campaign": "Kampagne",
+      "allCampaigns": "Alle Kampagnen",
+      "list": "Liste",
+      "allLists": "Alle Listen",
+      "company": "Firma",
+      "allCompanies": "Alle Firmen",
+      "outcome": "Ergebnis",
+      "allOutcomes": "Alle Ergebnisse"
+    },
+    "states": {
+      "empty": "Keine Aktivitäten gefunden",
+      "error": "Deine Aktivitäten konnten nicht geladen werden"
+    },
+    "scope": {
+      "team": "Der gesamte Workspace · Zeiten in {zone}",
+      "mine": "Nur deine Einträge · Zeiten in {zone}",
+      "personal": "Zeiten in {zone}"
+    },
+    "toasts": {
+      "notFound": "Diese Aktivität ist nicht mehr verfügbar."
+    },
+    "detail": {
+      "eyebrow": "Aktivitätsdetails",
+      "call": "Anruf",
+      "when": "Wann",
+      "status": "Status",
+      "from": "Von",
+      "to": "An",
+      "user": "Benutzer",
+      "outcomeAndNotes": "Ergebnis und Notizen",
+      "noNotes": "Zu diesem Anruf wurden keine Notizen hinzugefügt.",
+      "contact": "Kontakt",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "noEmail": "Keine E-Mail",
+      "source": "Herkunft",
+      "campaign": "Kampagne",
+      "list": "Liste",
+      "meeting": "Meeting",
+      "meetingUntitled": "Meeting",
+      "meetingWhen": "{when} · {minutes} Min.",
+      "viewMeeting": "Meeting ansehen",
+      "nextStep": "Nächster Schritt",
+      "noMeetingYet": "Noch kein Meeting gebucht",
+      "noMeetingHint": "Halte das Gespräch am Laufen und findet gemeinsam einen Termin.",
+      "scheduleMeeting": "Meeting planen",
+      "callback": "Rückruf",
+      "viewCallback": "Rückruf ansehen",
+      "recordId": "Datensatz-ID"
+    }
   }
 }

@@ -604,6 +604,10 @@ function calendarPageStubs(data) {
     },
     'next-intl': { useTranslations: () => (key) => key },
     'date-fns': { startOfDay: (date) => date },
+    // Only a link from Activities (`?meeting=`, `?book=`) asks for anything.
+    '@ringee/frontend-shared/hooks/use.api': {
+      useApi: () => ({ get: async () => ({}) })
+    },
     '@/features/ai-voice-agents/automations/store': {
       useVoiceAgentsRail: store({ open: false, setOpen: () => {} })
     },

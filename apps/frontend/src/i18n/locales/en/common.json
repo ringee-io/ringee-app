@@ -111,5 +111,84 @@
     "thu": "Thu",
     "fri": "Fri",
     "sat": "Sat"
+  },
+  "history": {
+    "today": "Today",
+    "minutes": "{minutes}m",
+    "hoursMinutes": "{hours}h {minutes}m",
+    "refresh": "Refresh results",
+    "sortLabel": "Sort results",
+    "quickFilters": "Quick filters",
+    "unnamedUser": "Unnamed user",
+    "search": {
+      "label": "Search contact, company or phone",
+      "placeholder": "Search contact, company or phone…"
+    },
+    "dates": {
+      "all": "All dates",
+      "title": "Date range",
+      "close": "Close date range",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "from": "From",
+      "to": "To",
+      "presets": {
+        "today": "Today",
+        "last7": "Last 7 days",
+        "last30": "Last 30 days",
+        "week": "This week",
+        "all": "All dates"
+      },
+      "zone": "Times in {zone}",
+      "inclusive": "Start and end dates included",
+      "cancel": "Cancel",
+      "apply": "Apply range",
+      "errorPartial": "Choose a start and an end date, or select All dates.",
+      "errorOrder": "The end date must be on or after the start date."
+    },
+    "filters": {
+      "button": "Filters",
+      "buttonCount": "Filters · {count}",
+      "close": "Close filters",
+      "reset": "Reset",
+      "apply": "Apply filters",
+      "acrossWorkspace": "Across this workspace",
+      "onlyYours": "Only options from your records",
+      "failed": "We couldn't load the filter options.",
+      "retry": "Try again"
+    },
+    "chips": {
+      "search": "Search: {value}",
+      "remove": "Remove {label}",
+      "clear": "Clear filters"
+    },
+    "pagination": {
+      "label": "Pagination",
+      "rowsPerPage": "Rows per page",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {page}",
+      "loading": "Loading results…",
+      "unavailable": "Results unavailable",
+      "none": "0 results"
+    },
+    "states": {
+      "loading": "Loading results",
+      "emptyHint": "Try another date range or remove a filter to see more results.",
+      "reset": "Reset filters",
+      "errorHint": "Your filters are still here. Try loading the results again.",
+      "retry": "Try again"
+    },
+    "drawer": {
+      "close": "Close",
+      "closeDetails": "Close details",
+      "copyId": "Copy record ID",
+      "idCopied": "ID copied",
+      "idCopyFailed": "Couldn't copy the ID",
+      "previous": "Previous record",
+      "next": "Next record",
+      "position": "{index} of {total}",
+      "notSet": "Not set"
+    }
   }
 }

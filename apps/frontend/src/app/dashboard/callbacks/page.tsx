@@ -1,7 +1,5 @@
 import PageContainer from '@/components/layout/page-container';
-import { Heading } from '@ringee/frontend-shared/components/ui/heading';
-import { Separator } from '@ringee/frontend-shared/components/ui/separator';
-import { CallbackList } from '@/features/callbacks/components/callback-list';
+import { CallbacksView } from '@/features/callbacks/components/callbacks-view';
 import { getTranslations } from 'next-intl/server';
 
 export async function generateMetadata() {
@@ -12,14 +10,11 @@ export async function generateMetadata() {
   };
 }
 
-export default async function CallbacksPage() {
-  const t = await getTranslations('calls.callbacks');
+export default function CallbacksPage() {
   return (
     <PageContainer scrollable>
-      <div className='flex flex-1 flex-col space-y-4'>
-        <Heading title={t('title')} description={t('description')} />
-        <Separator />
-        <CallbackList />
+      <div className='flex min-w-0 flex-1 flex-col'>
+        <CallbacksView />
       </div>
     </PageContainer>
   );

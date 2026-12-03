@@ -144,6 +144,108 @@
       },
       "previousWeek": "Settimana precedente",
       "nextWeek": "Settimana successiva"
+    },
+    "page": {
+      "title": "Richiami",
+      "description": "Mantieni ogni chiamata promessa.",
+      "metrics": {
+        "label": "Riepilogo dei filtri attuali",
+        "total": "Richiami",
+        "overdue": "In ritardo",
+        "today": "Per oggi",
+        "upcoming": "In arrivo"
+      },
+      "tabs": {
+        "all": "Tutti",
+        "overdue": "In ritardo",
+        "today": "Oggi",
+        "upcoming": "In arrivo",
+        "completed": "Completati"
+      },
+      "sort": {
+        "next": "Prossimo da chiamare",
+        "latest": "Data pianificata · più recente"
+      },
+      "columns": {
+        "contact": "Contatto",
+        "scheduled": "Pianificato per",
+        "status": "Stato",
+        "source": "Campagna / lista",
+        "user": "Utente",
+        "details": "Dettaglio"
+      },
+      "statuses": {
+        "scheduled": "Pianificato",
+        "due": "In ritardo",
+        "in_progress": "In corso",
+        "completed": "Completato",
+        "missed": "Perso",
+        "cancelled": "Annullato"
+      },
+      "manualCallback": "Chiamata manuale",
+      "results": "{from}–{to} di {total} richiami",
+      "openCallback": "Apri il richiamo di {name}",
+      "filters": {
+        "title": "Filtra richiami",
+        "user": "Utente",
+        "allUsers": "Tutti gli utenti",
+        "line": "Numero Ringee",
+        "myLine": "Il mio numero Ringee",
+        "allLines": "Tutti i numeri",
+        "campaign": "Campagna",
+        "allCampaigns": "Tutte le campagne",
+        "list": "Lista",
+        "allLists": "Tutte le liste",
+        "company": "Azienda",
+        "allCompanies": "Tutte le aziende",
+        "status": "Stato",
+        "allStatuses": "Tutti gli stati"
+      },
+      "states": {
+        "empty": "Nessun richiamo trovato",
+        "error": "Non è stato possibile caricare i tuoi richiami"
+      },
+      "scope": {
+        "team": "Tutto il workspace · Orari in {zone}",
+        "mine": "Solo i tuoi record · Orari in {zone}",
+        "personal": "Orari in {zone}"
+      },
+      "toasts": {
+        "notFound": "Questo richiamo non è più disponibile."
+      },
+      "detail": {
+        "eyebrow": "Dettaglio richiamo",
+        "schedule": "Pianificazione",
+        "when": "Quando",
+        "timeZone": "Fuso orario",
+        "responsible": "Responsabile",
+        "line": "Numero Ringee",
+        "note": "Nota del richiamo",
+        "noNote": "Non è stata aggiunta nessuna nota.",
+        "contact": "Contatto",
+        "phone": "Telefono",
+        "email": "Email",
+        "noEmail": "Nessuna email",
+        "source": "Origine",
+        "campaign": "Campagna",
+        "list": "Lista",
+        "originalActivity": "Attività di origine",
+        "originalActivityHint": "Vedi la conversazione che ha portato a questo richiamo",
+        "viewActivity": "Vedi attività",
+        "manage": "Gestisci",
+        "cancel": "Annulla richiamo",
+        "recordId": "ID del record"
+      },
+      "cancel": {
+        "title": "Annullare questo richiamo?",
+        "description": "Verrà rimosso dalla coda di chiamate e resterà nello storico come Annullato.",
+        "keep": "Mantieni richiamo",
+        "confirm": "Annulla richiamo",
+        "done": "Richiamo annullato",
+        "doneHint": "Rimosso dalla coda e conservato nello storico.",
+        "beingPlaced": "L’agente vocale IA sta effettuando questa chiamata proprio ora.",
+        "failed": "Impossibile annullare il richiamo. Riprova."
+      }
     }
   },
   "dnc": {

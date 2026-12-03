@@ -46,5 +46,109 @@
   "empty": {
     "title": "No activity yet",
     "description": "Log your first activity to start building a paper trail."
+  },
+  "history": {
+    "title": "Activities",
+    "description": "Every conversation, with the context to follow through.",
+    "metrics": {
+      "label": "Summary for the current filters",
+      "total": "Total calls",
+      "connected": "Connected",
+      "talkTime": "Talk time",
+      "meetingsBooked": "Meetings booked"
+    },
+    "tabs": {
+      "all": "All calls",
+      "outbound": "Outbound",
+      "inbound": "Inbound"
+    },
+    "sort": {
+      "newest": "Newest first",
+      "oldest": "Oldest first"
+    },
+    "columns": {
+      "contact": "Contact",
+      "call": "Call",
+      "outcome": "Outcome",
+      "source": "Campaign / list",
+      "user": "User",
+      "duration": "Duration",
+      "details": "Details"
+    },
+    "direction": {
+      "outbound": "Outbound",
+      "inbound": "Inbound"
+    },
+    "status": {
+      "pending": "Pending",
+      "ringing": "Ringing",
+      "answered": "In progress",
+      "recording": "In progress",
+      "completed": "Completed",
+      "failed": "Failed",
+      "missed": "Missed"
+    },
+    "noOutcome": "No outcome",
+    "manualCall": "Manual call",
+    "agentCall": "AI agent · {agent}",
+    "results": "{from}–{to} of {total} activities",
+    "openActivity": "Open {name}'s activity",
+    "filters": {
+      "title": "Filter activities",
+      "user": "User",
+      "allUsers": "All users",
+      "line": "Ringee number",
+      "myLine": "My Ringee number",
+      "allLines": "All numbers",
+      "campaign": "Campaign",
+      "allCampaigns": "All campaigns",
+      "list": "List",
+      "allLists": "All lists",
+      "company": "Company",
+      "allCompanies": "All companies",
+      "outcome": "Outcome",
+      "allOutcomes": "All outcomes"
+    },
+    "states": {
+      "empty": "No activities found",
+      "error": "We couldn't load your activities"
+    },
+    "scope": {
+      "team": "Everyone in this workspace · Times shown in {zone}",
+      "mine": "Only your records · Times shown in {zone}",
+      "personal": "Times shown in {zone}"
+    },
+    "toasts": {
+      "notFound": "That activity isn't available anymore."
+    },
+    "detail": {
+      "eyebrow": "Activity details",
+      "call": "Call",
+      "when": "When",
+      "status": "Status",
+      "from": "From",
+      "to": "To",
+      "user": "User",
+      "outcomeAndNotes": "Outcome & notes",
+      "noNotes": "No notes were added to this call.",
+      "contact": "Contact",
+      "phone": "Phone",
+      "email": "Email",
+      "noEmail": "No email added",
+      "source": "Source",
+      "campaign": "Campaign",
+      "list": "List",
+      "meeting": "Meeting",
+      "meetingUntitled": "Meeting",
+      "meetingWhen": "{when} · {minutes} min",
+      "viewMeeting": "View meeting",
+      "nextStep": "Next step",
+      "noMeetingYet": "No meeting booked yet",
+      "noMeetingHint": "Keep the conversation moving by finding a time together.",
+      "scheduleMeeting": "Schedule meeting",
+      "callback": "Callback",
+      "viewCallback": "View callback",
+      "recordId": "Record ID"
+    }
   }
 }
