@@ -2132,8 +2132,8 @@ model Calendar {
   /// bookings and are not offered to agents.
   archivedAt DateTime?
 
-  /// Optional Google/Microsoft account events booked here are pushed to, and
-  /// the external calendar inside that account. Availability never reads them.
+  /// Optional destination for Ringee bookings. Connected Google calendars
+  /// also supply external reservations used by availability (CAL-005).
   calendarIntegrationId String? @db.Uuid
   externalCalendarId    String?
 
@@ -2148,6 +2148,8 @@ model Calendar {
   aiVoiceAgents     AiVoiceAgent[]
   aiVoiceAgentCalls AiVoiceAgentCall[]
   reminderPolicy    MeetingReminderPolicy?
+  externalEvents    CalendarExternalEvent[]
+  externalSnapshot  CalendarExternalSnapshot?
 
   @@index([userId])
   @@index([organizationId])
@@ -2178,21 +2180,52 @@ model CalendarIntegration {
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization?           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   aiVoiceAgents  AiVoiceAgent[]
   calendars      Calendar[]
-  syncedMeetings Meeting[]      @relation("meetingExternalIntegration")
+  syncedMeetings Meeting[]               @relation("meetingExternalIntegration")
+  importedEvents CalendarExternalEvent[]
 
   @@index([organizationId])
   @@index([userId])
   @@index([userId, provider])
 }
 
-/// A recurring Ringee booking window on one calendar. External calendars are
-/// optional sync targets; these rows are the availability source of truth for
-/// voice agents. `capacity = null` means the window accepts unlimited
-/// simultaneous meetings.
+/// Publication fence shared by full and on-demand external calendar snapshots.
+model CalendarExternalSnapshot {
+  calendarId  String   @id @db.Uuid
+  requestedAt DateTime
+  calendar    Calendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+}
+
+/// Imported reservations have no contact or Meeting row, so voice automations
+/// cannot plan calls for them. Only the connected calendar's workspace reads them.
+model CalendarExternalEvent {
+  id                 String   @id @default(uuid()) @db.Uuid
+  calendarId         String   @db.Uuid
+  integrationId      String   @db.Uuid
+  externalCalendarId String
+  externalEventId    String
+  title              String
+  start              DateTime
+  end                DateTime
+  allDay             Boolean  @default(false)
+  blocksTime         Boolean  @default(true)
+  location           String?
+  externalUrl        String?
+  /// The snapshot's request start, so a slower old response cannot replace a newer one.
+  syncedAt           DateTime
+
+  calendar    Calendar            @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  integration CalendarIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([calendarId, integrationId, externalCalendarId, externalEventId], map: "CalendarExternalEvent_destination_event_key")
+  @@index([calendarId, start, end])
+}
+
+/// A recurring Ringee booking window on one calendar. Imported reservations
+/// block their times even when Ringee capacity is unlimited.
 model CalendarAvailabilityRule {
   id             String   @id @default(uuid()) @db.Uuid
   userId         String   @db.Uuid

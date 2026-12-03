@@ -101,56 +101,58 @@ or second balance mutation path. Coverage limits are documented in
 
 ## AI voice agents
 
-| Responsibility                         | Owner                                                                                                      |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Any voice-agent provider command       | `VoiceAgentProviderService` — `platform/src/voice-agents/`                                                 |
-| Module access + automation admission   | `voiceAgentAccess` — `services/voice-agents/voice-agent-access.ts` (AGENT-011)                             |
-| Module gate on the authenticated API   | `VoiceAgentAccessGuard` — `apps/backend/src/api/guards/` (personal owner from auth)                        |
-| Provider assistant ⇄ Ringee config     | `telnyx.voice-agent.mapper.ts` (+ spec)                                                                    |
-| What an agent type _is_                | `services/voice-agents/blueprints/*` + `VoiceAgentBlueprintRegistry`                                       |
-| Agent CRUD + assistant sync            | `VoiceAgentService` — `services/voice-agents/voice-agent.service.ts`                                       |
-| Starting an agent call (all surfaces)  | `VoiceAgentCallService.startCall` / `startInbound`                                                         |
-| Conversation events → result           | `VoiceAgentResultService`                                                                                  |
-| AI usage settlement                    | `VoiceAgentBillingService` (BILL-020)                                                                      |
-| Agent tool callbacks                   | `VoiceAgentToolService`                                                                                    |
-| Human-support notification delivery    | `VoiceAgentHumanSupportService`                                                                            |
-| Knowledge bases                        | `VoiceAgentKnowledgeService` + `TelnyxKnowledgeStore`                                                      |
-| Inbound agent directory and transfer   | `VoiceAgentToolService` → `InboundRouteResolverService` / `InboundCallRouterService`                       |
-| Browser test sessions                  | `VoiceAgentTestSessionService` (AGENT-005)                                                                 |
-| Agent company context (AGENT-007)      | `CompanyProfileService.resolveForAgent`                                                                    |
-| Voice sample playback                  | `VoiceAgentService.previewVoice` → `renderVoicePreview`                                                    |
-| Workspace voice cloning                | VoiceAgentService.cloneVoice / listCustomVoices + AiVoiceAgentRepository                                   |
-| Voice-clone reading samples            | `VoiceCloneReadingSampleService`                                                                           |
-| Browser microphone lifecycle           | useAudioRecorder — frontend-shared/src/hooks/use-audio-recorder.ts                                         |
-| Browser WAV encoding                   | encodeBlobToWav — frontend-shared/src/lib/audio-wav.ts                                                     |
-| Curated voice list                     | `curateVoices` — `platform/src/voice-agents/voices.catalog.ts`                                             |
-| Model behind each user choice          | `resolveVoiceAgentModel` — `platform/src/voice-agents/models.catalog.ts`                                   |
-| BYO LLM key verification               | `LlmCredentialVerifier`                                                                                    |
-| Bookable slots for an agent            | `CalendarService.getBookableSlots` (strict; AGENT-002)                                                     |
-| Which calendar a booking uses          | `CalendarService.resolveCalendar` — never a model-supplied id                                              |
-| Ringee calendars (CRUD, archive)       | `CalendarService` + `CalendarRepository`                                                                   |
-| The workspace's global calendar        | `CalendarService.ensureGlobalCalendar`                                                                     |
-| Recurring booking hours and capacity   | `CalendarService.updateAvailabilitySettings` + `CalendarAvailabilityRepository`                            |
-| Pushing a booking to Google/Microsoft  | `CalendarService.syncMeetingToExternalCalendar` (idempotent; CAL-002)                                      |
-| Moving a meeting's external event      | `CalendarService.moveExternalEvent` — from `MeetingService.afterMove` (CAL-002)                            |
-| Fetching a user-supplied web page      | `requirePublicUrl` (+ `htmlToText`) — `services/voice-agents/public-url.ts`                                |
-| Create / edit surface (full screen)    | `AgentScreen` + `useAgentDraft` — `features/ai-voice-agents/`                                              |
-| The rail's quick actions (AGENT-018)   | `VoiceAgentAutomationService` — `services/voice-agents/automations/`                                       |
-| Rail pilot flag (both workspace types) | `voiceAgentAutomationsEnabled` / `assertVoiceAgentAutomations` / `automationAdmissionFilter` — same folder |
-| One rail agent per capability (claim)  | `AiVoiceAgentAutomationRepository.claim`                                                                   |
-| Planning reminder calls (AGENT-019)    | `ReminderService.planMeetingCalls` / `planPolicyCalls` + `planReminderCallAt`                              |
-| Placing reminder calls                 | `MeetingReminderCallService` (claim, re-check, dial key) — `voice-agents/automations`                      |
-| What an agent knows of past calls      | `VoiceAgentConversationContextService.previousInteractions`                                                |
-| Recording attendance (AGENT-017)       | `VoiceAgentToolService.confirmMeetingAttendance` → `MeetingService.recordAttendance`                       |
-| Attendance email delivery (AGENT-020)  | `MeetingEmailService` — `services/meeting-email.service.ts`                                                |
-| An agent moving a handed meeting       | `VoiceAgentToolService.moveMeeting` → `MeetingService.moveForAgent` (AGENT-021)                            |
-| Handing a receptionist's numbers back  | `InboundRouteService.releaseReceptionist` (compare-and-set on `InboundRoute.version`)                      |
-| The rail in the dashboard              | `VoiceAgentsRail` — `features/ai-voice-agents/automations/`                                                |
-| Agent → agent handoff (AGENT-021)      | `VoiceAgentHandoffService` — `voice-agents/automations`                                                    |
-| Who may act on an agent call           | `VoiceAgentHandoffService.grantFor` — never `agentId` alone                                                |
-| Handoff requests and participations    | `AiVoiceAgentHandoffRepository` (activation row-locked)                                                    |
-| Provider handoff capability            | `VoiceAgentTool` `handoff`, `assistantHandoffMode()`                                                       |
-| Agent callbacks for a request          | `CallbackService.scheduleAgentCallback` (lease, dial key)                                                  |
+| Responsibility                           | Owner                                                                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Any voice-agent provider command         | `VoiceAgentProviderService` — `platform/src/voice-agents/`                                                          |
+| Module access + automation admission     | `voiceAgentAccess` — `services/voice-agents/voice-agent-access.ts` (AGENT-011)                                      |
+| Module gate on the authenticated API     | `VoiceAgentAccessGuard` — `apps/backend/src/api/guards/` (personal owner from auth)                                 |
+| Provider assistant ⇄ Ringee config       | `telnyx.voice-agent.mapper.ts` (+ spec)                                                                             |
+| What an agent type _is_                  | `services/voice-agents/blueprints/*` + `VoiceAgentBlueprintRegistry`                                                |
+| Agent CRUD + assistant sync              | `VoiceAgentService` — `services/voice-agents/voice-agent.service.ts`                                                |
+| Starting an agent call (all surfaces)    | `VoiceAgentCallService.startCall` / `startInbound`                                                                  |
+| Conversation events → result             | `VoiceAgentResultService`                                                                                           |
+| AI usage settlement                      | `VoiceAgentBillingService` (BILL-020)                                                                               |
+| Agent tool callbacks                     | `VoiceAgentToolService`                                                                                             |
+| Human-support notification delivery      | `VoiceAgentHumanSupportService`                                                                                     |
+| Knowledge bases                          | `VoiceAgentKnowledgeService` + `TelnyxKnowledgeStore`                                                               |
+| Inbound agent directory and transfer     | `VoiceAgentToolService` → `InboundRouteResolverService` / `InboundCallRouterService`                                |
+| Browser test sessions                    | `VoiceAgentTestSessionService` (AGENT-005)                                                                          |
+| Agent company context (AGENT-007)        | `CompanyProfileService.resolveForAgent`                                                                             |
+| Voice sample playback                    | `VoiceAgentService.previewVoice` → `renderVoicePreview`                                                             |
+| Workspace voice cloning                  | VoiceAgentService.cloneVoice / listCustomVoices + AiVoiceAgentRepository                                            |
+| Voice-clone reading samples              | `VoiceCloneReadingSampleService`                                                                                    |
+| Browser microphone lifecycle             | useAudioRecorder — frontend-shared/src/hooks/use-audio-recorder.ts                                                  |
+| Browser WAV encoding                     | encodeBlobToWav — frontend-shared/src/lib/audio-wav.ts                                                              |
+| Curated voice list                       | `curateVoices` — `platform/src/voice-agents/voices.catalog.ts`                                                      |
+| Model behind each user choice            | `resolveVoiceAgentModel` — `platform/src/voice-agents/models.catalog.ts`                                            |
+| BYO LLM key verification                 | `LlmCredentialVerifier`                                                                                             |
+| Bookable slots for an agent              | `CalendarService.getBookableSlots` (strict; AGENT-002)                                                              |
+| Which calendar a booking uses            | `CalendarService.resolveCalendar` — never a model-supplied id                                                       |
+| Ringee calendars (CRUD, archive)         | `CalendarService` + `CalendarRepository`                                                                            |
+| The workspace's global calendar          | `CalendarService.ensureGlobalCalendar`                                                                              |
+| Recurring booking hours and capacity     | `CalendarService.updateAvailabilitySettings` + `CalendarAvailabilityRepository`                                     |
+| Pushing a booking to Google/Microsoft    | `CalendarService.syncMeetingToExternalCalendar` (idempotent; CAL-002)                                               |
+| Periodic Google calendar synchronization | `MeetingService.syncGoogleCalendars` — Temporal `ringee.calendar-sync` (CAL-005)                                    |
+| Imported Google reservations             | `CalendarService.refreshExternalEvents` + `CalendarRepository.replaceExternalEvents` — never Meeting rows (CAL-005) |
+| Moving a meeting's external event        | `CalendarService.moveExternalEvent` — from `MeetingService.afterMove` (CAL-002)                                     |
+| Fetching a user-supplied web page        | `requirePublicUrl` (+ `htmlToText`) — `services/voice-agents/public-url.ts`                                         |
+| Create / edit surface (full screen)      | `AgentScreen` + `useAgentDraft` — `features/ai-voice-agents/`                                                       |
+| The rail's quick actions (AGENT-018)     | `VoiceAgentAutomationService` — `services/voice-agents/automations/`                                                |
+| Rail pilot flag (both workspace types)   | `voiceAgentAutomationsEnabled` / `assertVoiceAgentAutomations` / `automationAdmissionFilter` — same folder          |
+| One rail agent per capability (claim)    | `AiVoiceAgentAutomationRepository.claim`                                                                            |
+| Planning reminder calls (AGENT-019)      | `ReminderService.planMeetingCalls` / `planPolicyCalls` + `planReminderCallAt`                                       |
+| Placing reminder calls                   | `MeetingReminderCallService` (claim, re-check, dial key) — `voice-agents/automations`                               |
+| What an agent knows of past calls        | `VoiceAgentConversationContextService.previousInteractions`                                                         |
+| Recording attendance (AGENT-017)         | `VoiceAgentToolService.confirmMeetingAttendance` → `MeetingService.recordAttendance`                                |
+| Attendance email delivery (AGENT-020)    | `MeetingEmailService` — `services/meeting-email.service.ts`                                                         |
+| An agent moving a handed meeting         | `VoiceAgentToolService.moveMeeting` → `MeetingService.moveForAgent` (AGENT-021)                                     |
+| Handing a receptionist's numbers back    | `InboundRouteService.releaseReceptionist` (compare-and-set on `InboundRoute.version`)                               |
+| The rail in the dashboard                | `VoiceAgentsRail` — `features/ai-voice-agents/automations/`                                                         |
+| Agent → agent handoff (AGENT-021)        | `VoiceAgentHandoffService` — `voice-agents/automations`                                                             |
+| Who may act on an agent call             | `VoiceAgentHandoffService.grantFor` — never `agentId` alone                                                         |
+| Handoff requests and participations      | `AiVoiceAgentHandoffRepository` (activation row-locked)                                                             |
+| Provider handoff capability              | `VoiceAgentTool` `handoff`, `assistantHandoffMode()`                                                                |
+| Agent callbacks for a request            | `CallbackService.scheduleAgentCallback` (lease, dial key)                                                           |
 
 ## Persistent follow-up objectives (AGENT-022)
 

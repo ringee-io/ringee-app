@@ -87,6 +87,8 @@
     "endDisabled": "Raccrochez avant de terminer la session"
   },
   "disposition": {
+    "submitNext": "Enregistrer et suivant",
+    "submitStop": "Enregistrer et arrêter",
     "title": "Résultat de l'appel",
     "select": "Résultat de l'appel",
     "pickWhileTalking": "Choisissez le résultat pendant l'appel : il est enregistré au raccrochage.",
@@ -156,6 +158,7 @@
     "lead_local_scheduleDescription": "Les prospects sont hors de leurs horaires d’appel locaux ou leur fuseau horaire est indéterminé. Les appels reprennent automatiquement dès qu’un prospect est éligible."
   },
   "softphone": {
+    "ready": "Prêt à appeler",
     "dialFailed": "Impossible de lancer l'appel.",
     "skipFailed": "Impossible de passer ce lead.",
     "paused": "Session en pause",

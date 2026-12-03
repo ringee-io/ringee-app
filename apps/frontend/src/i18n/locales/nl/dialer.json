@@ -87,6 +87,8 @@
     "endDisabled": "Hang op voordat je de sessie beëindigt"
   },
   "disposition": {
+    "submitNext": "Opslaan en volgende",
+    "submitStop": "Opslaan en stoppen",
     "title": "Gespreksresultaat",
     "select": "Gespreksresultaat",
     "pickWhileTalking": "Kies het resultaat tijdens het gesprek — het wordt opgeslagen als je ophangt.",
@@ -156,6 +158,7 @@
     "lead_local_scheduleDescription": "Leads vallen buiten hun lokale beltijden of hun tijdzone is onbekend. Bellen wordt automatisch hervat zodra een lead in aanmerking komt."
   },
   "softphone": {
+    "ready": "Klaar om te bellen",
     "dialFailed": "Het gesprek kon niet worden gestart.",
     "skipFailed": "Deze lead kon niet worden overgeslagen.",
     "paused": "Sessie gepauzeerd",

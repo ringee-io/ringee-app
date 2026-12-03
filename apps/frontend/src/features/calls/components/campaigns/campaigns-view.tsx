@@ -164,6 +164,8 @@ export function CampaignsView() {
         />
         <SessionStartCard
           onStart={startCalling}
+          campaignName={selected.name}
+          dialerMode={selected.dialerMode}
           lineReady={lineReady}
           shortcut={{
             key: 'N',
@@ -187,6 +189,7 @@ export function CampaignsView() {
         <AgentSessionDialog
           campaignId={sessionCampaign.id}
           campaignName={sessionCampaign.name}
+          dialerMode={sessionCampaign.dialerMode}
           open={sessionOpen}
           autoStart
           onClose={() => {

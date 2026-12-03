@@ -698,6 +698,7 @@ describe("MeetingService moves (CAL-002, CAL-003, AGENT-021)", () => {
       scope: unknown;
       ruleId: unknown;
     }> = [];
+    const rescheduled: Array<Record<string, unknown>> = [];
     const moved = { ...STORED_MEETING, scheduledAt: NEW_TIME };
     const service = new MeetingService(
       {
@@ -720,7 +721,14 @@ describe("MeetingService moves (CAL-002, CAL-003, AGENT-021)", () => {
         },
         reschedule: async (_id: string, data: Record<string, unknown>) => {
           events.push("ringee:reschedule");
-          return { ...STORED_MEETING, ...data };
+          rescheduled.push(data);
+          // Like Prisma, a field passed as undefined keeps its stored value.
+          return {
+            ...STORED_MEETING,
+            ...Object.fromEntries(
+              Object.entries(data).filter(([, value]) => value !== undefined),
+            ),
+          };
         },
         findById: async () => options.stored ?? STORED_MEETING,
         findAgentAction: async () => options.action ?? null,
@@ -780,7 +788,7 @@ describe("MeetingService moves (CAL-002, CAL-003, AGENT-021)", () => {
       {} as never,
       {} as never,
     );
-    return { service, events, moves };
+    return { service, events, moves, rescheduled };
   }
 
   const agentMove = {
@@ -951,6 +959,21 @@ describe("MeetingService moves (CAL-002, CAL-003, AGENT-021)", () => {
       "reminder-calls:replan",
       "reminder:reschedule",
       `external:${NEW_TIME.toISOString()}`,
+    ]);
+  });
+
+  it("writes only the new length on a length-only edit, never the start the request read", async () => {
+    const { service, events, rescheduled } = moveBuild();
+    await service.updateMeeting(ctx, "meeting-1", { duration: 45 });
+    assert.equal(rescheduled.length, 1);
+    assert.equal(rescheduled[0].scheduledAt, undefined);
+    assert.equal(rescheduled[0].duration, 45);
+    assert.deepEqual(events, [
+      "ringee:reschedule",
+      "emails:withdraw",
+      "reminder-calls:replan",
+      "reminder:reschedule",
+      `external:${STORED_MEETING.scheduledAt.toISOString()}`,
     ]);
   });
 

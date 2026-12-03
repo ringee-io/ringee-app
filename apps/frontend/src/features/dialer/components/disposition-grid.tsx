@@ -15,8 +15,7 @@ interface Props {
 
 /**
  * The campaign's outcome buttons, coloured as the campaign configured them.
- * Shared by the live popup and the wrap-up panel so an agent is not learning
- * two different layouts of the same ten buttons.
+ * The same configured choices stay visible during the conversation and wrap-up.
  */
 export function DispositionGrid({
   dispositions,
@@ -37,7 +36,7 @@ export function DispositionGrid({
             type='button'
             variant={selected ? 'default' : 'outline'}
             size='sm'
-            className='h-auto min-h-9 justify-start gap-2 py-1.5 text-left whitespace-normal'
+            className='h-auto min-h-11 cursor-pointer justify-center gap-2 px-3 py-2 text-center text-xs whitespace-normal'
             disabled={disabled}
             aria-pressed={selected}
             aria-keyshortcuts={shortcut ?? undefined}
