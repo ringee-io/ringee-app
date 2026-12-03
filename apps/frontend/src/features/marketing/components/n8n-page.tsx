@@ -24,7 +24,7 @@ import {
   N8N_USE_CASES,
   type N8nUseCase
 } from '../content/n8n';
-import { CTA, DOCS_API_URL, DOCS_MCP_URL, PRICING } from '../site';
+import { CTA, DOCS_API_URL, DOCS_MCP_URL, PRICING, SIGN_UP_URL } from '../site';
 import { CtaSection } from './cta-section';
 import { DetailLayout } from './detail-layout';
 import { FaqSection } from './faq';
@@ -92,7 +92,7 @@ function Hero() {
       <Container>
         <RingeeN8nLockup size='lg' />
         <h1 className='mt-9 max-w-3xl text-4xl leading-[1.06] font-semibold tracking-[-0.045em] text-balance sm:text-5xl xl:text-[3.5rem]'>
-          Let your n8n workflows{' '}
+          Give your n8n workflows the power to{' '}
           <span className='text-emerald-700 dark:text-emerald-400'>
             make real phone calls.
           </span>
@@ -144,19 +144,12 @@ function Hero() {
               />
             </N8nLink>
           </li>
-          <li className='border-border/70 bg-background/60 inline-flex items-center gap-2 rounded-full border px-3 py-1.5'>
-            <span
-              aria-hidden
-              className='h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgb(16_185_129/0.15)]'
-            />
-            {N8N.availability.selfHosted}
+          <li className='inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-emerald-800 dark:text-emerald-300'>
+            <ShieldCheck className='h-4 w-4 shrink-0' aria-hidden />
+            {N8N.availability.cloud}
           </li>
           <li className='border-border/70 bg-background/60 text-muted-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1.5'>
-            <span
-              aria-hidden
-              className='h-1.5 w-1.5 rounded-full bg-amber-500/80'
-            />
-            {N8N.availability.cloud}
+            {N8N.availability.selfHosted}
           </li>
         </ul>
       </Container>
@@ -574,7 +567,11 @@ function AgentToolBand() {
                 conversation itself runs in Ringee.
               </p>
               <div className='mt-6'>
-                <p className='text-xs text-zinc-500'>
+                <p className='text-sm leading-relaxed text-zinc-300'>
+                  Available on n8n Cloud with the verified Ringee node
+                  installed.
+                </p>
+                <p className='mt-3 text-xs text-zinc-400'>
                   On self-hosted n8n, allow community nodes as tools:
                 </p>
                 <code className='mt-2 block overflow-x-auto rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 font-mono text-[11px] whitespace-nowrap text-zinc-200'>
@@ -701,6 +698,12 @@ function InsideTheNode() {
             <ArrowUpRight className='h-3.5 w-3.5' aria-hidden />
           </N8nLink>
         </Card>
+        <p className='text-muted-foreground mt-5 max-w-3xl text-sm leading-relaxed text-pretty'>
+          Create and edit voice agents, configure calendars and booking, assign
+          an inbound receptionist, buy numbers and connect carriers in Ringee.
+          The native node uses those configured resources and receives their
+          events; it does not perform those setup operations.
+        </p>
       </Container>
     </Section>
   );
@@ -868,28 +871,49 @@ function Templates() {
 
 const STEPS: { title: string; body: ReactNode }[] = [
   {
-    title: 'Get Ringee access',
-    body: 'Request free access. For AI calls, activate Organization, add credit and set up an AI voice agent.'
-  },
-  {
-    title: 'Create an API key',
-    body: 'In Ringee, open Integrations → Custom Integrations. Copy the key, and the signing secret if you use triggers.'
-  },
-  {
-    title: 'Install the node',
+    title: 'Create your Ringee account',
     body: (
       <>
-        In self-hosted n8n, open Settings → Community nodes and install{' '}
-        <code className='text-foreground font-mono text-[13px]'>
-          {N8N.packageName}
-        </code>
-        . Add the Ringee credential.
+        <N8nLink
+          href={SIGN_UP_URL}
+          action='registration'
+          placement='getting_started'
+        >
+          Register for Ringee
+        </N8nLink>{' '}
+        or use the free-access request above. For AI calls, activate
+        Organization, add credit and configure a voice agent with an eligible
+        caller number in Ringee.
       </>
     )
   },
   {
-    title: 'Call your own phone',
-    body: 'Import the first-call workflow, pick your agent and run it. The result comes back to n8n.'
+    title: 'Create a Custom Integration',
+    body: 'In your Ringee workspace, open Integrations → Custom Integrations and create an integration. Copy its API key and signing secret when shown; both are shown only once.'
+  },
+  {
+    title: 'Open the n8n workflow editor',
+    body: 'Create a workflow or open an existing one in n8n Cloud. Open the nodes panel with the + button.'
+  },
+  {
+    title: 'Search for Ringee',
+    body: 'Search for Ringee in the nodes panel. The verified node appears under More from the community if it is not already installed.'
+  },
+  {
+    title: 'Add the Ringee node',
+    body: 'Select Ringee, choose Install if prompted, then add it to your workflow. An instance owner or admin installs it once for all members. Cloud users do not need to install the npm package manually.'
+  },
+  {
+    title: 'Connect your Ringee credentials',
+    body: 'Create a Ringee API credential in n8n. Paste the Custom Integration API key, keep https://api.ringee.io as the Base URL for hosted Ringee, and click Test. Add the Webhook Signing Secret if you use Ringee Trigger.'
+  },
+  {
+    title: 'Configure your first automation',
+    body: 'Download the first-call workflow below and use Import from File in n8n, or select AI Voice Agent → Start Call manually. Select your Ringee credential and configured agent, and replace the sample destination with your own phone number.'
+  },
+  {
+    title: 'Execute your first phone call',
+    body: 'Click Execute workflow and answer your phone. Start Call returns a call ID immediately; the first-call template waits before reading the result. The final analysis may take longer, so read the result again if it is not ready.'
   }
 ];
 
@@ -900,7 +924,8 @@ function GetStarted() {
       <Container>
         <SectionHeading
           eyebrow='Get started'
-          title='Your first call in four steps'
+          title='From account to first phone call'
+          description='Start on n8n Cloud with the verified Ringee node, or follow the self-hosted instructions below.'
           align='left'
         />
         <ol className='mt-10 grid gap-4 sm:grid-cols-2'>
@@ -930,19 +955,51 @@ function GetStarted() {
             Download the first-call workflow
           </N8nLink>
           <N8nLink
-            href={N8N.docsUrl}
+            href={N8N.cloudDocsUrl}
             action='documentation'
-            placement='getting_started'
+            placement='cloud_installation'
             variant='secondary'
             external
           >
-            Setup guide
+            Installation documentation
             <ArrowUpRight className='h-4 w-4' aria-hidden />
           </N8nLink>
         </div>
         <p className='text-muted-foreground mt-6 flex max-w-3xl items-start gap-2.5 text-xs leading-relaxed text-pretty'>
           <Info className='mt-0.5 h-3.5 w-3.5 shrink-0' aria-hidden />
           {N8N.availability.detail}
+        </p>
+        <Card className='mt-6'>
+          <h3 className='text-lg font-semibold'>Using self-hosted n8n?</h3>
+          <p className='text-muted-foreground mt-2 text-sm leading-relaxed text-pretty'>
+            On a compatible installation with community nodes enabled, an
+            instance owner or admin can open Settings → Community nodes →
+            Install, enter{' '}
+            <code className='text-foreground font-mono'>{N8N.packageName}</code>
+            , and install it. Then connect the Ringee API credential and follow
+            the configuration and first-call steps above. Developed and tested
+            on n8n 2.x; AI tools need a version supporting usableAsTool and{' '}
+            <code className='font-mono break-all'>
+              N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true
+            </code>
+            .
+          </p>
+          <N8nLink
+            href={N8N.selfHostedDocsUrl}
+            action='documentation'
+            placement='self_hosted_installation'
+            external
+            className='mt-3'
+          >
+            Self-hosted installation guide
+            <ArrowUpRight className='h-3.5 w-3.5' aria-hidden />
+          </N8nLink>
+        </Card>
+        <p className='text-muted-foreground mt-4 max-w-3xl text-sm leading-relaxed text-pretty'>
+          Using Ringee Trigger? Copy its Production URL into the Custom
+          Integration’s Outbound URL in Ringee, select the events there too, and
+          use that integration’s signing secret in the n8n credential. Use one
+          Custom Integration per trigger workflow.
         </p>
       </Container>
     </Section>
@@ -1008,8 +1065,10 @@ function Pricing() {
           <div>
             <h3 className='text-lg font-semibold'>Building for clients?</h3>
             <p className='text-muted-foreground mt-1 max-w-xl text-sm text-pretty'>
-              Reuse one workflow for every client. Each client gets its own
-              Organization: separate credentials, data and usage.
+              Package appointment confirmations, lead qualification and sales
+              follow-ups as reusable client workflows. Adapt the agent,
+              credentials and CRM mappings for each client’s Organization:
+              separate data, subscription and usage.
             </p>
           </div>
           <N8nLink
@@ -1019,7 +1078,7 @@ function Pricing() {
             variant='secondary'
             className='shrink-0'
           >
-            Talk to us
+            Discuss agency workflows
           </N8nLink>
         </div>
       </Container>

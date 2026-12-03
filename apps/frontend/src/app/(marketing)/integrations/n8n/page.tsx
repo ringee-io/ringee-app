@@ -26,7 +26,7 @@ export default function N8nPage() {
           downloadUrl: N8N.npmUrl,
           version: N8N.packageVersion,
           programmingLanguage: 'TypeScript',
-          runtimePlatform: 'n8n',
+          runtimePlatform: ['n8n Cloud', 'Compatible self-hosted n8n'],
           license: 'https://opensource.org/license/mit',
           isPartOf: { '@id': `${SITE_URL}/#software` },
           publisher: { '@id': `${SITE_URL}/#organization` }

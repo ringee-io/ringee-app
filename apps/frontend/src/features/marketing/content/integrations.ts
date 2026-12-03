@@ -88,12 +88,12 @@ export const INTEGRATIONS: IntegrationContent[] = [
     category: 'AI tools',
     icon: Workflow,
     tagline:
-      'Automate real phone calls, qualify leads, and act on conversation results.',
+      'Officially verified on n8n Cloud. Automate AI phone calls, qualify leads, and act on results.',
     metaTitle: N8N_METADATA.title,
     metaDescription: N8N_METADATA.description,
     h1: 'Give your n8n workflows the power to make real phone calls.',
     intro: [
-      'Ringee brings calling infrastructure for human teams and AI voice agents to n8n workflows.'
+      'Ringee is an officially verified n8n community node, available on n8n Cloud and compatible self-hosted installations. Connect real AI phone calls to your workflows.'
     ],
     enables: [
       'Start configured AI voice agent calls',
@@ -101,7 +101,7 @@ export const INTEGRATIONS: IntegrationContent[] = [
       'Receive signed call events and use Ringee as an AI Agent Tool'
     ],
     workflow: [
-      'Install n8n-nodes-ringee on compatible self-hosted n8n.',
+      'On n8n Cloud, search for Ringee in the workflow editor and install the verified node. No manual npm installation is needed. Compatible self-hosted n8n can also install n8n-nodes-ringee from Settings → Community nodes.',
       'Connect your Ringee Custom Integration credentials.',
       'Import a repository workflow and test with your own phone.'
     ],
@@ -112,7 +112,8 @@ export const INTEGRATIONS: IntegrationContent[] = [
     related: ['attio', 'google-calendar', 'mcp'],
     docs: {
       href: N8N.docsUrl,
-      description: 'Install the Ringee community node and make your first call.'
+      description:
+        'Set up the verified Ringee node on n8n Cloud or self-hosted n8n and make your first call.'
     },
     faqs: N8N_FAQS
   },
