@@ -1,3 +1,4 @@
+import { COMMERCIAL_N8N_TEMPLATES } from '@/features/marketing/content/n8n-commercial';
 import type { MetadataRoute } from 'next';
 import {
   SPANISH_MARKETING_PATHS,
@@ -93,6 +94,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7
     })),
     ...staticPaths,
+    ...COMMERCIAL_N8N_TEMPLATES.map((template) => ({
+      path: '/integrations/n8n/templates/' + template.slug,
+      priority: 0.8
+    })),
     ...solutionPaths,
     ...featurePaths,
     ...integrationPaths,
