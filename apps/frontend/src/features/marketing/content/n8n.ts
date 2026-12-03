@@ -11,37 +11,41 @@ import {
 import type { Faq } from '../components/faq';
 import { PRICING } from '../site';
 
-/** Verified against the npm tarball and public repository on 2026-11-27. */
+/** Capabilities checked against npm 0.1.2; Cloud approval confirmed 2026-12-02. */
 export const N8N = {
   packageName: 'n8n-nodes-ringee',
   packageVersion: '0.1.2',
   npmUrl: 'https://www.npmjs.com/package/n8n-nodes-ringee',
   repositoryUrl: 'https://github.com/ringee-io/n8n-nodes-ringee',
+  // Upstream base; downloads also include reviewed local workflow fixes.
+  // See docs/engineering/N8N_LANDING.md for the source/provenance checks.
   templateRevision: '8df3f2e61c917d528ea5f17019574d34f00101da',
-  docsUrl: 'https://github.com/ringee-io/n8n-nodes-ringee#quick-start',
+  docsUrl: '/integrations/n8n#get-started',
+  cloudDocsUrl:
+    'https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes/',
+  selfHostedDocsUrl:
+    'https://docs.n8n.io/integrations/community-nodes/installation/gui-install/',
   toolsDocsUrl:
     'https://github.com/ringee-io/n8n-nodes-ringee/blob/main/docs/ai-agent-tools.md',
   eventsDocsUrl:
     'https://github.com/ringee-io/n8n-nodes-ringee/blob/main/docs/events-and-results.md',
   templatesDocsUrl:
     'https://github.com/ringee-io/n8n-nodes-ringee/blob/main/docs/workflow-templates.md',
-  // Update every field here together after official approval; do not infer
-  // Cloud availability from passing automatic pre-checks or from submitting
-  // the demonstration.
+  // Canonical launch status, shared by the page, directory and FAQ JSON-LD.
   availability: {
-    selfHosted: 'Available on self-hosted n8n',
-    cloud: 'n8n Cloud: verification pending',
+    selfHosted: 'Compatible self-hosted n8n supported',
+    cloud: 'Officially verified. Available on n8n Cloud.',
     detail:
-      'Published on npm. Automatic verification pre-checks passed and the demonstration video has been submitted. Manual review by n8n is in progress; Ringee is not yet an officially verified community node.',
+      'Ringee is an officially verified n8n community node. On n8n Cloud, search for Ringee in the workflow editor and install it there; no manual npm installation is needed. If it is missing, ask your instance owner or admin to enable Verified Community Nodes in the n8n Cloud Admin Panel (Cloud console → Instance settings).',
     cloudAnswer:
-      'Not yet. The native community node is awaiting n8n Cloud verification. Meanwhile, the repository includes an appointment-reminder workflow that calls the Ringee API with built-in HTTP Request nodes.'
+      'Yes. Ringee is an officially verified community node available on n8n Cloud. Open the workflow editor, search for Ringee, select it under More from the community, install it and add it to your workflow. Installation requires an instance owner or admin; other members can use it once installed. You may need to enable Verified Community Nodes in the n8n Cloud Admin Panel (Cloud console → Instance settings). No manual npm installation is needed. Compatible self-hosted installations are also supported.'
   }
 } as const;
 
 export const N8N_METADATA = {
   title: 'n8n AI Voice Agents & Phone Call Automation | Ringee',
   description:
-    'Connect Ringee to n8n to automate real phone calls, qualify leads, confirm appointments, and process call results with open-source calling infrastructure.'
+    'Officially verified n8n calling integration on n8n Cloud and self-hosted. Automate AI phone calls, appointment confirmations and lead qualification.'
 };
 
 /** The published node's resources. Their operations add up to its actions. */
@@ -160,9 +164,23 @@ export const N8N_USE_CASES: N8nUseCase[] = [
   {
     title: 'Share every call',
     description:
-      'When a recording is ready, post the summary and a transcript excerpt to Slack.',
+      'When a recording is ready, retrieve its transcript and AI analysis, then share the summary in Slack.',
     template: '09-call-transcripts-to-slack',
     icon: MessageSquareText
+  },
+  {
+    title: 'Automated sales follow-ups',
+    description:
+      'Call new HubSpot contacts with your AI voice agent, then log the summary and outcome in the CRM.',
+    template: '05-hubspot-lead-calling',
+    icon: UserRoundCheck
+  },
+  {
+    title: 'AI receptionist automations',
+    description:
+      'Your Ringee receptionist answers inbound calls. n8n retrieves the analysis and notifies your team in Slack.',
+    template: '07-ai-receptionist',
+    icon: PhoneIncoming
   }
 ];
 
@@ -311,7 +329,7 @@ export const N8N_TEMPLATES = [
     result:
       'The assistant returns the call ID and can retrieve the conversation outcome.',
     requires:
-      'A chat-model credential and community-tool usage enabled on self-hosted n8n. Add human approval before billable calls in production.'
+      'A chat-model credential and the Ringee node installed. Self-hosted n8n also needs community-tool usage enabled. Add human approval before billable calls in production.'
   },
   {
     id: 'alt-01-ai-appointment-reminder-http-request',
@@ -325,7 +343,7 @@ export const N8N_TEMPLATES = [
     result:
       'The appointment-reminder workflow runs without the native Ringee node.',
     requires:
-      'Google Calendar, a Ringee Custom Integration key in Header Auth, and a reminders agent. This is an API alternative, not native n8n Cloud availability.'
+      'Google Calendar, a Ringee Custom Integration key in Header Auth, and a reminders agent. An optional API alternative on Cloud or self-hosted n8n.'
   }
 ];
 
@@ -343,7 +361,7 @@ export const N8N_FAQS: Faq[] = [
   {
     question: 'How do I install the Ringee node?',
     answer:
-      'On self-hosted n8n, open Settings → Community nodes → Install and enter n8n-nodes-ringee. Then add a Ringee credential with a Custom Integration key from your Ringee workspace. The node was built and tested on n8n 2.x.'
+      'On n8n Cloud, open the workflow editor, search for Ringee and install the verified node from More from the community; no manual npm installation is needed. On compatible self-hosted n8n, an owner or admin can open Settings → Community nodes → Install and enter n8n-nodes-ringee. Create a Ringee API credential with the API key from Ringee → Integrations → Custom Integrations. The node was developed and tested on n8n 2.x.'
   },
   {
     question: 'Is Ringee available on n8n Cloud?',
@@ -352,7 +370,7 @@ export const N8N_FAQS: Faq[] = [
   {
     question: 'Can I use Ringee as an n8n AI Agent tool?',
     answer:
-      'Yes. On self-hosted n8n, set N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true and attach Ringee to a native AI Agent. It can find contacts, start calls, and read results; the voice conversation runs in Ringee. Deleting contacts is not available to AI tools.'
+      'Yes. Attach the installed Ringee node as a tool to a native n8n AI Agent on Cloud or compatible self-hosted n8n. Self-hosted instances also need N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true. It can find contacts, start calls, and read results; the voice conversation runs in Ringee. Deleting contacts is not available to AI tools.'
   },
   {
     question: 'Can a workflow start when a call ends?',
