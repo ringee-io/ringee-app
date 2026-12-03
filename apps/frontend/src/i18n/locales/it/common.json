@@ -111,5 +111,82 @@
     "fri": "Ven",
     "sat": "Sab"
   },
-  "openActions": "Apri il menu azioni"
+  "openActions": "Apri il menu azioni",
+  "history": {
+    "today": "Oggi",
+    "minutes": "{minutes} min",
+    "hoursMinutes": "{hours} h {minutes} min",
+    "refresh": "Aggiorna risultati",
+    "sortLabel": "Ordina risultati",
+    "quickFilters": "Filtri rapidi",
+    "unnamedUser": "Utente senza nome",
+    "search": {
+      "label": "Cerca contatto, azienda o telefono",
+      "placeholder": "Cerca contatto, azienda o telefono…"
+    },
+    "dates": {
+      "all": "Tutte le date",
+      "title": "Intervallo di date",
+      "close": "Chiudi intervallo di date",
+      "from": "Dal",
+      "to": "Al",
+      "presets": {
+        "today": "Oggi",
+        "last7": "Ultimi 7 giorni",
+        "last30": "Ultimi 30 giorni",
+        "week": "Questa settimana",
+        "all": "Tutte le date"
+      },
+      "zone": "Orari in {zone}",
+      "inclusive": "Date di inizio e fine incluse",
+      "cancel": "Annulla",
+      "apply": "Applica intervallo",
+      "errorPartial": "Scegli una data di inizio e una di fine, oppure seleziona Tutte le date.",
+      "errorOrder": "La data di fine deve essere uguale o successiva a quella di inizio."
+    },
+    "filters": {
+      "button": "Filtri",
+      "buttonCount": "Filtri · {count}",
+      "close": "Chiudi filtri",
+      "reset": "Reimposta",
+      "apply": "Applica filtri",
+      "acrossWorkspace": "In tutto questo workspace",
+      "onlyYours": "Solo opzioni dei tuoi record",
+      "failed": "Non è stato possibile caricare le opzioni di filtro.",
+      "retry": "Riprova"
+    },
+    "chips": {
+      "search": "Ricerca: {value}",
+      "remove": "Rimuovi {label}",
+      "clear": "Cancella filtri"
+    },
+    "pagination": {
+      "label": "Paginazione",
+      "rowsPerPage": "Righe per pagina",
+      "previous": "Pagina precedente",
+      "next": "Pagina successiva",
+      "page": "Pagina {page}",
+      "loading": "Caricamento risultati…",
+      "unavailable": "Risultati non disponibili",
+      "none": "0 risultati"
+    },
+    "states": {
+      "loading": "Caricamento risultati",
+      "emptyHint": "Prova un altro intervallo di date o rimuovi un filtro per vedere più risultati.",
+      "reset": "Reimposta filtri",
+      "errorHint": "I tuoi filtri sono ancora qui. Prova a caricare di nuovo i risultati.",
+      "retry": "Riprova"
+    },
+    "drawer": {
+      "close": "Chiudi",
+      "closeDetails": "Chiudi dettaglio",
+      "copyId": "Copia ID del record",
+      "idCopied": "ID copiato",
+      "idCopyFailed": "Impossibile copiare l’ID",
+      "previous": "Record precedente",
+      "next": "Record successivo",
+      "position": "{index} di {total}",
+      "notSet": "Non impostato"
+    }
+  }
 }

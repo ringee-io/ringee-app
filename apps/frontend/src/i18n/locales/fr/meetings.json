@@ -150,6 +150,9 @@
       "importedFromGoogle": "Importé de Google Agenda",
       "noVoiceFollowUp": "Cet événement ne reçoit aucun suivi vocal par IA.",
       "openInGoogle": "Ouvrir dans Google Agenda"
+    },
+    "toasts": {
+      "linkNotFound": "Ce rendez-vous ou ce contact n’est plus disponible."
     }
   },
   "availability": {

@@ -568,3 +568,18 @@
   width: 30px !important;
   height: 30px !important;
 }
+
+/* ------------------------------------------------------------------ */
+/* Toasts beside a right-edge drawer                                  */
+/*                                                                    */
+/* While a drawer holds the right edge (Meetings, Activities,         */
+/* Callbacks), toasts move to its left instead of covering its        */
+/* footer. `DrawerEdge` publishes its width on <body>. On a phone the */
+/* drawer is the whole width, so they stay where they are.            */
+/* ------------------------------------------------------------------ */
+@media (min-width: 640px) {
+  body[data-right-drawer='open']
+    [data-sonner-toaster][data-x-position='right'] {
+    right: calc(var(--right-drawer-width, 0px) + var(--offset-right, 24px));
+  }
+}

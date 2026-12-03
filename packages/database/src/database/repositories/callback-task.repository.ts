@@ -29,6 +29,14 @@ import {
   CallbackStatus,
   Prisma,
 } from "@prisma/client";
+import {
+  callLineWhere,
+  contactInListWhere,
+  contactSearchWhere,
+  lineOfCall,
+  listsHoldingContacts,
+  visibleListWhere,
+} from "./history-filters";
 
 export interface CallbackTaskWithContext extends CallbackTask {
   contact: {
@@ -36,6 +44,10 @@ export interface CallbackTaskWithContext extends CallbackTask {
     name: string | null;
     phoneNumber: string;
     company: string | null;
+    /** With `includeContext`. */
+    firstName?: string | null;
+    lastName?: string | null;
+    email?: string | null;
   };
   campaignLead: {
     id: string;
@@ -48,11 +60,202 @@ export interface CallbackTaskWithContext extends CallbackTask {
     lastName: string | null;
     imageUrl: string | null;
   };
+  /** The call it was scheduled from, with `includeContext`. */
+  call?: {
+    id: string;
+    direction: string | null;
+    fromNumber: string;
+    toNumber: string;
+    createdAt: Date;
+  } | null;
+  /** The lists the viewer may see that hold the contact, with `includeContext`. */
+  lists?: { id: string; name: string }[];
 }
 
 export interface CallbackOwnerFilter {
   userId: string;
   organizationId?: string | null;
+}
+
+/** A callback still to call: nobody has completed, missed or cancelled it. */
+export const PENDING_CALLBACK_STATUSES: CallbackStatus[] = [
+  CallbackStatus.scheduled,
+  CallbackStatus.due,
+  CallbackStatus.in_progress,
+];
+
+/** The Callbacks screen's tabs, besides "All". */
+export type CallbackBucket = "overdue" | "today" | "upcoming" | "completed";
+
+/**
+ * The viewer's clock: now, and the bounds of their today in their own time
+ * zone, which only the browser knows.
+ */
+export interface CallbackClock {
+  now: Date;
+  dayStart: Date;
+  dayEnd: Date;
+}
+
+/** A clock on UTC days, for a caller that did not say where it is. */
+export function utcClock(now: Date): CallbackClock {
+  const dayStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  return {
+    now,
+    dayStart,
+    dayEnd: new Date(dayStart.getTime() + 24 * 60 * 60 * 1000 - 1),
+  };
+}
+
+/**
+ * What the Callbacks screen narrows a workspace's callbacks to, and what the
+ * day summaries (MCP, extension, mobile) read through the same list.
+ */
+export interface CallbackHistoryFilters {
+  status?: CallbackStatus;
+  /** Narrow an org-wide list to a single member's callbacks. */
+  userId?: string;
+  /** Only callbacks scheduled at or after this instant. */
+  scheduledFrom?: Date;
+  /** Only callbacks scheduled at or before this instant. */
+  scheduledTo?: Date;
+  /** A name, a company, a phone number (with or without signs) or the note. */
+  search?: string;
+  /** The workspace number of the call it was scheduled from. */
+  line?: string;
+  campaignId?: string;
+  /** Callbacks to the contacts of one list the viewer may see (LIST-001). */
+  listId?: string;
+  /** Callbacks to the contacts of one company, as stored. */
+  company?: string;
+  /** One callback by id: a link into the list from another screen. */
+  callbackId?: string;
+  bucket?: CallbackBucket;
+  /** Required for the overdue, today and upcoming buckets. */
+  clock?: CallbackClock;
+  /**
+   * Set when the viewer is an organization member: the lists shown and
+   * filtered by are theirs (LIST-001).
+   */
+  viewerMemberId?: string;
+}
+
+/** The counts above the Callbacks list (`summarizeHistory`). */
+export interface CallbackHistorySummary {
+  tabs: {
+    all: number;
+    overdue: number;
+    today: number;
+    upcoming: number;
+    completed: number;
+  };
+  total: number;
+  overdue: number;
+  today: number;
+  upcoming: number;
+}
+
+/** The values the Callbacks filters offer (`historyFilterOptions`). */
+export interface CallbackHistoryFilterOptions {
+  users: { id: string; name: string }[];
+  lines: string[];
+  campaigns: { id: string; name: string }[];
+  lists: { id: string; name: string }[];
+  companies: string[];
+  statuses: CallbackStatus[];
+}
+
+/** How many companies the Callbacks company filter offers at most. */
+const HISTORY_OPTION_LIMIT = 500;
+
+/**
+ * One of the Callbacks tabs. Overdue, today and upcoming hold only what is
+ * still to call; a callback due earlier today is both overdue and today's.
+ */
+export function callbackBucketWhere(
+  bucket: CallbackBucket,
+  clock: CallbackClock,
+): Prisma.CallbackTaskWhereInput {
+  const open: Prisma.CallbackTaskWhereInput = {
+    status: { in: PENDING_CALLBACK_STATUSES },
+  };
+  switch (bucket) {
+    case "overdue":
+      return { AND: [open, { scheduledAt: { lt: clock.now } }] };
+    case "today":
+      return {
+        AND: [
+          open,
+          { scheduledAt: { gte: clock.dayStart, lte: clock.dayEnd } },
+        ],
+      };
+    case "upcoming":
+      return { AND: [open, { scheduledAt: { gt: clock.dayEnd } }] };
+    case "completed":
+      return { status: CallbackStatus.completed };
+  }
+}
+
+/**
+ * The callbacks of a workspace that a list or a count asks for. Each
+ * condition is its own member of `AND`, so a search and a line — both `OR`s —
+ * never overwrite one another.
+ */
+export function callbackHistoryWhere(
+  owner: CallbackOwnerFilter,
+  filters: CallbackHistoryFilters = {},
+): Prisma.CallbackTaskWhereInput {
+  const and: Prisma.CallbackTaskWhereInput[] = [];
+
+  const term = filters.search?.trim();
+  if (term) {
+    and.push({
+      OR: [
+        { contact: { OR: contactSearchWhere(term) } },
+        { note: { contains: term, mode: "insensitive" } },
+      ],
+    });
+  }
+  if (filters.line) and.push({ call: { is: callLineWhere(filters.line) } });
+  if (filters.campaignId) {
+    and.push({ campaignLead: { is: { campaignId: filters.campaignId } } });
+  }
+  if (filters.listId) {
+    and.push({
+      contact: contactInListWhere(
+        owner,
+        filters.listId,
+        filters.viewerMemberId,
+      ),
+    });
+  }
+  if (filters.company) and.push({ contact: { company: filters.company } });
+  if (filters.bucket) {
+    and.push(
+      callbackBucketWhere(
+        filters.bucket,
+        filters.clock ?? utcClock(new Date()),
+      ),
+    );
+  }
+
+  return {
+    ...buildOwnershipFilter(owner),
+    ...(filters.callbackId ? { id: filters.callbackId } : {}),
+    ...(filters.userId ? { userId: filters.userId } : {}),
+    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.scheduledFrom || filters.scheduledTo
+      ? {
+          scheduledAt: {
+            ...(filters.scheduledFrom ? { gte: filters.scheduledFrom } : {}),
+            ...(filters.scheduledTo ? { lte: filters.scheduledTo } : {}),
+          },
+        }
+      : {}),
+    ...(and.length ? { AND: and } : {}),
+  };
 }
 
 /** A callback one user still owes, with who to call. */
@@ -417,89 +620,288 @@ export class CallbackTaskRepository {
 
   /**
    * List callbacks visible to the given owner context.
-   * - Org context: returns every callback in the organization.
+   * - Org context: returns every callback in the organization (narrowed to one
+   *   member with `userId`).
    * - Freelancer context: returns the user's personal callbacks (organizationId IS NULL).
+   *
+   * Every order ends on the id, so a page never repeats or skips a callback
+   * when several share a time.
    */
   async listForOwner(
     owner: CallbackOwnerFilter,
-    options?: {
-      status?: CallbackStatus;
+    options?: CallbackHistoryFilters & {
       page?: number;
       limit?: number;
-      /** Narrow an org-wide list to a single member's callbacks. */
-      userId?: string;
-      /** Only callbacks scheduled at or after this instant. */
-      scheduledFrom?: Date;
-      /** Only callbacks scheduled at or before this instant. */
-      scheduledTo?: Date;
+      /**
+       * `next`: the callbacks still to call first, soonest first, then the
+       * rest of the history (the Callbacks screen's "Next to call");
+       * `latest`: the latest scheduled first. Without one, soonest first.
+       */
+      sort?: "next" | "latest";
+      /**
+       * What the Callbacks screen shows beside each callback: the contact's
+       * email, the call it came from and the lists that hold the contact.
+       */
+      includeContext?: boolean;
     },
   ): Promise<{
     data: CallbackTaskWithContext[];
     meta: { total: number; page: number; limit: number; totalPages: number };
   }> {
-    const {
-      status,
-      page = 1,
-      limit = 20,
-      userId,
-      scheduledFrom,
-      scheduledTo,
-    } = options || {};
+    const { page = 1, limit = 20, sort, includeContext } = options || {};
+    const where = callbackHistoryWhere(owner, options);
+    const skip = (page - 1) * limit;
 
-    const where: Prisma.CallbackTaskWhereInput = {
-      ...(owner.organizationId
-        ? { organizationId: owner.organizationId }
-        : { userId: owner.userId, organizationId: null }),
-      ...(userId ? { userId } : {}),
-      ...(status ? { status } : {}),
-      ...(scheduledFrom || scheduledTo
-        ? {
-            scheduledAt: {
-              ...(scheduledFrom ? { gte: scheduledFrom } : {}),
-              ...(scheduledTo ? { lte: scheduledTo } : {}),
+    const find = (
+      segment: Prisma.CallbackTaskWhereInput,
+      orderBy: Prisma.CallbackTaskOrderByWithRelationInput[],
+      segmentSkip: number,
+      take: number,
+    ) =>
+      take > 0
+        ? this.prisma.callbackTask.findMany({
+            where: segment,
+            // The worker's fencing token is not something a client may see.
+            omit: { claimToken: true },
+            include: {
+              contact: {
+                select: {
+                  id: true,
+                  name: true,
+                  phoneNumber: true,
+                  company: true,
+                  ...(includeContext
+                    ? { firstName: true, lastName: true, email: true }
+                    : {}),
+                },
+              },
+              campaignLead: {
+                select: {
+                  id: true,
+                  campaignId: true,
+                  campaign: { select: { id: true, name: true } },
+                },
+              },
+              user: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  imageUrl: true,
+                },
+              },
+              ...(includeContext
+                ? {
+                    call: {
+                      select: {
+                        id: true,
+                        direction: true,
+                        fromNumber: true,
+                        toNumber: true,
+                        createdAt: true,
+                      },
+                    },
+                  }
+                : {}),
             },
-          }
-        : {}),
-    };
+            orderBy,
+            skip: segmentSkip,
+            take,
+          })
+        : Promise.resolve([]);
 
-    const total = await this.prisma.callbackTask.count({ where });
-    const data = await this.prisma.callbackTask.findMany({
-      where,
-      // The worker's fencing token is not something a client may see.
-      omit: { claimToken: true },
-      include: {
-        contact: {
-          select: {
-            id: true,
-            name: true,
-            phoneNumber: true,
-            company: true,
-          },
-        },
-        campaignLead: {
-          select: {
-            id: true,
-            campaignId: true,
-            campaign: { select: { id: true, name: true } },
-          },
-        },
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            imageUrl: true,
-          },
-        },
-      },
-      orderBy: { scheduledAt: "asc" },
-      skip: (page - 1) * limit,
-      take: limit,
-    });
+    let total: number;
+    let data: Awaited<ReturnType<typeof find>>;
+    if (sort === "next") {
+      // Two segments, each in its own order: what is still to call, then the
+      // rest. The page is cut across them.
+      const ascending: Prisma.CallbackTaskOrderByWithRelationInput[] = [
+        { scheduledAt: "asc" },
+        { id: "asc" },
+      ];
+      const open: Prisma.CallbackTaskWhereInput = {
+        AND: [where, { status: { in: PENDING_CALLBACK_STATUSES } }],
+      };
+      const closed: Prisma.CallbackTaskWhereInput = {
+        AND: [where, { status: { notIn: PENDING_CALLBACK_STATUSES } }],
+      };
+      const [openTotal, closedTotal] = await Promise.all([
+        this.prisma.callbackTask.count({ where: open }),
+        this.prisma.callbackTask.count({ where: closed }),
+      ]);
+      total = openTotal + closedTotal;
+      const openTake = Math.max(0, Math.min(limit, openTotal - skip));
+      const [openRows, closedRows] = await Promise.all([
+        find(open, ascending, Math.min(skip, openTotal), openTake),
+        find(
+          closed,
+          ascending,
+          Math.max(0, skip - openTotal),
+          limit - openTake,
+        ),
+      ]);
+      data = [...openRows, ...closedRows];
+    } else {
+      const direction = sort === "latest" ? "desc" : "asc";
+      [total, data] = await Promise.all([
+        this.prisma.callbackTask.count({ where }),
+        find(
+          where,
+          [{ scheduledAt: direction }, { id: direction }],
+          skip,
+          limit,
+        ),
+      ]);
+    }
+
+    let rows = data as CallbackTaskWithContext[];
+    if (includeContext) {
+      const lists = await listsHoldingContacts(
+        this.prisma,
+        owner,
+        rows.map((row) => row.contactId),
+        options?.viewerMemberId,
+      );
+      rows = rows.map((row) => ({
+        ...row,
+        lists: lists.get(row.contactId) ?? [],
+      }));
+    }
 
     return {
-      data: data as CallbackTaskWithContext[],
+      data: rows,
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  /**
+   * The counts above the Callbacks list, over every callback the filters
+   * match — not one page. `tabs` ignore the tab being looked at, so each tab
+   * says how many it holds; the rest count within it.
+   */
+  async summarizeHistory(
+    owner: CallbackOwnerFilter,
+    filters: CallbackHistoryFilters,
+  ): Promise<CallbackHistorySummary> {
+    const clock = filters.clock ?? utcClock(new Date());
+    const { bucket, ...rest } = filters;
+    const base = callbackHistoryWhere(owner, { ...rest, clock });
+    const scoped = bucket
+      ? callbackHistoryWhere(owner, { ...filters, clock })
+      : base;
+    const count = (
+      where: Prisma.CallbackTaskWhereInput,
+      within?: CallbackBucket,
+    ) =>
+      this.prisma.callbackTask.count({
+        where: within
+          ? { AND: [where, callbackBucketWhere(within, clock)] }
+          : where,
+      });
+
+    const [all, overdue, today, upcoming, completed] = await Promise.all([
+      count(base),
+      count(base, "overdue"),
+      count(base, "today"),
+      count(base, "upcoming"),
+      count(base, "completed"),
+    ]);
+    const [total, overdueIn, todayIn, upcomingIn] = bucket
+      ? await Promise.all([
+          count(scoped),
+          count(scoped, "overdue"),
+          count(scoped, "today"),
+          count(scoped, "upcoming"),
+        ])
+      : [all, overdue, today, upcoming];
+
+    return {
+      tabs: { all, overdue, today, upcoming, completed },
+      total,
+      overdue: overdueIn,
+      today: todayIn,
+      upcoming: upcomingIn,
+    };
+  }
+
+  /**
+   * What the Callbacks filters offer: the values present in the callbacks
+   * the viewer may see in the period, plus the lists they may see
+   * (LIST-001). `users` is filled only when asked — for whoever runs the
+   * workspace.
+   */
+  async historyFilterOptions(
+    owner: CallbackOwnerFilter,
+    filters: Pick<
+      CallbackHistoryFilters,
+      "userId" | "scheduledFrom" | "scheduledTo" | "viewerMemberId"
+    >,
+    options: { includeUsers: boolean },
+  ): Promise<CallbackHistoryFilterOptions> {
+    const where = callbackHistoryWhere(owner, {
+      userId: filters.userId,
+      scheduledFrom: filters.scheduledFrom,
+      scheduledTo: filters.scheduledTo,
+    });
+
+    const [userRows, calls, campaigns, companies, statuses, lists] =
+      await Promise.all([
+        options.includeUsers
+          ? this.prisma.callbackTask.groupBy({ by: ["userId"], where })
+          : Promise.resolve([]),
+        this.prisma.call.findMany({
+          where: { callbacks: { some: where } },
+          distinct: ["direction", "fromNumber", "toNumber"],
+          select: { direction: true, fromNumber: true, toNumber: true },
+        }),
+        this.prisma.campaign.findMany({
+          where: { leads: { some: { callbacks: { some: where } } } },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        }),
+        this.prisma.contact.findMany({
+          where: { callbacks: { some: where }, company: { not: null } },
+          distinct: ["company"],
+          select: { company: true },
+          orderBy: { company: "asc" },
+          take: HISTORY_OPTION_LIMIT,
+        }),
+        this.prisma.callbackTask.groupBy({ by: ["status"], where }),
+        this.prisma.contactList.findMany({
+          where: visibleListWhere(owner, filters.viewerMemberId),
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        }),
+      ]);
+
+    const userIds = userRows.map((row) => row.userId);
+    const users = userIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, firstName: true, lastName: true },
+        })
+      : [];
+
+    return {
+      users: users
+        .map((user) => ({
+          id: user.id,
+          // Empty for someone who never gave a name; the screen says so.
+          name: [user.firstName, user.lastName]
+            .filter(Boolean)
+            .join(" ")
+            .trim(),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      lines: [...new Set(calls.map((call) => lineOfCall(call)))]
+        .filter(Boolean)
+        .sort(),
+      campaigns,
+      lists,
+      companies: companies.flatMap((row) =>
+        row.company?.trim() ? [row.company] : [],
+      ),
+      statuses: statuses.map((row) => row.status),
     };
   }
 

@@ -47,7 +47,14 @@ import {
   CallStatus,
   CallOutcome,
   NumberPurchased,
+  type CallHistoryFilters,
 } from "@ringee/database";
+import {
+  historyViewer,
+  optionalChoice,
+  optionalText,
+  optionalUuid,
+} from "./history.query";
 import { UserService, RecordingService, CallService } from "@ringee/services";
 
 interface CurrentUserData {
@@ -385,16 +392,15 @@ export class TelephonyController {
   async getCalls(
     @CurrentUser() user: CurrentUserData,
     @Query()
-    query: {
+    query: CallHistoryQuery & {
       page?: number;
       limit?: number;
       status?: CallStatus[];
-      outcome?: CallOutcome | CallOutcome[];
-      dateFrom?: string;
-      dateTo?: string;
       excludeCampaignCalls?: string;
       includeMeetings?: string;
-      userId?: string;
+      includeTranscriptions?: string;
+      /** `activity`: each call with what the Activities screen shows. */
+      include?: string;
       orderBy?: "createdAt" | "startedAt" | "endedAt";
       sortDirection?: "asc" | "desc";
     } = {},
@@ -405,24 +411,68 @@ export class TelephonyController {
     totalPages: number;
   }> {
     const ctx = createOwnershipContext(user);
-    const outcome = query.outcome
-      ? Array.isArray(query.outcome)
-        ? query.outcome
-        : [query.outcome]
-      : undefined;
 
     // Role-based member scoping: members are pinned to their own calls; admins
     // may request a specific member (or all); freelancers see their own.
-    const requestedUserId = query.userId === "me" ? ctx.userId : query.userId;
-    const memberUserId = resolveMemberFilter(user, requestedUserId);
-
     return this.callService.listByOwnerPaginated(ctx, {
-      ...query,
-      userId: memberUserId,
-      outcome,
+      page: query.page,
+      limit: query.limit,
+      status: query.status,
+      includeTranscriptions: query.includeTranscriptions === "true",
+      ...callHistoryFilters(user, query),
+      orderBy:
+        optionalChoice(query.orderBy, "orderBy", CALL_HISTORY_ORDERS) ??
+        "createdAt",
+      sortDirection:
+        optionalChoice(query.sortDirection, "sortDirection", SORT_DIRECTIONS) ??
+        "desc",
       excludeCampaignCalls: query.excludeCampaignCalls === "true",
       includeMeetings: query.includeMeetings === "true",
+      includeActivityContext: query.include === "activity",
     });
+  }
+
+  /**
+   * The counts above the Activities list, over every call the filters match:
+   * how many each direction holds, and within the chosen one the calls,
+   * the connected ones (CALL-012), their talk time and the meetings booked.
+   *
+   * Declared before `calls/:id`, which would otherwise take "summary" for an id.
+   */
+  @Get("calls/summary")
+  async getCallSummary(
+    @CurrentUser() user: CurrentUserData,
+    @Query() query: CallHistoryQuery = {},
+  ) {
+    return this.callService.summarizeHistory(
+      createOwnershipContext(user),
+      callHistoryFilters(user, query),
+    );
+  }
+
+  /**
+   * What the Activities filters offer: the people, numbers, campaigns,
+   * companies and outcomes in the calls the caller may see in the period,
+   * and the lists they may see. A member is offered only what is in their
+   * own calls, and no other people.
+   */
+  @Get("calls/filter-options")
+  async getCallFilterOptions(
+    @CurrentUser() user: CurrentUserData,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
+  ) {
+    const viewer = historyViewer(user);
+    return this.callService.historyFilterOptions(
+      createOwnershipContext(user),
+      {
+        userId: viewer.userId,
+        viewerMemberId: viewer.viewerMemberId,
+        dateFrom: parseDateBoundQuery(dateFrom, "dateFrom"),
+        dateTo: parseDateBoundQuery(dateTo, "dateTo"),
+      },
+      { includeUsers: viewer.seesTeam },
+    );
   }
 
   @Get("calls/by-session/:sessionId")
@@ -568,6 +618,64 @@ function parseFeatures(
     ALLOWED_FEATURES.has(part as NumberFeature),
   );
   return valid.length > 0 ? Array.from(new Set(valid)) : undefined;
+}
+
+/** The query parameters of the call history and its summary. */
+interface CallHistoryQuery {
+  search?: string;
+  direction?: string;
+  line?: string;
+  listId?: string;
+  company?: string;
+  callId?: string;
+  campaignId?: string;
+  contactId?: string;
+  userId?: string;
+  outcome?: string | string[];
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+const CALL_HISTORY_ORDERS = ["createdAt", "startedAt", "endedAt"] as const;
+const SORT_DIRECTIONS = ["asc", "desc"] as const;
+const CALL_DIRECTIONS = ["inbound", "outbound"] as const;
+const CALL_OUTCOMES = Object.values(CallOutcome) as CallOutcome[];
+
+/**
+ * The call history's filters, checked: whose calls (`historyViewer` — a
+ * member is always narrowed to themselves), a search, a direction, a line,
+ * a list, a company, a campaign, outcomes and a date range.
+ */
+function callHistoryFilters(
+  user: CurrentUserData,
+  query: CallHistoryQuery,
+): CallHistoryFilters {
+  const viewer = historyViewer(user, query.userId);
+  const outcomes =
+    query.outcome === undefined
+      ? undefined
+      : (Array.isArray(query.outcome) ? query.outcome : [query.outcome]).map(
+          (outcome) => {
+            if (!CALL_OUTCOMES.includes(outcome as CallOutcome))
+              throw new BadRequestException(`Unknown outcome: ${outcome}`);
+            return outcome as CallOutcome;
+          },
+        );
+  return {
+    userId: viewer.userId,
+    viewerMemberId: viewer.viewerMemberId,
+    search: optionalText(query.search, "search", 100),
+    direction: optionalChoice(query.direction, "direction", CALL_DIRECTIONS),
+    line: optionalText(query.line, "line", 32),
+    listId: optionalUuid(query.listId, "listId"),
+    company: optionalText(query.company, "company"),
+    callId: optionalUuid(query.callId, "callId"),
+    campaignId: optionalUuid(query.campaignId, "campaignId"),
+    contactId: optionalUuid(query.contactId, "contactId"),
+    outcome: outcomes,
+    dateFrom: parseDateBoundQuery(query.dateFrom, "dateFrom"),
+    dateTo: parseDateBoundQuery(query.dateTo, "dateTo"),
+  };
 }
 
 function parseDateBoundQuery(

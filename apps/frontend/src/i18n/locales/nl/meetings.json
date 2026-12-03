@@ -150,6 +150,9 @@
       "importedFromGoogle": "Geïmporteerd uit Google Agenda",
       "noVoiceFollowUp": "Deze afspraak krijgt geen opvolging van AI-spraakagenten.",
       "openInGoogle": "Openen in Google Agenda"
+    },
+    "toasts": {
+      "linkNotFound": "Deze afspraak of dit contact is niet meer beschikbaar."
     }
   },
   "availability": {

@@ -633,6 +633,31 @@ of past calls files missed calls but announces none.
   webhook redelivery emails twice; a former member receives a workspace's
   contact notes.
 
+### CALL-016 — Activities and Callbacks show an org member only their own records
+
+The two history screens read through the server, which narrows an organization
+member to their own rows (`resolveMemberFilter`) whatever `userId` they send:
+the calls (`GET /telephony/calls`, `include=activity`) and the callbacks
+(`GET /callbacks`), and with them their counts (`/summary`) and the values the
+filters offer (`/filter-options`) — so a teammate's name, number or company
+never reaches a member through an option either. The lists a row names, and the
+list a row can be filtered by, are only those the viewer may see (`LIST-001`),
+and the callback a call links to is the member's own. Whoever runs the
+workspace sees all of it and may narrow it to one person.
+
+Connected and talk time count answered calls (`CALL-012`). Overdue is measured
+on the server's clock; "today" is the viewer's own day, which only the browser
+knows and sends as `dayStart`/`dayEnd`.
+
+- **Source of truth:** `historyViewer` (`apps/backend/src/api/routes/history.query.ts`),
+  `callHistoryWhere` / `CallRepository.summarizeHistory` / `historyFilterOptions`,
+  `callbackHistoryWhere` / `CallbackTaskRepository.summarizeHistory` /
+  `historyFilterOptions`, `repositories/history-filters.ts`
+- **Related:** `CALL-014` (the Call page is always the person's own day),
+  `LIST-001`
+- **Risk if violated:** a member reads a teammate's calls, callbacks or
+  contacts through the history screens, their counts or their filter options.
+
 ---
 
 ## Numbers & caller ID (`NUM`)

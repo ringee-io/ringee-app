@@ -167,6 +167,108 @@
         "missed": "Missed",
         "cancelled": "Cancelled"
       }
+    },
+    "page": {
+      "title": "Callbacks",
+      "description": "Keep every promised call on track.",
+      "metrics": {
+        "label": "Summary for the current filters",
+        "total": "Callbacks",
+        "overdue": "Overdue",
+        "today": "Due today",
+        "upcoming": "Upcoming"
+      },
+      "tabs": {
+        "all": "All",
+        "overdue": "Overdue",
+        "today": "Today",
+        "upcoming": "Upcoming",
+        "completed": "Completed"
+      },
+      "sort": {
+        "next": "Next to call",
+        "latest": "Scheduled date · latest"
+      },
+      "columns": {
+        "contact": "Contact",
+        "scheduled": "Scheduled for",
+        "status": "Status",
+        "source": "Campaign / list",
+        "user": "User",
+        "details": "Details"
+      },
+      "statuses": {
+        "scheduled": "Scheduled",
+        "due": "Overdue",
+        "in_progress": "In progress",
+        "completed": "Completed",
+        "missed": "Missed",
+        "cancelled": "Cancelled"
+      },
+      "manualCallback": "Manual call",
+      "results": "{from}–{to} of {total} callbacks",
+      "openCallback": "Open {name}'s callback",
+      "filters": {
+        "title": "Filter callbacks",
+        "user": "User",
+        "allUsers": "All users",
+        "line": "Ringee number",
+        "myLine": "My Ringee number",
+        "allLines": "All numbers",
+        "campaign": "Campaign",
+        "allCampaigns": "All campaigns",
+        "list": "List",
+        "allLists": "All lists",
+        "company": "Company",
+        "allCompanies": "All companies",
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "states": {
+        "empty": "No callbacks found",
+        "error": "We couldn't load your callbacks"
+      },
+      "scope": {
+        "team": "Everyone in this workspace · Times shown in {zone}",
+        "mine": "Only your records · Times shown in {zone}",
+        "personal": "Times shown in {zone}"
+      },
+      "toasts": {
+        "notFound": "That callback isn't available anymore."
+      },
+      "detail": {
+        "eyebrow": "Callback details",
+        "schedule": "Schedule",
+        "when": "When",
+        "timeZone": "Time zone",
+        "responsible": "Responsible",
+        "line": "Ringee number",
+        "note": "Callback note",
+        "noNote": "No note was added.",
+        "contact": "Contact",
+        "phone": "Phone",
+        "email": "Email",
+        "noEmail": "No email added",
+        "source": "Source",
+        "campaign": "Campaign",
+        "list": "List",
+        "originalActivity": "Original activity",
+        "originalActivityHint": "View the conversation that led to this callback",
+        "viewActivity": "View activity",
+        "manage": "Manage",
+        "cancel": "Cancel callback",
+        "recordId": "Record ID"
+      },
+      "cancel": {
+        "title": "Cancel this callback?",
+        "description": "It will be removed from the call queue and kept in the history as Cancelled.",
+        "keep": "Keep callback",
+        "confirm": "Cancel callback",
+        "done": "Callback cancelled",
+        "doneHint": "Removed from the queue and kept in the history.",
+        "beingPlaced": "The AI voice agent is placing this callback right now.",
+        "failed": "Couldn't cancel the callback. Try again."
+      }
     }
   },
   "dnc": {

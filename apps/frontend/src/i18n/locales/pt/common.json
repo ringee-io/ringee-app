@@ -111,5 +111,82 @@
     "fri": "Sex",
     "sat": "Sáb"
   },
-  "openActions": "Abrir menu de ações"
+  "openActions": "Abrir menu de ações",
+  "history": {
+    "today": "Hoje",
+    "minutes": "{minutes} min",
+    "hoursMinutes": "{hours} h {minutes} min",
+    "refresh": "Atualizar resultados",
+    "sortLabel": "Ordenar resultados",
+    "quickFilters": "Filtros rápidos",
+    "unnamedUser": "Usuário sem nome",
+    "search": {
+      "label": "Buscar contato, empresa ou telefone",
+      "placeholder": "Buscar contato, empresa ou telefone…"
+    },
+    "dates": {
+      "all": "Todas as datas",
+      "title": "Período",
+      "close": "Fechar período",
+      "from": "De",
+      "to": "Até",
+      "presets": {
+        "today": "Hoje",
+        "last7": "Últimos 7 dias",
+        "last30": "Últimos 30 dias",
+        "week": "Esta semana",
+        "all": "Todas as datas"
+      },
+      "zone": "Horários em {zone}",
+      "inclusive": "Datas de início e fim incluídas",
+      "cancel": "Cancelar",
+      "apply": "Aplicar período",
+      "errorPartial": "Escolha uma data de início e uma de fim, ou selecione Todas as datas.",
+      "errorOrder": "A data de fim deve ser igual ou posterior à de início."
+    },
+    "filters": {
+      "button": "Filtros",
+      "buttonCount": "Filtros · {count}",
+      "close": "Fechar filtros",
+      "reset": "Redefinir",
+      "apply": "Aplicar filtros",
+      "acrossWorkspace": "Em todo este espaço de trabalho",
+      "onlyYours": "Somente opções dos seus registros",
+      "failed": "Não foi possível carregar as opções de filtro.",
+      "retry": "Tentar novamente"
+    },
+    "chips": {
+      "search": "Busca: {value}",
+      "remove": "Remover {label}",
+      "clear": "Limpar filtros"
+    },
+    "pagination": {
+      "label": "Paginação",
+      "rowsPerPage": "Linhas por página",
+      "previous": "Página anterior",
+      "next": "Próxima página",
+      "page": "Página {page}",
+      "loading": "Carregando resultados…",
+      "unavailable": "Resultados indisponíveis",
+      "none": "0 resultados"
+    },
+    "states": {
+      "loading": "Carregando resultados",
+      "emptyHint": "Tente outro período ou remova um filtro para ver mais resultados.",
+      "reset": "Redefinir filtros",
+      "errorHint": "Seus filtros continuam aqui. Tente carregar os resultados de novo.",
+      "retry": "Tentar novamente"
+    },
+    "drawer": {
+      "close": "Fechar",
+      "closeDetails": "Fechar detalhes",
+      "copyId": "Copiar ID do registro",
+      "idCopied": "ID copiado",
+      "idCopyFailed": "Não foi possível copiar o ID",
+      "previous": "Registro anterior",
+      "next": "Próximo registro",
+      "position": "{index} de {total}",
+      "notSet": "Não definido"
+    }
+  }
 }

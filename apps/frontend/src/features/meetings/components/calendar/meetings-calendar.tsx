@@ -18,6 +18,7 @@ import {
   Search
 } from 'lucide-react';
 import { Button } from '@ringee/frontend-shared/components/ui/button';
+import { useApi } from '@ringee/frontend-shared/hooks/use.api';
 import { Kbd } from '@ringee/frontend-shared/components/ui/kbd';
 import { Skeleton } from '@ringee/frontend-shared/components/ui/skeleton';
 import { useVoiceAgentsRail } from '@/features/ai-voice-agents/automations/store';
@@ -47,7 +48,12 @@ import { MonthGrid } from './month-grid';
 import { NewMeetingDrawer } from './new-meeting-drawer';
 import { TimeGrid } from './time-grid';
 import { useMeetingsData, useReminderPlan } from './use-meetings-data';
-import type { CalendarMeeting, CalendarView, NewMeetingDraft } from './types';
+import type {
+  CalendarMeeting,
+  CalendarView,
+  NewMeetingContact,
+  NewMeetingDraft
+} from './types';
 
 /** The clock the grid reads: set on the client, then every 30 seconds. */
 function useClock(): Date | null {
@@ -247,7 +253,10 @@ export function MeetingsCalendarReady({ now }: { now: Date }) {
   );
 
   const openNew = useCallback(
-    (at?: { date: Date; time: string }) => {
+    (
+      at?: { date: Date; time: string },
+      from?: { contact: NewMeetingContact; callId?: string }
+    ) => {
       const visibleCalendars = data.calendars.filter((c) => !hidden.has(c.id));
       setSelected(null);
       setDraft({
@@ -258,11 +267,44 @@ export function MeetingsCalendarReady({ now }: { now: Date }) {
           visibleCalendars.length === 1
             ? visibleCalendars[0]!.id
             : defaultCalendarId,
-        label: null
+        label: null,
+        ...(from ? { contact: from.contact, callId: from.callId } : {})
       });
     },
     [data.calendars, defaultCalendarId, hidden]
   );
+
+  // A link from Activities: `?meeting=<id>` opens that meeting on its week;
+  // `?book=<contact id>&call=<call id>` opens New meeting with them chosen,
+  // linked to the call it comes from. Read once, then taken off the address.
+  const api = useApi();
+  const linked = useRef(false);
+  useEffect(() => {
+    if (linked.current || data.loading) return;
+    linked.current = true;
+    const url = new URL(window.location.href);
+    const meetingId = url.searchParams.get('meeting');
+    const contactId = url.searchParams.get('book');
+    const callId = url.searchParams.get('call') ?? undefined;
+    if (!meetingId && !contactId) return;
+    ['meeting', 'book', 'call'].forEach((key) => url.searchParams.delete(key));
+    window.history.replaceState({}, '', url.toString());
+    if (meetingId) {
+      api
+        .get<CalendarMeeting>(`/meetings/${encodeURIComponent(meetingId)}`)
+        .then((meeting) => {
+          setView('week');
+          setAnchor(startOfDay(new Date(meeting.scheduledAt)));
+          setSelected(meeting);
+        })
+        .catch(() => toast.error(t('toasts.linkNotFound')));
+      return;
+    }
+    api
+      .get<NewMeetingContact>(`/contacts/${encodeURIComponent(contactId!)}`)
+      .then((contact) => openNew(undefined, { contact, callId }))
+      .catch(() => toast.error(t('toasts.linkNotFound')));
+  }, [api, data.loading, openNew, t]);
 
   const updateDraft = useCallback(
     (patch: Partial<NewMeetingDraft>) =>

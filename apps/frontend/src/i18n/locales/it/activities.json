@@ -46,5 +46,109 @@
   "empty": {
     "title": "Nessuna attività",
     "description": "Registra la tua prima attività per iniziare a costruire lo storico."
+  },
+  "history": {
+    "title": "Attività",
+    "description": "Ogni conversazione, con il contesto per dare seguito.",
+    "metrics": {
+      "label": "Riepilogo dei filtri attuali",
+      "total": "Chiamate",
+      "connected": "Connesse",
+      "talkTime": "Tempo di conversazione",
+      "meetingsBooked": "Riunioni fissate"
+    },
+    "tabs": {
+      "all": "Tutte",
+      "outbound": "In uscita",
+      "inbound": "In entrata"
+    },
+    "sort": {
+      "newest": "Più recenti prima",
+      "oldest": "Meno recenti prima"
+    },
+    "columns": {
+      "contact": "Contatto",
+      "call": "Chiamata",
+      "outcome": "Esito",
+      "source": "Campagna / lista",
+      "user": "Utente",
+      "duration": "Durata",
+      "details": "Dettaglio"
+    },
+    "direction": {
+      "outbound": "In uscita",
+      "inbound": "In entrata"
+    },
+    "status": {
+      "pending": "In attesa",
+      "ringing": "Squilla",
+      "answered": "In corso",
+      "recording": "In corso",
+      "completed": "Completata",
+      "failed": "Non riuscita",
+      "missed": "Persa"
+    },
+    "noOutcome": "Nessun esito",
+    "manualCall": "Chiamata manuale",
+    "agentCall": "Agente IA · {agent}",
+    "results": "{from}–{to} di {total} attività",
+    "openActivity": "Apri l’attività di {name}",
+    "filters": {
+      "title": "Filtra attività",
+      "user": "Utente",
+      "allUsers": "Tutti gli utenti",
+      "line": "Numero Ringee",
+      "myLine": "Il mio numero Ringee",
+      "allLines": "Tutti i numeri",
+      "campaign": "Campagna",
+      "allCampaigns": "Tutte le campagne",
+      "list": "Lista",
+      "allLists": "Tutte le liste",
+      "company": "Azienda",
+      "allCompanies": "Tutte le aziende",
+      "outcome": "Esito",
+      "allOutcomes": "Tutti gli esiti"
+    },
+    "states": {
+      "empty": "Nessuna attività trovata",
+      "error": "Non è stato possibile caricare le tue attività"
+    },
+    "scope": {
+      "team": "Tutto il workspace · Orari in {zone}",
+      "mine": "Solo i tuoi record · Orari in {zone}",
+      "personal": "Orari in {zone}"
+    },
+    "toasts": {
+      "notFound": "Questa attività non è più disponibile."
+    },
+    "detail": {
+      "eyebrow": "Dettaglio attività",
+      "call": "Chiamata",
+      "when": "Quando",
+      "status": "Stato",
+      "from": "Da",
+      "to": "A",
+      "user": "Utente",
+      "outcomeAndNotes": "Esito e note",
+      "noNotes": "Nessuna nota è stata aggiunta a questa chiamata.",
+      "contact": "Contatto",
+      "phone": "Telefono",
+      "email": "Email",
+      "noEmail": "Nessuna email",
+      "source": "Origine",
+      "campaign": "Campagna",
+      "list": "Lista",
+      "meeting": "Riunione",
+      "meetingUntitled": "Riunione",
+      "meetingWhen": "{when} · {minutes} min",
+      "viewMeeting": "Vedi riunione",
+      "nextStep": "Passo successivo",
+      "noMeetingYet": "Nessuna riunione fissata finora",
+      "noMeetingHint": "Fai avanzare la conversazione trovando un orario insieme.",
+      "scheduleMeeting": "Fissa una riunione",
+      "callback": "Richiamo",
+      "viewCallback": "Vedi richiamo",
+      "recordId": "ID del record"
+    }
   }
 }

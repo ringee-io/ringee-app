@@ -1,0 +1,131 @@
+import { Prisma } from "@prisma/client";
+import { OwnershipContext, buildOwnershipFilter } from "@ringee/platform";
+import type { PrismaService } from "../prisma.service";
+
+/**
+ * Filters shared by the two history screens — Activities (calls) and
+ * Callbacks: the search box, the "Ringee number" a call went through and the
+ * lists a contact belongs to. One definition, so the two screens find the same
+ * person and the same line the same way.
+ */
+
+/** The `direction` values an inbound call has been stored with. */
+export const INBOUND_DIRECTIONS = ["inbound", "incoming"];
+
+/** A call that came in. */
+export const inboundCallWhere: Prisma.CallWhereInput = {
+  direction: { in: INBOUND_DIRECTIONS },
+};
+
+/**
+ * A call that went out. Rows from before `direction` was stored have none and
+ * were all web-dialer calls, so a missing direction counts as outbound.
+ */
+export const outboundCallWhere: Prisma.CallWhereInput = {
+  OR: [{ direction: null }, { direction: { notIn: INBOUND_DIRECTIONS } }],
+};
+
+/**
+ * The calls that went through one of the workspace's numbers: the number
+ * dialed out from on an outbound call, the number called on an inbound one.
+ */
+export function callLineWhere(line: string): Prisma.CallWhereInput {
+  return {
+    OR: [
+      { AND: [inboundCallWhere, { toNumber: line }] },
+      { AND: [outboundCallWhere, { fromNumber: line }] },
+    ],
+  };
+}
+
+/** The workspace number a call went through (see `callLineWhere`). */
+export function lineOfCall(call: {
+  direction: string | null;
+  fromNumber: string;
+  toNumber: string;
+}): string {
+  return call.direction && INBOUND_DIRECTIONS.includes(call.direction)
+    ? call.toNumber
+    : call.fromNumber;
+}
+
+/**
+ * The digits of a search that reads as a phone number — "305 555 0164",
+ * "(305) 555-0164", "+1 305…" — so it matches the stored E.164 number however
+ * it was typed. `null` for anything else (a name, a company, fewer than three
+ * digits).
+ */
+export function phoneDigitsOf(term: string): string | null {
+  const digits = term.replace(/\D/g, "");
+  if (digits.length < 3) return null;
+  return /^[+\d\s().-]+$/.test(term) ? digits : null;
+}
+
+/** The contacts a search names: by name, company or phone number. */
+export function contactSearchWhere(term: string): Prisma.ContactWhereInput[] {
+  const digits = phoneDigitsOf(term);
+  return [
+    { name: { contains: term, mode: "insensitive" } },
+    { firstName: { contains: term, mode: "insensitive" } },
+    { lastName: { contains: term, mode: "insensitive" } },
+    { company: { contains: term, mode: "insensitive" } },
+    { phoneNumber: { contains: digits ?? term } },
+  ];
+}
+
+/**
+ * The contact lists a viewer may see (LIST-001): every list of the workspace
+ * for whoever runs it, only the lists assigned to them for an org member.
+ * `assigneeId` is that member's id; leave it out for a freelancer or an admin.
+ */
+export function visibleListWhere(
+  ctx: OwnershipContext,
+  assigneeId?: string,
+): Prisma.ContactListWhereInput {
+  return {
+    ...buildOwnershipFilter(ctx),
+    ...(assigneeId ? { assignedToId: assigneeId } : {}),
+  };
+}
+
+/** Contacts in one list the viewer may see. */
+export function contactInListWhere(
+  ctx: OwnershipContext,
+  listId: string,
+  assigneeId?: string,
+): Prisma.ContactWhereInput {
+  return {
+    listEntries: {
+      some: { listId, list: visibleListWhere(ctx, assigneeId) },
+    },
+  };
+}
+
+/**
+ * The lists that hold each contact, among the ones the viewer may see,
+ * alphabetically — what a history row names under its campaign.
+ */
+export async function listsHoldingContacts(
+  prisma: Pick<PrismaService, "contactListEntry">,
+  ctx: OwnershipContext,
+  contactIds: string[],
+  assigneeId?: string,
+): Promise<Map<string, { id: string; name: string }[]>> {
+  const byContact = new Map<string, { id: string; name: string }[]>();
+  const ids = [...new Set(contactIds)];
+  if (ids.length === 0) return byContact;
+  const entries = await prisma.contactListEntry.findMany({
+    where: {
+      contactId: { in: ids },
+      list: visibleListWhere(ctx, assigneeId),
+    },
+    select: { contactId: true, list: { select: { id: true, name: true } } },
+    orderBy: [{ list: { name: "asc" } }, { listId: "asc" }],
+  });
+  for (const entry of entries) {
+    const lists = byContact.get(entry.contactId) ?? [];
+    lists.push(entry.list);
+    byContact.set(entry.contactId, lists);
+  }
+  return byContact;
+}

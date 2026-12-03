@@ -46,5 +46,109 @@
   "empty": {
     "title": "Aucune activité",
     "description": "Enregistrez votre première activité pour commencer à constituer votre historique."
+  },
+  "history": {
+    "title": "Activités",
+    "description": "Chaque conversation, avec le contexte pour assurer le suivi.",
+    "metrics": {
+      "label": "Résumé pour les filtres actuels",
+      "total": "Appels",
+      "connected": "Connectés",
+      "talkTime": "Temps de conversation",
+      "meetingsBooked": "Rendez-vous pris"
+    },
+    "tabs": {
+      "all": "Tous les appels",
+      "outbound": "Sortants",
+      "inbound": "Entrants"
+    },
+    "sort": {
+      "newest": "Plus récents d’abord",
+      "oldest": "Plus anciens d’abord"
+    },
+    "columns": {
+      "contact": "Contact",
+      "call": "Appel",
+      "outcome": "Résultat",
+      "source": "Campagne / liste",
+      "user": "Utilisateur",
+      "duration": "Durée",
+      "details": "Détail"
+    },
+    "direction": {
+      "outbound": "Sortant",
+      "inbound": "Entrant"
+    },
+    "status": {
+      "pending": "En attente",
+      "ringing": "Sonnerie",
+      "answered": "En cours",
+      "recording": "En cours",
+      "completed": "Terminé",
+      "failed": "Échec",
+      "missed": "Manqué"
+    },
+    "noOutcome": "Sans résultat",
+    "manualCall": "Appel manuel",
+    "agentCall": "Agent IA · {agent}",
+    "results": "{from}–{to} sur {total} activités",
+    "openActivity": "Ouvrir l’activité de {name}",
+    "filters": {
+      "title": "Filtrer les activités",
+      "user": "Utilisateur",
+      "allUsers": "Tous les utilisateurs",
+      "line": "Numéro Ringee",
+      "myLine": "Mon numéro Ringee",
+      "allLines": "Tous les numéros",
+      "campaign": "Campagne",
+      "allCampaigns": "Toutes les campagnes",
+      "list": "Liste",
+      "allLists": "Toutes les listes",
+      "company": "Entreprise",
+      "allCompanies": "Toutes les entreprises",
+      "outcome": "Résultat",
+      "allOutcomes": "Tous les résultats"
+    },
+    "states": {
+      "empty": "Aucune activité trouvée",
+      "error": "Impossible de charger vos activités"
+    },
+    "scope": {
+      "team": "Tout l’espace de travail · Heures en {zone}",
+      "mine": "Uniquement vos enregistrements · Heures en {zone}",
+      "personal": "Heures en {zone}"
+    },
+    "toasts": {
+      "notFound": "Cette activité n’est plus disponible."
+    },
+    "detail": {
+      "eyebrow": "Détail de l’activité",
+      "call": "Appel",
+      "when": "Quand",
+      "status": "Statut",
+      "from": "De",
+      "to": "Vers",
+      "user": "Utilisateur",
+      "outcomeAndNotes": "Résultat et notes",
+      "noNotes": "Aucune note n’a été ajoutée à cet appel.",
+      "contact": "Contact",
+      "phone": "Téléphone",
+      "email": "E-mail",
+      "noEmail": "Aucun e-mail",
+      "source": "Origine",
+      "campaign": "Campagne",
+      "list": "Liste",
+      "meeting": "Rendez-vous",
+      "meetingUntitled": "Rendez-vous",
+      "meetingWhen": "{when} · {minutes} min",
+      "viewMeeting": "Voir le rendez-vous",
+      "nextStep": "Étape suivante",
+      "noMeetingYet": "Aucun rendez-vous pris pour l’instant",
+      "noMeetingHint": "Faites avancer la conversation en trouvant un créneau ensemble.",
+      "scheduleMeeting": "Planifier un rendez-vous",
+      "callback": "Rappel",
+      "viewCallback": "Voir le rappel",
+      "recordId": "ID de l’enregistrement"
+    }
   }
 }

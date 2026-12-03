@@ -28,6 +28,9 @@ import {
   CampaignAttemptAssignment,
   AiVoiceAgentRepository,
   OrganizationRepository,
+  type CallbackHistoryFilterOptions,
+  type CallbackHistoryFilters,
+  type CallbackHistorySummary,
 } from "@ringee/database";
 import { ReminderService } from "../reminders/reminder.service";
 import { ContactRepository } from "@ringee/database";
@@ -670,16 +673,38 @@ export class CallbackService {
 
   async listForOwner(
     owner: { userId: string; organizationId?: string | null },
-    options?: {
-      status?: CallbackStatus;
+    options?: CallbackHistoryFilters & {
       page?: number;
       limit?: number;
-      userId?: string;
-      scheduledFrom?: Date;
-      scheduledTo?: Date;
+      sort?: "next" | "latest";
+      includeContext?: boolean;
     },
   ) {
     return this.callbackRepo.listForOwner(owner, options);
+  }
+
+  /** The Callbacks counts over every callback the filters match. */
+  async summarizeHistory(
+    owner: { userId: string; organizationId?: string | null },
+    filters: CallbackHistoryFilters,
+  ): Promise<CallbackHistorySummary> {
+    return this.callbackRepo.summarizeHistory(owner, filters);
+  }
+
+  /**
+   * What the Callbacks filters offer. Only whoever runs the workspace is
+   * offered other people (`includeUsers`); a member's options come from
+   * their own callbacks, because their `userId` is already forced.
+   */
+  async historyFilterOptions(
+    owner: { userId: string; organizationId?: string | null },
+    filters: Pick<
+      CallbackHistoryFilters,
+      "userId" | "scheduledFrom" | "scheduledTo" | "viewerMemberId"
+    >,
+    options: { includeUsers: boolean },
+  ): Promise<CallbackHistoryFilterOptions> {
+    return this.callbackRepo.historyFilterOptions(owner, filters, options);
   }
 
   /**

@@ -144,6 +144,108 @@
       },
       "previousWeek": "Semaine précédente",
       "nextWeek": "Semaine suivante"
+    },
+    "page": {
+      "title": "Rappels",
+      "description": "Tenez chaque appel promis.",
+      "metrics": {
+        "label": "Résumé pour les filtres actuels",
+        "total": "Rappels",
+        "overdue": "En retard",
+        "today": "Pour aujourd’hui",
+        "upcoming": "À venir"
+      },
+      "tabs": {
+        "all": "Tous",
+        "overdue": "En retard",
+        "today": "Aujourd’hui",
+        "upcoming": "À venir",
+        "completed": "Terminés"
+      },
+      "sort": {
+        "next": "Prochain à appeler",
+        "latest": "Date prévue · plus récente"
+      },
+      "columns": {
+        "contact": "Contact",
+        "scheduled": "Prévu pour",
+        "status": "Statut",
+        "source": "Campagne / liste",
+        "user": "Utilisateur",
+        "details": "Détail"
+      },
+      "statuses": {
+        "scheduled": "Prévu",
+        "due": "En retard",
+        "in_progress": "En cours",
+        "completed": "Terminé",
+        "missed": "Manqué",
+        "cancelled": "Annulé"
+      },
+      "manualCallback": "Appel manuel",
+      "results": "{from}–{to} sur {total} rappels",
+      "openCallback": "Ouvrir le rappel de {name}",
+      "filters": {
+        "title": "Filtrer les rappels",
+        "user": "Utilisateur",
+        "allUsers": "Tous les utilisateurs",
+        "line": "Numéro Ringee",
+        "myLine": "Mon numéro Ringee",
+        "allLines": "Tous les numéros",
+        "campaign": "Campagne",
+        "allCampaigns": "Toutes les campagnes",
+        "list": "Liste",
+        "allLists": "Toutes les listes",
+        "company": "Entreprise",
+        "allCompanies": "Toutes les entreprises",
+        "status": "Statut",
+        "allStatuses": "Tous les statuts"
+      },
+      "states": {
+        "empty": "Aucun rappel trouvé",
+        "error": "Impossible de charger vos rappels"
+      },
+      "scope": {
+        "team": "Tout l’espace de travail · Heures en {zone}",
+        "mine": "Uniquement vos enregistrements · Heures en {zone}",
+        "personal": "Heures en {zone}"
+      },
+      "toasts": {
+        "notFound": "Ce rappel n’est plus disponible."
+      },
+      "detail": {
+        "eyebrow": "Détail du rappel",
+        "schedule": "Planification",
+        "when": "Quand",
+        "timeZone": "Fuseau horaire",
+        "responsible": "Responsable",
+        "line": "Numéro Ringee",
+        "note": "Note du rappel",
+        "noNote": "Aucune note n’a été ajoutée.",
+        "contact": "Contact",
+        "phone": "Téléphone",
+        "email": "E-mail",
+        "noEmail": "Aucun e-mail",
+        "source": "Origine",
+        "campaign": "Campagne",
+        "list": "Liste",
+        "originalActivity": "Activité d’origine",
+        "originalActivityHint": "Voir la conversation à l’origine de ce rappel",
+        "viewActivity": "Voir l’activité",
+        "manage": "Gérer",
+        "cancel": "Annuler le rappel",
+        "recordId": "ID de l’enregistrement"
+      },
+      "cancel": {
+        "title": "Annuler ce rappel ?",
+        "description": "Il sera retiré de la file d’appels et conservé dans l’historique comme Annulé.",
+        "keep": "Garder le rappel",
+        "confirm": "Annuler le rappel",
+        "done": "Rappel annulé",
+        "doneHint": "Retiré de la file et conservé dans l’historique.",
+        "beingPlaced": "L’agent vocal IA passe cet appel en ce moment.",
+        "failed": "Impossible d’annuler le rappel. Réessayez."
+      }
     }
   },
   "dnc": {

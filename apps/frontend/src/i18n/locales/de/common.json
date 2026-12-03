@@ -111,5 +111,82 @@
     "fri": "Fr",
     "sat": "Sa"
   },
-  "openActions": "Aktionsmenü öffnen"
+  "openActions": "Aktionsmenü öffnen",
+  "history": {
+    "today": "Heute",
+    "minutes": "{minutes} Min.",
+    "hoursMinutes": "{hours} Std. {minutes} Min.",
+    "refresh": "Ergebnisse aktualisieren",
+    "sortLabel": "Ergebnisse sortieren",
+    "quickFilters": "Schnellfilter",
+    "unnamedUser": "Unbenannter Benutzer",
+    "search": {
+      "label": "Kontakt, Firma oder Telefonnummer suchen",
+      "placeholder": "Kontakt, Firma oder Telefonnummer suchen…"
+    },
+    "dates": {
+      "all": "Alle Daten",
+      "title": "Zeitraum",
+      "close": "Zeitraum schließen",
+      "from": "Von",
+      "to": "Bis",
+      "presets": {
+        "today": "Heute",
+        "last7": "Letzte 7 Tage",
+        "last30": "Letzte 30 Tage",
+        "week": "Diese Woche",
+        "all": "Alle Daten"
+      },
+      "zone": "Zeiten in {zone}",
+      "inclusive": "Start- und Enddatum eingeschlossen",
+      "cancel": "Abbrechen",
+      "apply": "Zeitraum anwenden",
+      "errorPartial": "Wähle ein Start- und ein Enddatum oder „Alle Daten“.",
+      "errorOrder": "Das Enddatum muss am oder nach dem Startdatum liegen."
+    },
+    "filters": {
+      "button": "Filter",
+      "buttonCount": "Filter · {count}",
+      "close": "Filter schließen",
+      "reset": "Zurücksetzen",
+      "apply": "Filter anwenden",
+      "acrossWorkspace": "Im gesamten Workspace",
+      "onlyYours": "Nur Optionen aus deinen Einträgen",
+      "failed": "Die Filteroptionen konnten nicht geladen werden.",
+      "retry": "Erneut versuchen"
+    },
+    "chips": {
+      "search": "Suche: {value}",
+      "remove": "{label} entfernen",
+      "clear": "Filter löschen"
+    },
+    "pagination": {
+      "label": "Seitennavigation",
+      "rowsPerPage": "Zeilen pro Seite",
+      "previous": "Vorherige Seite",
+      "next": "Nächste Seite",
+      "page": "Seite {page}",
+      "loading": "Ergebnisse werden geladen…",
+      "unavailable": "Ergebnisse nicht verfügbar",
+      "none": "0 Ergebnisse"
+    },
+    "states": {
+      "loading": "Ergebnisse werden geladen",
+      "emptyHint": "Versuche einen anderen Zeitraum oder entferne einen Filter, um mehr Ergebnisse zu sehen.",
+      "reset": "Filter zurücksetzen",
+      "errorHint": "Deine Filter bleiben erhalten. Lade die Ergebnisse noch einmal.",
+      "retry": "Erneut versuchen"
+    },
+    "drawer": {
+      "close": "Schließen",
+      "closeDetails": "Details schließen",
+      "copyId": "Datensatz-ID kopieren",
+      "idCopied": "ID kopiert",
+      "idCopyFailed": "Die ID konnte nicht kopiert werden",
+      "previous": "Vorheriger Eintrag",
+      "next": "Nächster Eintrag",
+      "position": "{index} von {total}",
+      "notSet": "Nicht festgelegt"
+    }
+  }
 }

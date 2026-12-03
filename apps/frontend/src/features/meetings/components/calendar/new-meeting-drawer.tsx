@@ -47,6 +47,7 @@ import {
 import { useOpenSlots } from './use-meetings-data';
 import type {
   CalendarMeeting,
+  NewMeetingContact,
   NewMeetingDraft,
   ReminderPlan,
   RingeeCalendar
@@ -54,17 +55,7 @@ import type {
 
 import { offerMeetingInvitation } from '@/features/ai-voice-agents/automations/follow-up/follow-up-invitation';
 /** A saved contact, as `GET /contacts` lists it. */
-interface ContactOption {
-  id: string;
-  name: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  phoneNumber: string;
-  email: string | null;
-  company: string | null;
-  timezone: string | null;
-  locationCity: string | null;
-}
+type ContactOption = NewMeetingContact;
 
 type Field =
   | 'contact'
@@ -151,8 +142,11 @@ export function NewMeetingDrawer({
   const [results, setResults] = useState<ContactOption[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [showResults, setShowResults] = useState(false);
-  const [contact, setContact] = useState<ContactOption | null>(null);
-  const [inviteEmail, setInviteEmail] = useState('');
+  // Opened from a call (Activities' "Schedule meeting"): they are chosen.
+  const [contact, setContact] = useState<ContactOption | null>(
+    draft.contact ?? null
+  );
+  const [inviteEmail, setInviteEmail] = useState(draft.contact?.email ?? '');
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
   const [phone, setPhone] = useState('');
@@ -387,10 +381,11 @@ export function NewMeetingDrawer({
         notes: notes.trim() || undefined,
         attendeeEmail: (mode === 'existing' ? inviteEmail : email).trim(),
         calendarId: calendar?.id ?? undefined,
+        callId: draft.callId,
         requireAvailableSlot: true,
         bookingTimeZone: browserTimeZone()
       });
-      offerMeetingInvitation({ meetingId: meeting?.id });
+      offerMeetingInvitation({ meetingId: meeting?.id, callId: draft.callId });
       onBooked(meeting, person?.first ?? '');
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {

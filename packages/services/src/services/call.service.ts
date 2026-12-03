@@ -21,6 +21,9 @@ import {
   InboundDestinationType,
   RecordingRepository,
   type CallDetail,
+  type CallHistoryFilterOptions,
+  type CallHistoryFilters,
+  type CallHistorySummary,
 } from "@ringee/database";
 import {
   DIAL_AUTHORIZATION_HEADER,
@@ -1689,19 +1692,12 @@ export class CallService implements OnModuleDestroy {
 
   async listByOwnerPaginated(
     ctx: OwnershipContext,
-    options: {
+    options: CallHistoryFilters & {
       page?: number;
       limit?: number;
-      status?: CallStatus[];
-      outcome?: CallOutcome[];
-      contactId?: string;
-      dateFrom?: string;
-      dateTo?: string;
-      campaignId?: string;
-      excludeCampaignCalls?: boolean;
       includeMeetings?: boolean;
       includeTranscriptions?: boolean;
-      userId?: string;
+      includeActivityContext?: boolean;
       orderBy?: "createdAt" | "startedAt" | "endedAt";
       sortDirection?: "asc" | "desc";
     } = {},
@@ -1712,6 +1708,30 @@ export class CallService implements OnModuleDestroy {
     totalPages: number;
   }> {
     return this.callRepository.listByOwnerPaginated(ctx, options);
+  }
+
+  /** The Activities counts over every call the filters match (CALL-012). */
+  async summarizeHistory(
+    ctx: OwnershipContext,
+    filters: CallHistoryFilters,
+  ): Promise<CallHistorySummary> {
+    return this.callRepository.summarizeHistory(ctx, filters);
+  }
+
+  /**
+   * What the Activities filters offer. Only whoever runs the workspace is
+   * offered other people (`includeUsers`); a member's options come from
+   * their own calls, because their `userId` is already forced.
+   */
+  async historyFilterOptions(
+    ctx: OwnershipContext,
+    filters: Pick<
+      CallHistoryFilters,
+      "userId" | "dateFrom" | "dateTo" | "viewerMemberId"
+    >,
+    options: { includeUsers: boolean },
+  ): Promise<CallHistoryFilterOptions> {
+    return this.callRepository.historyFilterOptions(ctx, filters, options);
   }
 
   /**

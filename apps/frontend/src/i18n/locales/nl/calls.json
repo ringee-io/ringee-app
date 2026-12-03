@@ -144,6 +144,108 @@
       },
       "previousWeek": "Vorige week",
       "nextWeek": "Volgende week"
+    },
+    "page": {
+      "title": "Terugbelverzoeken",
+      "description": "Houd elk beloofd gesprek op schema.",
+      "metrics": {
+        "label": "Samenvatting voor de huidige filters",
+        "total": "Terugbelverzoeken",
+        "overdue": "Achterstallig",
+        "today": "Vandaag",
+        "upcoming": "Gepland"
+      },
+      "tabs": {
+        "all": "Alle",
+        "overdue": "Achterstallig",
+        "today": "Vandaag",
+        "upcoming": "Gepland",
+        "completed": "Afgerond"
+      },
+      "sort": {
+        "next": "Eerstvolgende om te bellen",
+        "latest": "Geplande datum · nieuwste"
+      },
+      "columns": {
+        "contact": "Contact",
+        "scheduled": "Gepland voor",
+        "status": "Status",
+        "source": "Campagne / lijst",
+        "user": "Gebruiker",
+        "details": "Details"
+      },
+      "statuses": {
+        "scheduled": "Gepland",
+        "due": "Achterstallig",
+        "in_progress": "Bezig",
+        "completed": "Afgerond",
+        "missed": "Gemist",
+        "cancelled": "Geannuleerd"
+      },
+      "manualCallback": "Handmatig gesprek",
+      "results": "{from}–{to} van {total} terugbelverzoeken",
+      "openCallback": "Terugbelverzoek van {name} openen",
+      "filters": {
+        "title": "Terugbelverzoeken filteren",
+        "user": "Gebruiker",
+        "allUsers": "Alle gebruikers",
+        "line": "Ringee-nummer",
+        "myLine": "Mijn Ringee-nummer",
+        "allLines": "Alle nummers",
+        "campaign": "Campagne",
+        "allCampaigns": "Alle campagnes",
+        "list": "Lijst",
+        "allLists": "Alle lijsten",
+        "company": "Bedrijf",
+        "allCompanies": "Alle bedrijven",
+        "status": "Status",
+        "allStatuses": "Alle statussen"
+      },
+      "states": {
+        "empty": "Geen terugbelverzoeken gevonden",
+        "error": "Je terugbelverzoeken konden niet worden geladen"
+      },
+      "scope": {
+        "team": "De hele workspace · Tijden in {zone}",
+        "mine": "Alleen je eigen gegevens · Tijden in {zone}",
+        "personal": "Tijden in {zone}"
+      },
+      "toasts": {
+        "notFound": "Dit terugbelverzoek is niet meer beschikbaar."
+      },
+      "detail": {
+        "eyebrow": "Details van het terugbelverzoek",
+        "schedule": "Planning",
+        "when": "Wanneer",
+        "timeZone": "Tijdzone",
+        "responsible": "Verantwoordelijke",
+        "line": "Ringee-nummer",
+        "note": "Notitie bij het terugbelverzoek",
+        "noNote": "Er is geen notitie toegevoegd.",
+        "contact": "Contact",
+        "phone": "Telefoon",
+        "email": "E-mail",
+        "noEmail": "Geen e-mail",
+        "source": "Herkomst",
+        "campaign": "Campagne",
+        "list": "Lijst",
+        "originalActivity": "Oorspronkelijke activiteit",
+        "originalActivityHint": "Bekijk het gesprek dat tot dit terugbelverzoek leidde",
+        "viewActivity": "Activiteit bekijken",
+        "manage": "Beheren",
+        "cancel": "Terugbelverzoek annuleren",
+        "recordId": "Record-ID"
+      },
+      "cancel": {
+        "title": "Dit terugbelverzoek annuleren?",
+        "description": "Het verdwijnt uit de belwachtrij en blijft in de geschiedenis staan als Geannuleerd.",
+        "keep": "Terugbelverzoek houden",
+        "confirm": "Terugbelverzoek annuleren",
+        "done": "Terugbelverzoek geannuleerd",
+        "doneHint": "Uit de wachtrij gehaald en bewaard in de geschiedenis.",
+        "beingPlaced": "De AI-spraakagent voert dit gesprek nu uit.",
+        "failed": "Het terugbelverzoek kon niet worden geannuleerd. Probeer het opnieuw."
+      }
     }
   },
   "dnc": {
