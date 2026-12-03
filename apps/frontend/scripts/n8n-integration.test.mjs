@@ -50,7 +50,10 @@ function linkFixture(search = '') {
         cn: (...values) => values.filter(Boolean).join(' ')
       },
       './marketing-link': { MarketingLink: () => null },
-      '../site': { REQUEST_DEMO_URL: '/request-demo' }
+      '../site': {
+        REQUEST_DEMO_URL: '/request-demo',
+        SIGN_UP_URL: '/auth/sign-up'
+      }
     },
     { location: { origin: 'https://www.ringee.io', search } }
   );
@@ -110,6 +113,66 @@ test('agency inquiries use the existing account flow and bound campaign values',
   assert.equal(destination.searchParams.get('integration'), 'n8n');
   assert.equal(destination.searchParams.get('ref'), 'n8n');
   assert.equal(destination.searchParams.get('utm_content').length, 80);
+});
+
+test('registration keeps the signup flow and carries only campaign attribution', () => {
+  const fixture = linkFixture(
+    '?utm_source=n8n&utm_medium=community&utm_campaign=launch&utm_content=hero&utm_term=voice&ref=agency&email=private%40example.test&redirect_url=https%3A%2F%2Fexample.test&key=private'
+  );
+  const link = fixture.render({
+    href: '/auth/sign-up',
+    action: 'registration',
+    placement: 'getting_started',
+    children: 'Register for Ringee'
+  });
+  const destination = new URL(link.href, 'https://www.ringee.io');
+  assert.equal(destination.pathname, '/auth/sign-up');
+  assert.deepEqual(Object.fromEntries(destination.searchParams), {
+    ref: 'agency',
+    integration: 'n8n',
+    utm_source: 'n8n',
+    utm_medium: 'community',
+    utm_campaign: 'launch',
+    utm_content: 'hero',
+    utm_term: 'voice'
+  });
+  link.onClick();
+  assert.deepEqual(fixture.captured, [
+    [
+      'integration_action_clicked',
+      {
+        integration: 'n8n',
+        action: 'registration',
+        placement: 'getting_started'
+      }
+    ]
+  ]);
+});
+
+test('documentation clicks preserve their destination and do not forward account query data', () => {
+  const fixture = linkFixture('?ref=agency&token=private');
+  const href = 'https://docs.n8n.io/integrations/community-nodes/';
+  const link = fixture.render({
+    href,
+    action: 'documentation',
+    placement: 'cloud_installation',
+    external: true,
+    children: 'Installation guide'
+  });
+  assert.equal(link.href, href);
+  assert.equal(link.target, '_blank');
+  assert.equal(link.rel, 'noopener noreferrer');
+  link.onClick();
+  assert.deepEqual(fixture.captured, [
+    [
+      'integration_action_clicked',
+      {
+        integration: 'n8n',
+        action: 'documentation',
+        placement: 'cloud_installation'
+      }
+    ]
+  ]);
 });
 
 test('template downloads retain the actual asset and emit only a bounded interaction', () => {

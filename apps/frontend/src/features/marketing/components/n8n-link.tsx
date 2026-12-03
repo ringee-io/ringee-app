@@ -4,10 +4,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { captureClientEvent } from '@ringee/frontend-shared/lib/analytics/posthog';
 import { cn } from '@ringee/frontend-shared/lib/utils';
 import { MarketingLink } from './marketing-link';
-import { REQUEST_DEMO_URL } from '../site';
+import { REQUEST_DEMO_URL, SIGN_UP_URL } from '../site';
 
 type N8nAction =
   | 'access_request'
+  | 'registration'
   | 'agency_inquiry'
   | 'template_download'
   | 'npm'
@@ -47,14 +48,17 @@ export function N8nLink({
   download?: string;
   external?: boolean;
 }) {
-  const isAccess = action === 'access_request' || action === 'agency_inquiry';
-  const initialHref = isAccess
-    ? `${REQUEST_DEMO_URL}?ref=n8n${action === 'agency_inquiry' ? '&interest=agency' : ''}`
+  const isAccount =
+    action === 'access_request' ||
+    action === 'agency_inquiry' ||
+    action === 'registration';
+  const initialHref = isAccount
+    ? `${action === 'registration' ? SIGN_UP_URL : REQUEST_DEMO_URL}?ref=n8n&integration=n8n${action === 'agency_inquiry' ? '&interest=agency' : ''}`
     : href;
   const [destination, setDestination] = useState(initialHref);
 
   useEffect(() => {
-    if (!isAccess) return;
+    if (!isAccount) return;
     const url = new URL(initialHref, window.location.origin);
     const current = new URLSearchParams(window.location.search);
     // Only existing campaign/referral fields travel to the account form.
@@ -72,7 +76,7 @@ export function N8nLink({
     }
     url.searchParams.set('integration', 'n8n');
     setDestination(`${url.pathname}${url.search}`);
-  }, [initialHref, isAccess]);
+  }, [initialHref, isAccount]);
 
   return (
     <MarketingLink

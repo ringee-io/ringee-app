@@ -121,14 +121,17 @@ not proof that the file finished downloading.
 
 ### n8n acquisition
 
-`/integrations/n8n` reuses the root pageview owner and the existing account
-request. Its account links retain `utm_*` and `ref` (bounded to 80 characters)
+`/integrations/n8n` reuses the root pageview owner, registration and the existing
+account request. Its account links retain `utm_*` and `ref` (bounded to 80 characters)
 and add `integration=n8n`; the agency link adds `interest=agency`. The access
 form preselects the editable referral source `n8n` / `n8n agency inquiry`, so the
 existing stored request and review flow retain the channel without a new API.
 
-Build a person cohort from landing-page views or n8n integration interactions,
-then measure `integration_access_request_submitted` → `signup_completed`.
+Build a person cohort from landing-page views or n8n integration interactions.
+Registration links emit `integration_action_clicked` with `action=registration`
+and retain the `/auth/sign-up` destination. Measure registration clicks →
+`signup_completed`, or `integration_access_request_submitted` →
+`signup_completed` for the existing access-review flow.
 Use the resulting person's workspace membership / `workspace_created` to join
 activation and payment by the `workspace` group: `ai_call_connected`
 (`is_first_for_workspace = true`) or `human_call_connected`, and

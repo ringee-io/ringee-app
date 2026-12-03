@@ -53,7 +53,7 @@ WebM), and the poster from 2.4 s, the opening caption. Bump `version` in
 
 ## Source and capability checks
 
-The initial page was checked on 2026-11-27 against:
+The capabilities and templates were initially checked on 2026-11-27 against:
 
 - The live Ringee home, integrations, AI Voice Agents, pricing and open-source pages.
 - The actual npm `n8n-nodes-ringee@0.1.2` tarball, especially resource operation
@@ -66,28 +66,51 @@ Agent creation/editing, calendar configuration/booking operations, number
 purchases and carrier setup are not native-node operations. Configured Ringee
 agents handle conversations and booking; the receptionist runs in Ringee.
 `Call Completed` can precede analysis. There is no separate transcript-ready
-event. The HTTP-node reminder is an API alternative, not native Cloud support.
+event. The HTTP-node reminder is an optional API alternative on Cloud and
+self-hosted n8n; the verified native node is available on both.
+
+The launch update on 2026-12-02 uses the product owner's confirmation that n8n
+approved, verified and published Ringee on Cloud. npm still publishes version
+0.1.2. Installation instructions were checked against n8n's
+[verified-node installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes/)
+and Ringee's Custom Integration creation UI and existing public API consumers.
+An instance owner/admin installs the verified node from the workflow editor;
+other members use it after installation. Cloud users may need to enable Verified
+Community Nodes under Cloud console → Instance settings (Cloud Admin Panel),
+and never need a manual npm installation. The separate self-hosted instructions
+use Settings → Community nodes and preserve the AI tool environment setting.
 
 ## Updating availability, workflows and media
 
 `N8N.availability` owns the public availability: the hero's two status chips
 (`selfHosted`, `cloud`), the explanation under the setup steps (`detail`) and
-the Cloud FAQ (`cloudAnswer`). The initial review status comes from the product
-owner's submission information: automatic pre-checks passed, demonstration
-submitted, manual review pending. Update all four fields together after
-confirming official approval and Cloud availability. Passing pre-checks alone
-does not mean verified status.
+the Cloud FAQ (`cloudAnswer`). Ringee is an officially verified community node,
+available on n8n Cloud and compatible self-hosted installations. Keep all four
+fields, the integration directory, metadata, JSON-LD and both `llms` files in
+step. The local `#get-started` section owns the installation guide; do not send
+Cloud users to an upstream README whose installation status is out of date.
 
 The demo is embedded on the page itself (see above). The example workflow under
 "How it works" is labelled as an example and its output as a sample.
 
-All 12 downloads in `public/integrations/n8n/workflows/` are copies of actual
-upstream JSON files at `N8N.templateRevision`, with the upstream MIT license in
-the parent directory. To update them, inspect the upstream changes, refresh
-the copies and revision together, and check the content descriptions against
-the graph. Compare parsed JSON when formatting changes. Do not add credentials
-or real destination phone numbers. Templates are repository examples, not
-official n8n library publications or a claim of testing with live CRM accounts.
+All 12 downloads in `public/integrations/n8n/workflows/` are real workflow
+exports, with the upstream MIT license in the parent directory. The 2026-12-02
+launch check found all 12 semantically identical to the local node repository's
+workflow files. `N8N.templateRevision` identifies their upstream base, not an
+exact snapshot: nine files already include local fixes beyond that commit
+(including stable lead IDs and safer result matching). Keep those fixes when
+refreshing downloads; do not overwrite them with older public-repository files.
+Publish the corresponding node-repository changes through its own release
+process when authorized.
+
+To update downloads, inspect the source changes and check the content
+descriptions against the graph. Compare parsed JSON when formatting changes.
+Do not add credentials or real destination phone numbers. Templates are
+repository examples, not official n8n library publications or a claim of
+testing with live CRM accounts.
+Only add an official n8n template link after verifying its published page;
+node verification does not publish workflow submissions. The catalog still
+marks the workflows as drafts, so the launch retains real local JSON downloads.
 
 Subscription prices come from the existing marketing `PRICING` owner. Usage
 prices remain on the canonical pricing/country pages. Preserve the requirement
@@ -95,3 +118,24 @@ for Organization for AI voice agents and separate telephony, number and AI costs
 
 See [ANALYTICS.md](ANALYTICS.md#n8n-acquisition) for the funnel, bounded click
 events and limits on cross-device attribution.
+
+## Release handoff
+
+This is a frontend/content release, with no API, schema or migration change.
+Keep the existing frontend release configuration (`apps/frontend/vercel.json`)
+and production build (`pnpm build:frontend`). Commit, push and deployment require
+the product owner's authorization. Do not invoke a publishing command as part
+of local validation.
+
+After an authorized deployment, check `/integrations/n8n`, `/integrations`,
+`/machine`, `/machine.md`, `/llms.txt`, `/llms-full.txt` and `/sitemap.xml` on
+the live canonical domain. Verify the Cloud status in visible text, metadata
+and FAQ JSON-LD; test every workflow download and both demo language editions.
+Check campaign/referral propagation on registration, access-request and agency
+links without submitting a real form or placing a paid call. Confirm the
+existing PostHog pageview and bounded click events with the launch cohort.
+
+The separately maintained `ringee-io/n8n-nodes-ringee` README, AI tool guide,
+verification checklist and generated template guides have a companion local
+launch update. Coordinate its publication with the website release; deploying
+this website does not publish that repository's documentation.
