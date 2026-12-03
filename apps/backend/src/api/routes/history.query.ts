@@ -35,16 +35,33 @@ export function optionalText(
   return value;
 }
 
-/** An ISO-8601 instant. */
+/** An ISO-8601 instant, on a day the calendar has. */
 export function optionalInstant(
   raw: string | undefined,
   field: string,
 ): Date | undefined {
   if (raw === undefined || raw === "") return undefined;
   const value = new Date(raw);
-  if (Number.isNaN(value.getTime()))
+  if (Number.isNaN(value.getTime()) || !isCalendarDay(raw))
     throw new BadRequestException(`${field} must be a valid date`);
   return value;
+}
+
+/**
+ * Whether the `YYYY-MM-DD` a value starts with is a real day. `new Date` rolls
+ * an impossible one over instead of refusing it: "2026-02-30" reads as
+ * March 2.
+ */
+function isCalendarDay(raw: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+  if (!match) return true;
+  const [year, month, day] = match.slice(1).map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 /** One of a fixed set of values. */

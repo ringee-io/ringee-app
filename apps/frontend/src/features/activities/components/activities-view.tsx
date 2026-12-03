@@ -161,7 +161,17 @@ export function ActivitiesView() {
   // ── The detail on the right ────────────────────────────────
   const [selected, setSelected] = useState<ActivityCall | null>(null);
   const [pendingPick, setPendingPick] = useState<'first' | 'last' | null>(null);
-  const close = useCallback(() => setSelected(null), []);
+  // A link's lookup (`?activity=`) still in flight loses to whatever the
+  // person does first: opening a row, closing the detail, changing the view.
+  const linkLookup = useRef(0);
+  const open = useCallback((call: ActivityCall) => {
+    linkLookup.current++;
+    setSelected(call);
+  }, []);
+  const close = useCallback(() => {
+    linkLookup.current++;
+    setSelected(null);
+  }, []);
   useRightEdge(!!selected, close);
   const panel = useDrawerExit(selected);
 
@@ -211,10 +221,10 @@ export function ActivitiesView() {
   /** Any change but a page closes the detail: its row may be gone. */
   const change = useCallback(
     (patch: Partial<HistoryView<Tab, Sort>>) => {
-      setSelected(null);
+      close();
       update(patch);
     },
-    [update]
+    [close, update]
   );
   const reset = useCallback(() => change(DEFAULTS()), [change]);
 
@@ -224,11 +234,11 @@ export function ActivitiesView() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (layerOpen()) return;
-      setSelected(null);
+      close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selected]);
+  }, [close, selected]);
 
   // ── A link from another screen: `?activity=<call id>` ───────
   const linked = useRef(false);
@@ -241,15 +251,19 @@ export function ActivitiesView() {
     url.searchParams.delete('activity');
     window.history.replaceState(null, '', url.toString());
     change({ ...DEFAULTS(), range: ALL_DATES });
+    const lookup = ++linkLookup.current;
     api
       .get<ActivityPage>(
         `/telephony/calls?callId=${encodeURIComponent(callId)}&include=activity&limit=1`
       )
       .then((found) => {
+        if (lookup !== linkLookup.current) return;
         if (found.data[0]) setSelected(found.data[0]);
         else toast.error(t('toasts.notFound'));
       })
-      .catch(() => toast.error(t('toasts.notFound')));
+      .catch(() => {
+        if (lookup === linkLookup.current) toast.error(t('toasts.notFound'));
+      });
   }, [api, change, ready, t]);
 
   // ── Filters ─────────────────────────────────────────────────
@@ -512,7 +526,7 @@ export function ActivitiesView() {
                 return (
                   <TableRow
                     key={call.id}
-                    onClick={() => setSelected(call)}
+                    onClick={() => open(call)}
                     data-state={
                       selected?.id === call.id ? 'selected' : undefined
                     }
@@ -526,7 +540,7 @@ export function ActivitiesView() {
                         type='button'
                         onClick={(event) => {
                           event.stopPropagation();
-                          setSelected(call);
+                          open(call);
                         }}
                         title={fmt.phone(call.contact?.phoneNumber)}
                         aria-label={t('openActivity', { name })}

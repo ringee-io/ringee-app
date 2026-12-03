@@ -38,15 +38,19 @@ export function callLineWhere(line: string): Prisma.CallWhereInput {
   };
 }
 
-/** The workspace number a call went through (see `callLineWhere`). */
-export function lineOfCall(call: {
-  direction: string | null;
-  fromNumber: string;
-  toNumber: string;
-}): string {
-  return call.direction && INBOUND_DIRECTIONS.includes(call.direction)
-    ? call.toNumber
-    : call.fromNumber;
+/**
+ * The calls a viewer may open (CALL-016): every call of the workspace for
+ * whoever runs it, only their own for an org member. `memberId` is that
+ * member's id; leave it out for a freelancer or an admin.
+ */
+export function visibleCallWhere(
+  ctx: OwnershipContext,
+  memberId?: string,
+): Prisma.CallWhereInput {
+  return {
+    ...buildOwnershipFilter(ctx),
+    ...(memberId ? { userId: memberId } : {}),
+  };
 }
 
 /**

@@ -58,6 +58,26 @@ export function DrawerEdge({
   const panel = useRef<HTMLElement>(null);
   useEffect(() => setMounted(true), []);
 
+  // Focus goes back to what had it when the panel opened — the row, the
+  // button — once it closes, unless the person has since put it elsewhere.
+  // No trap: the page behind stays usable while it is open.
+  const opener = useRef<Element | null>(null);
+  useEffect(() => {
+    const active = document.activeElement;
+    const inside = !!active && !!panel.current?.contains(active);
+    if (!leaving) {
+      if (!inside) opener.current = active;
+      return;
+    }
+    const back = opener.current;
+    if (
+      back instanceof HTMLElement &&
+      back.isConnected &&
+      (inside || !active || active === document.body)
+    )
+      back.focus();
+  }, [leaving]);
+
   // While it holds the edge, toasts move to its left (`globals.css`) rather
   // than cover its footer: it says how wide it is on <body>.
   useEffect(() => {

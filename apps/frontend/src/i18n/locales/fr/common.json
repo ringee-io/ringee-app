@@ -128,6 +128,8 @@
       "all": "Toutes les dates",
       "title": "Période",
       "close": "Fermer la période",
+      "previousMonth": "Mois précédent",
+      "nextMonth": "Mois suivant",
       "from": "Du",
       "to": "Au",
       "presets": {

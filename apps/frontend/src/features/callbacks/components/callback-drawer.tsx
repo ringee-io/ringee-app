@@ -29,7 +29,6 @@ import type { CallbackRecord } from '../types';
 export function CallbackDrawer({
   callback,
   fmt,
-  now,
   position,
   onPrevious,
   onNext,
@@ -39,7 +38,6 @@ export function CallbackDrawer({
 }: {
   callback: CallbackRecord;
   fmt: HistoryFormat;
-  now: Date;
   position: { index: number; total: number } | null;
   onPrevious: (() => void) | null;
   onNext: (() => void) | null;
@@ -49,7 +47,7 @@ export function CallbackDrawer({
 }) {
   const t = useTranslations('calls.callbacks.page.detail');
   const label = useCallbackLabels(fmt);
-  const status = label.status(callback, now);
+  const status = label.status(callback);
   const at = new Date(callback.scheduledAt);
   const line = callbackLine(callback);
 

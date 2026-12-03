@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { CalendarDays, X } from 'lucide-react';
 import { Button } from '@ringee/frontend-shared/components/ui/button';
 import { Calendar } from '@ringee/frontend-shared/components/ui/calendar';
@@ -12,6 +12,7 @@ import {
   PopoverContent,
   PopoverTrigger
 } from '@ringee/frontend-shared/components/ui/popover';
+import { dateFnsLocale } from '@ringee/frontend-shared/lib/date-locale';
 import { cn } from '@ringee/frontend-shared/lib/utils';
 import {
   RANGE_PRESETS,
@@ -39,6 +40,7 @@ export function DateRangeButton({
   onApply: (range: DayRange) => void;
 }) {
   const t = useTranslations('common.history.dates');
+  const locale = useLocale();
   const fmt = useHistoryFormat();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DayRange>(value);
@@ -168,6 +170,11 @@ export function DateRangeButton({
           month={month}
           onMonthChange={setMonth}
           weekStartsOn={1}
+          locale={dateFnsLocale(locale)}
+          labels={{
+            labelPrevious: () => t('previousMonth'),
+            labelNext: () => t('nextMonth')
+          }}
           selected={
             draft.from && draft.to && !backwards
               ? { from: parseYmd(draft.from), to: parseYmd(draft.to) }

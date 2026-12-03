@@ -35,7 +35,7 @@ export interface CallbackRecord {
     firstName: string | null;
     lastName: string | null;
   } | null;
-  /** The call it was scheduled from. */
+  /** The call it was scheduled from, when the viewer may open that call. */
   call?: {
     id: string;
     direction: string | null;
@@ -43,6 +43,11 @@ export interface CallbackRecord {
     toNumber: string;
   } | null;
   lists?: { id: string; name: string }[];
+  /**
+   * Still to call and past its time on the server's clock when it was
+   * listed: the overdue tab's own test (CALL-016).
+   */
+  overdue?: boolean;
 }
 
 export interface CallbackPage {

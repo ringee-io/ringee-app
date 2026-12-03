@@ -128,6 +128,8 @@
       "all": "Alle datums",
       "title": "Periode",
       "close": "Periode sluiten",
+      "previousMonth": "Vorige maand",
+      "nextMonth": "Volgende maand",
       "from": "Van",
       "to": "Tot en met",
       "presets": {

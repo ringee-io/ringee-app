@@ -1714,36 +1714,39 @@ export class CallRepository {
       AND: [scoped, ...answeredCallWhere()],
     };
 
-    const [all, inbound, total, connected, talk, meetingsBooked] =
-      await Promise.all([
-        this.prisma.call.count({ where: base }),
-        this.prisma.call.count({ where: { AND: [base, inboundCallWhere] } }),
-        direction
-          ? this.prisma.call.count({ where: scoped })
-          : Promise.resolve(null),
-        this.prisma.call.count({ where: answered }),
-        this.prisma.call.aggregate({
-          where: answered,
-          _sum: { durationSeconds: true },
-        }),
-        this.prisma.call.count({
-          where: {
-            AND: [
-              scoped,
-              {
-                OR: [
-                  { outcome: CallOutcome.meeting_booked },
-                  {
-                    meetings: {
-                      some: { status: { not: MeetingStatus.cancelled } },
+    // One snapshot for every count: a call written between two of them would
+    // otherwise make the tabs disagree, and outbound (all − inbound) negative.
+    const [all, inbound, connected, talk, meetingsBooked, total] =
+      await this.prisma.$transaction(
+        [
+          this.prisma.call.count({ where: base }),
+          this.prisma.call.count({ where: { AND: [base, inboundCallWhere] } }),
+          this.prisma.call.count({ where: answered }),
+          this.prisma.call.aggregate({
+            where: answered,
+            _sum: { durationSeconds: true },
+          }),
+          this.prisma.call.count({
+            where: {
+              AND: [
+                scoped,
+                {
+                  OR: [
+                    { outcome: CallOutcome.meeting_booked },
+                    {
+                      meetings: {
+                        some: { status: { not: MeetingStatus.cancelled } },
+                      },
                     },
-                  },
-                ],
-              },
-            ],
-          },
-        }),
-      ]);
+                  ],
+                },
+              ],
+            },
+          }),
+          ...(direction ? [this.prisma.call.count({ where: scoped })] : []),
+        ],
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      );
 
     return {
       tabs: { all, outbound: all - inbound, inbound },

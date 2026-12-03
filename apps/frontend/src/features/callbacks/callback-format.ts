@@ -7,15 +7,6 @@ import type { HistoryFormat } from '@/components/history/history-format';
 import { personName } from '@/features/activities/activity-format';
 import type { CallbackRecord, CallbackStatus } from './types';
 
-/** Still to call: nobody completed, missed or cancelled it. */
-export function isPending(callback: Pick<CallbackRecord, 'status'>): boolean {
-  return (
-    callback.status === 'scheduled' ||
-    callback.status === 'due' ||
-    callback.status === 'in_progress'
-  );
-}
-
 /** A person may cancel it: it is still waiting, and no agent is placing it. */
 export function isCancellable(callback: Pick<CallbackRecord, 'status'>) {
   return callback.status === 'scheduled' || callback.status === 'due';
@@ -31,9 +22,10 @@ export function callbackLine(callback: CallbackRecord): string | null {
 }
 
 /**
- * What a callback's row and detail say. A callback still to call whose time
- * has passed reads "Overdue" (amber) whatever the worker has marked yet; the
- * rest say their status.
+ * What a callback's row and detail say. A callback the server listed as
+ * overdue — still to call and past its time on the server's clock, as the
+ * overdue tab counts it (CALL-016) — reads "Overdue" (amber) whatever the
+ * worker has marked yet; the rest say their status.
  */
 export function useCallbackLabels(fmt: HistoryFormat) {
   const t = useTranslations('calls.callbacks.page');
@@ -44,15 +36,8 @@ export function useCallbackLabels(fmt: HistoryFormat) {
     return {
       name: (callback: CallbackRecord) =>
         personName(callback.contact) || fmt.phone(callback.contact.phoneNumber),
-      status: (
-        callback: CallbackRecord,
-        now: Date
-      ): { label: string; tone: ChipTone } => {
-        if (
-          isPending(callback) &&
-          callback.status !== 'in_progress' &&
-          new Date(callback.scheduledAt).getTime() < now.getTime()
-        )
+      status: (callback: CallbackRecord): { label: string; tone: ChipTone } => {
+        if (callback.overdue && callback.status !== 'in_progress')
           return { label: statusLabel('due'), tone: 'warning' };
         const tone: ChipTone =
           callback.status === 'due' || callback.status === 'in_progress'

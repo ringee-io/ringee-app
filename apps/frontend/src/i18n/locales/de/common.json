@@ -128,6 +128,8 @@
       "all": "Alle Daten",
       "title": "Zeitraum",
       "close": "Zeitraum schließen",
+      "previousMonth": "Vorheriger Monat",
+      "nextMonth": "Nächster Monat",
       "from": "Von",
       "to": "Bis",
       "presets": {

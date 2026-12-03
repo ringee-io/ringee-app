@@ -128,6 +128,8 @@
       "all": "Todas las fechas",
       "title": "Rango de fechas",
       "close": "Cerrar rango de fechas",
+      "previousMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
       "from": "Desde",
       "to": "Hasta",
       "presets": {

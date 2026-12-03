@@ -84,8 +84,11 @@ export function rangeInstants(range: DayRange): {
   dateTo?: string;
 } {
   if (!range.from || !range.to) return {};
-  const end = addDays(parseYmd(range.to), 1);
-  end.setMilliseconds(end.getMilliseconds() - 1);
+  // The start of the next day, built from its date: a last day whose
+  // midnight a DST change skips starts at 1:00, and adding a day to that
+  // would keep the hour and run an hour into the day after.
+  const [year, month, day] = range.to.split('-').map(Number);
+  const end = new Date(new Date(year!, month! - 1, day! + 1).getTime() - 1);
   return {
     dateFrom: parseYmd(range.from).toISOString(),
     dateTo: end.toISOString()

@@ -33,8 +33,10 @@ import {
   callLineWhere,
   contactInListWhere,
   contactSearchWhere,
-  lineOfCall,
+  inboundCallWhere,
   listsHoldingContacts,
+  outboundCallWhere,
+  visibleCallWhere,
   visibleListWhere,
 } from "./history-filters";
 
@@ -60,7 +62,10 @@ export interface CallbackTaskWithContext extends CallbackTask {
     lastName: string | null;
     imageUrl: string | null;
   };
-  /** The call it was scheduled from, with `includeContext`. */
+  /**
+   * The call it was scheduled from, with `includeContext` — null when the
+   * viewer may not open that call (CALL-016).
+   */
   call?: {
     id: string;
     direction: string | null;
@@ -70,6 +75,11 @@ export interface CallbackTaskWithContext extends CallbackTask {
   } | null;
   /** The lists the viewer may see that hold the contact, with `includeContext`. */
   lists?: { id: string; name: string }[];
+  /**
+   * With `includeContext`: still to call and past its time, on the server's
+   * clock — the same test as the overdue tab (CALL-016).
+   */
+  overdue?: boolean;
 }
 
 export interface CallbackOwnerFilter {
@@ -690,19 +700,6 @@ export class CallbackTaskRepository {
                   imageUrl: true,
                 },
               },
-              ...(includeContext
-                ? {
-                    call: {
-                      select: {
-                        id: true,
-                        direction: true,
-                        fromNumber: true,
-                        toNumber: true,
-                        createdAt: true,
-                      },
-                    },
-                  }
-                : {}),
             },
             orderBy,
             skip: segmentSkip,
@@ -756,15 +753,42 @@ export class CallbackTaskRepository {
 
     let rows = data as CallbackTaskWithContext[];
     if (includeContext) {
-      const lists = await listsHoldingContacts(
-        this.prisma,
-        owner,
-        rows.map((row) => row.contactId),
-        options?.viewerMemberId,
-      );
+      const callIds = [
+        ...new Set(rows.flatMap((row) => (row.callId ? [row.callId] : []))),
+      ];
+      const [lists, calls] = await Promise.all([
+        listsHoldingContacts(
+          this.prisma,
+          owner,
+          rows.map((row) => row.contactId),
+          options?.viewerMemberId,
+        ),
+        // The call each came from, only if the viewer may open it.
+        callIds.length
+          ? this.prisma.call.findMany({
+              where: {
+                id: { in: callIds },
+                ...visibleCallWhere(owner, options?.viewerMemberId),
+              },
+              select: {
+                id: true,
+                direction: true,
+                fromNumber: true,
+                toNumber: true,
+                createdAt: true,
+              },
+            })
+          : Promise.resolve([]),
+      ]);
+      const visibleCalls = new Map(calls.map((call) => [call.id, call]));
+      const now = (options?.clock ?? utcClock(new Date())).now;
       rows = rows.map((row) => ({
         ...row,
+        call: (row.callId && visibleCalls.get(row.callId)) || null,
         lists: lists.get(row.contactId) ?? [],
+        overdue:
+          PENDING_CALLBACK_STATUSES.includes(row.status) &&
+          row.scheduledAt < now,
       }));
     }
 
@@ -843,16 +867,27 @@ export class CallbackTaskRepository {
       scheduledFrom: filters.scheduledFrom,
       scheduledTo: filters.scheduledTo,
     });
+    // The calls these callbacks came from that the viewer may open: a line
+    // is offered once, however many calls went through it.
+    const calls: Prisma.CallWhereInput = {
+      AND: [
+        { callbacks: { some: where } },
+        visibleCallWhere(owner, filters.viewerMemberId),
+      ],
+    };
 
-    const [userRows, calls, campaigns, companies, statuses, lists] =
+    const [userRows, outLines, inLines, campaigns, companies, statuses, lists] =
       await Promise.all([
         options.includeUsers
           ? this.prisma.callbackTask.groupBy({ by: ["userId"], where })
           : Promise.resolve([]),
-        this.prisma.call.findMany({
-          where: { callbacks: { some: where } },
-          distinct: ["direction", "fromNumber", "toNumber"],
-          select: { direction: true, fromNumber: true, toNumber: true },
+        this.prisma.call.groupBy({
+          by: ["fromNumber"],
+          where: { AND: [calls, outboundCallWhere] },
+        }),
+        this.prisma.call.groupBy({
+          by: ["toNumber"],
+          where: { AND: [calls, inboundCallWhere] },
         }),
         this.prisma.campaign.findMany({
           where: { leads: { some: { callbacks: { some: where } } } },
@@ -893,7 +928,12 @@ export class CallbackTaskRepository {
             .trim(),
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-      lines: [...new Set(calls.map((call) => lineOfCall(call)))]
+      lines: [
+        ...new Set([
+          ...outLines.map((row) => row.fromNumber),
+          ...inLines.map((row) => row.toNumber),
+        ]),
+      ]
         .filter(Boolean)
         .sort(),
       campaigns,

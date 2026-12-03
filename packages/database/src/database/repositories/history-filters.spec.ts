@@ -4,7 +4,7 @@ import "reflect-metadata";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CallbackStatus } from "@prisma/client";
-import { phoneDigitsOf, lineOfCall } from "./history-filters";
+import { phoneDigitsOf } from "./history-filters";
 import { CallRepository, callHistoryWhere } from "./call.repository";
 import {
   CallbackTaskRepository,
@@ -26,16 +26,6 @@ describe("phoneDigitsOf", () => {
     assert.equal(phoneDigitsOf("Priya"), null);
     assert.equal(phoneDigitsOf("Studio 54"), null);
     assert.equal(phoneDigitsOf("12"), null);
-  });
-});
-
-describe("lineOfCall", () => {
-  it("is the number called on an inbound call and the caller ID otherwise", () => {
-    const call = { fromNumber: "+1555000", toNumber: "+1415000" };
-    assert.equal(lineOfCall({ ...call, direction: "inbound" }), "+1415000");
-    assert.equal(lineOfCall({ ...call, direction: "incoming" }), "+1415000");
-    assert.equal(lineOfCall({ ...call, direction: "outbound" }), "+1555000");
-    assert.equal(lineOfCall({ ...call, direction: null }), "+1555000");
   });
 });
 
@@ -187,10 +177,128 @@ describe("CallbackTaskRepository.listForOwner sort=next", () => {
   });
 });
 
+describe("CallbackTaskRepository.listForOwner include=context", () => {
+  it("shows a callback's call only to whoever may open it, and what is overdue on the server's clock", async () => {
+    const callQueries: unknown[] = [];
+    const at = (time: string) => new Date(`2026-11-05T${time}:00Z`);
+    const prisma = {
+      callbackTask: {
+        count: async () => 3,
+        findMany: async () => [
+          {
+            id: "late",
+            status: "scheduled",
+            scheduledAt: at("18:00"),
+            contactId: "c1",
+            callId: "mine",
+          },
+          {
+            id: "soon",
+            status: "due",
+            scheduledAt: at("19:00"),
+            contactId: "c2",
+            callId: "teammate",
+          },
+          {
+            id: "done",
+            status: "completed",
+            scheduledAt: at("17:00"),
+            contactId: "c3",
+            callId: null,
+          },
+        ],
+      },
+      contactListEntry: { findMany: async () => [] },
+      call: {
+        findMany: async ({ where }: any) => {
+          callQueries.push(where);
+          return [
+            {
+              id: "mine",
+              direction: "outbound",
+              fromNumber: "+14155550142",
+              toNumber: "+13055550164",
+              createdAt: at("17:30"),
+            },
+          ];
+        },
+      },
+    };
+    const repo = new CallbackTaskRepository(prisma as never);
+    const { data } = await repo.listForOwner(org, {
+      includeContext: true,
+      viewerMemberId: "member",
+      clock: { now: at("18:26"), dayStart: at("08:00"), dayEnd: at("23:59") },
+    });
+
+    assert.deepEqual(callQueries, [
+      {
+        id: { in: ["mine", "teammate"] },
+        organizationId: "org",
+        userId: "member",
+      },
+    ]);
+    assert.deepEqual(
+      data.map((row) => row.call?.id ?? null),
+      ["mine", null, null],
+    );
+    assert.deepEqual(
+      data.map((row) => row.overdue),
+      [true, false, false],
+    );
+  });
+});
+
+describe("CallbackTaskRepository.historyFilterOptions", () => {
+  it("offers each line once, from the calls of the viewer's callbacks they may open", async () => {
+    const grouped: { by: string[]; where: any }[] = [];
+    const prisma = {
+      callbackTask: { groupBy: async () => [] },
+      call: {
+        groupBy: async ({ by, where }: any) => {
+          grouped.push({ by, where });
+          return by[0] === "fromNumber"
+            ? [{ fromNumber: "+14155550142" }, { fromNumber: "+13055550100" }]
+            : [{ toNumber: "+14155550142" }];
+        },
+      },
+      campaign: { findMany: async () => [] },
+      contact: { findMany: async () => [] },
+      contactList: { findMany: async () => [] },
+    };
+    const repo = new CallbackTaskRepository(prisma as never);
+    const options = await repo.historyFilterOptions(
+      org,
+      { userId: "member", viewerMemberId: "member" },
+      { includeUsers: false },
+    );
+
+    assert.deepEqual(options.lines, ["+13055550100", "+14155550142"]);
+    assert.deepEqual(
+      grouped.map(({ by }) => by),
+      [["fromNumber"], ["toNumber"]],
+    );
+    for (const { where } of grouped) {
+      const [calls] = where.AND;
+      assert.equal(calls.AND[0].callbacks.some.userId, "member");
+      assert.deepEqual(calls.AND[1], {
+        organizationId: "org",
+        userId: "member",
+      });
+    }
+    assert.match(JSON.stringify(grouped[0]!.where.AND[1]), /notIn/);
+  });
+});
+
 describe("CallRepository.summarizeHistory", () => {
   it("counts the tabs without the direction and everything else within it", async () => {
     const counted: string[] = [];
+    const transactions: unknown[] = [];
     const prisma = {
+      $transaction: async (reads: Promise<unknown>[], options: unknown) => {
+        transactions.push(options);
+        return Promise.all(reads);
+      },
       call: {
         count: async ({ where }: any) => {
           const text = JSON.stringify(where);
@@ -217,5 +325,7 @@ describe("CallRepository.summarizeHistory", () => {
       talkSeconds: 600,
       meetingsBooked: 2,
     });
+    // Every count reads the same snapshot.
+    assert.deepEqual(transactions, [{ isolationLevel: "RepeatableRead" }]);
   });
 });

@@ -338,6 +338,13 @@ export function NewMeetingDrawer({
       return;
     }
 
+    // Booked on the call it was opened from only while it is still with that
+    // call's contact: someone else picked here gets a meeting of their own.
+    const callId =
+      mode === 'existing' && contact?.id === draft.contact?.id
+        ? draft.callId
+        : undefined;
+
     setBooking(true);
     try {
       let contactId = contact?.id ?? null;
@@ -381,11 +388,11 @@ export function NewMeetingDrawer({
         notes: notes.trim() || undefined,
         attendeeEmail: (mode === 'existing' ? inviteEmail : email).trim(),
         calendarId: calendar?.id ?? undefined,
-        callId: draft.callId,
+        callId,
         requireAvailableSlot: true,
         bookingTimeZone: browserTimeZone()
       });
-      offerMeetingInvitation({ meetingId: meeting?.id, callId: draft.callId });
+      offerMeetingInvitation({ meetingId: meeting?.id, callId });
       onBooked(meeting, person?.first ?? '');
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {

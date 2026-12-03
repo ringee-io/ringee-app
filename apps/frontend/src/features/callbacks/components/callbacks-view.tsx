@@ -102,7 +102,7 @@ const DEFAULTS = (): HistoryView<Tab, Sort> => ({
   sort: 'next'
 });
 
-/** The clock the labels read: set on the client, then every 30 seconds. */
+/** The viewer's clock, for their own today: set on the client, then every 30 seconds. */
 function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -187,7 +187,17 @@ export function CallbacksView() {
   const [selected, setSelected] = useState<CallbackRecord | null>(null);
   const [cancelling, setCancelling] = useState<CallbackRecord | null>(null);
   const [pendingPick, setPendingPick] = useState<'first' | 'last' | null>(null);
-  const close = useCallback(() => setSelected(null), []);
+  // A link's lookup (`?callback=`) still in flight loses to whatever the
+  // person does first: opening a row, closing the detail, changing the view.
+  const linkLookup = useRef(0);
+  const open = useCallback((callback: CallbackRecord) => {
+    linkLookup.current++;
+    setSelected(callback);
+  }, []);
+  const close = useCallback(() => {
+    linkLookup.current++;
+    setSelected(null);
+  }, []);
   useRightEdge(!!selected, close);
   const panel = useDrawerExit(selected);
 
@@ -244,10 +254,10 @@ export function CallbacksView() {
 
   const change = useCallback(
     (patch: Partial<HistoryView<Tab, Sort>>) => {
-      setSelected(null);
+      close();
       update(patch);
     },
-    [update]
+    [close, update]
   );
   const reset = useCallback(() => change(DEFAULTS()), [change]);
 
@@ -256,11 +266,11 @@ export function CallbacksView() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (layerOpen()) return;
-      setSelected(null);
+      close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [cancelling, selected]);
+  }, [cancelling, close, selected]);
 
   // ── A link from another screen: `?callback=<id>` ────────────
   const linked = useRef(false);
@@ -273,15 +283,19 @@ export function CallbacksView() {
     url.searchParams.delete('callback');
     window.history.replaceState(null, '', url.toString());
     change({ ...DEFAULTS(), range: ALL_DATES });
+    const lookup = ++linkLookup.current;
     api
       .get<CallbackPage>(
         `/callbacks?callbackId=${encodeURIComponent(callbackId)}&include=context&limit=1`
       )
       .then((found) => {
+        if (lookup !== linkLookup.current) return;
         if (found.data[0]) setSelected(found.data[0]);
         else toast.error(t('toasts.notFound'));
       })
-      .catch(() => toast.error(t('toasts.notFound')));
+      .catch(() => {
+        if (lookup === linkLookup.current) toast.error(t('toasts.notFound'));
+      });
   }, [api, change, ready, t]);
 
   // ── Filters ─────────────────────────────────────────────────
@@ -517,12 +531,12 @@ export function CallbacksView() {
             </TableHeader>
             <TableBody>
               {page.rows.map((callback) => {
-                const status = label.status(callback, now);
+                const status = label.status(callback);
                 const name = label.name(callback);
                 return (
                   <TableRow
                     key={callback.id}
-                    onClick={() => setSelected(callback)}
+                    onClick={() => open(callback)}
                     data-state={
                       selected?.id === callback.id ? 'selected' : undefined
                     }
@@ -536,7 +550,7 @@ export function CallbacksView() {
                         type='button'
                         onClick={(event) => {
                           event.stopPropagation();
-                          setSelected(callback);
+                          open(callback);
                         }}
                         title={fmt.phone(callback.contact.phoneNumber)}
                         aria-label={t('openCallback', { name })}
@@ -597,7 +611,6 @@ export function CallbacksView() {
             key={panel.shown.id}
             callback={panel.shown}
             fmt={fmt}
-            now={now}
             position={position}
             onPrevious={previous}
             onNext={next}
