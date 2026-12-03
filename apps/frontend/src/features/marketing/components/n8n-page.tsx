@@ -41,6 +41,7 @@ import {
 } from './primitives';
 import { TeamPlanNote } from './team-plan-note';
 import styles from './n8n-page.module.css';
+import { CommercialN8nTemplateCollection } from './n8n-commercial';
 
 /* ------------------------------------------------------------------ */
 /* atoms                                                               */
@@ -821,7 +822,7 @@ function TemplateCard({ template }: { template: Template }) {
 function Templates() {
   const [first, ...rest] = N8N_TEMPLATES;
   return (
-    <Section id='templates' className='py-12 sm:py-16'>
+    <Section id='starter-templates' className='py-12 sm:py-16'>
       <Container>
         <SectionHeading
           eyebrow='Workflow templates'
@@ -1152,6 +1153,7 @@ export function N8nIntegrationPage() {
       <UseCases />
       <AgentToolBand />
       <InsideTheNode />
+      <CommercialN8nTemplateCollection />
       <Templates />
       <GetStarted />
       <Pricing />

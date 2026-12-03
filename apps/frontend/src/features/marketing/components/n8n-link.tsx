@@ -52,8 +52,12 @@ export function N8nLink({
     action === 'access_request' ||
     action === 'agency_inquiry' ||
     action === 'registration';
+  const templateCampaign = templateId
+    ? '&utm_source=n8n&utm_medium=template&utm_campaign=ringee_workflows&utm_content=' +
+      encodeURIComponent(templateId)
+    : '';
   const initialHref = isAccount
-    ? `${action === 'registration' ? SIGN_UP_URL : REQUEST_DEMO_URL}?ref=n8n&integration=n8n${action === 'agency_inquiry' ? '&interest=agency' : ''}`
+    ? `${action === 'registration' ? SIGN_UP_URL : REQUEST_DEMO_URL}?ref=n8n&integration=n8n${action === 'agency_inquiry' ? '&interest=agency' : ''}${templateCampaign}`
     : href;
   const [destination, setDestination] = useState(initialHref);
 
