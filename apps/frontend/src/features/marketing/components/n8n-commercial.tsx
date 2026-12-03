@@ -365,7 +365,7 @@ export function CommercialN8nTemplatePage({
               also passed in n8n Cloud using existing calls. Connected-service
               and telephone acceptance are tracked separately in the{' '}
               <N8nLink
-                href='https://github.com/ringee-io/n8n-nodes-ringee/blob/release/commercial-workflows-20261203/docs/distribution/publication-tracker.md'
+                href='https://github.com/ringee-io/n8n-nodes-ringee/blob/main/docs/distribution/publication-tracker.md'
                 action='documentation'
                 placement='template_acceptance'
                 templateId={template.slug}
