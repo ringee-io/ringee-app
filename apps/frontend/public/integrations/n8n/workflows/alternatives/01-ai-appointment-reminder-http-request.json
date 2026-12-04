@@ -12,7 +12,10 @@
       "name": "About this workflow",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -380]
+      "position": [
+        -260,
+        -380
+      ]
     },
     {
       "parameters": {
@@ -25,7 +28,10 @@
       "name": "Consent",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [280, -380]
+      "position": [
+        280,
+        -380
+      ]
     },
     {
       "parameters": {
@@ -42,7 +48,10 @@
       "name": "Every 15 minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
-      "position": [280, -120]
+      "position": [
+        280,
+        -120
+      ]
     },
     {
       "parameters": {
@@ -65,7 +74,10 @@
       "name": "Meetings in about an hour",
       "type": "n8n-nodes-base.googleCalendar",
       "typeVersion": 1.3,
-      "position": [520, -120]
+      "position": [
+        520,
+        -120
+      ]
     },
     {
       "parameters": {
@@ -96,7 +108,10 @@
       "name": "Starts in about an hour?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [760, -120]
+      "position": [
+        760,
+        -120
+      ]
     },
     {
       "parameters": {},
@@ -104,7 +119,10 @@
       "name": "Skipped: does not start in this window",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1000, 40]
+      "position": [
+        1000,
+        40
+      ]
     },
     {
       "parameters": {
@@ -154,7 +172,10 @@
       "name": "Prepare reminder",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [1000, -120]
+      "position": [
+        1000,
+        -120
+      ]
     },
     {
       "parameters": {
@@ -185,7 +206,10 @@
       "name": "Has a phone number?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [1240, -120]
+      "position": [
+        1240,
+        -120
+      ]
     },
     {
       "parameters": {
@@ -212,7 +236,10 @@
       "name": "Start the call (HTTP)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [1480, -200]
+      "position": [
+        1480,
+        -200
+      ]
     },
     {
       "parameters": {},
@@ -220,7 +247,10 @@
       "name": "Skipped: no phone in the event",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1480, -20]
+      "position": [
+        1480,
+        -20
+      ]
     },
     {
       "parameters": {
@@ -231,7 +261,10 @@
       "name": "Wait 5 minutes",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [1720, -200],
+      "position": [
+        1720,
+        -200
+      ],
       "webhookId": "8cd0805e-21b5-5e22-a33c-04a9eac912f0"
     },
     {
@@ -246,7 +279,10 @@
       "name": "Read the result (HTTP)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [1960, -200]
+      "position": [
+        1960,
+        -200
+      ]
     },
     {
       "parameters": {
@@ -277,7 +313,10 @@
       "name": "Result ready?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [2200, -200]
+      "position": [
+        2200,
+        -200
+      ]
     },
     {
       "parameters": {
@@ -342,7 +381,10 @@
       "name": "What did they say?",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
-      "position": [2440, -240]
+      "position": [
+        2440,
+        -240
+      ]
     },
     {
       "parameters": {
@@ -363,7 +405,10 @@
       "name": "Colour green: will attend",
       "type": "n8n-nodes-base.googleCalendar",
       "typeVersion": 1.3,
-      "position": [2700, -380]
+      "position": [
+        2700,
+        -380
+      ]
     },
     {
       "parameters": {
@@ -384,7 +429,10 @@
       "name": "Colour red: cannot attend",
       "type": "n8n-nodes-base.googleCalendar",
       "typeVersion": 1.3,
-      "position": [2700, -230]
+      "position": [
+        2700,
+        -230
+      ]
     },
     {
       "parameters": {
@@ -405,7 +453,10 @@
       "name": "Colour yellow: needs a person",
       "type": "n8n-nodes-base.googleCalendar",
       "typeVersion": 1.3,
-      "position": [2700, -80]
+      "position": [
+        2700,
+        -80
+      ]
     },
     {
       "parameters": {},
@@ -413,7 +464,10 @@
       "name": "Not ready yet: check in Ringee",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [2440, -60]
+      "position": [
+        2440,
+        -60
+      ]
     }
   ],
   "connections": {

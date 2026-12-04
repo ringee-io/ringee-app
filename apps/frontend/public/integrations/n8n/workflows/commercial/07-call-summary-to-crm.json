@@ -64,7 +64,7 @@
     },
     {
       "parameters": {
-        "content": "## Update the destination\nConfigure the private results sheet and team channel. CRM properties are overwritten by call ID; tasks use an upsert key. Do not include sensitive transcripts in Slack.",
+        "content": "## Update the destination\nConfigure the private results sheet and team channel. Review CRM snapshot ordering and task ownership before activation. Do not include sensitive transcripts in Slack.",
         "width": 2050,
         "height": 470,
         "color": 7
@@ -209,7 +209,7 @@
           "conditions": [
             {
               "id": "2337c708-96ef-4367-85e0-0d5ba15e3a62",
-              "leftValue": "={{ Boolean($json.voiceAgentCall?.outcome || $json.voiceAgentCall?.summary) }}",
+              "leftValue": "={{ Boolean($json.voiceAgentCall?.outcome && $json.voiceAgentCall?.summary) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -266,7 +266,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "function shapeCallDetail(call, event, mode) {\n\tconst ai = call.voiceAgentCall ?? {};\n\tconst ready = Boolean(ai.outcome || ai.summary);\n\tconst contact = call.contact ?? {};\n\treturn {\n\t\tcallId: call.callId ?? event.data?.callId ?? '',\n\t\teventId: event.eventId ?? '',\n\t\temail: contact.email ?? '',\n\t\tname: contact.fullName ?? '',\n\t\tphone: contact.phoneNumber ?? '',\n\t\tdirection: call.direction ?? '',\n\t\tready,\n\t\toutcome: ai.outcome ?? call.outcome ?? '',\n\t\tsummary: ai.summary ?? '',\n\t\tsentiment: ai.sentiment ?? '',\n\t\ttranscript: call.transcription?.text ?? '',\n\t\ttranscriptReady: Boolean(call.transcription?.text),\n\t\textractedData: ai.extractedData ?? {},\n\t\tneedsFollowUp: !ready || ['callback_requested', 'callback_scheduled'].includes(ai.outcome),\n\t\tnotification:\n\t\t\t'Ringee ' +\n\t\t\tmode +\n\t\t\t': ' +\n\t\t\t(ready ? 'conversation ready' : 'analysis pending; review in Ringee') +\n\t\t\t'. Call ' +\n\t\t\tString(call.callId ?? '') +\n\t\t\t'. Outcome: ' +\n\t\t\tString(ai.outcome ?? call.outcome ?? 'not available') +\n\t\t\t'.',\n\t};\n}\nreturn $input.all().map((item,index)=>({json:shapeCallDetail(item.json,$('Completed conversation').item.json,\"summary\"),pairedItem:{item:index}}));"
+        "jsCode": "function shapeCallDetail(call, event, mode) {\n\tconst ai = call.voiceAgentCall ?? {};\n\tconst ready = Boolean(ai.outcome && ai.summary);\n\tconst contact = call.contact ?? {};\n\treturn {\n\t\tcallId: call.callId ?? event.data?.callId ?? '',\n\t\teventId: event.eventId ?? '',\n\t\temail: contact.email ?? '',\n\t\tname: contact.fullName ?? '',\n\t\tphone: contact.phoneNumber ?? '',\n\t\tdirection: call.direction ?? '',\n\t\tisAi: Boolean(ai.id || call.source === 'ai_voice_agent'),\n\t\tstatus: call.status ?? ai.status ?? 'unresolved',\n\t\tready,\n\t\toutcome: ai.outcome ?? call.outcome ?? '',\n\t\tsummary: ai.summary ?? '',\n\t\tsentiment: ai.sentiment ?? '',\n\t\ttranscript: call.transcription?.text ?? '',\n\t\ttranscriptReady: Boolean(call.transcription?.text),\n\t\textractedData: ai.extractedData ?? {},\n\t\tneedsFollowUp: !ready || ['callback_requested', 'callback_scheduled'].includes(ai.outcome),\n\t\tnotification:\n\t\t\t'Ringee ' +\n\t\t\tmode +\n\t\t\t': ' +\n\t\t\t(ready ? 'conversation ready' : 'analysis pending; review in Ringee') +\n\t\t\t'. Call ' +\n\t\t\tString(call.callId ?? '') +\n\t\t\t'. Outcome: ' +\n\t\t\tString(ai.outcome ?? call.outcome ?? 'not available') +\n\t\t\t'.',\n\t};\n}\nreturn $input.all().map((item,index)=>({json:shapeCallDetail(item.json,$('Completed conversation').item.json,\"summary\"),pairedItem:{item:index}}));"
       },
       "id": "7a1c4596-2dcf-4ced-8aa6-25c779dded25",
       "name": "Conversation record",
@@ -313,15 +313,12 @@
     },
     {
       "parameters": {
-        "operation": "removeItemsSeenInPreviousExecutions",
-        "dedupeValue": "={{ $('Business result').item.json.callId + ':' + ($('Business result').item.json.ready ? 'ready' : 'pending') }}",
-        "options": {
-          "historySize": 10000
-        }
+        "mode": "runOnceForAllItems",
+        "jsCode": "const row=$('Business result').item.json; const key=row.call_id+':'+(row.ready?'ready':'pending'); const cache=$getWorkflowStaticData('global').ringeeConfirmedNotifications ?? {}; return cache[key] ? [] : $input.all();"
       },
       "id": "31697aea-14d3-4bc6-8ea6-707816fde54a",
       "name": "Notify each conversation state once",
-      "type": "n8n-nodes-base.removeDuplicates",
+      "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         4460,
@@ -331,7 +328,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "return $input.all().map((item,index)=>({json:{...item.json,call_id:item.json.callId,recordId:item.json.callId,route:item.json.ready?'conversation_ready':'analysis_pending',needsAttention:item.json.needsFollowUp},pairedItem:{item:index}}));"
+        "jsCode": "return $input.all().map((item,index)=>({json:{...item.json,call_id:item.json.callId,recordId:item.json.callId,sourceRecordId:item.json.callId,status:item.json.status,route:item.json.ready?'conversation_ready':'analysis_pending',needsAttention:item.json.needsFollowUp},pairedItem:{item:index}}));"
       },
       "id": "32330f75-57ee-4622-8268-e12e044ae441",
       "name": "Business result",
@@ -356,19 +353,22 @@
           "value": "",
           "mode": "list"
         },
-        "options": {},
+        "options": {
+          "cellFormat": "RAW",
+          "useAppend": true
+        },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "recordId": "={{ $('Business result').item.json.recordId }}",
-            "callKey": "={{ $('Business result').item.json.callKey }}",
+            "recordId": "={{ $('Business result').item.json.call_id + ':' + ($('Business result').item.json.ready ? 'ready' : 'pending') }}",
             "call_id": "={{ $('Business result').item.json.call_id }}",
             "status": "={{ $('Business result').item.json.status }}",
             "outcome": "={{ $('Business result').item.json.outcome }}",
             "summary": "={{ $('Business result').item.json.summary }}",
             "sentiment": "={{ $('Business result').item.json.sentiment }}",
             "route": "={{ $('Business result').item.json.route }}",
-            "attemptCount": 1
+            "attemptCount": 1,
+            "sourceRecordId": "={{ $('Business result').item.json.call_id }}"
           },
           "matchingColumns": [
             "recordId"
@@ -509,7 +509,7 @@
     {
       "parameters": {
         "resource": "sheet",
-        "operation": "appendOrUpdate",
+        "operation": "update",
         "documentId": {
           "__rl": true,
           "value": "",
@@ -520,14 +520,14 @@
           "value": "",
           "mode": "list"
         },
-        "options": {},
+        "options": {
+          "cellFormat": "RAW"
+        },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
             "taskId": "={{ $('Business result').item.json.call_id }}",
             "recordId": "={{ $('Business result').item.json.recordId }}",
-            "status": "open",
-            "dueAt": "={{ $now.plus({days:1}).toISO() }}",
             "reason": "={{ $('Business result').item.json.route }}",
             "call_id": "={{ $('Business result').item.json.call_id }}"
           },
@@ -585,6 +585,147 @@
         300
       ],
       "onError": "continueErrorOutput"
+    },
+    {
+      "id": "aa8c5129-e16f-47cb-8411-07591706024e",
+      "name": "Read existing follow-up task",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        520,
+        2200
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "options": {},
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "taskId",
+              "lookupValue": "={{ $('Business result').item.json.call_id }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "58d93aae-e172-47ab-87a1-f9ea8a549738",
+      "name": "Keep existing task or create",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        2200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().filter(item=>item.json.taskId); if(rows.length>1) throw new Error('The follow-up task key is ambiguous. Reconcile the task sheet.'); return [{json:{existingTask:rows.length===1}}];"
+      }
+    },
+    {
+      "id": "a4f08ac3-7b75-4899-859b-b554d15986d1",
+      "name": "Follow-up task already exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1320,
+        2200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0b6acd84-154d-4e97-8d5a-d2360874089a",
+              "leftValue": "={{ $json.existingTask === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "aa7aff72-3c3a-4ea0-8c61-2646ffd66c83",
+      "name": "Create new follow-up task",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1720,
+        2200
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "useAppend": true
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "taskId": "={{ $('Business result').item.json.call_id }}",
+            "recordId": "={{ $('Business result').item.json.recordId }}",
+            "status": "open",
+            "dueAt": "={{ $now.plus({days:1}).toISO() }}",
+            "reason": "={{ $('Business result').item.json.route }}",
+            "call_id": "={{ $('Business result').item.json.call_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e9a1588a-0f82-450b-85ee-aa258361b219",
+      "name": "Remember accepted Slack notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        2200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const row=$('Business result').item.json; const key=row.call_id+':'+(row.ready?'ready':'pending'); const sent=$getWorkflowStaticData('global'); const cache=sent.ringeeConfirmedNotifications ??= {}; cache[key]=true; const keys=Object.keys(cache); for(const k of keys.slice(0,Math.max(0,keys.length-10000))) delete cache[k]; return $input.all();"
+      }
     }
   ],
   "connections": {
@@ -831,7 +972,7 @@
       "main": [
         [
           {
-            "node": "Upsert follow-up task",
+            "node": "Read existing follow-up task",
             "type": "main",
             "index": 0
           }
@@ -858,7 +999,13 @@
     },
     "Notify the receiving team": {
       "main": [
-        [],
+        [
+          {
+            "node": "Remember accepted Slack notification",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Failure requires reconciliation",
@@ -873,6 +1020,71 @@
         [
           {
             "node": "Notify the receiving team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read existing follow-up task": {
+      "main": [
+        [
+          {
+            "node": "Keep existing task or create",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failure requires reconciliation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep existing task or create": {
+      "main": [
+        [
+          {
+            "node": "Follow-up task already exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Follow-up task already exists?": {
+      "main": [
+        [
+          {
+            "node": "Upsert follow-up task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create new follow-up task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create new follow-up task": {
+      "main": [
+        [
+          {
+            "node": "Follow-up routing handled",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failure requires reconciliation",
             "type": "main",
             "index": 0
           }

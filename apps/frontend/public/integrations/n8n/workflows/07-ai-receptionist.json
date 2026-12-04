@@ -12,7 +12,10 @@
       "name": "About this workflow",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -280]
+      "position": [
+        -260,
+        -280
+      ]
     },
     {
       "parameters": {
@@ -25,7 +28,10 @@
       "name": "Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -60]
+      "position": [
+        -260,
+        -60
+      ]
     },
     {
       "parameters": {
@@ -38,11 +44,16 @@
       "name": "Privacy",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [260, -280]
+      "position": [
+        260,
+        -280
+      ]
     },
     {
       "parameters": {
-        "events": ["call.completed"],
+        "events": [
+          "call.completed"
+        ],
         "options": {
           "onlyAiAgentCalls": true
         }
@@ -51,7 +62,10 @@
       "name": "Incoming AI call ended",
       "type": "n8n-nodes-ringee.ringeeTrigger",
       "typeVersion": 1,
-      "position": [260, -60],
+      "position": [
+        260,
+        -60
+      ],
       "webhookId": "28c06a65-bf18-5e87-9171-e8c19e478c45"
     },
     {
@@ -82,7 +96,10 @@
       "name": "Only inbound calls",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [500, -60]
+      "position": [
+        500,
+        -60
+      ]
     },
     {
       "parameters": {
@@ -93,7 +110,10 @@
       "name": "Wait for the AI analysis",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [740, -160],
+      "position": [
+        740,
+        -160
+      ],
       "webhookId": "474cf241-2fc6-520d-91aa-259ec128a1d4"
     },
     {
@@ -106,7 +126,10 @@
       "name": "Get AI analysis",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [980, -160]
+      "position": [
+        980,
+        -160
+      ]
     },
     {
       "parameters": {
@@ -162,7 +185,10 @@
       "name": "Shape the record",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [1220, -160]
+      "position": [
+        1220,
+        -160
+      ]
     },
     {
       "parameters": {
@@ -182,7 +208,10 @@
       "name": "Tell the team on Slack",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.7,
-      "position": [1460, -160]
+      "position": [
+        1460,
+        -160
+      ]
     },
     {
       "parameters": {},
@@ -190,7 +219,10 @@
       "name": "Skipped: not an inbound call",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [740, 60]
+      "position": [
+        740,
+        60
+      ]
     },
     {
       "parameters": {
@@ -221,7 +253,10 @@
       "name": "Analysis ready?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [1220, -160]
+      "position": [
+        1220,
+        -160
+      ]
     },
     {
       "parameters": {
@@ -232,7 +267,10 @@
       "name": "Wait 5 more minutes",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [1220, 60],
+      "position": [
+        1220,
+        60
+      ],
       "webhookId": "7f1fd5bb-02db-5823-ad01-479d07ca655a"
     },
     {
@@ -245,7 +283,10 @@
       "name": "Get AI analysis (second try)",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [1460, 60]
+      "position": [
+        1460,
+        60
+      ]
     }
   ],
   "connections": {

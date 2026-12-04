@@ -76,7 +76,7 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 9 * * 1-5"
+              "expression": "0 9 * * *"
             }
           ]
         }
@@ -128,7 +128,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "function aggregateCalls(items, config, now) {\n\tconst seen = new Set();\n\tconst rows = items\n\t\t.map((item) => item.json)\n\t\t.filter((row) => row.id && !seen.has(row.id) && seen.add(row.id));\n\tconst outcomes = {};\n\tlet answered = 0;\n\tlet durationSeconds = 0;\n\tfor (const row of rows) {\n\t\tif (row.answeredAt) answered++;\n\t\tif (Number.isFinite(Number(row.durationSeconds)))\n\t\t\tdurationSeconds += Math.max(0, Number(row.durationSeconds));\n\t\tconst outcome = String(row.outcome || 'not_recorded');\n\t\toutcomes[outcome] = (outcomes[outcome] ?? 0) + 1;\n\t}\n\treturn {\n\t\tgeneratedAt: now.toISO(),\n\t\treportDays: Number(config.reportDays),\n\t\ttotalCalls: rows.length,\n\t\tansweredCalls: answered,\n\t\trecordedDurationSeconds: durationSeconds,\n\t\toutcomes,\n\t\tnotification:\n\t\t\t'Ringee call report (' +\n\t\t\tNumber(config.reportDays) +\n\t\t\t' days): ' +\n\t\t\trows.length +\n\t\t\t' calls; ' +\n\t\t\tanswered +\n\t\t\t' with answeredAt; ' +\n\t\t\tdurationSeconds +\n\t\t\t' recorded seconds. Outcomes: ' +\n\t\t\tJSON.stringify(outcomes) +\n\t\t\t'. Calls are grouped by createdAt, not completion time. Costs and agent qualification scores are not available in this report.',\n\t};\n}\nreturn [{json:aggregateCalls($input.all(), $('Configuration').first().json, $now)}];"
+        "jsCode": "function aggregateCalls(items, config, now) {\n\tconst seen = new Set();\n\tconst rows = items\n\t\t.map((item) => item.json)\n\t\t.filter((row) => row.id && !seen.has(row.id) && seen.add(row.id));\n\tconst outcomes = {};\n\tlet answered = 0;\n\tlet durationSeconds = 0;\n\tfor (const row of rows) {\n\t\tif (\n\t\t\trow.answeredAt &&\n\t\t\t!['voicemail', 'no_answer', 'busy'].includes(String(row.status)) &&\n\t\t\t!['voicemail', 'no_answer', 'busy'].includes(String(row.outcome))\n\t\t)\n\t\t\tanswered++;\n\t\tif (Number.isFinite(Number(row.durationSeconds)))\n\t\t\tdurationSeconds += Math.max(0, Number(row.durationSeconds));\n\t\tconst outcome = String(row.outcome || 'not_recorded');\n\t\toutcomes[outcome] = (outcomes[outcome] ?? 0) + 1;\n\t}\n\treturn {\n\t\tgeneratedAt: now.toISO(),\n\t\treportDays: Number(config.reportDays),\n\t\ttotalCalls: rows.length,\n\t\tansweredCalls: answered,\n\t\trecordedDurationSeconds: durationSeconds,\n\t\toutcomes,\n\t\tnotification:\n\t\t\t'Ringee call report (' +\n\t\t\tNumber(config.reportDays) +\n\t\t\t' days): ' +\n\t\t\trows.length +\n\t\t\t' calls; ' +\n\t\t\tanswered +\n\t\t\t' with answeredAt; ' +\n\t\t\tdurationSeconds +\n\t\t\t' recorded seconds. Outcomes: ' +\n\t\t\tJSON.stringify(outcomes) +\n\t\t\t'. Calls are grouped by createdAt, not completion time. Costs and agent qualification scores are not available in this report.',\n\t};\n}\nreturn [{json:aggregateCalls($input.all(), $('Configuration').first().json, $now)}];"
       },
       "id": "41df6258-f6cf-4200-84b2-7481b0eede28",
       "name": "Aggregate recorded call metrics",

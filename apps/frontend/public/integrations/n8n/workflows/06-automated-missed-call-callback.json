@@ -12,7 +12,10 @@
       "name": "About this workflow",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -300]
+      "position": [
+        -260,
+        -300
+      ]
     },
     {
       "parameters": {
@@ -25,7 +28,10 @@
       "name": "Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -50]
+      "position": [
+        -260,
+        -50
+      ]
     },
     {
       "parameters": {
@@ -38,18 +44,26 @@
       "name": "Consent",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [260, -300]
+      "position": [
+        260,
+        -300
+      ]
     },
     {
       "parameters": {
-        "events": ["call.missed"],
+        "events": [
+          "call.missed"
+        ],
         "options": {}
       },
       "id": "31f2530e-bf13-5e9d-94fb-c36355f106ee",
       "name": "Missed call",
       "type": "n8n-nodes-ringee.ringeeTrigger",
       "typeVersion": 1,
-      "position": [260, -40],
+      "position": [
+        260,
+        -40
+      ],
       "webhookId": "3e29fb2f-c4e9-5f04-95ee-97e89308a208"
     },
     {
@@ -61,7 +75,10 @@
       "name": "Wait 5 minutes",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [500, -40],
+      "position": [
+        500,
+        -40
+      ],
       "webhookId": "f54f3a01-34b4-58ca-a67c-e6ea82a0f735"
     },
     {
@@ -94,7 +111,10 @@
       "name": "Call them back",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [740, -40]
+      "position": [
+        740,
+        -40
+      ]
     },
     {
       "parameters": {
@@ -120,7 +140,9 @@
             "Reason": "={{ $('Missed call').item.json.data.reason || 'Not answered' }}",
             "Status": "={{ $json.status === 'queued' ? 'Queued' : 'Placed' }}"
           },
-          "matchingColumns": ["Callback call"],
+          "matchingColumns": [
+            "Callback call"
+          ],
           "schema": [],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
@@ -131,7 +153,10 @@
       "name": "Log the callback",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [980, -40],
+      "position": [
+        980,
+        -40
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -162,7 +187,10 @@
       "name": "Was the operation queued?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [260, 320]
+      "position": [
+        260,
+        320
+      ]
     },
     {
       "parameters": {
@@ -188,7 +216,10 @@
       "name": "Remember queued operation",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [480, 320]
+      "position": [
+        480,
+        320
+      ]
     },
     {
       "parameters": {
@@ -199,7 +230,10 @@
       "name": "Wait until queue deadline",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [700, 320],
+      "position": [
+        700,
+        320
+      ],
       "webhookId": "cd5e0607-7a88-49b4-93af-d0b93985650d"
     },
     {
@@ -212,7 +246,10 @@
       "name": "Check queued call status",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [920, 320],
+      "position": [
+        920,
+        320
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -257,7 +294,10 @@
       "name": "Queue check: inspect attention items",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [1140, 320]
+      "position": [
+        1140,
+        320
+      ]
     },
     {
       "parameters": {
@@ -270,7 +310,10 @@
       "name": "Queued operations can end without an event",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-380, 320]
+      "position": [
+        -380,
+        320
+      ]
     },
     {
       "parameters": {},
@@ -278,7 +321,10 @@
       "name": "Callback not logged: see the error",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1220, 120]
+      "position": [
+        1220,
+        120
+      ]
     }
   ],
   "connections": {

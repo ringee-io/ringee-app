@@ -12,7 +12,10 @@
       "name": "About this workflow",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -340]
+      "position": [
+        -260,
+        -340
+      ]
     },
     {
       "parameters": {
@@ -25,7 +28,10 @@
       "name": "Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -60]
+      "position": [
+        -260,
+        -60
+      ]
     },
     {
       "parameters": {
@@ -38,7 +44,10 @@
       "name": "Consent",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [260, -340]
+      "position": [
+        260,
+        -340
+      ]
     },
     {
       "parameters": {
@@ -61,7 +70,10 @@
       "name": "New Facebook lead",
       "type": "n8n-nodes-base.facebookLeadAdsTrigger",
       "typeVersion": 1,
-      "position": [260, -100]
+      "position": [
+        260,
+        -100
+      ]
     },
     {
       "parameters": {
@@ -105,7 +117,10 @@
       "name": "Prepare lead",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [500, -100]
+      "position": [
+        500,
+        -100
+      ]
     },
     {
       "parameters": {
@@ -146,7 +161,10 @@
       "name": "Phone and consent to call?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [740, -100]
+      "position": [
+        740,
+        -100
+      ]
     },
     {
       "parameters": {
@@ -179,7 +197,10 @@
       "name": "Start the first call",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [980, -180]
+      "position": [
+        980,
+        -180
+      ]
     },
     {
       "parameters": {},
@@ -187,11 +208,17 @@
       "name": "Skipped: no phone or no consent",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [980, 0]
+      "position": [
+        980,
+        0
+      ]
     },
     {
       "parameters": {
-        "events": ["call.completed", "call.failed"],
+        "events": [
+          "call.completed",
+          "call.failed"
+        ],
         "options": {
           "onlyAiAgentCalls": true,
           "externalIdPrefix": "fb-"
@@ -201,7 +228,10 @@
       "name": "Call ended",
       "type": "n8n-nodes-ringee.ringeeTrigger",
       "typeVersion": 1,
-      "position": [260, 240],
+      "position": [
+        260,
+        240
+      ],
       "webhookId": "e3058970-ff5c-58ca-8da9-31912ae44bcf"
     },
     {
@@ -221,7 +251,10 @@
       "name": "Save to HubSpot",
       "type": "n8n-nodes-base.hubspot",
       "typeVersion": 2.3,
-      "position": [980, 240]
+      "position": [
+        980,
+        240
+      ]
     },
     {
       "parameters": {
@@ -252,7 +285,10 @@
       "name": "Has an email?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [740, 240]
+      "position": [
+        740,
+        240
+      ]
     },
     {
       "parameters": {},
@@ -260,7 +296,10 @@
       "name": "No email: not saved to HubSpot",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [980, 440]
+      "position": [
+        980,
+        440
+      ]
     },
     {
       "parameters": {
@@ -290,7 +329,10 @@
       "name": "Was the operation queued?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [260, 800]
+      "position": [
+        260,
+        800
+      ]
     },
     {
       "parameters": {
@@ -316,7 +358,10 @@
       "name": "Remember queued operation",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [480, 800]
+      "position": [
+        480,
+        800
+      ]
     },
     {
       "parameters": {
@@ -327,7 +372,10 @@
       "name": "Wait until queue deadline",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [700, 800],
+      "position": [
+        700,
+        800
+      ],
       "webhookId": "9aeb4e12-a8a5-4ae3-bea4-71ac145acebd"
     },
     {
@@ -340,7 +388,10 @@
       "name": "Check queued call status",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [920, 800],
+      "position": [
+        920,
+        800
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -385,7 +436,10 @@
       "name": "Queue check: inspect attention items",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [1140, 800]
+      "position": [
+        1140,
+        800
+      ]
     },
     {
       "parameters": {
@@ -398,7 +452,10 @@
       "name": "Queued operations can end without an event",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-380, 800]
+      "position": [
+        -380,
+        800
+      ]
     }
   ],
   "connections": {
