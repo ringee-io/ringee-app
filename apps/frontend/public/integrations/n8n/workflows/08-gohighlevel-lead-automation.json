@@ -12,7 +12,10 @@
       "name": "About this workflow",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -360]
+      "position": [
+        -260,
+        -360
+      ]
     },
     {
       "parameters": {
@@ -25,7 +28,10 @@
       "name": "Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -40]
+      "position": [
+        -260,
+        -40
+      ]
     },
     {
       "parameters": {
@@ -38,7 +44,10 @@
       "name": "Consent",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [270, -360]
+      "position": [
+        270,
+        -360
+      ]
     },
     {
       "parameters": {
@@ -52,7 +61,10 @@
       "name": "New lead from GoHighLevel",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
-      "position": [270, -100],
+      "position": [
+        270,
+        -100
+      ],
       "webhookId": "8c76a0ff-f9f8-50e8-8c77-4db862786bdf"
     },
     {
@@ -87,11 +99,17 @@
       "name": "Start the call",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [510, -100]
+      "position": [
+        510,
+        -100
+      ]
     },
     {
       "parameters": {
-        "events": ["call.completed", "call.failed"],
+        "events": [
+          "call.completed",
+          "call.failed"
+        ],
         "options": {
           "onlyAiAgentCalls": true,
           "externalIdPrefix": "ghl-"
@@ -101,7 +119,10 @@
       "name": "Call ended",
       "type": "n8n-nodes-ringee.ringeeTrigger",
       "typeVersion": 1,
-      "position": [270, 240],
+      "position": [
+        270,
+        240
+      ],
       "webhookId": "35d0862c-305c-57f7-976a-ce4a9ad8ca57"
     },
     {
@@ -113,7 +134,10 @@
       "name": "Wait for the AI analysis",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [510, 240],
+      "position": [
+        510,
+        240
+      ],
       "webhookId": "52ec7149-fbbd-51e1-9b16-74f8c10ba511"
     },
     {
@@ -126,7 +150,10 @@
       "name": "Get call result",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [750, 240]
+      "position": [
+        750,
+        240
+      ]
     },
     {
       "parameters": {
@@ -141,7 +168,10 @@
       "name": "Update the opportunity",
       "type": "n8n-nodes-base.highLevel",
       "typeVersion": 2,
-      "position": [1710, 240]
+      "position": [
+        1710,
+        240
+      ]
     },
     {
       "parameters": {
@@ -181,7 +211,10 @@
       "name": "Analysis ready?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [990, 240]
+      "position": [
+        990,
+        240
+      ]
     },
     {
       "parameters": {
@@ -192,7 +225,10 @@
       "name": "Wait 5 more minutes",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [990, 460],
+      "position": [
+        990,
+        460
+      ],
       "webhookId": "3578b82a-b95a-5aa2-8bd5-349ba9b3d941"
     },
     {
@@ -205,7 +241,10 @@
       "name": "Get call result (second try)",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [1230, 460]
+      "position": [
+        1230,
+        460
+      ]
     },
     {
       "parameters": {
@@ -245,7 +284,10 @@
       "name": "Ready now?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [1470, 460]
+      "position": [
+        1470,
+        460
+      ]
     },
     {
       "parameters": {},
@@ -253,7 +295,10 @@
       "name": "Gave up: check the call in Ringee",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1710, 540]
+      "position": [
+        1710,
+        540
+      ]
     },
     {
       "parameters": {
@@ -283,7 +328,10 @@
       "name": "Was the operation queued?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [260, 900]
+      "position": [
+        260,
+        900
+      ]
     },
     {
       "parameters": {
@@ -309,7 +357,10 @@
       "name": "Remember queued operation",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [480, 900]
+      "position": [
+        480,
+        900
+      ]
     },
     {
       "parameters": {
@@ -320,7 +371,10 @@
       "name": "Wait until queue deadline",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [700, 900],
+      "position": [
+        700,
+        900
+      ],
       "webhookId": "3f760b1f-4474-4f04-a922-efe7b3ca18bf"
     },
     {
@@ -333,7 +387,10 @@
       "name": "Check queued call status",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [920, 900],
+      "position": [
+        920,
+        900
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -378,7 +435,10 @@
       "name": "Queue check: inspect attention items",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [1140, 900]
+      "position": [
+        1140,
+        900
+      ]
     },
     {
       "parameters": {
@@ -391,7 +451,10 @@
       "name": "Queued operations can end without an event",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-380, 900]
+      "position": [
+        -380,
+        900
+      ]
     }
   ],
   "connections": {

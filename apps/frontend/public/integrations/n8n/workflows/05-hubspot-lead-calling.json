@@ -12,7 +12,10 @@
       "name": "About this workflow",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -340]
+      "position": [
+        -260,
+        -340
+      ]
     },
     {
       "parameters": {
@@ -25,7 +28,10 @@
       "name": "Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -90]
+      "position": [
+        -260,
+        -90
+      ]
     },
     {
       "parameters": {
@@ -38,7 +44,10 @@
       "name": "Consent",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [260, -340]
+      "position": [
+        260,
+        -340
+      ]
     },
     {
       "parameters": {
@@ -55,7 +64,10 @@
       "name": "New HubSpot contact",
       "type": "n8n-nodes-base.hubspotTrigger",
       "typeVersion": 1,
-      "position": [260, -100],
+      "position": [
+        260,
+        -100
+      ],
       "webhookId": "a50f40b0-b84d-5329-8f14-8826a92131a7"
     },
     {
@@ -87,7 +99,10 @@
       "name": "Get contact details",
       "type": "n8n-nodes-base.hubspot",
       "typeVersion": 2.3,
-      "position": [500, -100]
+      "position": [
+        500,
+        -100
+      ]
     },
     {
       "parameters": {
@@ -125,7 +140,10 @@
       "name": "Prepare lead",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [740, -100]
+      "position": [
+        740,
+        -100
+      ]
     },
     {
       "parameters": {
@@ -156,7 +174,10 @@
       "name": "Has a phone number?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [980, -100]
+      "position": [
+        980,
+        -100
+      ]
     },
     {
       "parameters": {
@@ -189,7 +210,10 @@
       "name": "Start the call",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [1220, -180],
+      "position": [
+        1220,
+        -180
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -198,11 +222,17 @@
       "name": "No phone number: skipped",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1220, 0]
+      "position": [
+        1220,
+        0
+      ]
     },
     {
       "parameters": {
-        "events": ["call.completed", "call.failed"],
+        "events": [
+          "call.completed",
+          "call.failed"
+        ],
         "options": {
           "onlyAiAgentCalls": true,
           "externalIdPrefix": "hs-"
@@ -212,7 +242,10 @@
       "name": "Call ended",
       "type": "n8n-nodes-ringee.ringeeTrigger",
       "typeVersion": 1,
-      "position": [260, 240],
+      "position": [
+        260,
+        240
+      ],
       "webhookId": "b6a0ba00-6412-5244-8c85-ee9735132b00"
     },
     {
@@ -224,7 +257,10 @@
       "name": "Wait for the AI analysis",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [500, 240],
+      "position": [
+        500,
+        240
+      ],
       "webhookId": "ebb9b9c0-f3fa-5c6b-a4fc-3189422d166f"
     },
     {
@@ -237,7 +273,10 @@
       "name": "Get call result",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [740, 240],
+      "position": [
+        740,
+        240
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -263,7 +302,10 @@
       "name": "Log the call in HubSpot",
       "type": "n8n-nodes-base.hubspot",
       "typeVersion": 2.3,
-      "position": [1700, 240]
+      "position": [
+        1700,
+        240
+      ]
     },
     {
       "parameters": {},
@@ -271,7 +313,10 @@
       "name": "Call not placed: see the error",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1460, -20]
+      "position": [
+        1460,
+        -20
+      ]
     },
     {
       "parameters": {
@@ -311,7 +356,10 @@
       "name": "Analysis ready?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [980, 240]
+      "position": [
+        980,
+        240
+      ]
     },
     {
       "parameters": {
@@ -322,7 +370,10 @@
       "name": "Wait 5 more minutes",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [980, 460],
+      "position": [
+        980,
+        460
+      ],
       "webhookId": "4978e037-8fb0-51df-98d8-8e9a423681b1"
     },
     {
@@ -335,7 +386,10 @@
       "name": "Get call result (second try)",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [1220, 460],
+      "position": [
+        1220,
+        460
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -376,7 +430,10 @@
       "name": "Ready now?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [1460, 460]
+      "position": [
+        1460,
+        460
+      ]
     },
     {
       "parameters": {
@@ -408,7 +465,10 @@
       "name": "Gave up: check the call in Ringee",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [1700, 540]
+      "position": [
+        1700,
+        540
+      ]
     },
     {
       "parameters": {
@@ -438,7 +498,10 @@
       "name": "Was the operation queued?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [260, 820]
+      "position": [
+        260,
+        820
+      ]
     },
     {
       "parameters": {
@@ -464,7 +527,10 @@
       "name": "Remember queued operation",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [480, 820]
+      "position": [
+        480,
+        820
+      ]
     },
     {
       "parameters": {
@@ -475,7 +541,10 @@
       "name": "Wait until queue deadline",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [700, 820],
+      "position": [
+        700,
+        820
+      ],
       "webhookId": "5521a970-7a79-4044-a1e5-d2372aa49d82"
     },
     {
@@ -488,7 +557,10 @@
       "name": "Check queued call status",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [920, 820],
+      "position": [
+        920,
+        820
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -533,7 +605,10 @@
       "name": "Queue check: inspect attention items",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [1140, 820]
+      "position": [
+        1140,
+        820
+      ]
     },
     {
       "parameters": {
@@ -546,7 +621,10 @@
       "name": "Queued operations can end without an event",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-380, 820]
+      "position": [
+        -380,
+        820
+      ]
     }
   ],
   "connections": {

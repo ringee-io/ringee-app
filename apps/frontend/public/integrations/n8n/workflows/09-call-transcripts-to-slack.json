@@ -12,7 +12,10 @@
       "name": "About this workflow",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -300]
+      "position": [
+        -260,
+        -300
+      ]
     },
     {
       "parameters": {
@@ -25,18 +28,26 @@
       "name": "Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -30]
+      "position": [
+        -260,
+        -30
+      ]
     },
     {
       "parameters": {
-        "events": ["recording.ready"],
+        "events": [
+          "recording.ready"
+        ],
         "options": {}
       },
       "id": "4c285002-062b-572e-868f-f0d573e4a913",
       "name": "Recording ready",
       "type": "n8n-nodes-ringee.ringeeTrigger",
       "typeVersion": 1,
-      "position": [260, -80],
+      "position": [
+        260,
+        -80
+      ],
       "webhookId": "7a0ae0b7-2266-5635-a2a4-e5dc8f815b26"
     },
     {
@@ -68,7 +79,10 @@
       "name": "Transcript included?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [500, -80]
+      "position": [
+        500,
+        -80
+      ]
     },
     {
       "parameters": {
@@ -79,7 +93,10 @@
       "name": "Wait 3 minutes",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [740, 100],
+      "position": [
+        740,
+        100
+      ],
       "webhookId": "6ca3e6f3-c6fe-58cd-a567-2575f428ab86"
     },
     {
@@ -93,7 +110,10 @@
       "name": "Get transcript",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [980, 100]
+      "position": [
+        980,
+        100
+      ]
     },
     {
       "parameters": {
@@ -105,7 +125,10 @@
       "name": "Get AI summary",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [1220, 100]
+      "position": [
+        1220,
+        100
+      ]
     },
     {
       "parameters": {
@@ -131,7 +154,10 @@
       "name": "Write the Slack message",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [1460, 100]
+      "position": [
+        1460,
+        100
+      ]
     },
     {
       "parameters": {
@@ -157,7 +183,10 @@
       "name": "Write the Slack message (transcript already here)",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [740, -160]
+      "position": [
+        740,
+        -160
+      ]
     },
     {
       "parameters": {
@@ -177,7 +206,10 @@
       "name": "Post to Slack",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.7,
-      "position": [1700, -20]
+      "position": [
+        1700,
+        -20
+      ]
     }
   ],
   "connections": {

@@ -12,7 +12,10 @@
       "name": "About this workflow",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-240, -80]
+      "position": [
+        -240,
+        -80
+      ]
     },
     {
       "parameters": {
@@ -25,7 +28,10 @@
       "name": "Consent",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-240, 270]
+      "position": [
+        -240,
+        270
+      ]
     },
     {
       "parameters": {},
@@ -33,7 +39,10 @@
       "name": "When you click Execute",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [260, 60]
+      "position": [
+        260,
+        60
+      ]
     },
     {
       "parameters": {
@@ -64,7 +73,10 @@
       "name": "Start AI call",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [500, 60]
+      "position": [
+        500,
+        60
+      ]
     },
     {
       "parameters": {
@@ -75,7 +87,10 @@
       "name": "Wait two minutes",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [740, 60],
+      "position": [
+        740,
+        60
+      ],
       "webhookId": "3cb7474f-dd53-5a1d-9a42-2c4bc3ce2214"
     },
     {
@@ -88,7 +103,10 @@
       "name": "Get call result",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [980, 60],
+      "position": [
+        980,
+        60
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -119,7 +137,10 @@
       "name": "Was the operation queued?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [260, 630]
+      "position": [
+        260,
+        630
+      ]
     },
     {
       "parameters": {
@@ -145,7 +166,10 @@
       "name": "Remember queued operation",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [480, 630]
+      "position": [
+        480,
+        630
+      ]
     },
     {
       "parameters": {
@@ -156,7 +180,10 @@
       "name": "Wait until queue deadline",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [700, 630],
+      "position": [
+        700,
+        630
+      ],
       "webhookId": "1fcf1d3a-6074-458b-824f-e7cada83dfee"
     },
     {
@@ -169,7 +196,10 @@
       "name": "Check queued call status",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [920, 630],
+      "position": [
+        920,
+        630
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -214,7 +244,10 @@
       "name": "Queue check: inspect attention items",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [1140, 630]
+      "position": [
+        1140,
+        630
+      ]
     },
     {
       "parameters": {
@@ -227,7 +260,10 @@
       "name": "Queued operations can end without an event",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-380, 630]
+      "position": [
+        -380,
+        630
+      ]
     },
     {
       "parameters": {},
@@ -235,7 +271,10 @@
       "name": "Result not read: see the error",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1220, 180]
+      "position": [
+        1220,
+        180
+      ]
     }
   ],
   "connections": {

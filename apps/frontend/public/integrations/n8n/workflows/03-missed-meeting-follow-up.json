@@ -12,7 +12,10 @@
       "name": "About this workflow",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -360]
+      "position": [
+        -260,
+        -360
+      ]
     },
     {
       "parameters": {
@@ -25,7 +28,10 @@
       "name": "Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, 0]
+      "position": [
+        -260,
+        0
+      ]
     },
     {
       "parameters": {
@@ -38,7 +44,10 @@
       "name": "Consent",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [270, -360]
+      "position": [
+        270,
+        -360
+      ]
     },
     {
       "parameters": {
@@ -52,7 +61,10 @@
       "name": "Meeting was missed",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
-      "position": [270, -100],
+      "position": [
+        270,
+        -100
+      ],
       "webhookId": "ec2cc406-7e66-521a-b41c-2da5cdb3eea5"
     },
     {
@@ -94,7 +106,10 @@
       "name": "Has a meeting ID and a phone?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [510, -100]
+      "position": [
+        510,
+        -100
+      ]
     },
     {
       "parameters": {
@@ -108,7 +123,10 @@
       "name": "Accepted",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
-      "position": [750, -180]
+      "position": [
+        750,
+        -180
+      ]
     },
     {
       "parameters": {
@@ -122,7 +140,10 @@
       "name": "Refused: meetingId and phone are required",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
-      "position": [750, -20]
+      "position": [
+        750,
+        -20
+      ]
     },
     {
       "parameters": {
@@ -133,7 +154,10 @@
       "name": "Wait 10 minutes",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [990, -180],
+      "position": [
+        990,
+        -180
+      ],
       "webhookId": "0eb6b1c8-da51-53c9-ae4f-7f81aa9098bf"
     },
     {
@@ -168,11 +192,16 @@
       "name": "Offer a new time by phone",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [1230, -180]
+      "position": [
+        1230,
+        -180
+      ]
     },
     {
       "parameters": {
-        "events": ["meeting.created"],
+        "events": [
+          "meeting.created"
+        ],
         "options": {
           "onlyAiAgentCalls": true,
           "externalIdPrefix": "noshow-"
@@ -182,7 +211,10 @@
       "name": "New meeting booked",
       "type": "n8n-nodes-ringee.ringeeTrigger",
       "typeVersion": 1,
-      "position": [270, 240],
+      "position": [
+        270,
+        240
+      ],
       "webhookId": "cc7271f8-0e7a-5ff1-b906-7f6444cb6fed"
     },
     {
@@ -214,7 +246,10 @@
       "name": "Ringee has their email?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [510, 240]
+      "position": [
+        510,
+        240
+      ]
     },
     {
       "parameters": {
@@ -244,7 +279,10 @@
       "name": "Find the contact by email",
       "type": "n8n-nodes-base.hubspot",
       "typeVersion": 2.3,
-      "position": [750, 160]
+      "position": [
+        750,
+        160
+      ]
     },
     {
       "parameters": {
@@ -274,7 +312,10 @@
       "name": "Find the contact by phone",
       "type": "n8n-nodes-base.hubspot",
       "typeVersion": 2.3,
-      "position": [750, 320]
+      "position": [
+        750,
+        320
+      ]
     },
     {
       "parameters": {
@@ -304,7 +345,10 @@
       "name": "Exactly one contact?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [990, 240]
+      "position": [
+        990,
+        240
+      ]
     },
     {
       "parameters": {},
@@ -312,7 +356,10 @@
       "name": "No single contact matched: log it by hand",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1230, 320]
+      "position": [
+        1230,
+        320
+      ]
     },
     {
       "parameters": {
@@ -334,7 +381,10 @@
       "name": "Log the new meeting in HubSpot",
       "type": "n8n-nodes-base.hubspot",
       "typeVersion": 2.3,
-      "position": [1230, 160]
+      "position": [
+        1230,
+        160
+      ]
     },
     {
       "parameters": {
@@ -364,7 +414,10 @@
       "name": "Was the operation queued?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [260, 600]
+      "position": [
+        260,
+        600
+      ]
     },
     {
       "parameters": {
@@ -390,7 +443,10 @@
       "name": "Remember queued operation",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [480, 600]
+      "position": [
+        480,
+        600
+      ]
     },
     {
       "parameters": {
@@ -401,7 +457,10 @@
       "name": "Wait until queue deadline",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [700, 600],
+      "position": [
+        700,
+        600
+      ],
       "webhookId": "a9a2c666-b99e-4867-ae28-cf5aaa125268"
     },
     {
@@ -414,7 +473,10 @@
       "name": "Check queued call status",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [920, 600],
+      "position": [
+        920,
+        600
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -459,7 +521,10 @@
       "name": "Queue check: inspect attention items",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [1140, 600]
+      "position": [
+        1140,
+        600
+      ]
     },
     {
       "parameters": {
@@ -472,7 +537,10 @@
       "name": "Queued operations can end without an event",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-380, 600]
+      "position": [
+        -380,
+        600
+      ]
     }
   ],
   "connections": {

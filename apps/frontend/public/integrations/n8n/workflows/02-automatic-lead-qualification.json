@@ -12,7 +12,10 @@
       "name": "About this workflow",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -340]
+      "position": [
+        -260,
+        -340
+      ]
     },
     {
       "parameters": {
@@ -25,7 +28,10 @@
       "name": "Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -20]
+      "position": [
+        -260,
+        -20
+      ]
     },
     {
       "parameters": {
@@ -38,7 +44,10 @@
       "name": "Consent",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [260, -340]
+      "position": [
+        260,
+        -340
+      ]
     },
     {
       "parameters": {
@@ -67,7 +76,10 @@
       "name": "New lead row",
       "type": "n8n-nodes-base.googleSheetsTrigger",
       "typeVersion": 1,
-      "position": [260, -80]
+      "position": [
+        260,
+        -80
+      ]
     },
     {
       "parameters": {
@@ -105,7 +117,10 @@
       "name": "Prepare lead",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [500, -80]
+      "position": [
+        500,
+        -80
+      ]
     },
     {
       "parameters": {
@@ -156,7 +171,10 @@
       "name": "Lead ID and phone filled in, not yet contacted?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [740, -80]
+      "position": [
+        740,
+        -80
+      ]
     },
     {
       "parameters": {
@@ -188,7 +206,10 @@
       "name": "Start qualification call",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [980, -160],
+      "position": [
+        980,
+        -160
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -211,7 +232,9 @@
             "Lead ID": "={{ $('Prepare lead').item.json.leadId }}",
             "Status": "={{ $json.status === 'queued' ? 'Queued' : 'Calling' }}"
           },
-          "matchingColumns": ["Lead ID"],
+          "matchingColumns": [
+            "Lead ID"
+          ],
           "schema": [],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
@@ -222,7 +245,10 @@
       "name": "Mark row as called",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [1220, -160],
+      "position": [
+        1220,
+        -160
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -231,11 +257,17 @@
       "name": "Skipped",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [980, 40]
+      "position": [
+        980,
+        40
+      ]
     },
     {
       "parameters": {
-        "events": ["call.completed", "call.failed"],
+        "events": [
+          "call.completed",
+          "call.failed"
+        ],
         "options": {
           "onlyAiAgentCalls": true,
           "externalIdPrefix": "lead-"
@@ -245,7 +277,10 @@
       "name": "Qualification call ended",
       "type": "n8n-nodes-ringee.ringeeTrigger",
       "typeVersion": 1,
-      "position": [260, 260],
+      "position": [
+        260,
+        260
+      ],
       "webhookId": "c1c5af44-353d-5e02-b000-c7cfd68acf5c"
     },
     {
@@ -257,7 +292,10 @@
       "name": "Wait for the AI analysis",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [500, 260],
+      "position": [
+        500,
+        260
+      ],
       "webhookId": "9f5bb13e-9512-5123-a85d-26d59ab98281"
     },
     {
@@ -270,7 +308,10 @@
       "name": "Get call result",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [740, 260],
+      "position": [
+        740,
+        260
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -296,7 +337,9 @@
             "Summary": "={{ $json.summary || '' }}",
             "Sentiment": "={{ $json.sentiment || '' }}"
           },
-          "matchingColumns": ["Lead ID"],
+          "matchingColumns": [
+            "Lead ID"
+          ],
           "schema": [],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
@@ -307,7 +350,10 @@
       "name": "Write result to the sheet",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [1460, 260]
+      "position": [
+        1460,
+        260
+      ]
     },
     {
       "parameters": {},
@@ -315,7 +361,10 @@
       "name": "Call not placed: see the error",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1220, 0]
+      "position": [
+        1220,
+        0
+      ]
     },
     {
       "parameters": {
@@ -355,7 +404,10 @@
       "name": "Analysis ready?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [980, 260]
+      "position": [
+        980,
+        260
+      ]
     },
     {
       "parameters": {
@@ -366,7 +418,10 @@
       "name": "Wait 5 more minutes",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [980, 480],
+      "position": [
+        980,
+        480
+      ],
       "webhookId": "28884270-be59-5d43-91f7-902ee52bb067"
     },
     {
@@ -379,7 +434,10 @@
       "name": "Get call result (second try)",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [1220, 480],
+      "position": [
+        1220,
+        480
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -410,7 +468,10 @@
       "name": "Was the operation queued?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [260, 840]
+      "position": [
+        260,
+        840
+      ]
     },
     {
       "parameters": {
@@ -436,7 +497,10 @@
       "name": "Remember queued operation",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [480, 840]
+      "position": [
+        480,
+        840
+      ]
     },
     {
       "parameters": {
@@ -447,7 +511,10 @@
       "name": "Wait until queue deadline",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [700, 840],
+      "position": [
+        700,
+        840
+      ],
       "webhookId": "7bcad01e-cb30-4b84-baf0-204efc6e903a"
     },
     {
@@ -460,7 +527,10 @@
       "name": "Check queued call status",
       "type": "n8n-nodes-ringee.ringee",
       "typeVersion": 1,
-      "position": [920, 840],
+      "position": [
+        920,
+        840
+      ],
       "onError": "continueErrorOutput"
     },
     {
@@ -505,7 +575,10 @@
       "name": "Queue check: inspect attention items",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
-      "position": [1140, 840]
+      "position": [
+        1140,
+        840
+      ]
     },
     {
       "parameters": {
@@ -518,7 +591,10 @@
       "name": "Queued operations can end without an event",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-380, 840]
+      "position": [
+        -380,
+        840
+      ]
     },
     {
       "parameters": {},
@@ -526,7 +602,10 @@
       "name": "Row not marked: see the error",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [1460, -160]
+      "position": [
+        1460,
+        -160
+      ]
     }
   ],
   "connections": {

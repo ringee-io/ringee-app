@@ -81,3 +81,7 @@ apps/frontend/public/integrations/n8n/workflows/commercial/11-controlled-sheet-c
 
 # Exact validated n8n workflow export; preserve its source hash.
 apps/frontend/public/integrations/n8n/workflows/commercial/12-sales-call-performance-report.json
+
+# Starter exports use the exact canonical bytes from n8n-nodes-ringee.
+apps/frontend/public/integrations/n8n/workflows/*.json
+apps/frontend/public/integrations/n8n/workflows/alternatives/*.json

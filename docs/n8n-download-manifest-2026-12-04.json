@@ -1,0 +1,188 @@
+{
+  "files": [
+    {
+      "source": "workflows/00-quick-start-first-ai-call.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/00-quick-start-first-ai-call.json",
+      "sha256": "b3adbc162c7136fe918db5229d4e0aa7ca6ff5fe1f4a29d815d7f73020c7ca72"
+    },
+    {
+      "source": "workflows/01-ai-appointment-reminder.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/01-ai-appointment-reminder.json",
+      "sha256": "869eb35b3032b17dc3554bd4988f8e2d306cc6d269ad8ae12226263982233723"
+    },
+    {
+      "source": "workflows/02-automatic-lead-qualification.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/02-automatic-lead-qualification.json",
+      "sha256": "84f8f1edf8e3eb2507607ae7731f5912e1b72022467222fa3eb56f78fbeb5cd0"
+    },
+    {
+      "source": "workflows/03-missed-meeting-follow-up.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/03-missed-meeting-follow-up.json",
+      "sha256": "a41d3fe0dbb4c75affdb742a98289f1ddbb136241cd06527169822a361b30a2e"
+    },
+    {
+      "source": "workflows/04-facebook-lead-ads-ai-call.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/04-facebook-lead-ads-ai-call.json",
+      "sha256": "a72c43161aae8c81dbfa060fa40a65a2f64d8a5bf0250fc83ea6a27f109cfd56"
+    },
+    {
+      "source": "workflows/05-hubspot-lead-calling.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/05-hubspot-lead-calling.json",
+      "sha256": "000b724aebf9ae8d07cdf3e117c464d20b0e4f6396ce3d082925700785cb57f6"
+    },
+    {
+      "source": "workflows/06-automated-missed-call-callback.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/06-automated-missed-call-callback.json",
+      "sha256": "3f684596b54bf3177ca602b33ef9726dcb99cb2f4d2be474bf67b6e7fe48fded"
+    },
+    {
+      "source": "workflows/07-ai-receptionist.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/07-ai-receptionist.json",
+      "sha256": "a1f512d7d834c60624ea88b203604b05fba47099229acc6d4b2651d9265587ea"
+    },
+    {
+      "source": "workflows/08-gohighlevel-lead-automation.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/08-gohighlevel-lead-automation.json",
+      "sha256": "e64a40e5144af623b0d69edc1a00c39370371c140341650f7db2b682c5e3a97c"
+    },
+    {
+      "source": "workflows/09-call-transcripts-to-slack.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/09-call-transcripts-to-slack.json",
+      "sha256": "11234e7b87d8a3767f2602e39b582690b847ebe6d297322cd4ecdd2dd77e7c23"
+    },
+    {
+      "source": "workflows/10-ai-agent-that-makes-phone-calls.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/10-ai-agent-that-makes-phone-calls.json",
+      "sha256": "f7b42316ca3fc2981068a5fcdb982b5d2e2247887438c81058d998bfbf6713c4"
+    },
+    {
+      "source": "workflows/alternatives/01-ai-appointment-reminder-http-request.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/alternatives/01-ai-appointment-reminder-http-request.json",
+      "sha256": "342bdc4f1978710dab292a32363171f50e788aff167a4177e393636bb4791aaa"
+    },
+    {
+      "source": "workflows/commercial/01-appointment-confirmation/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/01-appointment-confirmation.json",
+      "sha256": "32e6e09d3eddd1ddfb3d43b8f742473e4f182f8d760a366680bf4b6f385827f8"
+    },
+    {
+      "source": "workflows/commercial/01-appointment-confirmation/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/01-appointment-confirmation.svg",
+      "sha256": "d619156b2968dd638cd2e0e82f9e3b5ee11fe96779e10cddf613357c13facf6d"
+    },
+    {
+      "source": "workflows/commercial/02-lead-qualification/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/02-lead-qualification.json",
+      "sha256": "2579cca01c77cfbdee7731295cfb38a2969109b6d98246b144d2e89422cc6fd0"
+    },
+    {
+      "source": "workflows/commercial/02-lead-qualification/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/02-lead-qualification.svg",
+      "sha256": "0a8ce828cc9d51dce97b61db21ee6ffaa210259879441a9541de9298da99d8e8"
+    },
+    {
+      "source": "workflows/commercial/03-instant-inbound-leads/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/03-instant-inbound-leads.json",
+      "sha256": "b7f09aed5cf5b78b2b249a0ba96cee8080bd672081edb3536b185adac6d17047"
+    },
+    {
+      "source": "workflows/commercial/03-instant-inbound-leads/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/03-instant-inbound-leads.svg",
+      "sha256": "0330480e0b03c90816c2cf57fb5404725639187c6817562f04e6fdd32404fc81"
+    },
+    {
+      "source": "workflows/commercial/04-missed-call-recovery/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/04-missed-call-recovery.json",
+      "sha256": "c77a3481761c0e46f2aa88d4329b585e37b6faac28e18f161ff0127730a6cb47"
+    },
+    {
+      "source": "workflows/commercial/04-missed-call-recovery/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/04-missed-call-recovery.svg",
+      "sha256": "fea2400730d3baeb03b8b83c2b26a1d544f9f104fff4cf8f624f09091ac9fb78"
+    },
+    {
+      "source": "workflows/commercial/05-ai-agent-phone-tool/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/05-ai-agent-phone-tool.json",
+      "sha256": "be0e08ccfcdd4eeb0f07c5d44567e2250f995f91bddab583ffa99a335159a77f"
+    },
+    {
+      "source": "workflows/commercial/05-ai-agent-phone-tool/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/05-ai-agent-phone-tool.svg",
+      "sha256": "43673b0b292b3f85e38d4e8ea6cf86e44cf98bf8dd842b2839a322a0a77bc6b2"
+    },
+    {
+      "source": "workflows/commercial/06-crm-sales-follow-up/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/06-crm-sales-follow-up.json",
+      "sha256": "b302a610f7ef521cef973384ae1e7053e19f544cbced6c24fe964317b3040d78"
+    },
+    {
+      "source": "workflows/commercial/06-crm-sales-follow-up/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/06-crm-sales-follow-up.svg",
+      "sha256": "a1d5801402f6e116a6d52a9f533bff51e3d96dd4d81f627291512de6338a72f5"
+    },
+    {
+      "source": "workflows/commercial/07-call-summary-to-crm/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/07-call-summary-to-crm.json",
+      "sha256": "854a0aef73efef031121f3a00f1251d7276f4d21f8c4f48bf3c532af3fd8317d"
+    },
+    {
+      "source": "workflows/commercial/07-call-summary-to-crm/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/07-call-summary-to-crm.svg",
+      "sha256": "06b7bac0827852b18c72c42906d4eaa9c41ef499d75acd1c963885f5c50d2068"
+    },
+    {
+      "source": "workflows/commercial/08-ai-receptionist-handoff/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/08-ai-receptionist-handoff.json",
+      "sha256": "ea01fc3e869c9349c51133445c2f8b388cffdae8a3d893548a7ebaca069524bb"
+    },
+    {
+      "source": "workflows/commercial/08-ai-receptionist-handoff/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/08-ai-receptionist-handoff.svg",
+      "sha256": "538695fa3f81f4754a202f6d7732e95927ecdccadac7d2ce4db10b91d44d01ff"
+    },
+    {
+      "source": "workflows/commercial/09-ai-appointment-booking/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/09-ai-appointment-booking.json",
+      "sha256": "36147dead9d67c70e265d6a6b4c90fbfa7848580ec34b3a5567119c7f817daf4"
+    },
+    {
+      "source": "workflows/commercial/09-ai-appointment-booking/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/09-ai-appointment-booking.svg",
+      "sha256": "284ca4364154a05b5b0cdf3912d5f91009a973d5bd8ab2975d0fc4047cd76268"
+    },
+    {
+      "source": "workflows/commercial/10-authorized-payment-reminders/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/10-authorized-payment-reminders.json",
+      "sha256": "19d57c6c69d17729db9437ecbd34ad58d8aa9a0a1bcddf70e2a0ec3ace616161"
+    },
+    {
+      "source": "workflows/commercial/10-authorized-payment-reminders/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/10-authorized-payment-reminders.svg",
+      "sha256": "8eb63c4bc49dd780d66ed2ce97723c37c60b6f5042690554568e7c9714deafc3"
+    },
+    {
+      "source": "workflows/commercial/11-controlled-sheet-calling/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/11-controlled-sheet-calling.json",
+      "sha256": "f0d59b41fdc73bcb59141571c7e793e2261edab8f657747e0bbbc428a2c65806"
+    },
+    {
+      "source": "workflows/commercial/11-controlled-sheet-calling/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/11-controlled-sheet-calling.svg",
+      "sha256": "49381e9d118d3a030194c466b501e3417cf109c55a38c8fbfb0210ea3dfc81ff"
+    },
+    {
+      "source": "workflows/commercial/12-sales-call-performance-report/workflow.json",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/12-sales-call-performance-report.json",
+      "sha256": "21842ab94ac60835348a4342a43edf89a0c9c81a94faa5ef1000b7048c6a6974"
+    },
+    {
+      "source": "workflows/commercial/12-sales-call-performance-report/workflow.svg",
+      "website": "apps/frontend/public/integrations/n8n/workflows/commercial/12-sales-call-performance-report.svg",
+      "sha256": "4f28db4daa3b74dd67f6939201dd672bb74ad4a5054e62302c5fbe3ae1656a3d"
+    }
+  ],
+  "allMatch": true,
+  "status": "Paired candidates only; not deployed.",
+  "nodePullRequest": "https://github.com/ringee-io/n8n-nodes-ringee/pull/11",
+  "nodeCandidateCommit": "972d82321e4e543442093b4c2e55de054660c139"
+}

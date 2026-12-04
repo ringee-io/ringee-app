@@ -12,7 +12,10 @@
       "name": "About this workflow",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -360]
+      "position": [
+        -260,
+        -360
+      ]
     },
     {
       "parameters": {
@@ -25,7 +28,10 @@
       "name": "Safety",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-260, -30]
+      "position": [
+        -260,
+        -30
+      ]
     },
     {
       "parameters": {
@@ -38,7 +44,10 @@
       "name": "Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [240, -360]
+      "position": [
+        240,
+        -360
+      ]
     },
     {
       "parameters": {
@@ -49,7 +58,10 @@
       "name": "Chat with the agent",
       "type": "@n8n/n8n-nodes-langchain.chatTrigger",
       "typeVersion": 1.5,
-      "position": [240, -60],
+      "position": [
+        240,
+        -60
+      ],
       "webhookId": "e252c7b8-ba7d-5a26-a493-dc3a30efcae9"
     },
     {
@@ -64,7 +76,10 @@
       "name": "Phone assistant",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
-      "position": [520, -60]
+      "position": [
+        520,
+        -60
+      ]
     },
     {
       "parameters": {
@@ -80,7 +95,10 @@
       "name": "Chat model",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
-      "position": [440, 200]
+      "position": [
+        440,
+        200
+      ]
     },
     {
       "parameters": {
@@ -90,7 +108,10 @@
       "name": "Conversation memory",
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.4,
-      "position": [640, 200]
+      "position": [
+        640,
+        200
+      ]
     },
     {
       "parameters": {
@@ -106,7 +127,10 @@
       "name": "Find contact",
       "type": "n8n-nodes-ringee.ringeeTool",
       "typeVersion": 1,
-      "position": [240, 400]
+      "position": [
+        240,
+        400
+      ]
     },
     {
       "parameters": {
@@ -135,7 +159,10 @@
       "name": "Start call",
       "type": "n8n-nodes-ringee.ringeeTool",
       "typeVersion": 1,
-      "position": [480, 400]
+      "position": [
+        480,
+        400
+      ]
     },
     {
       "parameters": {
@@ -147,7 +174,10 @@
       "name": "Get call result",
       "type": "n8n-nodes-ringee.ringeeTool",
       "typeVersion": 1,
-      "position": [720, 400]
+      "position": [
+        720,
+        400
+      ]
     },
     {
       "parameters": {
@@ -160,7 +190,10 @@
       "name": "Get transcript",
       "type": "n8n-nodes-ringee.ringeeTool",
       "typeVersion": 1,
-      "position": [960, 400]
+      "position": [
+        960,
+        400
+      ]
     }
   ],
   "connections": {

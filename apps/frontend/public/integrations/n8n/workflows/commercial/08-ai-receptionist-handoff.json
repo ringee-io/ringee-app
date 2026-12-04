@@ -64,7 +64,7 @@
     },
     {
       "parameters": {
-        "content": "## Update the destination\nConfigure the private results sheet and team channel. CRM properties are overwritten by call ID; tasks use an upsert key. Do not include sensitive transcripts in Slack.",
+        "content": "## Update the destination\nSelect the private result sheet and team channel. Results retain the existing call ID. This branch does not create CRM tasks.",
         "width": 2050,
         "height": 470,
         "color": 7
@@ -119,7 +119,7 @@
           "call.completed"
         ],
         "options": {
-          "onlyAiAgentCalls": true
+          "onlyAiAgentCalls": false
         }
       },
       "id": "cdcf67a2-da8a-4a25-829f-dbb2a7f01d3d",
@@ -210,7 +210,7 @@
           "conditions": [
             {
               "id": "57ac3c1e-0134-430f-8196-381c43185f8b",
-              "leftValue": "={{ Boolean($json.voiceAgentCall?.outcome || $json.voiceAgentCall?.summary) }}",
+              "leftValue": "={{ Boolean($json.voiceAgentCall?.outcome && $json.voiceAgentCall?.summary) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -267,7 +267,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "function shapeCallDetail(call, event, mode) {\n\tconst ai = call.voiceAgentCall ?? {};\n\tconst ready = Boolean(ai.outcome || ai.summary);\n\tconst contact = call.contact ?? {};\n\treturn {\n\t\tcallId: call.callId ?? event.data?.callId ?? '',\n\t\teventId: event.eventId ?? '',\n\t\temail: contact.email ?? '',\n\t\tname: contact.fullName ?? '',\n\t\tphone: contact.phoneNumber ?? '',\n\t\tdirection: call.direction ?? '',\n\t\tready,\n\t\toutcome: ai.outcome ?? call.outcome ?? '',\n\t\tsummary: ai.summary ?? '',\n\t\tsentiment: ai.sentiment ?? '',\n\t\ttranscript: call.transcription?.text ?? '',\n\t\ttranscriptReady: Boolean(call.transcription?.text),\n\t\textractedData: ai.extractedData ?? {},\n\t\tneedsFollowUp: !ready || ['callback_requested', 'callback_scheduled'].includes(ai.outcome),\n\t\tnotification:\n\t\t\t'Ringee ' +\n\t\t\tmode +\n\t\t\t': ' +\n\t\t\t(ready ? 'conversation ready' : 'analysis pending; review in Ringee') +\n\t\t\t'. Call ' +\n\t\t\tString(call.callId ?? '') +\n\t\t\t'. Outcome: ' +\n\t\t\tString(ai.outcome ?? call.outcome ?? 'not available') +\n\t\t\t'.',\n\t};\n}\nreturn $input.all().map((item,index)=>({json:shapeCallDetail(item.json,$('Completed conversation').item.json,\"receptionist\"),pairedItem:{item:index}}));"
+        "jsCode": "function shapeCallDetail(call, event, mode) {\n\tconst ai = call.voiceAgentCall ?? {};\n\tconst ready = Boolean(ai.outcome && ai.summary);\n\tconst contact = call.contact ?? {};\n\treturn {\n\t\tcallId: call.callId ?? event.data?.callId ?? '',\n\t\teventId: event.eventId ?? '',\n\t\temail: contact.email ?? '',\n\t\tname: contact.fullName ?? '',\n\t\tphone: contact.phoneNumber ?? '',\n\t\tdirection: call.direction ?? '',\n\t\tisAi: Boolean(ai.id || call.source === 'ai_voice_agent'),\n\t\tstatus: call.status ?? ai.status ?? 'unresolved',\n\t\tready,\n\t\toutcome: ai.outcome ?? call.outcome ?? '',\n\t\tsummary: ai.summary ?? '',\n\t\tsentiment: ai.sentiment ?? '',\n\t\ttranscript: call.transcription?.text ?? '',\n\t\ttranscriptReady: Boolean(call.transcription?.text),\n\t\textractedData: ai.extractedData ?? {},\n\t\tneedsFollowUp: !ready || ['callback_requested', 'callback_scheduled'].includes(ai.outcome),\n\t\tnotification:\n\t\t\t'Ringee ' +\n\t\t\tmode +\n\t\t\t': ' +\n\t\t\t(ready ? 'conversation ready' : 'analysis pending; review in Ringee') +\n\t\t\t'. Call ' +\n\t\t\tString(call.callId ?? '') +\n\t\t\t'. Outcome: ' +\n\t\t\tString(ai.outcome ?? call.outcome ?? 'not available') +\n\t\t\t'.',\n\t};\n}\nreturn $input.all().map((item,index)=>({json:shapeCallDetail(item.json,$('Completed conversation').item.json,\"receptionist\"),pairedItem:{item:index}}));"
       },
       "id": "d2e82384-eb40-490b-8212-2f222c7af5c6",
       "name": "Conversation record",
@@ -290,7 +290,7 @@
           "conditions": [
             {
               "id": "959abd9d-a6d4-4717-8503-d0ecf54b597f",
-              "leftValue": "={{ $json.direction === 'inbound' && Boolean($('Completed conversation').item.json.data?.agent || $('Completed conversation').item.json.data?.call?.voiceAgentCall) }}",
+              "leftValue": "={{ $json.direction === 'inbound' && $json.isAi === true }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -314,15 +314,12 @@
     },
     {
       "parameters": {
-        "operation": "removeItemsSeenInPreviousExecutions",
-        "dedupeValue": "={{ $('Business result').item.json.callId + ':' + ($('Business result').item.json.ready ? 'ready' : 'pending') }}",
-        "options": {
-          "historySize": 10000
-        }
+        "mode": "runOnceForAllItems",
+        "jsCode": "const row=$('Business result').item.json; const key=row.call_id+':'+(row.ready?'ready':'pending'); const cache=$getWorkflowStaticData('global').ringeeConfirmedNotifications ?? {}; return cache[key] ? [] : $input.all();"
       },
       "id": "2edc9567-b31d-492b-8e93-fa8473216d36",
       "name": "Notify each conversation state once",
-      "type": "n8n-nodes-base.removeDuplicates",
+      "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         4460,
@@ -332,7 +329,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "return $input.all().map((item,index)=>({json:{...item.json,call_id:item.json.callId,recordId:item.json.callId,route:item.json.ready?'conversation_ready':'analysis_pending',needsAttention:item.json.needsFollowUp},pairedItem:{item:index}}));"
+        "jsCode": "return $input.all().map((item,index)=>({json:{...item.json,call_id:item.json.callId,recordId:item.json.callId,sourceRecordId:item.json.callId,status:item.json.status,route:item.json.ready?'conversation_ready':'analysis_pending',needsAttention:item.json.needsFollowUp},pairedItem:{item:index}}));"
       },
       "id": "2ab060f0-3a47-4920-8a30-026774b11394",
       "name": "Business result",
@@ -357,19 +354,22 @@
           "value": "",
           "mode": "list"
         },
-        "options": {},
+        "options": {
+          "cellFormat": "RAW",
+          "useAppend": true
+        },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "recordId": "={{ $('Business result').item.json.recordId }}",
-            "callKey": "={{ $('Business result').item.json.callKey }}",
+            "recordId": "={{ $('Business result').item.json.call_id + ':' + ($('Business result').item.json.ready ? 'ready' : 'pending') }}",
             "call_id": "={{ $('Business result').item.json.call_id }}",
             "status": "={{ $('Business result').item.json.status }}",
             "outcome": "={{ $('Business result').item.json.outcome }}",
             "summary": "={{ $('Business result').item.json.summary }}",
             "sentiment": "={{ $('Business result').item.json.sentiment }}",
             "route": "={{ $('Business result').item.json.route }}",
-            "attemptCount": 1
+            "attemptCount": 1,
+            "sourceRecordId": "={{ $('Business result').item.json.call_id }}"
           },
           "matchingColumns": [
             "recordId"
@@ -498,6 +498,20 @@
         300
       ],
       "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5940ec2a-6fde-492f-80b1-f9c3760c205c",
+      "name": "Remember accepted Slack notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        2200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const row=$('Business result').item.json; const key=row.call_id+':'+(row.ready?'ready':'pending'); const sent=$getWorkflowStaticData('global'); const cache=sent.ringeeConfirmedNotifications ??= {}; cache[key]=true; const keys=Object.keys(cache); for(const k of keys.slice(0,Math.max(0,keys.length-10000))) delete cache[k]; return $input.all();"
+      }
     }
   ],
   "connections": {
@@ -724,7 +738,13 @@
     },
     "Notify the receiving team": {
       "main": [
-        [],
+        [
+          {
+            "node": "Remember accepted Slack notification",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Failure requires reconciliation",
