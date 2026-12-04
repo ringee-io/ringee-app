@@ -12,6 +12,7 @@ import express from "express";
 import { clerkMiddleware } from "@ringee/platform";
 import { sdkCors } from "./api/sdk/sdk-cors";
 import { validationExceptionFactory } from "./api/validation-error";
+import { applyHttpServerTimeouts } from "./http-server-timeouts";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
@@ -79,6 +80,10 @@ async function bootstrap() {
   // `onApplicationBootstrap` hooks: the Telnyx media stream on /media-stream
   // and the per-user events gateway on /ws/user-events. Each one claims only
   // its own path on the shared `upgrade` event.
+
+  // Outlive the load balancer's idle connections, or it answers 502 on a
+  // connection Node just closed — and the request (a webhook) is lost.
+  applyHttpServerTimeouts(app.getHttpServer());
 
   await app.listen(apiConfiguration.PORT, () => {
     console.log(`🚀 Server running on port ${apiConfiguration.PORT}`);

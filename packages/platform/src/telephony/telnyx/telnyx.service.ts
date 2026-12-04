@@ -2027,7 +2027,13 @@ export class TelnyxService implements TelephonyService {
       user_name: params.userName,
       password: params.password,
       webhook_event_url: params.webhookEventUrl,
+      // A delivery the primary URL did not take is retried on the same
+      // endpoint; it handles every event idempotently.
+      webhook_event_failover_url: params.webhookEventUrl,
       webhook_api_version: "2",
+      // Without it Telnyx sends no `call.cost` for the connection's legs, and
+      // a desk-phone call is never billed: the cost is only known from it.
+      call_cost_in_webhooks: true,
       // "Park Outbound Calls": forces every outbound SIP call from this
       // connection into a parked state awaiting a Call Control command, instead
       // of bridging it straight to the URI destination.
@@ -2121,6 +2127,10 @@ export class TelnyxService implements TelephonyService {
    * parked leg already exists on the device's connection (which carries our
    * OVP), so a Call Control `transfer` dials the destination and bridges on
    * answer, billing through Ringee. `from` presents the validated caller ID.
+   *
+   * The transfer opens a second leg. `clientState` is stamped on the parked
+   * leg's later webhooks only; the new leg reports `targetLegClientState`,
+   * which is how its own `call.initiated` is told apart from a fresh dial.
    */
   async connectParkedCall(
     callControlId: string,
@@ -2129,10 +2139,14 @@ export class TelnyxService implements TelephonyService {
       from: string;
       commandId?: string;
       clientState?: Record<string, unknown>;
+      /** Client state of the leg the transfer opens. */
+      targetLegClientState?: Record<string, unknown>;
       /** Hard cap (seconds) after which Telnyx auto-ends the call. */
       timeLimitSecs?: number;
     },
   ): Promise<void> {
+    const encode = (state: Record<string, unknown>) =>
+      Buffer.from(JSON.stringify(state)).toString("base64");
     await this.telnyxClient.post(
       `/calls/${encodeURIComponent(callControlId)}/actions/transfer`,
       {
@@ -2142,11 +2156,12 @@ export class TelnyxService implements TelephonyService {
         ...(params.timeLimitSecs
           ? { time_limit_secs: params.timeLimitSecs }
           : {}),
-        client_state: Buffer.from(
-          JSON.stringify(
-            params.clientState ?? { action: "desk_phone_outbound" },
-          ),
-        ).toString("base64"),
+        client_state: encode(
+          params.clientState ?? { action: "desk_phone_outbound" },
+        ),
+        ...(params.targetLegClientState
+          ? { target_leg_client_state: encode(params.targetLegClientState) }
+          : {}),
       },
     );
   }

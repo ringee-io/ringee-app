@@ -427,3 +427,87 @@ describe("CallRepository.attachContact", () => {
     assert.deepEqual(updates, []);
   });
 });
+
+describe("CallRepository.recordLegCost", () => {
+  function build(initial: { totalCost: number | null; costMeta: unknown }) {
+    const state: Record<string, unknown> = { ...initial };
+    const ops: string[] = [];
+    const tx = {
+      $queryRaw: async () => {
+        ops.push("lock");
+        return [];
+      },
+      call: {
+        findUniqueOrThrow: async () => {
+          ops.push("read");
+          return { totalCost: state.totalCost, costMeta: state.costMeta };
+        },
+        update: async ({ data }: { data: Record<string, unknown> }) => {
+          ops.push("update");
+          Object.assign(state, data);
+          return state;
+        },
+      },
+    };
+    const repository = new CallRepository({
+      $transaction: (run: (t: typeof tx) => Promise<unknown>) => run(tx),
+    } as never);
+    return { repository, state, ops };
+  }
+
+  it("locks the row, then adds each leg once to the total", async () => {
+    const { repository, state, ops } = build({
+      totalCost: null,
+      costMeta: null,
+    });
+
+    assert.equal(
+      await repository.recordLegCost("call-1", "phone", 0.0125, { a: 1 }),
+      true,
+    );
+    assert.equal(
+      await repository.recordLegCost("call-1", "bridge", 0.0175, { b: 2 }),
+      true,
+    );
+
+    assert.deepEqual(ops.slice(0, 2), ["lock", "read"]);
+    assert.ok(Math.abs((state.totalCost as number) - 0.03) < 1e-9);
+    assert.deepEqual(state.costMeta, {
+      legs: { phone: { a: 1 }, bridge: { b: 2 } },
+    });
+  });
+
+  it("ignores a redelivered leg", async () => {
+    const { repository, state } = build({
+      totalCost: 0.0125,
+      costMeta: { legs: { phone: { a: 1 } } },
+    });
+
+    assert.equal(
+      await repository.recordLegCost("call-1", "phone", 0.0125, { a: 1 }),
+      false,
+    );
+    assert.equal(state.totalCost, 0.0125);
+  });
+
+  it("treats a row priced before per-leg costs as holding the legacy leg", async () => {
+    const legacy = { total_cost: "0.005", ringeeComputedTotalCost: 0.0125 };
+    const { repository, state } = build({
+      totalCost: 0.0125,
+      costMeta: legacy,
+    });
+
+    assert.equal(
+      await repository.recordLegCost("call-1", "phone", 0.0125, {}, "phone"),
+      false,
+    );
+    assert.equal(
+      await repository.recordLegCost("call-1", "bridge", 0.0175, {}, "phone"),
+      true,
+    );
+    assert.ok(Math.abs((state.totalCost as number) - 0.03) < 1e-9);
+    assert.deepEqual((state.costMeta as Record<string, unknown>).legs, {
+      bridge: {},
+    });
+  });
+});

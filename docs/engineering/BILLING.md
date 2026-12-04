@@ -50,20 +50,21 @@ a failure. Side effects are gated on the returned boolean (`BILL-004`).
 
 ### Idempotency key conventions
 
-| Source                       | Key                                                                |
-| ---------------------------- | ------------------------------------------------------------------ |
-| Call settlement              | `call-cost:<callId>` (source `telnyx.call.cost`)                   |
-| Desk-phone call              | `call-cost:<callId>` (source `telnyx.desk-phone.call.cost`)        |
-| Server-dialed inbound leg    | `inbound-leg-cost:<ringAttemptId>` (source `inbound-routing`)      |
-| Message                      | `message-cost:<messageId>`                                         |
-| Live transcription           | `transcription-realtime:<headerId>`                                |
-| Recording transcription      | `transcription-recording:<headerId>`                               |
-| Human voice clone            | `voice-clone:<localCloneId>` (source `ai-voice-agent.voice-clone`) |
-| Offer reward                 | `OfferRewardService.idempotencyKey(participationId)`               |
-| First-list onboarding gift   | `onboarding:first-list:org:<orgId>` or `…:user:<userId>`           |
-| Caller-ID verification       | `caller-id-verification:<numberId>:<requestedAt>`                  |
-| Auto-reload (Stripe side)    | `autoreload:<settingsId>:<minute>`                                 |
-| AI chat / summary / pipeline | `incurredCostDebitRef(...)` — unique per invocation                |
+| Source                       | Key                                                                        |
+| ---------------------------- | -------------------------------------------------------------------------- |
+| Call settlement              | `call-cost:<callId>` (source `telnyx.call.cost`)                           |
+| Desk-phone call (handset)    | `call-cost:<callId>` (source `telnyx.desk-phone.call.cost`)                |
+| Desk-phone call (PSTN leg)   | `desk-phone-bridge-cost:<callId>` (source `telnyx.desk-phone.bridge.cost`) |
+| Server-dialed inbound leg    | `inbound-leg-cost:<ringAttemptId>` (source `inbound-routing`)              |
+| Message                      | `message-cost:<messageId>`                                                 |
+| Live transcription           | `transcription-realtime:<headerId>`                                        |
+| Recording transcription      | `transcription-recording:<headerId>`                                       |
+| Human voice clone            | `voice-clone:<localCloneId>` (source `ai-voice-agent.voice-clone`)         |
+| Offer reward                 | `OfferRewardService.idempotencyKey(participationId)`                       |
+| First-list onboarding gift   | `onboarding:first-list:org:<orgId>` or `…:user:<userId>`                   |
+| Caller-ID verification       | `caller-id-verification:<numberId>:<requestedAt>`                          |
+| Auto-reload (Stripe side)    | `autoreload:<settingsId>:<minute>`                                         |
+| AI chat / summary / pipeline | `incurredCostDebitRef(...)` — unique per invocation                        |
 
 `ref` is **required**. Two shapes, and picking the wrong one is a real bug:
 
@@ -91,6 +92,21 @@ trail for any billing dispute.
 
 Settlement is guarded twice: a non-null `Call.totalCost` short-circuits a
 duplicate webhook, and the ledger key catches anything that slips past.
+
+A `call.cost` arrives only from a connection with `call_cost_in_webhooks`
+enabled; one without it is never billed at all (every desk-phone call until
+2026-12-04). A redelivery Telnyx sends to a connection's failover URL is the
+same event and is settled the same way.
+
+**Desk phones are priced on two legs.** A handset's outbound call is parked and
+transferred, so Telnyx prices two legs of one call session on a `call.cost`
+each: the handset's leg (the row's own control id; a trunking minute) and the
+PSTN leg the transfer opened (termination minute plus the Call Control fee).
+`DeskPhoneCallService.onCost` settles each once under its own key (table
+above), finds the PSTN leg by the session it shares with the row, and keeps
+both in `Call.costMeta.legs.<phone|bridge>` with `totalCost` as their sum
+(`CallRepository.recordLegCost`). A debit that fails is thrown back to the
+provider for redelivery, never recorded as settled.
 
 A call one AI voice agent handed to another (AGENT-021) is still one call: the
 voice leg settles once under `call-cost:<callId>` and the AI half once under

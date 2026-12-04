@@ -762,9 +762,50 @@ events, and the resulting transcript, summary, recording and ledger entries.
 
 Behind `DESK_PHONES_ENABLED`. Outbound desk-phone calls are bridged by Telnyx
 with a hard `time_limit_secs` (`DESK_PHONE_MAX_CALL_MINUTES`, default 120) so an
-unattended phone cannot run up unbounded spend; the real cost still settles from
-the CDR. `SipDeviceService` and `DeskPhoneCallService` are the only services that
-inject `TelnyxService` directly.
+unattended phone cannot run up unbounded spend; at a balance at or below
+`LOW_BALANCE_USD` the limit is the five minutes of `BILL-010`. The real cost
+settles from `call.cost`. `SipDeviceService` and `DeskPhoneCallService` are the
+only services that inject `TelnyxService` directly.
+
+```
+handset dials ─► leg A parked on the device's credential connection
+call.initiated (A) ─► gates ─► transfer A → PSTN   (command_id desk-bridge-<A>)
+                                 └─ opens leg B, stamped with
+                                    target_leg_client_state {source: sip_device, leg: bridge}
+call.initiated (B) ─► recognized by that state and left alone
+call.cost (A)      ─► call-cost:<call id>                 (the row's own leg)
+call.cost (B)      ─► desk-phone-bridge-cost:<call id>    (found by call_session_id)
+```
+
+- **Every connection needs `call_cost_in_webhooks: true`.** Without it Telnyx
+  sends no `call.cost`, and nothing else prices a desk-phone call: none was
+  billed until 2026-12-04, when the existing connections were patched.
+  `createDeskPhoneConnection` sets it, and points `webhook_event_failover_url`
+  at the same desk-phone endpoint.
+- **The transfer opens a second leg on the same connection.** Its
+  `call.initiated` arrives at the desk-phone webhook like a new dial; only
+  `target_leg_client_state` tells them apart (`client_state` on the transfer
+  reaches leg A's later webhooks, not leg B's). Taken for a dial, it was
+  transferred again — Telnyx 422 "Call not answered yet" — and on a personal
+  phone it left a dial slot that refused the owner's next call.
+- **Both legs are billed** (Telnyx CDRs, 2026-12-04): A carries a trunking
+  minute; B the termination minute plus the Call Control fee. See
+  [BILLING.md](BILLING.md).
+- The desk-phone webhook acknowledges a failed event, except `call.cost`: a cost
+  that did not settle is answered with an error so Telnyx redelivers it.
+
+## Webhook delivery
+
+A Telnyx event the primary URL did not take is redelivered to the failover URL
+(`meta.attempt` > 1). That is the same event: `/api/call/webhook/failover` runs
+the same handler as `/api/call/webhook`. Until 2026-12-04 it only logged the
+body, and every `call.cost` and hangup that reached it was lost.
+
+The usual reason a primary delivery fails is the load balancer, not the API: the
+ALB keeps idle connections for 120 s and reuses them, so a Node server closing
+idle connections sooner (its default is 5 s) gets an intermittent 502 that never
+reaches the application. `applyHttpServerTimeouts` (`apps/backend`) keeps Node's
+keep-alive above the ALB's; any other service behind the ALB needs the same.
 
 ## External carriers (Bring Your Own Carrier)
 

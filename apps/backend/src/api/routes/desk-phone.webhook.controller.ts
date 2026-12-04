@@ -79,16 +79,19 @@ export class DeskPhoneWebhookController {
       )
         return { received: true };
       this.logger.debug(`📟 Desk-phone webhook: ${event.event_type}`);
-      // Never throw back to Telnyx for processing errors — that triggers retries
-      // we handle idempotently anyway. Ack and log.
-      await this.deskPhoneCallService
-        .handleEvent(event)
-        .catch((err) =>
-          this.logger.error(
-            `Desk-phone event ${event.event_type} failed: ${err.message}`,
-            err.stack,
-          ),
+      try {
+        await this.deskPhoneCallService.handleEvent(event);
+      } catch (err) {
+        const error = err as Error;
+        this.logger.error(
+          `Desk-phone event ${event.event_type} failed: ${error.message}`,
+          error.stack,
         );
+        // A cost that did not settle is the only one worth redelivering:
+        // acknowledging it loses the charge for good, and its settlement is
+        // idempotent per leg. Every other failure is acknowledged as before.
+        if (event.event_type === "call.cost") throw err;
+      }
     }
 
     return { received: true };
