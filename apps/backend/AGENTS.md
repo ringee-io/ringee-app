@@ -58,6 +58,13 @@ Never reconstruct the signed payload from the parsed body when `rawBody` is
 available. Handlers must be replay-safe: the same event delivered twice must not
 charge, dial, or emit twice.
 
+A provider's failover URL receives the same event when the primary did not take
+it, so it runs the same handler (`/api/call/webhook/failover`); an endpoint that
+only logs silently drops charges. Most failed primary deliveries are ALB 502s:
+keep `applyHttpServerTimeouts` in `main.ts`, so Node's keep-alive outlives the
+load balancer's idle timeout. See `docs/engineering/TELEPHONY.md` (Webhook
+delivery).
+
 ## CORS and origins
 
 `main.ts` holds a static credentialed allowlist; `sdkCors` handles the dynamic,

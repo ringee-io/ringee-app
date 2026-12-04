@@ -180,6 +180,12 @@ if (!auth.enabled && process.env.NODE_ENV === "production") {
   );
 }
 
+// Behind the same ALB as the API (idle timeout 120 s): Node's default 5 s
+// keep-alive lets the ALB reuse a connection Node is closing, which surfaces as
+// an intermittent 502. Outlive the ALB; headers must outlast keep-alive.
+httpServer.keepAliveTimeout = 125_000;
+httpServer.headersTimeout = 126_000;
+
 httpServer.listen(PORT, HOST, () => {
   process.stdout.write(
     `Ringee ChatGPT App MCP on http://localhost:${PORT}/mcp` +

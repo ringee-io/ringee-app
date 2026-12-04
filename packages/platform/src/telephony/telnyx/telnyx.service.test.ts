@@ -393,3 +393,88 @@ describe("TelnyxService.downloadRecording", () => {
     expect(download).toHaveBeenCalledWith(fresh);
   });
 });
+
+describe("TelnyxService desk phones", () => {
+  const decode = (value: unknown) =>
+    JSON.parse(Buffer.from(String(value), "base64").toString("utf8"));
+
+  /**
+   * Telnyx sends no `call.cost` for a connection without this flag, and the
+   * cost is the only thing a desk-phone call is billed from: every call on
+   * the first desk phones went out unbilled.
+   */
+  it("creates the connection with cost webhooks and a failover on the same endpoint", async () => {
+    const post = vi.fn(() =>
+      Promise.resolve({ data: { id: "conn-1", connection_name: "Desk" } }),
+    );
+    const service = new TelnyxService({ post } as unknown as TelnyxClient);
+
+    await service.createDeskPhoneConnection({
+      connectionName: "Desk",
+      userName: "rgdevabc123",
+      password: "secret-password",
+      webhookEventUrl:
+        "https://api.example.test/api/webhooks/telnyx/desk-phone",
+      outboundVoiceProfileId: "ovp-1",
+    });
+
+    const [path, body] = post.mock.calls[0] as unknown as [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(path).toBe("/credential_connections");
+    expect(body.call_cost_in_webhooks).toBe(true);
+    expect(body.webhook_event_failover_url).toBe(body.webhook_event_url);
+    expect(body.call_parking_enabled).toBe(true);
+  });
+
+  /**
+   * The transfer opens the PSTN leg. Only `target_leg_client_state` reaches
+   * that leg's own webhooks, which is how its `call.initiated` is told apart
+   * from a new dial; `command_id` keeps a redelivery from bridging twice.
+   */
+  it("bridges with the new leg's state and the caller's command id", async () => {
+    const post = vi.fn(() => Promise.resolve({}));
+    const service = new TelnyxService({ post } as unknown as TelnyxClient);
+
+    await service.connectParkedCall("v3:leg-a", {
+      to: "+15555550100",
+      from: "+15555550199",
+      commandId: "desk-bridge-v3:leg-a",
+      clientState: { sipDeviceId: "device-1", source: "sip_device" },
+      targetLegClientState: {
+        sipDeviceId: "device-1",
+        source: "sip_device",
+        leg: "bridge",
+      },
+      timeLimitSecs: 300,
+    });
+
+    const [path, body] = post.mock.calls[0] as unknown as [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(path).toBe("/calls/v3%3Aleg-a/actions/transfer");
+    expect(body.command_id).toBe("desk-bridge-v3:leg-a");
+    expect(body.time_limit_secs).toBe(300);
+    expect(decode(body.client_state)).toEqual({
+      sipDeviceId: "device-1",
+      source: "sip_device",
+    });
+    expect(decode(body.target_leg_client_state)).toEqual({
+      sipDeviceId: "device-1",
+      source: "sip_device",
+      leg: "bridge",
+    });
+  });
+
+  it("leaves the new leg's state out when none is given", async () => {
+    const post = vi.fn(() => Promise.resolve({}));
+    const service = new TelnyxService({ post } as unknown as TelnyxClient);
+
+    await service.connectParkedCall("v3:leg-a", { to: "+1555", from: "+1555" });
+
+    const body = (post.mock.calls[0] as unknown as [string, object])[1];
+    expect(body).not.toHaveProperty("target_leg_client_state");
+  });
+});

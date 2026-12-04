@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import {
+  Call,
   CallRepository,
   CallStatus,
   NumberPurchasedRepository,
@@ -28,6 +29,31 @@ import { ConcurrentCallGuardService } from "../security";
 import { InboxTimelineService } from "../inbox/inbox.timeline.service";
 import { SipDeviceService } from "./sip-device.service";
 import { calculateCallCharge } from "../call-cost.util";
+import {
+  LOW_BALANCE_MAX_CALL_SECONDS,
+  LOW_BALANCE_USD,
+} from "../credit-policy";
+
+/** The provider legs a desk-phone call is priced on (see `onCost`). */
+type DeskPhoneCostLeg = "phone" | "bridge";
+
+/**
+ * One ledger key per leg (BILLING.md). The handset's leg settles under the key
+ * every call uses; the PSTN leg has its own, so a call pays each leg once.
+ */
+const DESK_PHONE_COST_REF: Record<
+  DeskPhoneCostLeg,
+  (callId: string) => { idempotencyKey: string; source: string }
+> = {
+  phone: (callId) => ({
+    idempotencyKey: `call-cost:${callId}`,
+    source: "telnyx.desk-phone.call.cost",
+  }),
+  bridge: (callId) => ({
+    idempotencyKey: `desk-phone-bridge-cost:${callId}`,
+    source: "telnyx.desk-phone.bridge.cost",
+  }),
+};
 
 type BlockReason =
   | "DEVICE_NOT_FOUND"
@@ -365,34 +391,37 @@ export class DeskPhoneCallService {
     }
 
     // 5) Credit — balance gate (real cost settled on call.cost).
-    if (!user?.freeCallTrial) {
-      const balance = await this.creditService.getBalance(ctx).catch(() => 0);
-      if (balance <= 0) {
-        return block("INSUFFICIENT_CREDITS");
-      }
+    const balance = user?.freeCallTrial
+      ? null
+      : await this.creditService.getBalance(ctx).catch(() => 0);
+    if (balance !== null && balance <= 0) {
+      return block("INSUFFICIENT_CREDITS");
     }
 
     // 6) Everything passed → bridge the parked leg to the PSTN. A hard
     //    per-call time limit caps runaway spend on an unattended desk phone
     //    (Telnyx auto-ends the call); the real cost is still settled on
     //    call.cost. A device-level dailySpendLimit can override the default.
-    const maxMinutes = apiConfiguration.DESK_PHONE_MAX_CALL_MINUTES;
+    const bridgeCommand = `desk-bridge-${callControlId}`;
     try {
       await inDispatchScope(
         this.dispatch,
-        {
-          source: "desk_phone_bridge",
-          idempotencyRef: `desk-bridge-${callControlId}`,
-        },
+        { source: "desk_phone_bridge", idempotencyRef: bridgeCommand },
         () =>
           this.telnyx.connectParkedCall(callControlId, {
             to: destination,
             from: callerId,
+            // A redelivered `call.initiated` must not bridge the leg twice.
+            commandId: bridgeCommand,
             clientState: { sipDeviceId: device.id, source: "sip_device" },
-            timeLimitSecs:
-              maxMinutes && maxMinutes > 0
-                ? Math.floor(maxMinutes * 60)
-                : undefined,
+            // The PSTN leg reports this on its own `call.initiated`, which is
+            // how `isRingeeOriginatedLeg` keeps it from being dialed again.
+            targetLegClientState: {
+              sipDeviceId: device.id,
+              source: "sip_device",
+              leg: "bridge",
+            },
+            timeLimitSecs: this.bridgeTimeLimitSecs(balance),
           }),
       );
     } catch (error) {
@@ -447,64 +476,123 @@ export class DeskPhoneCallService {
   }
 
   /**
-   * Settle real cost on the CDR. Mirrors CallService margin logic and is made
-   * idempotent so duplicate `call.cost` deliveries don't double-charge.
+   * Settle what the provider charged for one leg of a desk-phone call.
+   *
+   * An outbound desk-phone call is two legs of one call session, and Telnyx
+   * prices each on its own `call.cost` (checked against its CDRs, 2026-12-04):
+   * the handset's parked leg — the row's own control id — carries a trunking
+   * minute; the PSTN leg the transfer opened carries the termination minute
+   * and the Call Control fee. Each leg settles once, under its own ledger key,
+   * and the row keeps both (`totalCost` is their sum). An inbound desk-phone
+   * call is a single leg.
+   *
+   * Pricing is `CallService`'s: the same margins and caller-ID surcharge, and
+   * every leg is charged. A failed debit is thrown, never recorded as settled,
+   * so the controller hands it back to the provider to be redelivered.
    */
   private async onCost(callControlId: string, payload: any): Promise<void> {
-    const call = await this.callRepository.findByControlId(callControlId);
-    if (!call || call.source !== "sip_device") return;
-    // Idempotency: already settled.
-    if (call.totalCost != null) return;
-
+    const settlement = await this.resolveCostLeg(callControlId, payload);
+    if (!settlement) {
+      const amount = Number(payload?.total_cost ?? 0);
+      if (amount > 0) {
+        this.logger.warn(
+          `Desk-phone call.cost for ${callControlId} ($${amount}) matches no desk-phone call; not billed`,
+        );
+      }
+      return;
+    }
+    const { call, leg } = settlement;
     const ctx: OwnershipContext = {
       userId: call.userId!,
       organizationId: call.organizationId,
     };
-    const user = await this.userService
-      .getCachedUserById(call.userId!)
-      .catch(() => null);
 
-    const baseMargin = apiConfiguration.CALL_PROFIT_MARGIN;
+    const surcharge = apiConfiguration.CALLER_ID_PROFIT_MARGIN_SURCHARGE;
+    const usedCallerId =
+      surcharge > 0
+        ? await this.numberPurchasedService
+            .isVerifiedCallerId(ctx, call.fromNumber)
+            .catch(() => false)
+        : false;
+    const callMargin =
+      apiConfiguration.CALL_PROFIT_MARGIN + (usedCallerId ? surcharge : 0);
     const recordingMargin = apiConfiguration.CALL_RECORDING_PROFIT_MARGIN;
-    const usedCallerId = await this.numberPurchasedService
-      .isVerifiedCallerId(ctx, call.fromNumber)
-      .catch(() => false);
-    const profitMargin = usedCallerId ? baseMargin + 0.3 : baseMargin;
-    const chargeBreakdown = calculateCallCharge({
+    const breakdown = calculateCallCharge({
       costParts: payload.cost_parts,
       totalCost: payload.total_cost,
-      callProfitMultiplier: profitMargin,
+      callProfitMultiplier: callMargin,
       recordingProfitMultiplier: recordingMargin,
     });
-    const totalCost = chargeBreakdown.computedTotalCost;
+    const amount = breakdown.computedTotalCost;
+    const balanceBefore = await this.creditService
+      .getBalance(ctx)
+      .catch(() => null);
 
-    if (user?.freeCallTrial) {
-      await this.userService
-        .consumeFreeCallTrial(user.id)
-        .catch(() => undefined);
-    } else {
-      await this.creditService
-        .consumeCredits(ctx, totalCost, {
-          idempotencyKey: `call-cost:${call.id}`,
-          source: "telnyx.desk-phone.call.cost",
-        })
-        .catch((err) =>
-          this.logger.error(
-            `Desk-phone credit settle failed for call ${call.id}: ${err.message}`,
-          ),
-        );
+    if (amount > 0) {
+      await this.creditService.consumeCredits(
+        ctx,
+        amount,
+        DESK_PHONE_COST_REF[leg](call.id),
+      );
     }
-    await this.callRepository
-      .updateCost(callControlId, totalCost, {
+    await this.callRepository.recordLegCost(
+      call.id,
+      leg,
+      amount,
+      {
         ...payload,
         ringeeCostBreakdown: {
-          ...chargeBreakdown,
-          callProfitMultiplier: profitMargin,
+          ...breakdown,
+          callProfitMultiplier: callMargin,
           recordingProfitMultiplier: recordingMargin,
         },
-        ringeeComputedTotalCost: totalCost,
-      })
-      .catch(() => undefined);
+        ringeeComputedTotalCost: amount,
+        ringeeBalanceBefore: balanceBefore,
+      },
+      // Phone legs settled before costs were kept per leg.
+      "phone",
+    );
+  }
+
+  /**
+   * Which desk-phone call, and which of its legs, a `call.cost` prices: the
+   * row's own leg by control id, or the PSTN leg by the call session it
+   * shares with the row on the same connection. `null` for a leg that is not
+   * a desk-phone call of its own (a carrier call's handset leg).
+   */
+  private async resolveCostLeg(
+    callControlId: string,
+    payload: any,
+  ): Promise<{ call: Call; leg: DeskPhoneCostLeg } | null> {
+    const own = await this.callRepository.findByControlId(callControlId);
+    if (own) {
+      return own.source === "sip_device" && own.userId
+        ? { call: own, leg: "phone" }
+        : null;
+    }
+    const sessionId = payload?.call_session_id;
+    const connectionId = payload?.connection_id;
+    if (typeof sessionId !== "string" || typeof connectionId !== "string")
+      return null;
+    const call = await this.callRepository.findDeskPhoneCallBySession(
+      sessionId,
+      connectionId,
+    );
+    return call?.userId ? { call, leg: "bridge" } : null;
+  }
+
+  /**
+   * How long Telnyx lets the bridged call run. Always the desk-phone ceiling;
+   * at a low balance, the same five minutes every other answered outbound call
+   * gets (BILL-010). Telnyx counts it from the answer. A free-trial caller is
+   * not capped, as on every other surface.
+   */
+  private bridgeTimeLimitSecs(balance: number | null): number | undefined {
+    const maxMinutes = apiConfiguration.DESK_PHONE_MAX_CALL_MINUTES;
+    const ceiling =
+      maxMinutes && maxMinutes > 0 ? Math.floor(maxMinutes * 60) : undefined;
+    if (balance === null || balance > LOW_BALANCE_USD) return ceiling;
+    return Math.min(ceiling ?? Infinity, LOW_BALANCE_MAX_CALL_SECONDS);
   }
 
   // ── helpers ──────────────────────────────────────────────────────────────

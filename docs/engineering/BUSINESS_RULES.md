@@ -201,7 +201,8 @@ A live call is hung up when the balance is not positive.
 ### BILL-010 — A low balance caps call duration
 
 At or below `LOW_BALANCE_USD` ($2) an answered outbound call is capped at
-`LOW_BALANCE_MAX_CALL_SECONDS` (5 minutes).
+`LOW_BALANCE_MAX_CALL_SECONDS` (5 minutes). A desk phone gets the same cap as
+the bridge's Telnyx `time_limit_secs`, counted from the answer.
 
 ### BILL-011 — `canCall === false` blocks outbound calling outright
 
@@ -271,6 +272,9 @@ team. `User.freeCallTrial` then bypasses the pre-answer credit gates.
 - **Note:** the `call.cost` handler deliberately charges **anyway** — the comment
   reads "Free-call trial intentionally disabled: always charge credits". Trial
   users can therefore reach a negative balance. **`Needs confirmation`**
+- Desk phones follow the same `call.cost` behavior since 2026-12-04; before, the
+  desk-phone handler spent the trial instead of charging, but it never ran
+  (no desk-phone connection sent `call.cost`).
 
 ### BILL-019 — A falling balance is announced at the points where it changes what the product does
 

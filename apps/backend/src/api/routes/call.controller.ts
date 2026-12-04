@@ -33,26 +33,63 @@ export class CallController {
   @Public()
   @Post("webhook")
   @HttpCode(HttpStatus.OK)
-  async handleTelnyxWebhook(
+  handleTelnyxWebhook(
     @Req() req: Request & { rawBody?: Buffer },
     @Headers("telnyx-signature-ed25519") signature: string,
     @Headers("telnyx-timestamp") timestamp: string,
     @Body() dto: any,
+  ) {
+    return this.receive(req, signature, timestamp, dto, "primary");
+  }
+
+  /**
+   * Where Telnyx redelivers an event the primary URL did not take — a 502
+   * from the load balancer, a timeout. It is the same event, so it gets the
+   * same handling: acknowledging it unprocessed lost every `call.cost` (and
+   * hangup) that landed here. Handlers are replay-safe, so an event the
+   * primary did process before failing to answer is not applied twice.
+   */
+  @Public()
+  @Post("webhook/failover")
+  @HttpCode(HttpStatus.OK)
+  handleTelnyxFailover(
+    @Req() req: Request & { rawBody?: Buffer },
+    @Headers("telnyx-signature-ed25519") signature: string,
+    @Headers("telnyx-timestamp") timestamp: string,
+    @Body() dto: any,
+  ) {
+    return this.receive(req, signature, timestamp, dto, "failover");
+  }
+
+  private async receive(
+    req: Request & { rawBody?: Buffer },
+    signature: string,
+    timestamp: string,
+    dto: any,
+    delivery: "primary" | "failover",
   ) {
     // Verify the Telnyx Ed25519 signature over the raw body bytes, exactly as
     // messaging.webhook.controller.ts does. Fail closed: a missing/invalid
     // signature (or unconfigured TELNYX_PUBLIC_KEY) is rejected.
     const raw = req.rawBody ?? Buffer.from(JSON.stringify(dto ?? {}), "utf-8");
     if (!this.verifier.verify(signature, timestamp, raw)) {
-      this.logger.warn("Rejected Telnyx call webhook (invalid signature)");
+      this.logger.warn(
+        `Rejected Telnyx call webhook (invalid signature, ${delivery})`,
+      );
       throw new UnauthorizedException("Invalid signature");
     }
 
-    const providerEvent = dto.data as TelnyxWebhookEvent;
-    this.logger.debug(
-      `📨 Telnyx webhook received: ${providerEvent?.event_type}`,
-      new Date().getTime(),
-    );
+    const providerEvent = dto?.data as TelnyxWebhookEvent;
+    if (delivery === "failover") {
+      this.logger.warn(
+        `📨 Telnyx failover delivery: ${providerEvent?.event_type} (attempt ${dto?.meta?.attempt ?? "?"})`,
+      );
+    } else {
+      this.logger.debug(
+        `📨 Telnyx webhook received: ${providerEvent?.event_type}`,
+        new Date().getTime(),
+      );
+    }
 
     // Translate into Ringee's own event vocabulary here, at the edge. Nothing
     // downstream of this line knows the carrier is Telnyx.
@@ -75,30 +112,6 @@ export class CallController {
         await this.activity.onCallCompleted(call.userId, call.id);
       }
     }
-
-    return { received: true };
-  }
-
-  @Public()
-  @Post("webhook/failover")
-  @HttpCode(HttpStatus.OK)
-  async handleTelnyxFailover(
-    @Req() req: Request & { rawBody?: Buffer },
-    @Headers("telnyx-signature-ed25519") signature: string,
-    @Headers("telnyx-timestamp") timestamp: string,
-    @Body() dto: TelnyxWebhookEvent,
-  ) {
-    const raw = req.rawBody ?? Buffer.from(JSON.stringify(dto ?? {}), "utf-8");
-    if (!this.verifier.verify(signature, timestamp, raw)) {
-      this.logger.warn(
-        "Rejected Telnyx call failover webhook (invalid signature)",
-      );
-      throw new UnauthorizedException("Invalid signature");
-    }
-
-    this.logger.debug(
-      `📨 Webhook Telnyx failover recibido: ${JSON.stringify(dto, null, 2)}`,
-    );
 
     return { received: true };
   }

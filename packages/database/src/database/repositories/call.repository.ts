@@ -65,6 +65,13 @@ function callSessionMatch(callSessionId: string): Prisma.CallWhereInput {
   };
 }
 
+/** A JSON column read as an object; anything else (null, an array) as `{}`. */
+function asJsonObject(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
 /**
  * The agent a call list names. Never the whole `User` row: it carries the
  * personal encryption key and private account metadata.
@@ -1983,6 +1990,69 @@ export class CallRepository {
         totalCost,
         costMeta,
       },
+    });
+  }
+
+  /**
+   * The outbound desk-phone call a provider leg of `callSessionId` belongs to.
+   * A desk phone dials out through two legs of one call session — the
+   * handset's parked leg, which is the row, and the PSTN leg Ringee's transfer
+   * opened — so the second is found by its session on the device's own
+   * connection, never by a control id the row does not hold.
+   */
+  async findDeskPhoneCallBySession(
+    callSessionId: string,
+    connectionId: string,
+  ): Promise<Call | null> {
+    return this.prisma.call.findFirst({
+      where: {
+        callSessionId,
+        connectionId,
+        source: "sip_device",
+        direction: "outbound",
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  /**
+   * Records what one provider leg of a call cost, once. A call priced on more
+   * than one leg keeps each leg's breakdown under `costMeta.legs.<leg>`, and
+   * `totalCost` is their sum. The row is locked for the read and the write,
+   * so two legs settling at the same moment both land.
+   *
+   * A row priced before costs were kept per leg (a `totalCost` with no `legs`)
+   * counts as already holding `legacyLeg`, so a late redelivery of that leg's
+   * cost cannot add it twice. Returns false when the leg was already recorded.
+   */
+  async recordLegCost(
+    callId: string,
+    leg: string,
+    amount: number,
+    meta: Record<string, unknown>,
+    legacyLeg?: string,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Call" WHERE "id" = ${callId}::uuid FOR UPDATE`;
+      const current = await tx.call.findUniqueOrThrow({
+        where: { id: callId },
+        select: { totalCost: true, costMeta: true },
+      });
+      const costMeta = asJsonObject(current.costMeta);
+      const legs = asJsonObject(costMeta.legs);
+      const legacy = current.totalCost != null && costMeta.legs === undefined;
+      if (leg in legs || (legacy && leg === legacyLeg)) return false;
+      await tx.call.update({
+        where: { id: callId },
+        data: {
+          totalCost: (current.totalCost ?? 0) + amount,
+          costMeta: {
+            ...costMeta,
+            legs: { ...legs, [leg]: meta },
+          } as Prisma.InputJsonValue,
+        },
+      });
+      return true;
     });
   }
 
