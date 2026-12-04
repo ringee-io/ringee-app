@@ -360,10 +360,12 @@ export function CommercialN8nTemplatePage({
               automation.
             </p>
             <p className='text-muted-foreground mt-4 text-base'>
-              Local execution checks use the published Ringee node and simulated
-              services. Production API reads and appointment outcome mapping
-              also passed in n8n Cloud using existing calls. Connected-service
-              and telephone acceptance are tracked separately in the{' '}
+              Validation reuses local workflow runs with simulated external
+              services and clean n8n Cloud imports. Shared production read-only
+              Ringee checks are recorded separately. Live CRM, calendar,
+              spreadsheet, Slack and model connections are untested where
+              required; this is not a complete live end-to-end test claim. See
+              the{' '}
               <N8nLink
                 href='https://github.com/ringee-io/n8n-nodes-ringee/blob/main/docs/distribution/publication-tracker.md'
                 action='documentation'
@@ -375,6 +377,32 @@ export function CommercialN8nTemplatePage({
               </N8nLink>
               .
             </p>
+            {template.validationNotes.length > 0 && (
+              <>
+                <h3 className='mt-6 font-semibold'>
+                  Service-specific setup limits
+                </h3>
+                <ul className='text-muted-foreground mt-3 list-disc space-y-3 pl-5 text-base leading-relaxed'>
+                  {template.validationNotes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+                <div className='mt-4'>
+                  <N8nLink
+                    href={
+                      'https://github.com/ringee-io/n8n-nodes-ringee/blob/main/docs/distribution/template-risks.md#' +
+                      template.slug
+                    }
+                    action='documentation'
+                    placement='template_risks'
+                    templateId={template.slug}
+                    external
+                  >
+                    Read the integration review
+                  </N8nLink>
+                </div>
+              </>
+            )}
             {template.calling && (
               <p className='text-muted-foreground mt-4 text-base'>
                 The public node has no DNC-query operation or hard
@@ -396,6 +424,19 @@ export function CommercialN8nTemplatePage({
                 placement='template_footer'
               >
                 Browse all templates
+              </N8nLink>
+              <N8nLink
+                href={
+                  'https://github.com/ringee-io/n8n-nodes-ringee/blob/main/workflows/commercial/' +
+                  template.slug +
+                  '/README.md'
+                }
+                action='documentation'
+                placement='template_github'
+                templateId={template.slug}
+                external
+              >
+                View setup on GitHub
               </N8nLink>
               <N8nLink
                 href='https://docs.ringee.io/api/overview'

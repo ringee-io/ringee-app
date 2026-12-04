@@ -48,3 +48,36 @@ eslint-report.json
 
 # Exact validated n8n workflow export; preserve its source hash.
 apps/frontend/public/integrations/n8n/workflows/commercial/01-appointment-confirmation.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/02-lead-qualification.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/03-instant-inbound-leads.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/04-missed-call-recovery.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/05-ai-agent-phone-tool.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/06-crm-sales-follow-up.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/07-call-summary-to-crm.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/08-ai-receptionist-handoff.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/09-ai-appointment-booking.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/10-authorized-payment-reminders.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/11-controlled-sheet-calling.json
+
+# Exact validated n8n workflow export; preserve its source hash.
+apps/frontend/public/integrations/n8n/workflows/commercial/12-sales-call-performance-report.json
