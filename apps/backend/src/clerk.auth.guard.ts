@@ -18,6 +18,7 @@ import { UserRepository } from "@ringee/database";
 @Injectable()
 export class ClerkAuthGuard implements CanActivate {
   private readonly pendingUserSyncs = new Map<string, Promise<string>>();
+  private readonly pendingMetadataRepairs = new Map<string, Promise<void>>();
 
   constructor(
     private reflector: Reflector,
@@ -66,10 +67,11 @@ export class ClerkAuthGuard implements CanActivate {
     request.clerkUserId = userId;
     // Once per request: a route guard (VoiceAgentAccessGuard) and
     // @CurrentUser() may both need the Ringee user, and each lookup is a
-    // Clerk API call.
+    // Clerk API call. The row that owns the login, read above for the block
+    // check, is who the request acts as (AUTH-003).
     let resolution: ReturnType<ClerkAuthGuard["resolveRingeeUser"]> | undefined;
     request.resolveRingeeUser = () =>
-      (resolution ??= this.resolveRingeeUser(userId));
+      (resolution ??= this.resolveRingeeUser(userId, ringeeUser));
 
     return isAuthenticated;
   }
@@ -108,6 +110,13 @@ export class ClerkAuthGuard implements CanActivate {
   }
 
   /**
+   * The Ringee user a Clerk login acts as (AUTH-003): the `User` row that owns
+   * its Clerk id — the row the Clerk webhooks sync and every member picker
+   * resolves (`/user/by-clerk-ids`). `privateMetadata.userId` only caches that
+   * id. When it names somebody else, the owning row wins and the metadata is
+   * repaired: a member assigned to a campaign was otherwise refused it
+   * (CMP-002) because the request ran as the id in the metadata.
+   *
    * Clerk can redirect a newly-created user before the `user.created` webhook
    * has created the matching local row and stored its UUID in private metadata.
    * Resolve that race on the first authenticated request. The post-signup
@@ -115,7 +124,10 @@ export class ClerkAuthGuard implements CanActivate {
    * renders, so the account is already manageable from Ringee's backoffice
    * while phone verification is still pending.
    */
-  private async resolveRingeeUser(clerkUserId: string) {
+  private async resolveRingeeUser(
+    clerkUserId: string,
+    cachedOwner: { id: string } | null,
+  ) {
     const clerkUser = await ClerkUserRepository.findById(clerkUserId);
     const privateMetadata = clerkUser.privateMetadata as Record<
       string,
@@ -124,7 +136,15 @@ export class ClerkAuthGuard implements CanActivate {
     const metadataUserId = privateMetadata.userId;
 
     if (typeof metadataUserId === "string" && metadataUserId) {
-      return { clerkUser, ringeeUserId: metadataUserId };
+      const ringeeUserId = await this.loginOwnerId(
+        clerkUserId,
+        metadataUserId,
+        cachedOwner,
+      );
+      if (ringeeUserId !== metadataUserId) {
+        this.repairMetadataUserId(clerkUserId, clerkUser, ringeeUserId);
+      }
+      return { clerkUser, ringeeUserId };
     }
 
     let pendingSync = this.pendingUserSyncs.get(clerkUserId);
@@ -142,6 +162,58 @@ export class ClerkAuthGuard implements CanActivate {
         this.pendingUserSyncs.delete(clerkUserId);
       }
     }
+  }
+
+  /**
+   * Who a login whose metadata names `metadataUserId` acts as. The owner read
+   * for the block check settles the usual case without another query. A
+   * disagreement is read again from the database first, so a cached row that
+   * no longer owns the login never makes the request act as somebody else.
+   * With no row owning the login, the metadata stands, as it always has.
+   */
+  private async loginOwnerId(
+    clerkUserId: string,
+    metadataUserId: string,
+    cachedOwner: { id: string } | null,
+  ): Promise<string> {
+    if (!cachedOwner || cachedOwner.id === metadataUserId) {
+      return metadataUserId;
+    }
+
+    const owner = await this.userRepository.findByClerkId(clerkUserId);
+    if (!owner || owner.id === metadataUserId) {
+      return metadataUserId;
+    }
+
+    console.warn(
+      `Clerk user ${clerkUserId} names Ringee user ${metadataUserId} in its metadata, but Ringee user ${owner.id} owns the login; acting as ${owner.id}`,
+    );
+    return owner.id;
+  }
+
+  /**
+   * Point the login's metadata back at the user that owns it. The request does
+   * not wait: it already acts as the owner, and a failed write is retried by
+   * the login's next request. One write at a time per login, because a
+   * dashboard opens with many requests at once.
+   */
+  private repairMetadataUserId(
+    clerkUserId: string,
+    clerkUser: Awaited<ReturnType<typeof ClerkUserRepository.findById>>,
+    ringeeUserId: string,
+  ): void {
+    if (this.pendingMetadataRepairs.has(clerkUserId)) return;
+
+    const repair = this.userService
+      .linkRingeeIdToClerk(clerkUserId, clerkUser, ringeeUserId)
+      .catch((error) => {
+        console.warn(
+          `Could not repair Ringee user metadata for Clerk user ${clerkUserId}`,
+          error,
+        );
+      })
+      .finally(() => this.pendingMetadataRepairs.delete(clerkUserId));
+    this.pendingMetadataRepairs.set(clerkUserId, repair);
   }
 
   private async syncRingeeUser(
