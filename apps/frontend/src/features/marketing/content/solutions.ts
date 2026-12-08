@@ -1,5 +1,5 @@
 import type { Faq } from '../components/faq';
-import { PRICING } from '../site';
+import { PRICING, SOURCE_LICENSE } from '../site';
 import { CALL_RATE_FROM, PHONE_NUMBER_COUNTRIES } from './phone-numbers';
 import type { MarketingVideoId } from './videos';
 
@@ -1146,7 +1146,7 @@ export const SOLUTIONS: SolutionContent[] = [
       {
         name: 'Open source',
         href: '/open-source',
-        tagline: 'MIT licensed: audit every line that touches your calls.'
+        tagline: `${SOURCE_LICENSE.name} licensed: audit every line that touches your calls.`
       }
     ],
     cta: {

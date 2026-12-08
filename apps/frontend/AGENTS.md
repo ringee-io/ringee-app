@@ -47,6 +47,11 @@ capability to the UI without the matching server guard.
 
 ## UI conventions
 
+Public product facts live in `features/marketing/site.ts` and its content modules.
+Use `SOURCE_LICENSE` for the platform license; it follows the repository's
+`LICENSE`, while independently published SDKs and nodes can have other licenses.
+Keep the rendered pages, JSON-LD and machine-readable content consistent.
+
 - Components are Radix primitives + Tailwind 4 via
   `@ringee/frontend-shared/components/ui`. Check there before writing a new one.
 - Forms: React Hook Form + Zod, using the `components/forms/form-*` wrappers.

@@ -1,4 +1,10 @@
-import { SAME_AS, SITE_LAST_MODIFIED, SITE_NAME, SITE_URL } from '../site';
+import {
+  SAME_AS,
+  SITE_LAST_MODIFIED,
+  SITE_NAME,
+  SITE_URL,
+  SOURCE_LICENSE
+} from '../site';
 
 const ORG_ID = `${SITE_URL}/#organization`;
 const WEBSITE_ID = `${SITE_URL}/#website`;
@@ -258,7 +264,7 @@ export function softwareAppJsonLd({
     image: `${SITE_URL}/og-image.png`,
     description,
     isAccessibleForFree: true,
-    license: 'https://opensource.org/licenses/MIT',
+    license: SOURCE_LICENSE.url,
     dateModified: SITE_LAST_MODIFIED,
     offers: planOffers(),
     publisher: { '@id': ORG_ID }

@@ -18,7 +18,9 @@ import {
   DOCS_CLI_URL,
   DOCS_MCP_APPS_URL,
   DOCS_MCP_CONNECT_URL,
-  DOCS_MCP_URL
+  DOCS_MCP_URL,
+  MCP_ENDPOINT_URL,
+  PRICING
 } from '../site';
 
 export type IntegrationCategory =
@@ -41,6 +43,16 @@ export type IntegrationContent = {
   enables: string[];
   /** Example outbound workflow, step by step. */
   workflow: string[];
+  /** A worked calling request, rendered publicly alongside the actual workflow. */
+  callingExample?: {
+    title: string;
+    description: string;
+    requirements: string[];
+    connection: { description: string; href: string; label: string };
+    connectionExample?: string;
+    prompt: string;
+    results: { name: string; description: string }[];
+  };
   benefits: string[];
   /** Slugs of related integrations. */
   related: string[];
@@ -50,6 +62,43 @@ export type IntegrationContent = {
    */
   docs?: { href: string; description: string };
   faqs: Faq[];
+};
+
+export const MCP_CLAUDE_CODE_EXAMPLE = `claude mcp add --transport http ringee ${MCP_ENDPOINT_URL} \\
+  --header "Authorization: Bearer $RINGEE_API_KEY"`;
+
+const AI_CALL_REQUIREMENTS = [
+  'A Ringee workspace with AI voice agents enabled, a configured agent and an eligible caller number.',
+  'Calling credit for telephony and the agent’s voice and model usage.',
+  'A contact who agreed to the call, with a phone number including its country code. Appointment booking also needs a calendar selected on the agent.'
+];
+
+const AI_CALL_RESULTS = [
+  {
+    name: 'Call ID and status',
+    description:
+      'Ringee returns a call ID when it accepts the request. A queued call is waiting for capacity; acceptance does not mean the conversation has finished.'
+  },
+  {
+    name: 'Outcome and summary',
+    description:
+      'After the conversation and analysis finish, read the outcome, summary and the fields your agent was configured to extract.'
+  },
+  {
+    name: 'Transcript and recording',
+    description:
+      'Review the available transcript and recording in the same Ringee workspace as the call.'
+  },
+  {
+    name: 'Meeting or callback',
+    description:
+      'An appointment-booking agent confirms a meeting after the person accepts a time and Ringee saves it. A request to call later is a separate callback.'
+  }
+];
+
+const AI_CALL_COST_FAQ: Faq = {
+  question: 'How much does an AI phone call through Ringee cost?',
+  answer: `For teams, Ringee’s Organization plan is $${PRICING.organization.price}/month with unlimited users. Telephony and AI voice/model usage are billed separately from workspace credit. The cost of a call depends on its destination, duration and agent configuration.`
 };
 
 export type IntegrationCategoryMeta = {
@@ -385,12 +434,27 @@ export const INTEGRATIONS: IntegrationContent[] = [
       'Read results, log outcomes, and book follow-ups'
     ],
     workflow: [
-      'Ask ChatGPT to find leads that match your target.',
-      'Have it import the best fits as Ringee contacts.',
-      'Choose a human calling session or one of your configured AI voice agents.',
-      'Start the real call after confirming the credit spend.',
-      'Review the outcome and schedule the right follow-up.'
+      'Ask ChatGPT to confirm the active Ringee workspace and list its configured AI voice agents.',
+      'Choose the agent and contact. ChatGPT checks the available caller number and the variables the agent requires.',
+      'Review the destination and purpose, then explicitly confirm the real billed call.',
+      'Ringee returns a call ID and runs the phone conversation asynchronously. ChatGPT reads that same call ID for progress.',
+      'Ask ChatGPT for the outcome and summary after analysis is ready, then review any saved meeting or callback.'
     ],
+    callingExample: {
+      title: 'Make your first AI phone call from ChatGPT',
+      description:
+        'ChatGPT chooses and starts the configured Ringee agent. Ringee handles the phone connection and conversation, then makes the result available to ChatGPT.',
+      requirements: AI_CALL_REQUIREMENTS,
+      connection: {
+        description:
+          'Connect the Ringee ChatGPT app using the app setup guide, sign in to your Ringee account and confirm which workspace ChatGPT should use.',
+        href: DOCS_MCP_APPS_URL,
+        label: 'Connect the Ringee ChatGPT app'
+      },
+      prompt:
+        'Use Ringee to list my configured appointment-booking agents. Prepare a call to the contact I select to arrange a demo. Show me the agent, destination and purpose, and ask for my confirmation before placing the billed call. Afterwards, read the call result and tell me whether a meeting was actually saved.',
+      results: AI_CALL_RESULTS
+    },
     benefits: [
       'Less clicking through screens',
       'Outbound prep happens in your chat',
@@ -413,6 +477,12 @@ export const INTEGRATIONS: IntegrationContent[] = [
         question: 'How is this connected?',
         answer:
           'Ringee provides an MCP server. ChatGPT uses those tools to read and act on your Ringee data within the guardrails Ringee enforces.'
+      },
+      AI_CALL_COST_FAQ,
+      {
+        question: 'Does ChatGPT hold the telephone conversation itself?',
+        answer:
+          'The configured Ringee voice agent holds the telephone conversation. ChatGPT uses Ringee’s MCP tools to prepare the request, start the call after confirmation and retrieve the result. For a human-led call, Ringee rings your device instead.'
       }
     ]
   },
@@ -437,12 +507,28 @@ export const INTEGRATIONS: IntegrationContent[] = [
       'Read results and schedule callbacks and meetings'
     ],
     workflow: [
-      'Give Claude your outbound goal for the day.',
-      'It builds a contact list from your lead source.',
-      'It selects a human queue or a configured AI voice agent.',
-      'Ringee runs the chosen calling mode and captures the result.',
-      'It schedules the right follow-up for every lead.'
+      'Ask Claude to confirm the active workspace and list its configured Ringee voice agents.',
+      'Select the agent and contact, then let Claude resolve the caller number and required variables from Ringee.',
+      'Confirm the destination and purpose before Claude requests the real billed call.',
+      'Keep the returned call ID. Claude checks that call for progress while the Ringee voice agent holds the conversation.',
+      'Read the completed call’s outcome, summary and available transcript. Review the saved meeting or arrange the next follow-up.'
     ],
+    callingExample: {
+      title: 'Make your first AI phone call from Claude',
+      description:
+        'Connect Claude or Claude Code to Ringee over MCP, choose a configured voice agent and review the result of one confirmed phone call.',
+      requirements: AI_CALL_REQUIREMENTS,
+      connection: {
+        description:
+          'Open Settings → Integrations → Connectors in Ringee. Create an API key and use the MCP endpoint and client configuration shown there. For Claude Code, set RINGEE_API_KEY to your key privately, then use the command below.',
+        href: DOCS_MCP_CONNECT_URL,
+        label: 'Read the client connection guide'
+      },
+      connectionExample: MCP_CLAUDE_CODE_EXAMPLE,
+      prompt:
+        'Use Ringee to find my configured appointment-booking agent and prepare a call to my selected contact. Ask me to confirm the destination and the real billed call before dialing. Reuse the returned call ID to check progress, then report the outcome and whether a meeting was saved.',
+      results: AI_CALL_RESULTS
+    },
     benefits: [
       'Hands-off prospecting and admin',
       'Safety rules on destructive and sensitive actions',
@@ -464,7 +550,7 @@ export const INTEGRATIONS: IntegrationContent[] = [
       {
         question: 'How do I connect Claude to Ringee?',
         answer:
-          'Copy your MCP URL from the Ringee dashboard and add it as a connector in Claude, or with the claude mcp add command in Claude Code. The URL is bound to one workspace.'
+          'Open Settings → Integrations → Connectors in Ringee, create an API key and copy the MCP endpoint and configuration shown there. Compatible clients use Streamable HTTP with an Authorization: Bearer header. Claude Code connects with claude mcp add --transport http. Confirm the active Ringee workspace before acting.'
       },
       {
         question: 'What are the safety rules?',
@@ -475,7 +561,8 @@ export const INTEGRATIONS: IntegrationContent[] = [
         question: 'Do I need to write code?',
         answer:
           'No. Claude connects to Ringee’s MCP server and uses its tools through conversation. Developers can also script workflows if they prefer.'
-      }
+      },
+      AI_CALL_COST_FAQ
     ]
   },
   {
@@ -501,12 +588,27 @@ export const INTEGRATIONS: IntegrationContent[] = [
       'Read call analytics, campaigns and AI pipeline results'
     ],
     workflow: [
-      'Point your MCP-compatible agent at Ringee’s MCP server.',
-      'The agent discovers Ringee’s outbound tools.',
-      'It runs your workflow — prospect, choose an operator, call, and log.',
-      'Ringee enforces confirmation on sensitive steps.',
-      'Your team reviews the human or AI call results in one history.'
+      'Connect your MCP client to Ringee, confirm the active workspace and use list_ai_voice_agents to discover configured agents, caller numbers and accepted variables.',
+      'Resolve the agent and destination from your Ringee data. Fill the required variables and review the purpose of the call.',
+      'Get explicit confirmation for the real billed call, then use start_ai_voice_agent_call.',
+      'Keep the returned callId and use get_ai_voice_agent_call to read its progress. A queued call is still waiting to dial.',
+      'Read the outcome, summary and extracted data after the call and analysis finish. Review the actual booking before reporting a confirmed meeting.'
     ],
+    callingExample: {
+      title: 'Connect an MCP client and place an AI phone call',
+      description:
+        'Ringee exposes tools to discover configured voice agents, start a confirmed outbound call and retrieve its result. Claude Code can connect with the HTTP example below.',
+      requirements: AI_CALL_REQUIREMENTS,
+      connection: {
+        description: `Create an API key in Ringee under Settings → Integrations → Connectors. The hosted endpoint is ${MCP_ENDPOINT_URL} and accepts Authorization: Bearer authentication over Streamable HTTP. Set RINGEE_API_KEY to your own key before running the example.`,
+        href: DOCS_MCP_CONNECT_URL,
+        label: 'Read the MCP connection guide'
+      },
+      connectionExample: MCP_CLAUDE_CODE_EXAMPLE,
+      prompt:
+        'List my Ringee voice agents and confirm the workspace. Prepare an appointment-booking call to my selected contact using a configured agent and eligible caller number. Ask me to approve the billed call, start it only after I confirm, then read the result using the returned call ID.',
+      results: AI_CALL_RESULTS
+    },
     benefits: [
       'No vendor lock-in — use any MCP agent',
       'One toolset for the whole outbound flow',
@@ -539,7 +641,13 @@ export const INTEGRATIONS: IntegrationContent[] = [
         question: 'Is it safe to let an agent place calls?',
         answer:
           'Every call passes the same checks as a call you place yourself: your do-not-call list, workspace credit and caller ID. Tools that spend credit ask for confirmation, deleting a contact needs its phone number as a second confirmation, and every tool works inside one workspace.'
-      }
+      },
+      {
+        question: 'Which MCP tools start and read an AI phone call?',
+        answer:
+          'Use list_ai_voice_agents to resolve an existing agent, its accepted variables and eligible caller numbers. After human confirmation, start_ai_voice_agent_call returns a callId. Use get_ai_voice_agent_call with that ID to read status and, once ready, the outcome, summary and extracted data.'
+      },
+      AI_CALL_COST_FAQ
     ]
   },
   {

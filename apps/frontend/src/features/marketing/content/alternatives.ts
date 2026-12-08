@@ -1,5 +1,5 @@
 import type { Faq } from '../components/faq';
-import { PRICING } from '../site';
+import { PRICING, SOURCE_LICENSE } from '../site';
 import { CALL_RATE_FROM } from './phone-numbers';
 
 /**
@@ -57,7 +57,7 @@ function ringeeOption(bestFor: string, summary: string): AlternativeOption {
       'AI voice agents that place outbound calls, book meetings and deliver reminders',
       'Bring your own carrier: connect your SIP carrier or PBX and keep your numbers',
       'MCP server, CLI and API: run calls and follow-up from Claude or ChatGPT',
-      'Open source (MIT) and self-hostable'
+      `Open source (${SOURCE_LICENSE.name}) and self-hostable`
     ],
     watchOuts: [
       'No IVR menus or call queues for inbound call centers',

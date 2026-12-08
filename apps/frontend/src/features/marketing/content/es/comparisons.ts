@@ -1,6 +1,6 @@
 import { ES_MARKETING_ROUTES } from './routes';
 import type { ComparisonContent } from '../comparisons';
-import { PRICING } from '../../site';
+import { PRICING, SOURCE_LICENSE } from '../../site';
 import { CALL_RATE_FROM, PHONE_NUMBER_COUNTRIES } from '../phone-numbers';
 
 /** Spanish edition of the existing commercial content; prices remain shared. */
@@ -77,7 +77,7 @@ export const ES_COMPARISONS: (ComparisonContent & { path: string })[] = [
       },
       {
         label: 'Código abierto y alojamiento propio',
-        ringee: 'Licencia MIT; puedes alojarlo en tu infraestructura',
+        ringee: `Licencia ${SOURCE_LICENSE.name}; puedes alojarlo en tu infraestructura`,
         competitor: 'SaaS propietario',
         edge: 'ringee'
       },
@@ -133,8 +133,7 @@ export const ES_COMPARISONS: (ComparisonContent & { path: string })[] = [
       {
         question:
           '¿Puedo alojar Ringee en mi infraestructura en vez de usar una centralita SaaS?',
-        answer:
-          'Sí. Ringee es de código abierto con licencia MIT y admite alojamiento en tu propia infraestructura, una opción que Aircall no ofrece.'
+        answer: `Sí. Ringee es de código abierto con licencia ${SOURCE_LICENSE.name} y admite alojamiento en tu propia infraestructura, una opción que Aircall no ofrece.`
       }
     ],
     path: ES_MARKETING_ROUTES['/compare/aircall']
@@ -201,7 +200,7 @@ export const ES_COMPARISONS: (ComparisonContent & { path: string })[] = [
       },
       {
         label: 'Código abierto y alojamiento propio',
-        ringee: 'Licencia MIT; puedes alojarlo en tu infraestructura',
+        ringee: `Licencia ${SOURCE_LICENSE.name}; puedes alojarlo en tu infraestructura`,
         competitor: 'SaaS propietario',
         edge: 'ringee'
       },
@@ -326,7 +325,7 @@ export const ES_COMPARISONS: (ComparisonContent & { path: string })[] = [
       },
       {
         label: 'Código abierto y alojamiento propio',
-        ringee: 'Licencia MIT; puedes alojarlo en tu infraestructura',
+        ringee: `Licencia ${SOURCE_LICENSE.name}; puedes alojarlo en tu infraestructura`,
         competitor: 'SaaS propietario',
         edge: 'ringee'
       }
@@ -432,7 +431,7 @@ export const ES_COMPARISONS: (ComparisonContent & { path: string })[] = [
       },
       {
         label: 'Código abierto y alojamiento propio',
-        ringee: 'Licencia MIT; puedes alojarlo en tu infraestructura',
+        ringee: `Licencia ${SOURCE_LICENSE.name}; puedes alojarlo en tu infraestructura`,
         competitor: 'SaaS propietario',
         edge: 'ringee'
       }

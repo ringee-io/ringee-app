@@ -8,7 +8,7 @@ This file concatenates the long-form content of the main Ringee marketing pages 
 
 ## Overview
 
-Ringee is one calling infrastructure for two kinds of operators. Human teams can call from the browser, mobile apps, Chrome extension, or an embedded Dialer SDK. Configured AI voice agents can originate outbound calls, hold the live conversation, use tools, and return structured results. Calls are connected through Telnyx, authentication is handled by Clerk, and payments by Stripe. Ringee is open source under the MIT license and can be self-hosted.
+Ringee is one calling infrastructure for two kinds of operators. Human teams can call from the browser, mobile apps, Chrome extension, or an embedded Dialer SDK. Configured AI voice agents can originate outbound calls, hold the live conversation, use tools, and return structured results. Calls are connected through Telnyx, authentication is handled by Clerk, and payments by Stripe. The Ringee platform is open source under AGPL-3.0 and can be self-hosted. See its repository license: https://github.com/ringee-io/ringee-app/blob/main/LICENSE.
 
 What makes Ringee different:
 
@@ -157,6 +157,17 @@ This release does not include a public Ringee URL that can be dropped into an `<
 
 ---
 
+## Worked AI calling guides
+
+- MCP connection, tools and call-result workflow: https://www.ringee.io/integrations/mcp
+- Claude and Claude Code calling example: https://www.ringee.io/integrations/claude
+- ChatGPT app and calling example: https://www.ringee.io/integrations/chatgpt
+- AI appointment setting with a real calendar: https://www.ringee.io/ai-voice-agents/appointment-setter
+
+The full connection examples, prerequisites, requests and expected result descriptions are generated from the landing-page content at https://www.ringee.io/machine.md.
+
+---
+
 ## Use cases
 
 - SDR teams: keep reps dialing, dispositioning, and following up without per-seat costs. Unlimited users on a single $20/month organization plan means adding SDRs never raises your subscription.
@@ -176,7 +187,7 @@ Ringee gives you controls over recording and data, supports self-hosting so you 
 
 ## Open source and self-hosting
 
-The entire Ringee stack is open source under the MIT license and lives on GitHub. You can audit the code, contribute back, and self-host Ringee on your own server to own your customer data and meet your own compliance requirements. Source code: https://github.com/ringee-io
+The Ringee platform source is published under AGPL-3.0 at https://github.com/ringee-io/ringee-app. License: https://github.com/ringee-io/ringee-app/blob/main/LICENSE. You can inspect the code and self-host under that license. Independently published packages, including the Dialer SDK and n8n node, have their own licenses. Self-hosting requires infrastructure, maintenance and connected telephony and AI providers.
 
 ---
 
