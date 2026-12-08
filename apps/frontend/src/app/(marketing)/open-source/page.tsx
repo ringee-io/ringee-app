@@ -20,6 +20,7 @@ import {
   SectionHeading
 } from '@/features/marketing/components/primitives';
 import { FaqSection } from '@/features/marketing/components/faq';
+import { RelatedLinks } from '@/features/marketing/components/detail';
 import { CLI_NPM_URL, DOCS_URL, GITHUB_URL } from '@/features/marketing/site';
 
 export const metadata: Metadata = buildMetadata({
@@ -75,6 +76,27 @@ const OPEN_SOURCE_FAQS = [
   }
 ];
 
+const CALLING_WORKFLOWS = [
+  {
+    name: 'Open-source sales dialer',
+    href: '/sales-dialer',
+    tagline:
+      'Work a shared lead queue with progressive or preview dialing, call notes and outcomes.'
+  },
+  {
+    name: 'AI appointment setter',
+    href: '/ai-voice-agents/appointment-setter',
+    tagline:
+      'Let a voice agent call interested leads, check your calendar and book an agreed meeting.'
+  },
+  {
+    name: 'n8n phone call automation',
+    href: '/integrations/n8n',
+    tagline:
+      'Start real phone calls from your workflows and use their outcomes in the next step.'
+  }
+];
+
 export default function OpenSourcePage() {
   return (
     <DetailLayout
@@ -106,6 +128,11 @@ export default function OpenSourcePage() {
           </div>
         </Container>
       </Section>
+
+      <RelatedLinks
+        title='Choose what your calling stack will do'
+        items={CALLING_WORKFLOWS}
+      />
 
       <Section className='pt-4'>
         <Container>

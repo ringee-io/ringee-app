@@ -157,7 +157,7 @@ const SLIDES: {
     cards: [
       {
         id: 'appointments',
-        href: '/ai-voice-agents',
+        href: '/ai-voice-agents/appointment-setter',
         points: ['availability', 'callback', 'sync'],
         visual: 'appointments'
       }

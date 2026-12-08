@@ -16,9 +16,9 @@ import { COMPARISONS } from '@/features/marketing/content/comparisons';
 import { CALL_RATE_FROM } from '@/features/marketing/content/phone-numbers';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Ringee vs Aircall, Ringover, JustCall, Dapta & More',
+  title: 'Aircall, JustCall, Ringover & Dapta Alternatives | Ringee',
   description:
-    'Compare Ringee with Aircall, Ringover, JustCall, Dapta, Kixie and Orum: flat pricing, AI voice agents, a progressive dialer, BYOC and open source.',
+    'Compare alternatives to Aircall, JustCall, Ringover and Dapta. Review pricing models, sales dialers and AI calling, then find the right fit for your team.',
   path: '/alternatives'
 });
 
@@ -71,45 +71,22 @@ export default function AlternativesPage() {
       <Section className='pt-8 pb-4'>
         <Container className='max-w-3xl'>
           <h1 className='text-4xl font-bold tracking-tight text-balance sm:text-5xl'>
-            Ringee alternatives and comparisons
+            Alternatives to Aircall, JustCall, Ringover and Dapta
           </h1>
           <p className='text-muted-foreground mt-6 text-lg text-pretty'>
-            Most outbound calling tools charge per user, keep your data locked
-            in, and were built before AI agents could do real work. Ringee is
-            the flat-priced, open-source infrastructure where human teams and AI
-            voice agents call from the same stack. Here is how it compares to
-            the tools teams evaluate most.
+            Looking for a different sales dialer or AI calling platform? Start
+            with alternatives to the tool you use today. Each shortlist compares
+            pricing models, calling capabilities and who the options fit. For a
+            closer look at Ringee, use the direct comparisons below.
           </p>
         </Container>
       </Section>
 
       <Section>
         <Container>
-          <div className='grid gap-6 sm:grid-cols-2'>
-            {COMPARISONS.map((comparison) => (
-              <Link key={comparison.slug} href={`/compare/${comparison.slug}`}>
-                <Card className='hover:border-foreground/30 flex h-full flex-col transition-colors'>
-                  <div className='flex items-center justify-between gap-2'>
-                    <h2 className='text-xl font-semibold'>
-                      Ringee vs {comparison.competitor}
-                    </h2>
-                    <ArrowRight className='text-muted-foreground h-4 w-4' />
-                  </div>
-                  <p className='text-muted-foreground mt-2 text-sm text-pretty'>
-                    {comparison.competitorBlurb}
-                  </p>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        </Container>
-      </Section>
-
-      <Section className='pt-0'>
-        <Container>
           <SectionHeading
-            title='Looking for alternatives to one tool?'
-            description='Honest shortlists of the tools teams evaluate when they leave each one — Ringee included, and listed first because we make it.'
+            title='Choose the tool you want to replace'
+            description='Shortlists for each provider, with Ringee listed first because we make it. Compare the options against the way your team calls.'
             align='left'
           />
           <div className='mt-10 grid gap-6 sm:grid-cols-2'>
@@ -128,6 +105,33 @@ export default function AlternativesPage() {
                       .map((option) => option.name)
                       .join(', ')}{' '}
                     and Ringee, compared on pricing model and fit.
+                  </p>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </Container>
+      </Section>
+
+      <Section className='pt-0'>
+        <Container>
+          <SectionHeading
+            title='Compare Ringee with your current calling platform'
+            description='Check the differences in pricing, dialer modes, AI voice agents and integrations before switching.'
+            align='left'
+          />
+          <div className='mt-10 grid gap-6 sm:grid-cols-2'>
+            {COMPARISONS.map((comparison) => (
+              <Link key={comparison.slug} href={`/compare/${comparison.slug}`}>
+                <Card className='hover:border-foreground/30 flex h-full flex-col transition-colors'>
+                  <div className='flex items-center justify-between gap-2'>
+                    <h3 className='text-xl font-semibold'>
+                      Ringee vs {comparison.competitor}
+                    </h3>
+                    <ArrowRight className='text-muted-foreground h-4 w-4' />
+                  </div>
+                  <p className='text-muted-foreground mt-2 text-sm text-pretty'>
+                    {comparison.competitorBlurb}
                   </p>
                 </Card>
               </Link>

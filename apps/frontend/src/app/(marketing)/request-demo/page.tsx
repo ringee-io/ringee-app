@@ -14,7 +14,7 @@ import { TrustedBy } from '@/features/marketing/components/trusted-by';
 export const metadata: Metadata = buildMetadata({
   title: 'Get Free Access — Your Ringee Account | Ringee',
   description:
-    'Request access to Ringee calling infrastructure for human teams and AI voice agents. See browser calling, campaigns, recordings, automation, and AI-led conversations.',
+    'Request a Ringee account for browser calling, sales campaigns and AI voice agents. Access is reviewed and sent by email, usually within one business day.',
   path: '/request-demo'
 });
 

@@ -33,9 +33,9 @@ import {
 } from '@/features/marketing/site';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Ringee Everywhere — Chrome Extension, iPhone, Android & Web | Ringee',
+  title: 'Ringee Apps — Chrome, iPhone, Android & Web',
   description:
-    'Use Ringee anywhere: a Chrome extension that calls leads with one click without leaving the page, native iPhone and Android apps, the web app, and outbound from Claude and ChatGPT.',
+    'Call from Chrome, iPhone, Android or the web with Ringee. Keep your contacts and call history together, with ChatGPT and Claude workflows.',
   path: '/apps'
 });
 

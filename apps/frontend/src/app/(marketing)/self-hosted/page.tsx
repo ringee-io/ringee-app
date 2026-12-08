@@ -19,7 +19,7 @@ import { DOCS_INSTALL_URL, GITHUB_URL } from '@/features/marketing/site';
 export const metadata: Metadata = buildMetadata({
   title: 'Self-Hosted Outbound Calling | Ringee',
   description:
-    'Self-host Ringee on your own infrastructure for full control of your data and deployment. Available now because Ringee is open source. See what self-hosting requires.',
+    'Self-host Ringee’s open-source calling platform on your infrastructure. Control your data and deployment, and review the setup requirements.',
   path: '/self-hosted'
 });
 

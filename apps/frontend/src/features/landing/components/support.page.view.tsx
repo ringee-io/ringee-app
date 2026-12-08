@@ -242,7 +242,7 @@ function ContactCard({
       <div className='bg-primary/10 text-primary mb-4 flex h-10 w-10 items-center justify-center rounded-full'>
         {icon}
       </div>
-      <h3 className='text-foreground mb-2 text-lg font-semibold'>{title}</h3>
+      <h2 className='text-foreground mb-2 text-lg font-semibold'>{title}</h2>
       <p className='text-muted-foreground mb-5 text-sm leading-relaxed'>
         {description}
       </p>

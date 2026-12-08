@@ -18,9 +18,9 @@ import {
 } from '@/features/marketing/content/features';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Features — Human Calling, AI Voice Agents & Automation | Ringee',
+  title: 'Calling & AI Voice Agent Features | Ringee',
   description:
-    'Explore Ringee features for human and AI calling: voice agents, dialers, campaigns, recording, transcription, outcomes, CRM sync, and automation — without per-user pricing.',
+    'Explore Ringee’s sales dialer, AI voice agents, campaigns, recordings, transcripts, CRM sync and automation. One team plan, no per-user fees.',
   path: '/features'
 });
 

@@ -12,7 +12,7 @@ import {
 
 type Params = { params: Promise<{ slug: string }> };
 
-/** Use-case pages under the AI Voice Agents hub (outbound calling, AI SDR). */
+/** Use-case pages under the AI Voice Agents hub, generated from its solutions. */
 function load(slug: string) {
   const solution = getSolution(slug);
   return solution?.parent?.href === '/ai-voice-agents' ? solution : undefined;

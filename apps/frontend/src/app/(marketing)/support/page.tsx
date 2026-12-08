@@ -5,7 +5,7 @@ import { DetailLayout } from '@/features/marketing/components/detail-layout';
 export const metadata: Metadata = {
   title: 'Support | Ringee',
   description:
-    'Get help with Ringee — the open source VoIP platform for global calling. Contact our team at hello@ringee.io for questions about the iOS app, calls, billing, or your account.',
+    'Get help with Ringee calls, apps, billing or your account. Contact hello@ringee.io or browse setup tips and frequently asked questions.',
   keywords: [
     'Ringee support',
     'Ringee help',
