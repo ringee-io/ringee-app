@@ -1,11 +1,12 @@
 import type { Faq } from '../components/faq';
-import { PRICING } from '../site';
+import { PRICING, SOURCE_LICENSE } from '../site';
 import { CALL_RATE_FROM, PHONE_NUMBER_COUNTRIES } from './phone-numbers';
 import type { MarketingVideoId } from './videos';
 
 /**
  * Solution pages: the landing pages written for one buying question each —
- * "AI outbound calling", "AI SDR", "sales dialer", "bring your own carrier".
+ * "AI outbound calling", "AI appointment setter", "AI SDR", "sales dialer",
+ * "bring your own carrier".
  * Features describe one capability; a solution answers a search with the
  * capabilities, limits, pricing and comparisons someone needs to decide.
  *
@@ -279,6 +280,11 @@ export const SOLUTIONS: SolutionContent[] = [
           'An AI SDR that calls leads, qualifies them and books meetings.'
       },
       {
+        name: 'AI appointment setter',
+        href: '/ai-voice-agents/appointment-setter',
+        tagline: 'Call interested leads and book a time they agree to.'
+      },
+      {
         name: 'Sales dialer',
         href: '/sales-dialer',
         tagline: 'Progressive and preview dialing for the calls your reps own.'
@@ -336,6 +342,235 @@ export const SOLUTIONS: SolutionContent[] = [
         question: 'How is this different from a voice AI API?',
         answer:
           'Developer platforms give you the building blocks of a voice agent. Ringee gives you the agent and the calling operation around it — phone numbers, a dialer for your reps, shared call history, recordings, CRM sync and MCP control — in one open-source stack.'
+      }
+    ]
+  },
+  {
+    slug: 'appointment-setter',
+    path: '/ai-voice-agents/appointment-setter',
+    parent: { name: 'AI Voice Agents', href: '/ai-voice-agents' },
+    name: 'AI appointment setter',
+    eyebrow: 'AI appointment setting',
+    tagline:
+      'An AI voice agent that calls your leads, checks availability and books the time they accept.',
+    metaTitle: 'AI Appointment Setter That Books Real Meetings | Ringee',
+    metaDescription:
+      'An AI appointment setter that calls leads, checks your calendar and books agreed times. Review every recording and outcome. No per-seat fees.',
+    h1: 'An AI appointment setter that calls leads and books meetings',
+    intro: [
+      'Ringee’s AI appointment setter calls a lead and turns the conversation into a booked meeting. It asks about the person’s needs, checks your real calendar availability and offers open times. It confirms the appointment only after the person accepts a slot and Ringee saves the booking.',
+      'Use it for leads who requested a demo, asked for an appointment or agreed to a follow-up call. Start each call from Ringee, your n8n workflow, the API, the CLI or an MCP assistant. Your team receives the meeting and the call’s recording, transcript and outcome in the same workspace.'
+    ],
+    whoFor: [
+      'Small sales teams following up with people who requested a demo',
+      'Agencies booking discovery calls for leads who asked to be contacted',
+      'Service teams turning appointment requests into confirmed times',
+      'Founders who want help with booking calls while they handle the meetings'
+    ],
+    benefits: [
+      'A conversation that answers questions before asking for a meeting',
+      'Available times come from your selected Ringee calendar',
+      'Only the time the person accepts becomes a booking',
+      'Recordings, transcripts and outcomes give your team the context for the meeting',
+      `One ${TEAM_PRICE} Organization plan for the team, with calling and AI usage billed separately`
+    ],
+    capabilitiesTitle: 'What the AI appointment setter does on the call',
+    capabilities: [
+      {
+        title: 'Call the interested lead',
+        description:
+          'The agent places an outbound call from its assigned number. Give it the lead’s context and an opening that explains why you are calling.'
+      },
+      {
+        title: 'Ask your booking questions',
+        description:
+          'Configure the conversation around the service, demo or consultation you offer. Capture details your team needs before the meeting.'
+      },
+      {
+        title: 'Check calendar availability',
+        description:
+          'The agent reads current bookable times from its selected Ringee calendar before it offers a slot. Your availability windows, capacity and existing meetings determine what it can offer.'
+      },
+      {
+        title: 'Book the agreed time',
+        description:
+          'Once the person chooses a time, Ringee checks that it is still available and saves the meeting. The agent announces a confirmed booking only after that succeeds.'
+      },
+      {
+        title: 'Arrange a callback',
+        description:
+          'If the person asks to talk later, the agent can schedule a callback. A callback is kept separate from a meeting so your team can see which next step was agreed.'
+      },
+      {
+        title: 'Return the conversation',
+        description:
+          'Review the recording, transcript, outcome and configured result fields after the call. A human follow-up request carries the call context to your workspace admins.'
+      }
+    ],
+    howItWorksTitle: 'Set up AI appointment booking in Ringee',
+    howItWorks: [
+      {
+        title: 'Choose the appointment-booking blueprint',
+        description:
+          'Create an appointment-booking agent, select its Ringee calendar and assign its calling number. Add your company context, voice and booking questions.'
+      },
+      {
+        title: 'Test the booking conversation',
+        description:
+          'Speak to the agent in the browser. Check the opening, the questions and how it handles unavailable times before you place a real phone call.'
+      },
+      {
+        title: 'Call and review the result',
+        description:
+          'Start a call for a lead who agreed to be contacted. Review the booking and call history, or use the structured outcome to continue your workflow.'
+      }
+    ],
+    sections: [
+      {
+        kind: 'cards',
+        id: 'appointment-workflows',
+        title: 'Appointment-setting calls to start with',
+        items: [
+          {
+            title: 'Follow up a demo request',
+            description:
+              'A lead submits a demo request. Your workflow starts an agent call to ask a few questions and agree on an available demo time.'
+          },
+          {
+            title: 'Return an appointment inquiry',
+            description:
+              'Someone asks about your service. The agent explains the next step, checks the calendar and books a consultation if the person wants one.'
+          },
+          {
+            title: 'Continue an agreed follow-up',
+            description:
+              'A lead asked your rep to call back about a meeting. Give the agent that context so the booking conversation starts where the rep left off.'
+          }
+        ]
+      },
+      {
+        kind: 'table',
+        id: 'appointment-setter-or-link',
+        title: 'AI appointment setter or a scheduling link?',
+        description:
+          'Choose a phone conversation when the person needs an answer or a qualification step before choosing a time.',
+        columns: ['The job', 'Scheduling link', 'Ringee appointment agent'],
+        rows: [
+          [
+            'Start the conversation',
+            'The lead opens the link',
+            'The agent calls the lead'
+          ],
+          [
+            'Answer questions before booking',
+            'A separate conversation',
+            'During the phone call, using your company context'
+          ],
+          [
+            'Choose a time',
+            'The lead selects a displayed slot',
+            'The agent offers current slots and the lead accepts one'
+          ],
+          [
+            'Keep the conversation',
+            'Separate from the booking',
+            'Recording, transcript and outcome in Ringee'
+          ]
+        ]
+      },
+      {
+        kind: 'checklist',
+        id: 'calendar-booking',
+        title: 'How your calendar stays accurate',
+        items: [
+          'Select the Ringee calendar the agent should book into. It uses that calendar’s time zone, availability windows and capacity.',
+          'When Google Calendar is connected, its busy events are checked before the agent offers a time.',
+          'The agent cannot offer a time it has not looked up or confirm a meeting that Ringee has not saved.',
+          'If an external calendar cannot sync, the meeting stays saved in Ringee with its sync status.'
+        ]
+      },
+      {
+        kind: 'checklist',
+        id: 'appointment-call-controls',
+        title: 'Controls on every appointment-setting call',
+        description:
+          'Contact people who agreed to the call and keep that permission in your own records.',
+        items: AGENT_GUARDRAILS
+      }
+    ],
+    pricing: {
+      title: 'AI appointment setter pricing',
+      body: AGENT_PRICING_BODY
+    },
+    related: [
+      {
+        name: 'AI outbound calling',
+        href: '/ai-voice-agents/outbound-calling',
+        tagline: 'Outbound agent calls for bookings, reminders and follow-ups.'
+      },
+      {
+        name: 'AI SDR',
+        href: '/ai-voice-agents/ai-sdr',
+        tagline:
+          'Qualify sales leads in conversation before booking the meeting.'
+      },
+      {
+        name: 'n8n voice automation',
+        href: '/integrations/n8n',
+        tagline:
+          'Start calls from a workflow and use the outcome in the next step.'
+      },
+      {
+        name: 'Google Calendar',
+        href: '/integrations/google-calendar',
+        tagline: 'Connect your calendar to Ringee meetings.'
+      },
+      {
+        name: 'Phone numbers and call rates',
+        href: '/phone-numbers',
+        tagline: 'Check number, calling and AI agent prices for each country.'
+      }
+    ],
+    cta: {
+      title: 'Let your next booking start with a conversation',
+      description:
+        'Create an appointment-setting agent, choose its calendar and test the conversation before it calls your leads.'
+    },
+    ai: true,
+    faqs: [
+      {
+        question: 'What is an AI appointment setter?',
+        answer:
+          'An AI appointment setter talks to a lead, checks available times and books an agreed appointment. Ringee’s appointment setter is a voice agent: it places a real outbound phone call, asks your questions and saves the meeting in your selected Ringee calendar.'
+      },
+      {
+        question: 'Does it check my calendar before offering a time?',
+        answer:
+          'Yes. The agent reads current availability before offering a slot, and Ringee checks that slot again when it saves the booking. The agent may confirm the appointment only after the booking succeeds.'
+      },
+      {
+        question: 'Do I need Google Calendar to book appointments?',
+        answer:
+          'No. The agent can book using your Ringee calendar’s availability alone. You can also connect Google Calendar to account for its busy events and synchronize meetings. The booking stays in Ringee if external synchronization needs attention.'
+      },
+      {
+        question: 'Can I start appointment-setting calls from n8n?',
+        answer:
+          'Yes. Use the Ringee n8n integration to start a configured appointment-booking agent call and use the result in your workflow. You can also start each call from the dashboard, API, CLI or MCP.'
+      },
+      {
+        question: 'Can this agent answer incoming calls?',
+        answer:
+          'The appointment-booking agent places outbound calls. Ringee’s AI receptionist answers incoming calls and routes callers to your team; it does not book meetings. Use the appointment-booking agent for a separate follow-up call when a caller wants to arrange a meeting.'
+      },
+      {
+        question: 'What happens if the lead wants a person?',
+        answer:
+          'The appointment agent can create a human follow-up request with the contact and call context. Workspace admins receive it by email and push notification. This outbound agent does not transfer the live call to a rep.'
+      },
+      {
+        question: 'How much does an AI appointment setter cost?',
+        answer: `Ringee’s appointment agent runs on the ${TEAM_PRICE} Organization plan with unlimited users. Real calls use workspace credit for the phone call, from ${CALL_RATE_FROM}/min, plus AI voice and model usage. Browser tests place no phone call and use no calling credit.`
       }
     ]
   },
@@ -911,7 +1146,7 @@ export const SOLUTIONS: SolutionContent[] = [
       {
         name: 'Open source',
         href: '/open-source',
-        tagline: 'MIT licensed: audit every line that touches your calls.'
+        tagline: `${SOURCE_LICENSE.name} licensed: audit every line that touches your calls.`
       }
     ],
     cta: {

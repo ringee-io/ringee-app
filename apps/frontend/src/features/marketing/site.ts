@@ -10,6 +10,13 @@
 export const SITE_URL = 'https://www.ringee.io';
 export const SITE_NAME = 'Ringee';
 export const GITHUB_URL = 'https://github.com/ringee-io/ringee-app';
+/** The platform license in the repository; independently published packages may differ. */
+export const SOURCE_LICENSE = {
+  name: 'AGPL-3.0',
+  url: `${GITHUB_URL}/blob/main/LICENSE`
+} as const;
+/** Public hosted MCP endpoint. Authentication uses the caller's Ringee API key. */
+export const MCP_ENDPOINT_URL = 'https://api.ringee.io/api/mcp';
 /** GitHub organization profile — used as an entity (sameAs) anchor. */
 export const GITHUB_ORG_URL = 'https://github.com/ringee-io';
 export const IOS_APP_URL = 'https://apps.apple.com/app/ringee-app/id6773448247';

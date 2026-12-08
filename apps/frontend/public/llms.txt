@@ -19,13 +19,14 @@
 - Real-time call transcription works with or without recording — you can transcribe a call even when you do not store the audio.
 - Meetings: connect Google Calendar to schedule meetings from a call and keep them in sync automatically.
 - Calls are connected through Telnyx. Authentication is handled by Clerk; payments by Stripe.
-- Ringee is open source (MIT) and can be self-hosted.
+- The Ringee platform is open source (AGPL-3.0) and can be self-hosted. License: https://github.com/ringee-io/ringee-app/blob/main/LICENSE. Separately published packages have their own licenses.
 - Ringee has not completed SOC 2 or ISO certifications and does not claim them.
 
 ## Solutions
 
 - [Sales dialer](https://www.ringee.io/sales-dialer): Progressive and preview dialing in the browser and apps, with local presence, recording and live transcription — free for one person, $20/month for unlimited users.
 - [AI outbound calling](https://www.ringee.io/ai-voice-agents/outbound-calling): AI voice agents that place outbound calls, book meetings, deliver reminders and log every result.
+- [AI appointment setter](https://www.ringee.io/ai-voice-agents/appointment-setter): Calls interested leads, checks the selected calendar and confirms a meeting only after the accepted time is saved.
 - [AI SDR](https://www.ringee.io/ai-voice-agents/ai-sdr): A voice AI SDR that calls leads, qualifies them and books meetings on your calendar.
 - [Bring your own carrier](https://www.ringee.io/byoc): Connect your SIP carrier or PBX and keep your numbers — no porting.
 
@@ -54,7 +55,8 @@
 - [Google Calendar](https://www.ringee.io/integrations/google-calendar): Sync meetings to your calendar.
 - [ChatGPT](https://www.ringee.io/integrations/chatgpt): Dial and run outbound from ChatGPT.
 - [Claude](https://www.ringee.io/integrations/claude): Run Ringee inside Claude.
-- [MCP](https://www.ringee.io/integrations/mcp): Connect any MCP-compatible agent.
+- [MCP phone calling guide](https://www.ringee.io/integrations/mcp): Connect with Streamable HTTP and a Ringee API key, discover configured voice agents, confirm a real billed call and read its result using the returned call ID.
+- [Worked AI calling examples](https://www.ringee.io/machine.md): The same prerequisites, connection examples, user requests and call-result explanations as the ChatGPT, Claude and MCP landing pages.
 - [CLI](https://www.ringee.io/integrations/cli): Script calls from your terminal.
 
 ## Use cases
@@ -104,7 +106,7 @@
 - [Dialer SDK](https://www.ringee.io/dialer-sdk): Embed Ringee calling in your own app — floating dialer, inline bar, or headless engine.
 - [Use cases](https://www.ringee.io/use-cases): Who Ringee is built for.
 - [Security](https://www.ringee.io/security): Data protection and an honest certification stance.
-- [Open source](https://www.ringee.io/open-source): MIT-licensed, auditable, self-hostable.
+- [Open source](https://www.ringee.io/open-source): AGPL-3.0 platform, auditable and self-hostable.
 - [Self-hosted](https://www.ringee.io/self-hosted): Run Ringee on your own infrastructure.
 - [About](https://www.ringee.io/about): What Ringee is and who builds it.
 

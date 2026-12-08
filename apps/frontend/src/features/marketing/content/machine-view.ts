@@ -8,7 +8,8 @@ import {
   PRICING,
   SDK_NPM_URL,
   SITE_LAST_MODIFIED,
-  SITE_URL
+  SITE_URL,
+  SOURCE_LICENSE
 } from '../site';
 import { PUBLISHED_SKILLS } from './skills.generated';
 import {
@@ -22,7 +23,11 @@ import {
 import { ALTERNATIVES } from './alternatives';
 import { COMPARISONS } from './comparisons';
 import { FEATURES } from './features';
-import { INTEGRATION_CATEGORIES, INTEGRATIONS } from './integrations';
+import {
+  INTEGRATION_CATEGORIES,
+  INTEGRATIONS,
+  MCP_CLAUDE_CODE_EXAMPLE
+} from './integrations';
 import { SOLUTIONS } from './solutions';
 import { ES_SOLUTIONS } from './es/solutions';
 import { ES_COMPARISONS } from './es/comparisons';
@@ -107,7 +112,7 @@ export const AGENT_SESSION: readonly SessionLine[] = [
   },
   {
     kind: 'cmd',
-    text: '$ claude mcp add --transport sse ringee "$RINGEE_MCP_URL"'
+    text: `$ ${MCP_CLAUDE_CODE_EXAMPLE}`
   },
   {
     kind: 'ok',
@@ -115,7 +120,7 @@ export const AGENT_SESSION: readonly SessionLine[] = [
   },
   {
     kind: 'note',
-    text: '// the URL is the credential: minted in the dashboard, bound to one workspace, never guessed'
+    text: '// create your API key in Ringee, set RINGEE_API_KEY privately, then confirm the active workspace'
   },
   { kind: 'note', text: '// tools run inside the session, not in the shell' },
   {
@@ -286,7 +291,7 @@ const CLAIMS: string[] = [
   'voice-agent results: call status, recording, transcript, outcome, summary, optional sentiment and extracted data',
   'shared stack: numbers, workspace credit, call history, recordings, transcripts, outcomes and integration events',
   'transcription: real time, works with or without recording',
-  'licence: MIT, self-hostable',
+  `licence: ${SOURCE_LICENSE.name}, self-hostable — ${SOURCE_LICENSE.url}`,
   'certifications: none claimed. Ringee has not completed SOC 2 or ISO'
 ];
 
@@ -332,7 +337,10 @@ export function buildClaimsDocument(): string {
     [
       '## Interfaces',
       '',
-      line('mcp', `SSE, ${TOOL_SURFACE.total} tools — ${DOCS_MCP_URL}`),
+      line(
+        'mcp',
+        `Streamable HTTP with API-key authentication; SSE fallback, ${TOOL_SURFACE.total} tools — ${DOCS_MCP_URL}`
+      ),
       line('rest api', DOCS_API_URL),
       line('cli', `npx ringee — ${CLI_NPM_URL}`),
       line('dialer sdk', `@ringee/dialer-sdk — ${SDK_NPM_URL}`),
@@ -397,6 +405,41 @@ export function buildClaimsDocument(): string {
     ]
       .join('\n')
       .trimEnd()
+  );
+
+  sections.push(
+    [
+      '## AI calling examples',
+      '',
+      ...INTEGRATIONS.flatMap((integration) => {
+        const example = integration.callingExample;
+        if (!example) return [];
+        return [
+          `### ${example.title}`,
+          example.description,
+          `page: ${SITE_URL}/integrations/${integration.slug}`,
+          '',
+          'Before you start:',
+          ...example.requirements.map((requirement) => `- ${requirement}`),
+          '',
+          example.connection.description,
+          `${example.connection.label}: ${example.connection.href}`,
+          ...(example.connectionExample
+            ? ['', 'Connection example:', example.connectionExample]
+            : []),
+          '',
+          `Example request: ${example.prompt}`,
+          '',
+          ...integration.workflow.map((step, index) => `${index + 1}. ${step}`),
+          '',
+          'Call results:',
+          ...example.results.map(
+            (result) => `- ${result.name}: ${result.description}`
+          ),
+          ''
+        ];
+      })
+    ].join('\n')
   );
 
   sections.push(

@@ -1,6 +1,6 @@
 import { ES_MARKETING_ROUTES } from './routes';
 import type { AlternativesContent } from '../alternatives';
-import { PRICING } from '../../site';
+import { PRICING, SOURCE_LICENSE } from '../../site';
 import { CALL_RATE_FROM } from '../phone-numbers';
 
 /** Spanish edition of the existing commercial content; prices remain shared. */
@@ -57,7 +57,7 @@ export const ES_ALTERNATIVES: (AlternativesContent & { path: string })[] = [
           'Agentes de voz con IA que hacen llamadas salientes, agendan reuniones y comunican recordatorios',
           'BYOC: conecta tu operador SIP o centralita y conserva tus números',
           'Servidor MCP, CLI y API: gestiona llamadas y seguimiento desde Claude o ChatGPT',
-          'Código abierto (MIT) y alojamiento propio'
+          `Código abierto (${SOURCE_LICENSE.name}) y alojamiento propio`
         ],
         watchOuts: [
           'Sin menús IVR ni colas para centros de llamadas entrantes',
@@ -238,7 +238,7 @@ export const ES_ALTERNATIVES: (AlternativesContent & { path: string })[] = [
           'Agentes de voz con IA que hacen llamadas salientes, agendan reuniones y comunican recordatorios',
           'BYOC: conecta tu operador SIP o centralita y conserva tus números',
           'Servidor MCP, CLI y API: gestiona llamadas y seguimiento desde Claude o ChatGPT',
-          'Código abierto (MIT) y alojamiento propio'
+          `Código abierto (${SOURCE_LICENSE.name}) y alojamiento propio`
         ],
         watchOuts: [
           'Sin menús IVR ni colas para centros de llamadas entrantes',

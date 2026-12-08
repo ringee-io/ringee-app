@@ -1,6 +1,6 @@
 import { ES_MARKETING_ROUTES } from './routes';
 import type { SolutionContent } from '../solutions';
-import { PRICING } from '../../site';
+import { PRICING, SOURCE_LICENSE } from '../../site';
 import { CALL_RATE_FROM, PHONE_NUMBER_COUNTRIES } from '../phone-numbers';
 import { localizedHref } from '../../locale';
 
@@ -857,8 +857,7 @@ export const ES_SOLUTIONS: (SolutionContent & { path: string })[] = [
       {
         name: 'Código abierto',
         href: '/open-source',
-        tagline:
-          'Licencia MIT: revisa cada línea de código que gestiona tus llamadas.'
+        tagline: `Licencia ${SOURCE_LICENSE.name}: revisa cada línea de código que gestiona tus llamadas.`
       }
     ],
     cta: {

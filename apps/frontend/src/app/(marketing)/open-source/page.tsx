@@ -20,12 +20,24 @@ import {
   SectionHeading
 } from '@/features/marketing/components/primitives';
 import { FaqSection } from '@/features/marketing/components/faq';
-import { CLI_NPM_URL, DOCS_URL, GITHUB_URL } from '@/features/marketing/site';
+import {
+  NamedSection,
+  RelatedLinks,
+  WorkflowList
+} from '@/features/marketing/components/detail';
+import {
+  CLI_NPM_URL,
+  DOCS_INSTALL_URL,
+  DOCS_URL,
+  GITHUB_URL,
+  PRICING,
+  SOURCE_LICENSE
+} from '@/features/marketing/site';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Open Source Calling Infrastructure for Humans & AI | Ringee',
+  title: 'Open-Source Sales Dialer & AI Calling Platform | Ringee',
   description:
-    'Ringee is open-source calling infrastructure for human teams and AI voice agents. Automate through MCP and CLI, inspect the code, and self-host.',
+    'An open-source sales dialer with progressive and preview modes, AI voice agents, MCP and n8n. Use Ringee Cloud or self-host your calling stack.',
   path: '/open-source'
 });
 
@@ -55,8 +67,7 @@ const PILLARS = [
 const OPEN_SOURCE_FAQS = [
   {
     question: 'Is Ringee really open source?',
-    answer:
-      'Yes. Ringee’s source is open and available on GitHub, so you can inspect how it works, contribute, and run it yourself.'
+    answer: `Yes. The Ringee platform is published under ${SOURCE_LICENSE.name} on GitHub. You can inspect the source and self-host it under the repository’s license. Separately published packages, such as the Dialer SDK and n8n node, have their own licenses.`
   },
   {
     question: 'Where can I find the code?',
@@ -72,6 +83,68 @@ const OPEN_SOURCE_FAQS = [
     question: 'Do I have to self-host to use Ringee?',
     answer:
       'No. You can use the hosted cloud version, or self-host for full control. Both run the same open codebase.'
+  },
+  {
+    question: 'Which dialing modes does the open-source sales dialer support?',
+    answer:
+      'Ringee supports progressive and preview dialing. Progressive mode advances through the queue when the rep is ready; preview mode lets the rep inspect the next contact before dialing. Ringee does not support predictive or parallel dialing.'
+  },
+  {
+    question: 'Does open source mean phone calls are free?',
+    answer: `The hosted Freelancer plan costs $${PRICING.freelancer.price}/month for one person’s human calling and automation. The hosted Organization plan costs $${PRICING.organization.price}/month for unlimited users, campaigns and AI voice agents. Calling, numbers and AI usage are billed separately. Self-hosting also requires infrastructure and connected providers.`
+  },
+  {
+    question: 'Can I keep my existing carrier and phone numbers?',
+    answer:
+      'An organization can connect its SIP carrier or PBX as an extension for human calling from Ringee’s browser dialer. The numbers stay with that carrier; porting them to Ringee is not required for this setup.'
+  }
+];
+
+const DIALING_OPTIONS = [
+  {
+    mode: 'Progressive dialing',
+    fit: 'Reps working through a lead queue',
+    behavior:
+      'The next lead is dialed when the rep is ready. Each rep handles one conversation at a time.'
+  },
+  {
+    mode: 'Preview dialing',
+    fit: 'Calls that need preparation',
+    behavior:
+      'The rep reviews the contact and context before starting the next call.'
+  },
+  {
+    mode: 'AI voice agent calls',
+    fit: 'Appointment booking, reminders and follow-ups',
+    behavior:
+      'A configured voice agent places the call, holds the conversation and returns the outcome.'
+  },
+  {
+    mode: 'Predictive or parallel dialing',
+    fit: 'Not supported',
+    behavior:
+      'Choose a different dialer if your workflow requires dialing several leads simultaneously for one rep.'
+  }
+];
+
+const CALLING_WORKFLOWS = [
+  {
+    name: 'Open-source sales dialer',
+    href: '/sales-dialer',
+    tagline:
+      'Work a shared lead queue with progressive or preview dialing, call notes and outcomes.'
+  },
+  {
+    name: 'AI appointment setter',
+    href: '/ai-voice-agents/appointment-setter',
+    tagline:
+      'Let a voice agent call interested leads, check your calendar and book an agreed meeting.'
+  },
+  {
+    name: 'n8n phone call automation',
+    href: '/integrations/n8n',
+    tagline:
+      'Start real phone calls from your workflows and use their outcomes in the next step.'
   }
 ];
 
@@ -89,12 +162,18 @@ export default function OpenSourcePage() {
             <Github className='h-3.5 w-3.5' /> Open source
           </div>
           <h1 className='text-4xl font-bold tracking-tight text-balance sm:text-5xl'>
-            Open calling infrastructure for human and AI operators
+            An open-source sales dialer for human teams and AI agents
           </h1>
           <p className='text-muted-foreground mt-6 text-lg text-pretty'>
-            Ringee is open source and built to be automated. Inspect the code,
-            extend it, automate it with MCP-compatible agents and CLI workflows,
-            and run it yourself if you want full control.
+            Ringee is an open-source sales dialer and AI calling platform. Human
+            reps use progressive or preview dialing; configured AI voice agents
+            call leads, book meetings and return structured results. Both use
+            the same workspace, numbers and call history.
+          </p>
+          <p className='text-muted-foreground mt-4 text-lg text-pretty'>
+            Use the hosted service or self-host the platform. Connect calling to
+            Claude, ChatGPT, n8n or your own software through MCP, the CLI and
+            the API.
           </p>
           <div className='mt-8 flex flex-col gap-3 sm:flex-row'>
             <CtaButtons
@@ -107,6 +186,108 @@ export default function OpenSourcePage() {
         </Container>
       </Section>
 
+      <RelatedLinks
+        title='Choose what your calling stack will do'
+        items={CALLING_WORKFLOWS}
+      />
+
+      <NamedSection
+        title='Which calling mode fits your team?'
+        description='Choose the operator and dialing behavior before you choose how to host Ringee.'
+      >
+        <div className='border-border/70 overflow-x-auto rounded-2xl border'>
+          <table className='w-full min-w-[640px] text-left text-sm'>
+            <caption className='sr-only'>
+              Calling modes available in Ringee
+            </caption>
+            <thead className='bg-muted/40'>
+              <tr>
+                <th scope='col' className='p-4 font-semibold'>
+                  Calling mode
+                </th>
+                <th scope='col' className='p-4 font-semibold'>
+                  Best for
+                </th>
+                <th scope='col' className='p-4 font-semibold'>
+                  How it works
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {DIALING_OPTIONS.map((option) => (
+                <tr key={option.mode} className='border-border/70 border-t'>
+                  <th scope='row' className='p-4 align-top font-semibold'>
+                    {option.mode}
+                  </th>
+                  <td className='text-muted-foreground p-4 align-top'>
+                    {option.fit}
+                  </td>
+                  <td className='text-muted-foreground p-4 align-top'>
+                    {option.behavior}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </NamedSection>
+
+      <WorkflowList
+        title='Start with one calling workflow'
+        steps={[
+          'Choose Ringee Cloud for a managed service, or follow the self-hosting guide to run the platform on your infrastructure.',
+          'For human calling, import contacts and choose progressive or preview dialing. For AI calling, configure a voice agent, an eligible caller number and its calendar when booking appointments.',
+          'Place a test call to your own number, review the actual outcome and connect the working flow to n8n, MCP or your CRM.'
+        ]}
+      />
+
+      <NamedSection title='What does an open-source calling stack cost?'>
+        <div className='grid gap-6 md:grid-cols-2'>
+          <Card>
+            <h3 className='text-lg font-semibold'>Use Ringee Cloud</h3>
+            <p className='text-muted-foreground mt-3 text-sm'>
+              The Freelancer plan is ${PRICING.freelancer.price}/month for one
+              person’s human calling and automation. The Organization plan is $
+              {PRICING.organization.price}/month for unlimited users, team
+              campaigns and AI voice agents. Calling, phone numbers and AI usage
+              are billed separately.
+            </p>
+            <Link
+              href='/pricing'
+              className='mt-4 inline-block text-sm font-semibold underline underline-offset-4'
+            >
+              See hosted pricing and usage costs
+            </Link>
+          </Card>
+          <Card>
+            <h3 className='text-lg font-semibold'>
+              Host the platform yourself
+            </h3>
+            <p className='text-muted-foreground mt-3 text-sm'>
+              The platform source is published under{' '}
+              <Link
+                href={SOURCE_LICENSE.url}
+                target='_blank'
+                rel='noreferrer noopener'
+                className='underline underline-offset-4'
+              >
+                {SOURCE_LICENSE.name}
+              </Link>
+              . Budget for your servers, storage, maintenance and connected
+              telephony and AI providers.
+            </p>
+            <Link
+              href={DOCS_INSTALL_URL}
+              target='_blank'
+              rel='noreferrer noopener'
+              className='mt-4 inline-block text-sm font-semibold underline underline-offset-4'
+            >
+              Read the installation guide
+            </Link>
+          </Card>
+        </div>
+      </NamedSection>
+
       <Section className='pt-4'>
         <Container>
           <SectionHeading
@@ -117,7 +298,7 @@ export default function OpenSourcePage() {
             {PILLARS.map((pillar) => (
               <Card key={pillar.title}>
                 <pillar.icon className='text-primary h-7 w-7' />
-                <h2 className='mt-4 text-xl font-semibold'>{pillar.title}</h2>
+                <h3 className='mt-4 text-xl font-semibold'>{pillar.title}</h3>
                 <p className='text-muted-foreground mt-2 text-sm'>
                   {pillar.body}
                 </p>

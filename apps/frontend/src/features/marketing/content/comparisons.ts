@@ -1,5 +1,5 @@
 import type { Faq } from '../components/faq';
-import { PRICING } from '../site';
+import { PRICING, SOURCE_LICENSE } from '../site';
 import { CALL_RATE_FROM, PHONE_NUMBER_COUNTRIES } from './phone-numbers';
 
 /**
@@ -71,7 +71,7 @@ function baseRows(
     },
     {
       label: 'Open source',
-      ringee: 'Yes (MIT licensed)',
+      ringee: `Yes (${SOURCE_LICENSE.name} licensed)`,
       competitor: 'No (proprietary)',
       edge: 'ringee'
     },
@@ -215,7 +215,7 @@ export const COMPARISONS: ComparisonContent[] = [
       },
       {
         label: 'Open source & self-hosting',
-        ringee: 'MIT licensed, self-hostable',
+        ringee: `${SOURCE_LICENSE.name} licensed, self-hostable`,
         competitor: 'Proprietary SaaS',
         edge: 'ringee'
       },
@@ -250,8 +250,7 @@ export const COMPARISONS: ComparisonContent[] = [
       {
         question:
           'Can I self-host Ringee instead of using a SaaS phone system?',
-        answer:
-          'Yes. Ringee is open source under the MIT license and can be self-hosted on your own infrastructure, which Aircall does not offer.'
+        answer: `Yes. Ringee is open source under the ${SOURCE_LICENSE.name} license and can be self-hosted on your own infrastructure, which Aircall does not offer.`
       }
     ]
   },
@@ -316,7 +315,7 @@ export const COMPARISONS: ComparisonContent[] = [
       },
       {
         label: 'Open source & self-hosting',
-        ringee: 'MIT licensed, self-hostable',
+        ringee: `${SOURCE_LICENSE.name} licensed, self-hostable`,
         competitor: 'Proprietary SaaS',
         edge: 'ringee'
       },
@@ -416,7 +415,7 @@ export const COMPARISONS: ComparisonContent[] = [
       },
       {
         label: 'Open source & self-hosting',
-        ringee: 'MIT licensed, self-hostable',
+        ringee: `${SOURCE_LICENSE.name} licensed, self-hostable`,
         competitor: 'Proprietary SaaS',
         edge: 'ringee'
       }
@@ -499,7 +498,7 @@ export const COMPARISONS: ComparisonContent[] = [
       },
       {
         label: 'Open source & self-hosting',
-        ringee: 'MIT licensed, self-hostable',
+        ringee: `${SOURCE_LICENSE.name} licensed, self-hostable`,
         competitor: 'Proprietary SaaS',
         edge: 'ringee'
       }

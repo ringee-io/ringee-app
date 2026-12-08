@@ -97,7 +97,7 @@ export const FEATURES: FeatureContent[] = [
       'Call leads worldwide straight from your browser or the iOS app — no hardware, no desk phone.',
     metaTitle: 'Outbound Calling Software | Ringee',
     metaDescription:
-      'Make outbound calls to leads worldwide from your browser or iOS app. Ringee gives outbound teams a fast dialer, call notes, and outcomes without per-user pricing.',
+      'Make outbound calls worldwide from your browser or iOS app. Use Ringee’s dialer, notes and outcomes with one team plan and no per-user fees.',
     h1: 'Outbound calling software built for volume',
     intro: [
       'Ringee turns any browser into an outbound calling station. Open the dialer, work through your list, and place clear calls to leads in over 180 countries — no desk phone, SIP handset, or extra hardware required.',
@@ -240,7 +240,7 @@ export const FEATURES: FeatureContent[] = [
       'Show a local number that matches each lead’s area code, rotated across a healthy pool so more calls get answered.',
     metaTitle: 'Caller ID Rotation & Local Presence Dialing | Ringee',
     metaDescription:
-      'Ringee’s caller ID rotation shows a local number matched to each prospect’s area code and spreads dials across a pool with daily caps and health monitoring — so more calls get answered and your numbers stay trusted.',
+      'Use caller ID rotation for local-presence dialing. Manage your number pool with area-code matching, daily call caps and health monitoring.',
     h1: 'Caller ID rotation for local-presence dialing',
     intro: [
       'People answer numbers they recognize. Caller ID rotation automatically presents a local number that matches each prospect’s area code, then rotates across a pool of your numbers so no single line gets overused or flagged as spam.',
@@ -509,7 +509,7 @@ export const FEATURES: FeatureContent[] = [
       'Book meetings on the call and sync them straight to Google Calendar — no back-and-forth.',
     metaTitle: 'Meeting Scheduling with Google Calendar | Ringee',
     metaDescription:
-      'Schedule meetings from Ringee and sync them to Google Calendar automatically. Book the next step while you are still on the call — no copy-paste, no double entry.',
+      'Book meetings during the call and sync them to Google Calendar. Keep the next step linked to the contact, without copy-paste or double entry.',
     h1: 'Book meetings without leaving the call',
     intro: [
       'The goal of most outbound calls is the next meeting. Ringee lets you schedule it the moment a lead says yes — pick a time and the meeting is created and synced to your connected Google Calendar automatically.',
@@ -777,7 +777,7 @@ export const FEATURES: FeatureContent[] = [
       'Orchestrate human calls or trigger AI voice agents from ChatGPT, Claude, MCP, and the CLI.',
     metaTitle: 'AI Call Automation for Human & AI Calling | Ringee',
     metaDescription:
-      'Automate outbound with Ringee. Use ChatGPT, Claude, MCP-compatible agents, and the CLI to prepare human calls or trigger AI voice agents that hold the conversation.',
+      'Use ChatGPT, Claude, MCP and the CLI to prepare human calls or trigger AI voice agents. Automate outbound workflows and capture every result.',
     h1: 'Automate human and AI calling from one workflow',
     intro: [
       'Ringee exposes its outbound workflow through an MCP server, so AI assistants can search and import leads, create contacts, start calls, log outcomes, and schedule callbacks and meetings.',

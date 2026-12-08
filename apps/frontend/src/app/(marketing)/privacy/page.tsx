@@ -5,7 +5,7 @@ import { DetailLayout } from '@/features/marketing/components/detail-layout';
 export const metadata: Metadata = {
   title: 'Privacy Policy | Ringee',
   description:
-    'Learn how Ringee collects, uses, and protects your personal information. We are committed to ensuring your privacy and data security across all our communication services.',
+    'Read how Ringee collects, uses and protects personal information and call data across its calling services, apps and website.',
   keywords: [
     'Ringee privacy policy',
     'data protection',

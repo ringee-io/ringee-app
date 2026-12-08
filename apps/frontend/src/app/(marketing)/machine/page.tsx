@@ -25,7 +25,7 @@ import { DOCS_MCP_CONNECT_URL, SITE_URL } from '@/features/marketing/site';
 export const metadata: Metadata = buildMetadata({
   title: 'Machine view — what an AI agent sees on Ringee',
   description:
-    'The machine rendering of ringee.io: a replay of the outbound loop against the surfaces Ringee actually serves — llms.txt, Agent Skills, the MCP server — and the generated claims document behind them.',
+    'Explore Ringee’s machine view: MCP tools, Agent Skills, calling workflows and verified product facts for AI agents.',
   path: '/machine'
 });
 

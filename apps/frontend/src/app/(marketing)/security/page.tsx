@@ -23,7 +23,7 @@ import { FaqSection } from '@/features/marketing/components/faq';
 export const metadata: Metadata = buildMetadata({
   title: 'Security & Trust | Ringee',
   description:
-    'How Ringee protects your data: account security, configurable call recording, workspace access, infrastructure, the self-hosted option, and responsible AI usage.',
+    'See Ringee’s account security, recording controls, workspace access and infrastructure. Explore self-hosting and responsible AI usage.',
   path: '/security'
 });
 

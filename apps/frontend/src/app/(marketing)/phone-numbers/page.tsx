@@ -37,7 +37,7 @@ const AGENT_PER_MINUTE = formatPerMinute(AI_VOICE_AGENT_PRICING.perMinuteUsd);
 
 export const metadata: Metadata = buildMetadata({
   title: `Phone Number Pricing by Country — From ${FROM_MONTHLY}/month | Ringee`,
-  description: `Buy phone numbers in ${COUNTRY_COUNT} countries from ${FROM_MONTHLY}/month. See local, toll-free, and mobile number prices, the regulatory documents each country needs, per-minute call rates from ${FROM_PER_MINUTE}, and AI voice agent pricing.`,
+  description: `Buy phone numbers in ${COUNTRY_COUNT} countries from ${FROM_MONTHLY}/month. Compare local, toll-free and mobile numbers, calling rates and AI agent pricing.`,
   path: '/phone-numbers'
 });
 
