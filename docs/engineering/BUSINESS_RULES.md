@@ -106,13 +106,25 @@ login grants nothing, and the key is released only against the device code
 
 - **Risk if violated:** unauthenticated access to tenant data or spend
 
-### AUTH-003 — The Ringee user id comes from Clerk private metadata, not the client
+### AUTH-003 — The Ringee user id comes from the authenticated Clerk login, not the client
 
-`CurrentUser` resolves `privateMetadata.userId`, repairing the signup race by
-syncing from Clerk on first request. It throws when the id is missing.
+A request acts as the `User` row that owns its Clerk login (`User.clerkId`):
+the row the Clerk webhooks sync, the block check reads, and every member picker
+resolves (`/user/by-clerk-ids`). Clerk `privateMetadata.userId` caches that id.
+When it names another user, the owning row wins (confirmed uncached), the guard
+logs both ids and repairs the metadata. The metadata stands alone only when no
+row owns the login. A missing id is repaired by syncing from Clerk on the first
+request (signup race); `CurrentUser` throws when there is still none. To move a
+login to another user, change `User.clerkId`: the guard follows the database.
 
-- **Source of truth:** `packages/platform/src/auth/clerk/current.user.ts`,
-  `ClerkAuthGuard.resolveRingeeUser`
+- **Source of truth:** `ClerkAuthGuard.resolveRingeeUser`,
+  `packages/platform/src/auth/clerk/current.user.ts`
+- **Why:** campaign membership (`CMP-002`), member filters and blocks are all
+  stored against the owning row. A login whose metadata named another id saw
+  none of the campaigns it was assigned, while admins — who skip the
+  membership filter — saw them (2026-12-08).
+- **Risk if violated:** members refused what they were assigned; a login
+  acting as another user's id
 
 ---
 

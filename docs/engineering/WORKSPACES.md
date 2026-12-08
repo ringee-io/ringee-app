@@ -55,10 +55,13 @@ Two details worth knowing before touching this:
 
 - `request.clerkOrgId` holds the **Ringee** organization UUID, not the Clerk id,
   despite the name.
-- The Ringee user id lives in Clerk `privateMetadata.userId`. Clerk can redirect
-  a new user before the `user.created` webhook creates the local row, so the
-  guard repairs that race on first request and de-duplicates concurrent syncs
-  through `pendingUserSyncs`.
+- The Ringee user is the `User` row that owns the Clerk login (`User.clerkId`,
+  `AUTH-003`). Clerk `privateMetadata.userId` only caches its id: when it names
+  another user the owning row wins and the guard repairs the metadata, so the
+  id a member was assigned under is the id their requests run as. Clerk can
+  redirect a new user before the `user.created` webhook creates the local row,
+  so the guard repairs that race on first request and de-duplicates concurrent
+  syncs through `pendingUserSyncs`.
 
 ## Roles
 
