@@ -160,7 +160,8 @@
     },
     "pricePerDetection": "{price} por deteção",
     "billingNote": "Cobrada uma vez por chamada atendida, quer atenda uma pessoa ou uma máquina. As chamadas não atendidas não são cobradas.",
-    "disabledHint": "As chamadas saem sem deteção: o agente fala com quem, ou com o que, atender."
+    "disabledHint": "As chamadas saem sem deteção: o agente fala com quem, ou com o que, atender.",
+    "loadError": "Não foi possível carregar a deteção de atendedor de chamadas."
   },
   "voice": {
     "title": "Voz",

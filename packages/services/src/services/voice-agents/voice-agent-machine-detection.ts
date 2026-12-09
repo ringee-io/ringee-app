@@ -84,15 +84,19 @@ export function voicemailDetectionFor(
  *
  * Nothing expected — the switch is off, or the agent has detection off — is
  * never drift: turning the feature off must not re-sync every agent on its
- * next dial. An assistant that did not report its setting is unknown, not
- * stale. Only the parts Ringee writes are compared, so a provider that echoes
- * the block back with defaults filled in does not read as a change.
+ * next dial. When a reaction is expected, an assistant that did not report its
+ * telephony settings at all cannot show it holds it, and the call is about to
+ * ask for detection, so it is drift too. (The calling application Ringee
+ * dials through is read from the same settings, so an assistant that places
+ * calls reports them.) Only the parts Ringee writes are compared, so a
+ * provider that echoes the block back with defaults filled in does not read
+ * as a change.
  */
 export function voicemailDetectionSynced(
   expected: VoiceAgentVoicemailDetection | null,
   actual: VoiceAgentVoicemailDetection | null | undefined,
 ): boolean {
-  if (!expected || actual === undefined) return true;
+  if (!expected) return true;
   if (!actual || actual.action !== expected.action) return false;
   if (expected.action !== "leave_message") return true;
   return (actual.message ?? "").trim() === (expected.message ?? "").trim();

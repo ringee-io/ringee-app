@@ -160,7 +160,8 @@
     },
     "pricePerDetection": "{price} pro Erkennung",
     "billingNote": "Wird einmal pro angenommenem Anruf berechnet – egal, ob eine Person oder eine Maschine abnimmt. Unbeantwortete Anrufe werden nicht berechnet.",
-    "disabledHint": "Anrufe gehen ohne Erkennung hinaus: Der Agent spricht mit wem oder was auch immer abnimmt."
+    "disabledHint": "Anrufe gehen ohne Erkennung hinaus: Der Agent spricht mit wem oder was auch immer abnimmt.",
+    "loadError": "Die Anrufbeantworter-Erkennung konnte nicht geladen werden."
   },
   "voice": {
     "title": "Stimme",

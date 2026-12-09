@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Check } from 'lucide-react';
+import { Button } from '@ringee/frontend-shared/components/ui/button';
 import { Switch } from '@ringee/frontend-shared/components/ui/switch';
 import {
   Select,
@@ -35,28 +36,58 @@ const MODES: VoiceAgentAmdMode[] = ['standard', 'premium'];
  *
  * Shown only where the deployment offers it: the server says so, together
  * with the price of one detection, which is the price it charges — never a
- * figure typed into the page.
+ * figure typed into the page. A failed request is said so, with a retry:
+ * detection is on by default, so hiding the section would also hide the only
+ * way to turn it off.
  */
 export function MachineDetectionSection({ draft }: { draft: AgentDraft }) {
   const t = useTranslations('aiVoiceAgents.machineDetection');
+  const tCommon = useTranslations('aiVoiceAgents.common');
   const locale = useLocale();
   const api = useVoiceAgentApi();
   const [offer, setOffer] = useState<MachineDetectionOffer | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
     api
       .machineDetectionOffer()
       .then((loaded) => {
-        if (active) setOffer(loaded);
+        if (!active) return;
+        setOffer(loaded);
+        setFailed(false);
       })
-      // Without the offer there is no price to show, and a setting whose cost
-      // is not stated is not offered: the section stays hidden.
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setFailed(true);
+      });
     return () => {
       active = false;
     };
-  }, [api]);
+  }, [api, attempt]);
+
+  if (failed && !offer) {
+    return (
+      <Section title={t('title')} hint={t('hint')}>
+        <div
+          role='status'
+          className='flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm'
+        >
+          <span>{t('loadError')}</span>
+          <Button
+            type='button'
+            variant='outline'
+            onClick={() => {
+              setFailed(false);
+              setAttempt((count) => count + 1);
+            }}
+          >
+            {tCommon('tryAgain')}
+          </Button>
+        </div>
+      </Section>
+    );
+  }
 
   if (!offer?.available) return null;
 

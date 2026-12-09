@@ -160,7 +160,8 @@
     },
     "pricePerDetection": "{price} per detectie",
     "billingNote": "Eén keer per opgenomen oproep in rekening gebracht, of er nu een persoon of een machine opneemt. Onbeantwoorde oproepen worden niet in rekening gebracht.",
-    "disabledHint": "Oproepen gaan zonder detectie de deur uit: de agent praat met wie, of wat, er opneemt."
+    "disabledHint": "Oproepen gaan zonder detectie de deur uit: de agent praat met wie, of wat, er opneemt.",
+    "loadError": "Antwoordapparaatdetectie kon niet worden geladen."
   },
   "voice": {
     "title": "Stem",

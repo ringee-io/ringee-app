@@ -160,7 +160,8 @@
     },
     "pricePerDetection": "{price} por detección",
     "billingNote": "Se cobra una vez por llamada contestada, la conteste una persona o una máquina. Las llamadas sin contestar no se cobran.",
-    "disabledHint": "Las llamadas salen sin detección: el agente le habla a quien, o a lo que, conteste."
+    "disabledHint": "Las llamadas salen sin detección: el agente le habla a quien, o a lo que, conteste.",
+    "loadError": "No se pudo cargar la detección de buzón de voz."
   },
   "voice": {
     "title": "Voz",

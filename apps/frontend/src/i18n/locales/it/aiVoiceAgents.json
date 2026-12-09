@@ -160,7 +160,8 @@
     },
     "pricePerDetection": "{price} per rilevamento",
     "billingNote": "Addebitato una volta per chiamata con risposta, che risponda una persona o una macchina. Le chiamate senza risposta non vengono addebitate.",
-    "disabledHint": "Le chiamate partono senza rilevamento: l'agente parla con chiunque, o qualunque cosa, risponda."
+    "disabledHint": "Le chiamate partono senza rilevamento: l'agente parla con chiunque, o qualunque cosa, risponda.",
+    "loadError": "Impossibile caricare il rilevamento della segreteria."
   },
   "voice": {
     "title": "Voce",

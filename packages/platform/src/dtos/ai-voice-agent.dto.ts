@@ -17,6 +17,7 @@ import {
   MaxLength,
   Min,
   Validate,
+  ValidateIf,
   ValidateNested,
   ValidatorConstraint,
   type ValidatorConstraintInterface,
@@ -284,16 +285,18 @@ export class SaveVoiceAgentDto {
   /**
    * Answering-machine detection on the calls this agent places (AGENT-026).
    * On by default; a receptionist never places calls, so it never applies.
+   * These three may be left out of a save but never cleared: null is refused
+   * here instead of reaching columns that cannot hold it.
    */
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsBoolean({ message: "Turn answering machine detection on or off." })
   amdEnabled?: boolean;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsIn(AMD_MODES, { message: "Choose Standard or Premium detection." })
   amdMode?: (typeof AMD_MODES)[number];
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsIn(VOICEMAIL_ACTIONS, {
     message: "Choose what the agent does when it reaches a voicemail.",
   })

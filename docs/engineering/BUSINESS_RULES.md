@@ -2878,22 +2878,26 @@ and its charge are judged against what the call actually asked for.
   (`telephony_settings.voicemail_detection`): end the call, leave the owner's
   message (fixed text, never generated), or carry on. Ringee writes that setting
   with the assistant, and re-syncs an assistant that does not hold the expected
-  one before its next dial, like any other drift (`ensureToolEndpoints`).
+  one before its next dial, like any other drift (`ensureToolEndpoints`) — an
+  assistant that reports no telephony settings at all included. A call whose
+  assistant could not be verified or re-synced is placed without detection, as
+  calls were before it existed, and nothing is charged for it.
 - The verdict reaches Ringee on the call's own token-authenticated status
   route. The first verdict stands — a replayed or contradicting callback changes
   nothing — and a verdict for a call that did not ask is not stored.
 - A machine or a fax is never a conversation with a person. The call is reported
   as `no_answer`, the outcome agent calls already report a voicemail with, so
   integrations see no new value; that keeps it out of answered counts (CALL-012)
-  and lead qualification (AGENT-025) — qualification also reads the verdict
-  itself, so a machine never reaches the prospect even before that outcome is
-  written — and the analysis that arrives minutes later
-  cannot turn it into anything else: its outcome writes never land on a call
-  whose verdict is a machine or a fax, even one recorded while the analysis
-  ran. A meeting or callback a tool really created
-  still outranks it (AGENT-006), and so does a meeting action a tool recorded on
-  the call (AGENT-017). Both are conditions of the outcome writes themselves, so
-  a booking that lands between the verdict's read and its write stands too.
+  and lead qualification (AGENT-025). Qualification also reads the verdict
+  itself, and holds the result of a call that asked for detection until its
+  verdict arrives, within the grace it already gives a missing answer, so a
+  late machine verdict still finds the result open. The analysis that arrives
+  minutes later cannot turn the call into anything else: its outcome writes
+  never land on a call whose verdict is a machine or a fax, even one recorded
+  while it ran. A meeting or callback a tool really created still outranks the
+  verdict (AGENT-006), and so does a meeting action a tool recorded on the call
+  (AGENT-017). Both are conditions of the outcome writes themselves, so a
+  booking that lands between the verdict's read and its write stands too.
   `human` and `unknown` change nothing: an inconclusive detection is treated as
   a person.
 - The switch is the rollback: off, every call is placed exactly as before, no

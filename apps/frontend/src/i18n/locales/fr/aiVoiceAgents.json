@@ -160,7 +160,8 @@
     },
     "pricePerDetection": "{price} par détection",
     "billingNote": "Facturée une fois par appel décroché, qu'une personne ou une machine réponde. Les appels sans réponse ne sont pas facturés.",
-    "disabledHint": "Les appels partent sans détection : l'agent parle à qui, ou à ce qui, répond."
+    "disabledHint": "Les appels partent sans détection : l'agent parle à qui, ou à ce qui, répond.",
+    "loadError": "Impossible de charger la détection de répondeur."
   },
   "voice": {
     "title": "Voix",

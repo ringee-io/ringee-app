@@ -18,8 +18,10 @@
 -- The five agent-call columns stay null on every existing row: no detection
 -- was requested for any call placed before this.
 --
--- Rollback: turn AI_VOICE_AGENT_AMD_ENABLED off (immediate, no data change).
--- The columns are only dropped once no deployed code reads them.
+-- Rollback: turn AI_VOICE_AGENT_AMD_ENABLED off and restart the API and the
+-- orchestrator; it takes effect from the restart, with no data change.
+-- Detections that already ran are still charged. The columns are only
+-- dropped once no deployed code reads them.
 
 -- CreateEnum
 CREATE TYPE "AiVoiceAgentAmdMode" AS ENUM ('standard', 'premium');

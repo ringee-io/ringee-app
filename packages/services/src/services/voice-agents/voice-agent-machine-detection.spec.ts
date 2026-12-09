@@ -160,8 +160,15 @@ describe("answering-machine detection rules (AGENT-026)", () => {
     // Nothing expected: switching the feature off never re-syncs anyone.
     assert.equal(voicemailDetectionSynced(null, null), true);
     assert.equal(voicemailDetectionSynced(null, { action: "end_call" }), true);
-    // Not reported by the provider: unknown, not stale.
-    assert.equal(voicemailDetectionSynced(leave, undefined), true);
+    // Not reported while a reaction is expected: it cannot be shown to hold
+    // it, and the call is about to ask for detection.
+    assert.equal(voicemailDetectionSynced(leave, undefined), false);
+    assert.equal(
+      voicemailDetectionSynced({ action: "end_call" }, undefined),
+      false,
+    );
+    // Nothing expected and nothing reported: no drift either.
+    assert.equal(voicemailDetectionSynced(null, undefined), true);
     // Stale.
     assert.equal(voicemailDetectionSynced({ action: "end_call" }, null), false);
     assert.equal(
@@ -223,9 +230,17 @@ describe("answering-machine detection rules (AGENT-026)", () => {
 // ── The dial ─────────────────────────────────────────────────────────────
 
 /** An inline agent call with every gate open; captures what reaches the provider. */
-function buildDial(agentOverrides: Record<string, unknown> = {}) {
+function buildDial(
+  agentOverrides: Record<string, unknown> = {},
+  options: {
+    /** Whether the assistant's tools and voicemail reaction verify. */
+    toolsVerified?: boolean;
+  } = {},
+) {
   const requests: Array<Record<string, unknown>> = [];
   const created: Array<Record<string, unknown>> = [];
+  /** Agent-call writes and the provider request, in the order they ran. */
+  const log: string[] = [];
   const agent = {
     id: "agent-1",
     name: "Sofia",
@@ -246,7 +261,7 @@ function buildDial(agentOverrides: Record<string, unknown> = {}) {
       assertReadyForCalls: () => {},
       ensureCallingApp: async () => {},
       ensureInsightGroup: async () => {},
-      ensureToolEndpoints: async () => true,
+      ensureToolEndpoints: async () => options.toolsVerified ?? true,
     } as never,
     { require: () => ({ variables: [] }) } as never,
     {
@@ -256,10 +271,10 @@ function buildDial(agentOverrides: Record<string, unknown> = {}) {
         return { id: "agent-call-1", ...data };
       },
       findByIdempotencyKey: async () => null,
-      update: async (id: string, data: Record<string, unknown>) => ({
-        id,
-        ...data,
-      }),
+      update: async (id: string, data: Record<string, unknown>) => {
+        log.push(`update ${JSON.stringify(data)}`);
+        return { id, ...data };
+      },
     } as never,
     {
       createCall: async () => ({ id: "call-1" }),
@@ -269,6 +284,7 @@ function buildDial(agentOverrides: Record<string, unknown> = {}) {
     {
       startCall: async (request: Record<string, unknown>) => {
         requests.push(request);
+        log.push("request");
         return {
           providerCallId: "v3:cc-1",
           callControlId: "v3:cc-1",
@@ -288,7 +304,7 @@ function buildDial(agentOverrides: Record<string, unknown> = {}) {
       getCachedUserById: async () => ({ canCall: true, freeCallTrial: false }),
     } as never,
   );
-  return { service, requests, created };
+  return { service, requests, created, log };
 }
 
 const TO = "+13055559999";
@@ -329,6 +345,25 @@ describe("an agent call asks for detection (AGENT-026)", () => {
           source,
         );
       }
+    });
+  });
+
+  it("places the call without detection when its assistant could not be verified", async () => {
+    await withSettings({ enabled: true }, async () => {
+      const { service, requests, created, log } = buildDial(
+        {},
+        { toolsVerified: false },
+      );
+
+      await service.startCall(CTX as never, "agent-1", { to: TO });
+
+      assert.equal(created[0]!.amdMode, "standard", "asked for at first");
+      assert.equal("machineDetection" in requests[0]!, false);
+      // Unpinned on the row before the request left, so no verdict is
+      // recorded or charged against it.
+      const unpinned = log.indexOf('update {"amdMode":null}');
+      assert.ok(unpinned >= 0, log.join(" | "));
+      assert.ok(unpinned < log.indexOf("request"), log.join(" | "));
     });
   });
 
@@ -831,6 +866,11 @@ describe("the detection charge (BILL-023)", () => {
         const { service, ledger } = buildBilling({ answeredBy });
         await service.settle("agent-call-1");
         assert.equal(ledger.size, 1, answeredBy);
+        assert.equal(
+          ledger.get("amd-detection:agent-call-1")!.amount,
+          0.005,
+          answeredBy,
+        );
       }
     });
   });
@@ -898,8 +938,27 @@ describe("the detection charge (BILL-023)", () => {
   });
 
   it("retries at the amount first priced, even after the margin changed", async () => {
-    // Priced and debited at 2.5, then the marker write fails; by the retry
-    // the margin is 3.0. The breakdown must still say what the ledger took.
+    // Priced at 2.5 and the debit fails; by the retry the margin is 3.0. The
+    // first debit that lands must be the amount the call claimed.
+    const failedDebit = buildBilling();
+    failedDebit.failures.debit = 1;
+    await withSettings({ enabled: true, margin: 2.5 }, () =>
+      failedDebit.service.settle("agent-call-1"),
+    );
+    assert.equal(failedDebit.state.amdChargedCredits, 0.005);
+    assert.equal(failedDebit.ledger.size, 0);
+    await withSettings({ enabled: true, margin: 3 }, () =>
+      failedDebit.service.settle("agent-call-1"),
+    );
+    assert.equal(
+      failedDebit.ledger.get("amd-detection:agent-call-1")!.amount,
+      0.005,
+    );
+    assert.equal(failedDebit.state.amdChargedCredits, 0.005);
+    assert.ok(debited(failedDebit.state));
+
+    // Priced and debited at 2.5, then the marker write fails; the retry at
+    // 3.0 is refused by the ledger, and the breakdown still says 2.5's price.
     const { service, state, ledger, failures } = buildBilling();
     failures.marker = 1;
     await withSettings({ enabled: true, margin: 2.5 }, () =>
@@ -1105,38 +1164,42 @@ describe("the agent's assistant follows its detection settings (AGENT-026)", () 
         null,
         { action: "continue_conversation" },
         { action: "leave_message", message: "Old words" },
+        // No telephony settings reported at all.
+        undefined,
       ]) {
         const { service, agent, syncs } = buildAgents({ stored });
         await service.ensureToolEndpoints(CTX as never, agent as never);
-        assert.deepEqual(syncs, ["agent-1"], JSON.stringify(stored));
+        assert.deepEqual(syncs, ["agent-1"], String(JSON.stringify(stored)));
       }
     });
   });
 
   it("leaves a current assistant alone", async () => {
     await withSettings({ enabled: true }, async () => {
-      for (const stored of [{ action: "end_call" }, undefined]) {
-        const { service, agent, syncs } = buildAgents({ stored });
-        await service.ensureToolEndpoints(CTX as never, agent as never);
-        assert.deepEqual(syncs, [], JSON.stringify(stored));
-      }
-    });
-  });
-
-  it("re-syncs nobody when the switch is off or an agent has detection off", async () => {
-    await withSettings({ enabled: false }, async () => {
-      const { service, agent, syncs } = buildAgents({ stored: null });
-      await service.ensureToolEndpoints(CTX as never, agent as never);
-      assert.deepEqual(syncs, []);
-    });
-    await withSettings({ enabled: true }, async () => {
       const { service, agent, syncs } = buildAgents({
-        agent: { amdEnabled: false },
-        stored: null,
+        stored: { action: "end_call" },
       });
       await service.ensureToolEndpoints(CTX as never, agent as never);
       assert.deepEqual(syncs, []);
     });
+  });
+
+  it("re-syncs nobody when the switch is off or an agent has detection off", async () => {
+    for (const stored of [null, undefined]) {
+      await withSettings({ enabled: false }, async () => {
+        const { service, agent, syncs } = buildAgents({ stored });
+        await service.ensureToolEndpoints(CTX as never, agent as never);
+        assert.deepEqual(syncs, []);
+      });
+      await withSettings({ enabled: true }, async () => {
+        const { service, agent, syncs } = buildAgents({
+          agent: { amdEnabled: false },
+          stored,
+        });
+        await service.ensureToolEndpoints(CTX as never, agent as never);
+        assert.deepEqual(syncs, []);
+      });
+    }
   });
 });
 

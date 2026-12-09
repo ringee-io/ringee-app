@@ -584,9 +584,14 @@ export class LeadQualificationService {
           "cancelled",
           "expired",
         ].includes(row.status);
+        // A call that asked for answering-machine detection and has no verdict
+        // yet (AGENT-026) waits for it like for the answer itself: a verdict
+        // delivered late must find the result open, so a machine never ends up
+        // qualified with its actions committed. Bounded by the same grace.
+        const awaitingVerdict = Boolean(row.amdMode) && !row.answeredBy;
         if (
           extraction.conversationStatus === "reached" &&
-          !telephony?.answeredAt &&
+          (!telephony?.answeredAt || awaitingVerdict) &&
           !nonConversation &&
           Date.now() <
             (telephony?.endedAt?.getTime() ??

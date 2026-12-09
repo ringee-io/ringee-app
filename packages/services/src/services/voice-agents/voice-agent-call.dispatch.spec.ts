@@ -44,6 +44,8 @@ function build(
     closeCall?: () => Promise<unknown>;
     /** The agent as it stands when the call is dispatched. */
     agent?: Record<string, unknown>;
+    /** Whether the assistant's tools and voicemail reaction verify. */
+    toolsVerified?: boolean;
   } = {},
 ) {
   const log: string[] = [];
@@ -79,7 +81,7 @@ function build(
       }),
       assertReadyForCalls: () => {},
       ensureInsightGroup: async () => {},
-      ensureToolEndpoints: async () => true,
+      ensureToolEndpoints: async () => options.toolsVerified ?? true,
       ensureCallingApp: async () => {},
     } as never,
     {} as never,
@@ -243,6 +245,22 @@ describe("dispatching a queued call", () => {
         (requests[0]!.machineDetection as { mode: string }).mode,
         "premium",
       );
+    } finally {
+      config.AI_VOICE_AGENT_AMD_ENABLED = before;
+    }
+  });
+
+  it("sends a queued call without detection when its assistant could not be verified", async () => {
+    const before = config.AI_VOICE_AGENT_AMD_ENABLED;
+    config.AI_VOICE_AGENT_AMD_ENABLED = true;
+    try {
+      const { dispatch, requests, modesAtSend } = build({
+        agent: { amdEnabled: true, amdMode: "premium" },
+        toolsVerified: false,
+      });
+      assert.equal((await dispatch()).outcome, "placed");
+      assert.equal("machineDetection" in requests[0]!, false);
+      assert.deepEqual(modesAtSend, [null]);
     } finally {
       config.AI_VOICE_AGENT_AMD_ENABLED = before;
     }

@@ -160,7 +160,8 @@
     },
     "pricePerDetection": "{price} per detection",
     "billingNote": "Charged once per answered call, whether a person or a machine picks up. Unanswered calls are not charged.",
-    "disabledHint": "Calls go out without detection: the agent talks to whoever, or whatever, answers."
+    "disabledHint": "Calls go out without detection: the agent talks to whoever, or whatever, answers.",
+    "loadError": "Could not load answering machine detection."
   },
   "voice": {
     "title": "Voice",

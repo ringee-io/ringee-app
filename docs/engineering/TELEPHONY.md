@@ -1295,9 +1295,12 @@ How it fits the call's lifecycle:
   Telnyx replaces `telephony_settings` whole, so an omitted block is the
   provider default exactly as every agent had it before. `ensureToolEndpoints`
   compares the stored reaction before each dial and re-syncs an assistant that
-  lacks it — every agent, the first dial after the switch is turned on — and
-  never re-syncs anyone when detection does not apply. The browser test toggle
-  carries the block through its own `telephony_settings` write.
+  lacks it — every agent, the first dial after the switch is turned on, and one
+  that reports no `telephony_settings` at all — and never re-syncs anyone when
+  detection does not apply. A call whose assistant could not be verified or
+  re-synced goes out without detection, as calls did before it, and nothing is
+  charged for it. The browser test toggle carries the block through its own
+  `telephony_settings` write.
 - **The verdict.** `AsyncAmdStatusCallback` is the call's status URL, so the
   verdict is authorized by the call's own token (`applyStatusCallback`). The
   first verdict is stored (`AiVoiceAgentCall.answeredBy`) and a replay changes
