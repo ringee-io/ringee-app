@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
 import { DNCEntry, Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { workspaceOwnershipSql } from "./workspace-scope";
 
 export interface DNCOwnerScope {
   userId: string;
@@ -108,6 +109,31 @@ export class DNCEntryRepository {
       where: { ...this.ownerWhere(owner), phoneNumber },
     });
     return count > 0;
+  }
+
+  /**
+   * Whether the owner's list holds this complete number in any spelling: with
+   * or without its `+`, formatted or not, and, for a North American number,
+   * its ten-digit national form. Entries keep the number as it was written
+   * (`12125550001`, `1 (212) 555-0001`), which an exact match misses. Erring
+   * towards a match only ever skips a call. Same scope as {@link isOnDNC}.
+   */
+  async isListedInAnySpelling(
+    owner: DNCOwnerScope,
+    e164: string,
+  ): Promise<boolean> {
+    const digits = e164.replace(/\D/g, "");
+    if (!/^[1-9]\d{6,14}$/.test(digits)) return this.isOnDNC(owner, e164);
+    const forms = /^1\d{10}$/.test(digits)
+      ? [digits, digits.slice(1)]
+      : [digits];
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT d."id" FROM "DNCEntry" d
+      WHERE ${workspaceOwnershipSql(owner, "d")}
+        AND regexp_replace(d."phoneNumber", '[^0-9]', '', 'g') IN (${Prisma.join(forms)})
+      LIMIT 1
+    `;
+    return rows.length > 0;
   }
 
   async listForOwner(

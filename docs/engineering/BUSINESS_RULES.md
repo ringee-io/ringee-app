@@ -1015,17 +1015,19 @@ leg, release the lead (only while this session still holds it) and, when the
 dial had been approved, the one-call-at-a-time lease. Where the agent goes
 depends on why:
 
-| Why the dial did not happen                                        | Agent goes to                     | Lead                      |
-| ------------------------------------------------------------------ | --------------------------------- | ------------------------- |
-| Already on a call (lease refused), caller-ID selector error        | `ready`, poller skips them for 5s | back as it was            |
-| No caller ID for the destination (country, daily cap, unparseable) | `ready`, 5s cooldown              | deferred 15 min           |
-| Rotation off and the agent may not present the campaign number     | `paused`                          | back as it was            |
-| No configured rotation numbers, or none eligible for the agent     | `paused`, actionable error        | back as it was            |
-| No credit                                                          | `paused`                          | back as it was            |
-| Calling disabled for the user                                      | `offline`                         | back as it was            |
-| The `call.initiated` backstop hung the leg up                      | `paused`                          | back, attempt not counted |
-| The browser could not place it (`POST /dialer/abandon`)            | `paused`                          | back as it was            |
-| No provider leg 90s after `call.initiate` (stalled-dial sweep)     | `paused`                          | back as it was            |
+| Why the dial did not happen                                                                              | Agent goes to                     | Lead                      |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------- |
+| Already on a call (lease refused), caller-ID selector error                                              | `ready`, poller skips them for 5s | back as it was            |
+| The lead's own number: no country code, no caller ID for its country, refused by the carrier (`CMP-018`) | `ready`, 1s, told it was skipped  | deferred 15 min           |
+| Its dialed form is on the Do Not Call list (`CMP-018`)                                                   | `ready`, 1s, told it was skipped  | deferred 24 h             |
+| Every caller ID for the destination is over its daily cap                                                | `ready`, 5s cooldown              | deferred 15 min           |
+| Rotation off and the agent may not present the campaign number                                           | `paused`                          | back as it was            |
+| No configured rotation numbers, or none eligible for the agent                                           | `paused`, actionable error        | back as it was            |
+| No credit                                                                                                | `paused`                          | back as it was            |
+| Calling disabled for the user                                                                            | `offline`                         | back as it was            |
+| The `call.initiated` backstop hung the leg up                                                            | `paused`                          | back, attempt not counted |
+| The browser could not place it (`POST /dialer/abandon`)                                                  | `paused`                          | back as it was            |
+| No provider leg 90s after `call.initiate` (stalled-dial sweep)                                           | `paused`                          | back as it was            |
 
 A preview Skip sends the lead behind the untried ones (`nextCallAt = now`), and a
 preview Dial is refused when the lead is no longer locked to the session.
@@ -1102,6 +1104,41 @@ paused wrap-up returns to wrap-up until its lead is dispositioned.
   `AgentSessionService.activateAfterEvents`, `DialerOrchestrationService.sweepStalledDials`
 - **Risk if violated:** `lead.assigned` and `call.initiate` disappear before the
   browser subscribes, leaving an agent waiting while its lead is already reserved
+
+### CMP-018 — A lead is dialed on its E.164 form; a national number is never given a country
+
+Imports keep a lead's number as written. The dialer reads it with
+`dialableE164` before anything else: `+` and the number (formatting dropped),
+an international access prefix (`00`, `011`), or eleven digits starting with
+`1` — a North American number written with its country code but without the
+`+` (`14155552671`, `1-415-555-2671`) — become E.164. Caller-ID selection, an
+external carrier's pre-dial, the dial authorization and the browser's
+`call.initiate` all use that form. A number without its country code
+(`5512345678` is Mexico City from Mexico and New Jersey from the US) is left
+as stored and judged as before (rotation refuses it as unparseable); the dialer
+never picks a country for it.
+
+The queue excludes Do Not Call leads by the stored string, so when the dialed
+form differs the gates also look the complete number up in the list in any
+spelling (with or without its `+`, formatted, and for NANP its ten-digit
+national form), before any lease. A
+contact lookup by an E.164 `+1` number also finds the contact stored without
+its `+`, so the call is linked to the lead's contact instead of a new one.
+
+A lead refused for its own number (no country code, no caller ID for its
+country, refused by the carrier, or on the DNC list in its dialed form) only
+skips that lead: `call.blocked` carries `leadSkipped`, the agent sees a warning
+rather than a failed dial, and the next lead goes out after 1 second (`CMP-013`).
+
+- **Source of truth:** `dialableE164` (`packages/platform/src/crm/phone.ts`),
+  `DialerOrchestrationService.checkDialGates`,
+  `DNCEntryRepository.isListedInAnySpelling`, `ContactRepository.findByPhone`
+- **Why:** on 2026-12-08 a US customer's list mixed `+1…` and `1…` numbers. Every
+  `1…` lead was refused as "no recognized international calling plan" (463
+  refusals against 22 dials in one hour), each one an error on the agent's
+  screen and a 5-second wait, so agents sat minutes between calls.
+- **Risk if violated:** a national number dialed in the wrong country; a DNC
+  number reached through its other spelling; duplicate contacts for one lead
 
 ---
 

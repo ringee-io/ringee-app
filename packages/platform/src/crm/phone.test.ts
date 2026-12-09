@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  dialableE164,
   normalizePhoneE164,
   phoneMatchesSuffix,
   phoneNationalNumber,
@@ -158,6 +159,50 @@ describe("normalizePhoneE164", () => {
     expect(normalizePhoneE164("")).toBeNull();
     expect(normalizePhoneE164("   ")).toBeNull();
     expect(normalizePhoneE164("12345")).toBeNull();
+  });
+});
+
+describe("dialableE164", () => {
+  it("reads a North American number stored without its plus", () => {
+    // How US lead lists store numbers: the campaign dialer refused every one
+    // of them as having "no recognized international calling plan".
+    expect(dialableE164("14155552671")).toBe("+14155552671");
+    expect(dialableE164(" 1-415-555-2671 ")).toBe("+14155552671");
+    expect(dialableE164("1 (415) 555-2671")).toBe("+14155552671");
+    expect(dialableE164("1.415.555.2671")).toBe("+14155552671");
+  });
+
+  it("keeps an international number and drops its formatting", () => {
+    expect(dialableE164("+14155552671")).toBe("+14155552671");
+    expect(dialableE164("+1 (415) 555-2671")).toBe("+14155552671");
+    expect(dialableE164("+34 600 123 456")).toBe("+34600123456");
+    expect(dialableE164("+44 20 7946 0958")).toBe("+442079460958");
+  });
+
+  it("reads an international access prefix as the plus", () => {
+    expect(dialableE164("0034600123456")).toBe("+34600123456");
+    expect(dialableE164("011 44 20 7946 0958")).toBe("+442079460958");
+  });
+
+  it("never gives a national number a country", () => {
+    // Mexico City from Mexico, New Jersey from the US: not ours to pick.
+    expect(dialableE164("5512345678")).toBeNull();
+    expect(dialableE164("(415) 555-2671")).toBeNull();
+    expect(dialableE164("600123456")).toBeNull();
+    // Country codes other than NANP's are not read into bare digits either.
+    expect(dialableE164("34600123456")).toBeNull();
+    expect(dialableE164("442079460958")).toBeNull();
+  });
+
+  it("refuses what cannot be a number", () => {
+    expect(dialableE164(null)).toBeNull();
+    expect(dialableE164(undefined)).toBeNull();
+    expect(dialableE164("")).toBeNull();
+    expect(dialableE164("   ")).toBeNull();
+    expect(dialableE164("invalid")).toBeNull();
+    expect(dialableE164("+1 415")).toBeNull();
+    expect(dialableE164("1415555267")).toBeNull();
+    expect(dialableE164(`+1415555267${"1".repeat(80)}`)).toBeNull();
   });
 });
 

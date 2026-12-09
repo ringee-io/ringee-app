@@ -1352,6 +1352,9 @@ function createWorld(
     orchestrator,
     runTick: () => internals.runTick(),
     endCooldowns: () => internals.cooldownUntil.clear(),
+    /** How long the poller still leaves the agent alone, in ms. */
+    cooldownLeft: () =>
+      (internals.cooldownUntil.get("session-1") ?? Date.now()) - Date.now(),
     forceStalledSweep: () => {
       internals.lastStalledDialSweepAt = 0;
     },
@@ -2396,6 +2399,162 @@ describe("DialerOrchestrationService", () => {
       assert.match(world.of("call.blocked")[0].data.message, /configured/i);
     });
   });
+  describe("a lead's number as it is dialed", () => {
+    const callerIds = [{ id: "number-ny", phoneNumber: "+12125559876" }];
+    /** The workspace's Do Not Call list; returns the numbers it was asked about. */
+    const dncList = (
+      world: ReturnType<typeof createWorld>,
+      listed: string[] = [],
+    ) => {
+      const asked: string[] = [];
+      Object.assign(world.complianceService, {
+        isOnDNCInAnySpelling: async (_owner: unknown, phone: string) => {
+          asked.push(phone);
+          return listed.includes(phone);
+        },
+      });
+      return asked;
+    };
+
+    for (const stored of [
+      "12125550001",
+      "1 (212) 555-0001",
+      "1-212-555-0001",
+      "+1 (212) 555-0001",
+    ]) {
+      it(`dials a US lead stored as "${stored}" on its E.164 form`, async () => {
+        const world = createWorld({ callerIds, leads: 1 });
+        world.lead("lead-1").contact.phoneNumber = stored;
+        const asked = dncList(world);
+        const authorized: unknown[][] = [];
+        world.carrier.issueDialAuthorization = (...args: unknown[]) => {
+          authorized.push(args);
+          return "dial-token";
+        };
+
+        await world.runTick();
+
+        assert.equal(world.of("call.blocked").length, 0);
+        const [dial] = world.of("call.initiate");
+        assert.equal(dial.data.phoneNumber, "+12125550001");
+        assert.equal(dial.data.callerIdNumber, "+12125559876");
+        // The leg's authorization names the number the browser dials.
+        assert.equal(authorized[0][1], "+12125550001");
+        // The list is asked about the dialed form the queue never compared.
+        assert.deepEqual(asked, ["+12125550001"]);
+        assert.equal(world.session().status, "dialing");
+      });
+    }
+
+    it("never dials a lead whose dialed form is on the Do Not Call list", async () => {
+      const world = createWorld({ callerIds });
+      world.lead("lead-1").contact.phoneNumber = "12125550001";
+      dncList(world, ["+12125550001"]);
+
+      await world.runTick();
+
+      assert.equal(world.of("call.initiate").length, 0);
+      const [blocked] = world.of("call.blocked");
+      assert.equal(blocked.data.reason, "ON_DNC");
+      assert.equal(blocked.data.leadSkipped, true);
+      assert.equal(world.attempts.size, 0);
+      assert.equal(world.session().status, "ready");
+      assert.equal(world.lead("lead-1").lockedBy, null);
+      assert.ok(
+        world.lead("lead-1").nextCallAt!.getTime() >
+          Date.now() + 23 * 60 * 60_000,
+        "it stays out of the queue for a day, not minutes",
+      );
+
+      world.endCooldowns();
+      await world.runTick();
+      assert.equal(
+        world.of("call.initiate")[0].data.phoneNumber,
+        "+12125550002",
+      );
+    });
+
+    it("skips a lead without a country code, says so and moves straight on", async () => {
+      const world = createWorld({ callerIds });
+      // A national number: Mexico City or New Jersey depending on the caller.
+      world.lead("lead-1").contact.phoneNumber = "2125550001";
+      dncList(world);
+
+      await world.runTick();
+
+      assert.equal(world.of("call.initiate").length, 0);
+      const [blocked] = world.of("call.blocked");
+      assert.equal(blocked.data.reason, "INVALID_DESTINATION");
+      assert.equal(blocked.data.leadSkipped, true);
+      assert.equal(world.session().status, "ready");
+      assert.equal(world.attempts.size, 0);
+      assert.ok(world.lead("lead-1").nextCallAt);
+      // Not the five-second refusal cooldown: nothing is wrong with the agent.
+      assert.ok(world.cooldownLeft() <= 1_100, `${world.cooldownLeft()} ms`);
+
+      world.endCooldowns();
+      await world.runTick();
+      assert.equal(
+        world.of("call.initiate")[0].data.phoneNumber,
+        "+12125550002",
+      );
+    });
+
+    it("skips a lead in a country the campaign has no caller ID for", async () => {
+      const world = createWorld({ callerIds });
+      world.lead("lead-1").contact.phoneNumber = "+34 600 123 456";
+      dncList(world);
+
+      await world.runTick();
+
+      const [blocked] = world.of("call.blocked");
+      assert.equal(blocked.data.reason, "NO_CALLER_ID");
+      assert.equal(blocked.data.leadSkipped, true);
+      assert.equal(world.session().status, "ready");
+      assert.ok(world.lead("lead-1").nextCallAt);
+      assert.ok(world.cooldownLeft() <= 1_100, `${world.cooldownLeft()} ms`);
+    });
+
+    it("keeps pausing for what the agent or an admin has to fix", async () => {
+      const world = createWorld({ callerIds: [] });
+      await world.runTick();
+      assert.equal(world.session().status, "paused");
+      assert.equal(world.of("call.blocked")[0].data.leadSkipped, undefined);
+    });
+
+    it("pre-dials a carrier campaign on the E.164 form too", async () => {
+      const world = createWorld({ leads: 1 });
+      world.campaign.externalNumberId = "external-1";
+      world.lead("lead-1").contact.phoneNumber = "12125550001";
+      dncList(world);
+
+      await world.runTick();
+
+      assert.equal(world.carrier.prepared[0].destination, "+12125550001");
+      assert.equal(
+        world.of("call.initiate")[0].data.phoneNumber,
+        "+12125550001",
+      );
+    });
+
+    it("does not release a lead whose first leg is up on the dialed form", async () => {
+      const world = createWorld({ leads: 1 });
+      world.lead("lead-1").contact.phoneNumber = "12125550001";
+      dncList(world);
+      await world.runTick();
+      const attempt = [...world.attempts.values()][0];
+      world.liveCalls.push({ id: "first-leg", toNumber: "+12125550001" });
+
+      await world.callAttemptService.handleDialRefused(attempt.id, "user-1", {
+        reason: "CONCURRENT_CALL",
+        message: "busy",
+      });
+
+      assert.equal(world.session().status, "dialing");
+      assert.equal(world.lead("lead-1").status, "locked");
+    });
+  });
+
   describe("one dial per agent", () => {
     it("never runs two poll ticks at once, so a slow tick cannot dial the same agent twice", async () => {
       // A liveness round-trip to the provider inside the pre-check is what

@@ -18,6 +18,7 @@ import {
   type Campaign,
 } from "@ringee/database";
 import {
+  dialableE164,
   ProviderDispatchService,
   TelephonyService,
   type OwnershipContext,
@@ -77,6 +78,19 @@ const REFUSED_DIAL_COOLDOWN_MS = 5_000;
 const UNDIALABLE_LEAD_DEFER_MS = 15 * 60_000;
 
 /**
+ * A lead whose number turns out to be on the Do Not Call list once it is read
+ * as it will be dialed. It is never dialed, so it only has to stop coming back.
+ */
+const DNC_LEAD_DEFER_MS = 24 * 60 * 60_000;
+
+/**
+ * How long the agent waits after a lead was skipped for its own number. Nothing
+ * about the agent or the workspace is wrong, so the next lead goes out almost at
+ * once instead of after the full refusal cooldown.
+ */
+const SKIPPED_LEAD_COOLDOWN_MS = 1_000;
+
+/**
  * How long a dial the browser was told to place may go without the provider
  * reporting its leg. Generous on purpose — a first call can wait on the
  * microphone permission prompt — because it only has to catch a dial that is
@@ -112,6 +126,7 @@ type RefusalReason =
   | "CALLER_ID_UNAVAILABLE"
   | "CARRIER_UNAVAILABLE"
   | "INVALID_DESTINATION"
+  | "ON_DNC"
   | "DISPATCH_PACED";
 
 interface DialRefusal {
@@ -121,6 +136,14 @@ interface DialRefusal {
   to: UndialedOutcome;
   /** The lead itself is what cannot be dialed — push it back in the queue. */
   deferLead?: boolean;
+  /** How long it stays out of the queue; {@link UNDIALABLE_LEAD_DEFER_MS} if unset. */
+  deferMs?: number;
+  /**
+   * Only this lead is the problem (its number), so the agent is not: they move
+   * straight on to the next lead and are told it was skipped, not that dialing
+   * failed.
+   */
+  leadOnly?: boolean;
   /**
    * Nothing is wrong with the dial, it only has to wait its turn on the shared
    * outbound clock (CPS-002): no blocked-call record and nothing for the agent
@@ -137,7 +160,12 @@ interface DialRefusal {
 type DialFrom = { callerIdNumber: string } | { externalNumberId: string };
 
 type DialGate =
-  | { allowed: true; from: DialFrom }
+  | {
+      allowed: true;
+      from: DialFrom;
+      /** The lead's number as it is dialed (see {@link dialDestination}). */
+      destination: string;
+    }
   | { allowed: false; refusal: DialRefusal };
 
 /** A dial the server sends on through the workspace's own carrier. */
@@ -175,6 +203,17 @@ interface DialerLead {
   contact: { phoneNumber: string };
 }
 
+/**
+ * The number a lead is dialed on: its E.164 form when the stored value says
+ * which country it is in (`14155552671` and `+1 (415) 555-2671` are both
+ * `+14155552671`), else the stored value unchanged, judged by the gates as it
+ * always was. Imports keep numbers as written, and US lists often drop the `+`:
+ * every such lead used to be refused as having no calling plan.
+ */
+function dialDestination(lead: DialerLead): string {
+  return dialableE164(lead.contact.phoneNumber) ?? lead.contact.phoneNumber;
+}
+
 /** Copy for a caller-ID refusal, and whether it is the lead's fault. */
 function callerIdRefusal(reason: RotationReasonValue): DialRefusal {
   switch (reason) {
@@ -196,9 +235,10 @@ function callerIdRefusal(reason: RotationReasonValue): DialRefusal {
       return {
         reason: "INVALID_DESTINATION",
         message:
-          "This lead's phone number has no recognized international calling plan. Correct it in international format. The lead was moved back in the queue.",
+          "Skipped a lead whose phone number isn't a complete international number. An admin can correct it with + and the country code; it stays in the queue.",
         to: AgentSessionStatus.ready,
         deferLead: true,
+        leadOnly: true,
       };
     case RotationReason.ALL_OVER_CAP:
       return {
@@ -221,9 +261,10 @@ function callerIdRefusal(reason: RotationReasonValue): DialRefusal {
       return {
         reason: "NO_CALLER_ID",
         message:
-          "No caller ID is available for this destination's country. Add a number for it.",
+          "Skipped a lead in a country this campaign has no caller ID for. An admin can add a number for that country; the lead stays in the queue.",
         to: AgentSessionStatus.ready,
         deferLead: true,
+        leadOnly: true,
       };
   }
 }
@@ -242,9 +283,10 @@ function carrierRefusal(err: unknown): DialRefusal {
       return {
         reason: "INVALID_DESTINATION",
         message:
-          "This lead's phone number can't be dialed through the external carrier. The lead was moved back in the queue.",
+          "Skipped a lead whose phone number can't be dialed through the external carrier. It stays in the queue.",
         to: AgentSessionStatus.ready,
         deferLead: true,
+        leadOnly: true,
       };
     case HttpStatus.PAYMENT_REQUIRED:
       return {
@@ -600,7 +642,14 @@ export class DialerOrchestrationService implements OnModuleDestroy {
 
       attemptId = (await this.createAttempt(campaign, agent, lead)).id;
       await this.emitLeadAssigned(campaign, agent, lead, attemptId);
-      await this.startDial(campaign, agent, lead, attemptId, gate.from);
+      await this.startDial(
+        campaign,
+        agent,
+        lead,
+        attemptId,
+        gate.from,
+        gate.destination,
+      );
     } catch (err) {
       this.logger.error(
         `Could not assign lead ${lead.id} to agent ${agent.id} — handing it back: ${err}`,
@@ -858,6 +907,28 @@ export class DialerOrchestrationService implements OnModuleDestroy {
       }
     }
 
+    // The queue keeps Do Not Call leads out by the number as stored. A lead
+    // stored another way is dialed on its E.164 form, and the list may spell
+    // that number differently again (`12125550001`, `+1 212…`), so the
+    // complete number is checked in any spelling — before any lease is taken.
+    const destination = dialDestination(lead);
+    if (
+      destination !== lead.contact.phoneNumber &&
+      (await this.complianceService.isOnDNCInAnySpelling(
+        { userId: agent.userId, organizationId: campaign.organizationId },
+        destination,
+      ))
+    ) {
+      return refuse({
+        reason: "ON_DNC",
+        message: "Skipped a lead whose number is on the Do Not Call list.",
+        to: AgentSessionStatus.ready,
+        deferLead: true,
+        deferMs: DNC_LEAD_DEFER_MS,
+        leadOnly: true,
+      });
+    }
+
     // One call at a time per user, across every device. The agent may be on a
     // manual call from the web dialer, the extension or a desk phone — don't
     // push a campaign lead on top of it.
@@ -913,6 +984,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
       return {
         allowed: true,
         from: { externalNumberId: campaign.externalNumberId },
+        destination,
       };
     }
 
@@ -922,11 +994,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
     // CLI, so the dial is over — the slot goes straight back.
     let selection: { phoneNumber: string | null; reason: RotationReasonValue };
     try {
-      selection = await this.resolveDialCallerId(
-        campaign,
-        agent,
-        lead.contact.phoneNumber,
-      );
+      selection = await this.resolveDialCallerId(campaign, agent, destination);
     } catch (err) {
       await this.releaseLease(agent);
       this.logger.warn({
@@ -948,7 +1016,11 @@ export class DialerOrchestrationService implements OnModuleDestroy {
 
     const paced = await pace();
     if (paced) return paced;
-    return { allowed: true, from: { callerIdNumber: selection.phoneNumber } };
+    return {
+      allowed: true,
+      from: { callerIdNumber: selection.phoneNumber },
+      destination,
+    };
   }
 
   /**
@@ -983,18 +1055,25 @@ export class DialerOrchestrationService implements OnModuleDestroy {
       to: refusal.to,
       sessionStartedAt: agent.startedAt,
       deferLeadUntil: refusal.deferLead
-        ? new Date(Date.now() + UNDIALABLE_LEAD_DEFER_MS)
+        ? new Date(Date.now() + (refusal.deferMs ?? UNDIALABLE_LEAD_DEFER_MS))
         : undefined,
       blocked: refusal.quiet
         ? undefined
-        : { reason: refusal.reason, message: refusal.message },
+        : {
+            reason: refusal.reason,
+            message: refusal.message,
+            ...(refusal.leadOnly ? { leadSkipped: true } : {}),
+          },
       offlineReason:
         refusal.to === AgentSessionStatus.offline
           ? "account_disabled"
           : undefined,
     });
     if (refusal.to === AgentSessionStatus.ready) {
-      this.startCooldown(agent.id, refusal.cooldownMs);
+      this.startCooldown(
+        agent.id,
+        refusal.leadOnly ? SKIPPED_LEAD_COOLDOWN_MS : refusal.cooldownMs,
+      );
     }
   }
 
@@ -1010,12 +1089,13 @@ export class DialerOrchestrationService implements OnModuleDestroy {
     lead: DialerLead,
     attemptId: string,
     externalNumberId: string,
+    destination: string,
   ): Promise<{ callerIdNumber: string; carrierRoute: CarrierRoute } | null> {
     try {
       const route = await this.callService.prepareExternalOutbound(
         { userId: agent.userId, organizationId: campaign.organizationId },
         externalNumberId,
-        lead.contact.phoneNumber,
+        destination,
         { callAttemptId: attemptId },
       );
       return {
@@ -1064,6 +1144,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
     lead: DialerLead,
     attemptId: string,
     from: DialFrom,
+    destination: string,
   ): Promise<void> {
     let callerIdNumber: string;
     let carrierRoute: CarrierRoute | undefined;
@@ -1081,6 +1162,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
           lead,
           attemptId,
           from.externalNumberId,
+          destination,
         );
         if (!prepared) return;
         ({ callerIdNumber, carrierRoute } = prepared);
@@ -1178,7 +1260,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
             attemptId,
             sessionStartedAt: agent.startedAt?.toISOString(),
             assignmentVersion: agent.reservedAt?.toISOString(),
-            phoneNumber: lead.contact.phoneNumber,
+            phoneNumber: destination,
             callerIdNumber,
             ...(carrierRoute
               ? { carrierRoute }
@@ -1191,7 +1273,7 @@ export class DialerOrchestrationService implements OnModuleDestroy {
                       organizationId:
                         campaign.organizationId ?? agent.organizationId,
                     },
-                    lead.contact.phoneNumber,
+                    destination,
                     callerIdNumber,
                   ),
                 }),
@@ -1272,7 +1354,14 @@ export class DialerOrchestrationService implements OnModuleDestroy {
       await this.refuseDial(agent, lead, gate.refusal, attemptId);
       return;
     }
-    await this.startDial(campaign, agent, lead, attemptId, gate.from);
+    await this.startDial(
+      campaign,
+      agent,
+      lead,
+      attemptId,
+      gate.from,
+      gate.destination,
+    );
   }
 
   private isScheduleEligible(
