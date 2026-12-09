@@ -103,7 +103,8 @@ export function ShareCallDialog({
   onOpenChange,
   callId,
   kicker,
-  share
+  share,
+  returnFocusRef
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -111,6 +112,8 @@ export function ShareCallDialog({
   /** "David Park · Meridian Shipping": whose call this is. */
   kicker: string;
   share: CallShare;
+  /** The control that opened the dialog: it gets the focus back on close. */
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations('activities.share');
   const fmt = useSharedCallFormat();
@@ -130,6 +133,16 @@ export function ShareCallDialog({
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const copyButton = useRef<HTMLButtonElement>(null);
   const firstSwitch = useRef<HTMLButtonElement>(null);
+  const revokeButton = useRef<HTMLButtonElement>(null);
+  const createNewButton = useRef<HTMLButtonElement>(null);
+  // Changes go to the server one at a time, in the order they were made, and
+  // only the newest one's answer speaks for the controls.
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const lastSave = useRef(0);
+  /** What the server last confirmed the link shows: where a failure rolls back to. */
+  const confirmed = useRef<CallShareSettings | null>(null);
+  /** The link went away under the dialog: changes still queued are dropped. */
+  const linkGone = useRef(false);
 
   const later = useCallback((key: string, ms: number, run: () => void) => {
     clearTimeout(timers.current[key]);
@@ -152,6 +165,8 @@ export function ShareCallDialog({
     }
     if (initialized || status !== 'ready' || !state) return;
     setInitialized(true);
+    linkGone.current = false;
+    confirmed.current = state.link?.settings ?? null;
     if (state.link) {
       setPhase('link');
       setSettings(state.link.settings);
@@ -218,33 +233,38 @@ export function ShareCallDialog({
     later('warning', WARNING_MS, () => setWarning(null));
   };
 
-  const save = async (
-    next: CallShareSettings,
-    patch: Partial<CallShareSettings>
-  ) => {
-    const before = settings;
+  const save = (next: CallShareSettings, patch: Partial<CallShareSettings>) => {
     setSettings(next);
-    try {
-      const saved = await api.update(callId, patch);
-      accept(saved);
-      if (saved.link) {
+    const id = ++lastSave.current;
+    saveQueue.current = saveQueue.current.then(async () => {
+      if (linkGone.current) return;
+      try {
+        const saved = await api.update(callId, patch);
+        accept(saved);
+        if (!saved.link) return;
+        confirmed.current = saved.link.settings;
+        // An older answer would undo what was changed after it.
+        if (id !== lastSave.current) return;
         setSettings(saved.link.settings);
         const expiry =
           saved.link.settings.expiresInDays === null
             ? t('meta.neverExpires')
             : t('meta.expiresIn', { days: saved.link.settings.expiresInDays });
         say([t('meta.saved'), t('meta.public'), expiry].join(' · '));
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          linkGone.current = true;
+          void reload();
+          onOpenChange(false);
+          toast.error(t('errors.gone'));
+          return;
+        }
+        if (id === lastSave.current && confirmed.current) {
+          setSettings(confirmed.current);
+        }
+        toast.error(t('errors.save'));
       }
-    } catch (error) {
-      setSettings(before);
-      if (error instanceof ApiError && error.status === 404) {
-        void reload();
-        onOpenChange(false);
-        toast.error(t('errors.gone'));
-        return;
-      }
-      toast.error(t('errors.save'));
-    }
+    });
   };
 
   const toggle = (key: ShareToggle, value: boolean) => {
@@ -260,7 +280,7 @@ export function ShareCallDialog({
         warn(t('keepOne'));
         return;
       }
-      void save(next, patch);
+      save(next, patch);
       return;
     }
     setSettings(next);
@@ -269,7 +289,7 @@ export function ShareCallDialog({
   const changeExpiry = (value: string) => {
     const days = value === 'never' ? null : (Number(value) as ShareExpiryDays);
     const next = { ...settings, expiresInDays: days };
-    if (phase === 'link') void save(next, { expiresInDays: days });
+    if (phase === 'link') save(next, { expiresInDays: days });
     else setSettings(next);
   };
 
@@ -280,6 +300,7 @@ export function ShareCallDialog({
       const created = await api.create(callId, settings);
       accept(created);
       if (created.link) {
+        confirmed.current = created.link.settings;
         setSettings(created.link.settings);
         setPhase('link');
         await copy(created.link.url);
@@ -299,6 +320,9 @@ export function ShareCallDialog({
     setBusy('revoke');
     const url = link?.url ?? null;
     try {
+      // Changes still on their way land first, so none of them finds the
+      // link gone.
+      await saveQueue.current;
       accept(await api.revoke(callId));
       setRevokedUrl(url);
       setConfirming(false);
@@ -352,6 +376,10 @@ export function ShareCallDialog({
           (event.currentTarget as HTMLElement | null)?.focus({
             preventScroll: true
           });
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocusRef?.current?.focus({ preventScroll: true });
         }}
       >
         <header className='grid gap-1 px-[21px] pt-5 pr-12'>
@@ -663,6 +691,7 @@ export function ShareCallDialog({
             ) : phase === 'link' ? (
               <>
                 <Button
+                  ref={revokeButton}
                   type='button'
                   variant='ghost'
                   className='text-[#ff6467] hover:bg-[#ff6467]/12 hover:text-[#ff6467]'
@@ -694,7 +723,7 @@ export function ShareCallDialog({
                 >
                   {t('close')}
                 </Button>
-                <Button type='button' onClick={startOver}>
+                <Button ref={createNewButton} type='button' onClick={startOver}>
                   <Link2 />
                   {t('createNew')}
                 </Button>
@@ -704,7 +733,16 @@ export function ShareCallDialog({
         ) : null}
 
         <Dialog open={confirming} onOpenChange={setConfirming}>
-          <DialogContent className='gap-0 p-0 sm:max-w-[400px]'>
+          <DialogContent
+            className='gap-0 p-0 sm:max-w-[400px]'
+            onCloseAutoFocus={(event) => {
+              // Back to «Revoke link»; once revoked, to «Create new link».
+              event.preventDefault();
+              (revokeButton.current ?? createNewButton.current)?.focus({
+                preventScroll: true
+              });
+            }}
+          >
             <header className='grid gap-1 px-5 pt-5 pr-12'>
               <DialogTitle className='text-[16.8px] font-semibold'>
                 {t('confirm.title')}

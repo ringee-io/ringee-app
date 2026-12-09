@@ -2,10 +2,12 @@ import { createHash } from "node:crypto";
 import {
   BadGatewayException,
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { apiConfiguration } from "@ringee/configuration";
 import {
@@ -56,6 +58,8 @@ const VIEW_DEDUPE_SECONDS = 10 * 60;
 const REPORT_DEDUPE_SECONDS = 24 * 60 * 60;
 /** How long storage may take to start answering for a recording. */
 const AUDIO_HEADERS_TIMEOUT_MS = 15_000;
+/** How many times a change is re-applied over another made at the same time. */
+const MAX_UPDATE_ATTEMPTS = 3;
 
 const BOOLEAN_SETTINGS = [
   "showRecording",
@@ -74,6 +78,33 @@ const BOOLEAN_SETTINGS = [
  */
 const unavailable = () =>
   new NotFoundException("This link is no longer available");
+
+/**
+ * Whether a link still opens its call: live, the call still in the workspace
+ * the link was made in, and — in a personal workspace — an owner who is not
+ * blocked (WRK-007).
+ */
+function grantsAccess(
+  link: {
+    revokedAt: Date | null;
+    expiresAt: Date | null;
+    userId: string | null;
+    organizationId: string | null;
+  },
+  call: {
+    userId: string | null;
+    organizationId: string | null;
+    user: { blockedAt: Date | null } | null;
+  },
+  now: Date,
+): boolean {
+  if (!isLinkLive(link, now)) return false;
+  return link.organizationId
+    ? call.organizationId === link.organizationId
+    : call.organizationId === null &&
+        call.userId === link.userId &&
+        !call.user?.blockedAt;
+}
 
 /** `settings` with what `patch` names, and only valid values of it. */
 function applyPatch(
@@ -157,12 +188,16 @@ export class CallShareService {
     options: { filterUserId?: string } = {},
   ): Promise<CallShareState> {
     const call = await this.loadCall(ctx, callId, options);
+    const now = new Date();
+    // A live link is the answer, whatever this request chose.
+    const live = await this.links.findLiveForCall(call.id);
+    if (live && isLinkLive(live, now)) return this.stateOf(call, live, now);
+
     const settings = applyPatch(DEFAULT_SHARE_SETTINGS, input);
     if (!hasSomethingToShare(settings, shareAvailability(call))) {
       throw new BadRequestException(NOTHING_TO_SHARE);
     }
 
-    const now = new Date();
     const token = newShareToken();
     const { link } = await this.links.createUnlessLive(
       {
@@ -180,7 +215,11 @@ export class CallShareService {
     return this.stateOf(call, link, now);
   }
 
-  /** Changes what the live link shows, at once, on the same URL. */
+  /**
+   * Changes what the live link shows, at once, on the same URL. The change is
+   * applied over what the link shows now: another one made at the same time
+   * is read back and kept, never overwritten.
+   */
   async update(
     ctx: OwnershipContext,
     callId: string,
@@ -188,26 +227,32 @@ export class CallShareService {
     options: { filterUserId?: string } = {},
   ): Promise<CallShareState> {
     const call = await this.loadCall(ctx, callId, options);
-    const now = new Date();
-    const live = await this.links.findLiveForCall(call.id);
-    if (!live || !isLinkLive(live, now)) {
-      throw new NotFoundException("This call has no live link");
-    }
+    const available = shareAvailability(call);
 
-    const next = applyPatch(settingsOf(live), patch);
-    if (!hasSomethingToShare(next, shareAvailability(call))) {
-      throw new BadRequestException(NOTHING_TO_SHARE);
-    }
+    for (let attempt = 0; attempt < MAX_UPDATE_ATTEMPTS; attempt++) {
+      const now = new Date();
+      const live = await this.links.findLiveForCall(call.id);
+      if (!live || !isLinkLive(live, now)) {
+        throw new NotFoundException("This call has no live link");
+      }
 
-    const updated = await this.links.updateLive(live.id, {
-      ...this.settingsData(next),
-      // A new expiry counts from now; leaving it alone keeps the date.
-      ...(patch.expiresInDays !== undefined
-        ? { expiresAt: expiryFrom(next.expiresInDays, now) }
-        : { expiresInDays: live.expiresInDays }),
-    });
-    if (!updated) throw new NotFoundException("This call has no live link");
-    return this.stateOf(call, updated, now);
+      const next = applyPatch(settingsOf(live), patch);
+      if (!hasSomethingToShare(next, available)) {
+        throw new BadRequestException(NOTHING_TO_SHARE);
+      }
+
+      const updated = await this.links.updateLive(live.id, live, {
+        ...this.settingsData(next),
+        // A new expiry counts from now; leaving it alone keeps the date.
+        ...(patch.expiresInDays !== undefined
+          ? { expiresAt: expiryFrom(next.expiresInDays, now) }
+          : { expiresInDays: live.expiresInDays }),
+      });
+      if (updated) return this.stateOf(call, updated, now);
+    }
+    throw new ConflictException(
+      "This link was changed at the same time. Try again.",
+    );
   }
 
   /** Turns the live link off. Revoking twice is not an error. */
@@ -239,11 +284,15 @@ export class CallShareService {
    */
   async recordView(token: string, viewer: string): Promise<void> {
     const { link } = await this.resolve(token);
-    const fresh = await this.claimOnce(
-      `ringee:call-share:view:${link.id}:${digest(viewer)}`,
-      VIEW_DEDUPE_SECONDS,
-    );
-    if (fresh) await this.links.recordView(link.id);
+    const key = `ringee:call-share:view:${link.id}:${digest(viewer)}`;
+    if (!(await this.claimOnce(key, VIEW_DEDUPE_SECONDS))) return;
+    try {
+      await this.links.recordView(link.id);
+    } catch (error) {
+      // Not counted, so not claimed: the next open counts it.
+      await this.release(key);
+      throw error;
+    }
   }
 
   /**
@@ -252,24 +301,33 @@ export class CallShareService {
    */
   async report(token: string, viewer: string): Promise<void> {
     const { link, call } = await this.resolve(token);
-    const fresh = await this.claimOnce(
-      `ringee:call-share:report:${link.id}:${digest(viewer)}`,
-      REPORT_DEDUPE_SECONDS,
-    );
-    if (!fresh) return;
-    await this.links.recordReport(link.id);
+    const key = `ringee:call-share:report:${link.id}:${digest(viewer)}`;
+    if (!(await this.claimOnce(key, REPORT_DEDUPE_SECONDS))) return;
+    try {
+      await this.links.recordReport(link.id);
+    } catch (error) {
+      await this.release(key);
+      throw error;
+    }
 
+    const emailKey = `ringee:call-share:report-email:${link.id}`;
     const tellTeam = await this.claimOnce(
-      `ringee:call-share:report-email:${link.id}`,
+      emailKey,
       REPORT_DEDUPE_SECONDS,
-    );
-    if (tellTeam) {
-      void this.emailReport(link, call).catch((error: unknown) => {
+    ).catch(() => false);
+    if (!tellTeam) return;
+    // A send that did not go out hands the day's claim back, so the next
+    // report tells the team instead of waiting a day.
+    void this.emailReport(link, call)
+      .then(async (sent) => {
+        if (!sent) await this.release(emailKey);
+      })
+      .catch(async (error: unknown) => {
+        await this.release(emailKey);
         this.logger.warn(
           `Could not email the report of shared link ${link.id}: ${(error as Error)?.name ?? "error"}`,
         );
       });
-    }
   }
 
   /**
@@ -291,6 +349,8 @@ export class CallShareService {
     request.signal?.addEventListener("abort", () => upstream.abort(), {
       once: true,
     });
+    // A viewer who left before the listener was in place left all the same.
+    if (request.signal?.aborted) upstream.abort();
     const timer = setTimeout(() => upstream.abort(), AUDIO_HEADERS_TIMEOUT_MS);
     let res: Response;
     try {
@@ -329,6 +389,29 @@ export class CallShareService {
     };
   }
 
+  /**
+   * Whether an audio stream already open may go on: asked every minute while
+   * it plays, so a revoke, an expiry or the recording turned off ends it.
+   * Any doubt — a token gone, a failed read — ends it too.
+   */
+  async canStillStream(token: string, download: boolean): Promise<boolean> {
+    if (!isShareTokenShape(token)) return false;
+    try {
+      const access = await this.links.findAccessByTokenHash(
+        hashShareToken(token),
+      );
+      if (!access) return false;
+      const { call, ...link } = access;
+      return (
+        grantsAccess(link, call, new Date()) &&
+        link.showRecording &&
+        (!download || link.allowDownload)
+      );
+    } catch {
+      return false;
+    }
+  }
+
   // ── Internals ──────────────────────────────────────────────────────────
 
   private async loadCall(
@@ -352,14 +435,9 @@ export class CallShareService {
   ): Promise<{ link: CallShareLink; call: CallShareDetail }> {
     if (!isShareTokenShape(token)) throw unavailable();
     const found = await this.links.findByTokenHash(hashShareToken(token));
-    if (!found || !isLinkLive(found, now)) throw unavailable();
+    if (!found) throw unavailable();
     const { call, ...link } = found;
-    const inWorkspace = link.organizationId
-      ? call.organizationId === link.organizationId
-      : call.organizationId === null &&
-        call.userId === link.userId &&
-        !call.user?.blockedAt;
-    if (!inWorkspace) throw unavailable();
+    if (!grantsAccess(link, call, now)) throw unavailable();
     return { link, call };
   }
 
@@ -428,21 +506,35 @@ export class CallShareService {
     };
   }
 
-  /** Marks `key` once for `ttlSeconds`. Pacing only: Redis down counts it. */
+  /**
+   * Marks `key` once for `ttlSeconds`. Without Redis nothing can be counted
+   * once, so nothing is counted: the request fails, and can be retried. The
+   * page and its audio do not depend on this.
+   */
   private async claimOnce(key: string, ttlSeconds: number): Promise<boolean> {
+    const unavailableNow = () =>
+      new ServiceUnavailableException("Try again in a moment.");
+    // A queued command would wait out the outage; refuse at once instead.
+    if (!this.redis.isReady()) throw unavailableNow();
     try {
       return await this.redis.setIfAbsent(key, "1", ttlSeconds);
     } catch {
-      return true;
+      throw unavailableNow();
     }
   }
 
+  /** Hands a claim back, so work that did not happen can happen again. */
+  private async release(key: string): Promise<void> {
+    await this.redis.del(key).catch(() => undefined);
+  }
+
+  /** Tells the team. `false` when the provider did not take the email. */
   private async emailReport(
     link: CallShareLink,
     call: CallShareDetail,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const to = apiConfiguration.RINGEE_TEAM_EMAIL;
-    if (!to) return;
+    if (!to) return true;
     const workspace = call.organization?.name
       ? `the organization “${escapeHtml(call.organization.name)}”`
       : "a personal workspace";
@@ -469,5 +561,6 @@ export class CallShareService {
         `The report of shared link ${link.id} was not emailed: the provider refused it`,
       );
     }
+    return result.accepted;
   }
 }

@@ -69,3 +69,18 @@ export interface DeepgramLiveSession {
   close(): void;
   readonly track: string;
 }
+
+/** What Ringee's own speech-to-text writes as a transcript's `provider`. */
+const SPEECH_TO_TEXT_PROVIDER = "deepgram";
+
+/**
+ * Whether a stored transcript came from Ringee's own speech-to-text — live
+ * over the call's leg, or over the recording — rather than from a voice
+ * provider that held the conversation itself (an AI voice agent call). A
+ * missing provider is the column's default: speech-to-text.
+ */
+export function isSpeechToTextTranscript(
+  provider: string | null | undefined,
+): boolean {
+  return !provider || provider === SPEECH_TO_TEXT_PROVIDER;
+}

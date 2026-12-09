@@ -7,7 +7,9 @@ import { afterEach, describe, it } from "node:test";
 import {
   BadGatewayException,
   BadRequestException,
+  ConflictException,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import type { CallShareDetail, CallShareLink } from "@ringee/database";
 import { CallShareService } from "./call-share.service";
@@ -124,7 +126,11 @@ function service(parts: {
     (parts.calls ?? {}) as never,
     (parts.links ?? {}) as never,
     crypto as never,
-    (parts.redis ?? { setIfAbsent: async () => true }) as never,
+    (parts.redis ?? {
+      isReady: () => true,
+      setIfAbsent: async () => true,
+      del: async () => undefined,
+    }) as never,
     { send: async () => ({ accepted: true, providerEmailId: null }) } as never,
   );
 }
@@ -370,6 +376,7 @@ describe("CallShareService — managing a link", () => {
     const s = service({
       calls: { findShareDetailForOwner: async () => call() },
       links: {
+        findLiveForCall: async () => null,
         createUnlessLive: async (input: Record<string, unknown>) => {
           stored = input;
           return {
@@ -409,10 +416,31 @@ describe("CallShareService — managing a link", () => {
           call({ publicRecordings: [], callTranscriptions: [] } as never),
       },
       links: {
+        findLiveForCall: async () => null,
         createUnlessLive: async () => assert.fail("must not create"),
       },
     });
     await assert.rejects(s.create(ctx, CALL, {}, USER), BadRequestException);
+  });
+
+  it("answers a second creation with the live link, whatever it chose", async () => {
+    const live = link({ showNotes: true });
+    const s = service({
+      calls: { findShareDetailForOwner: async () => call() },
+      links: {
+        findLiveForCall: async () => live,
+        createUnlessLive: async () => assert.fail("must not create"),
+      },
+    });
+    // A stale tab asking for nothing to share still gets the link back.
+    const state = await s.create(
+      ctx,
+      CALL,
+      { showRecording: false, showTranscript: false },
+      USER,
+    );
+    assert.equal(state.link?.settings.showNotes, true);
+    assert.equal(state.link?.settings.showRecording, true);
   });
 
   it("changes only what an update names, and keeps the expiry unless it is named", async () => {
@@ -423,7 +451,11 @@ describe("CallShareService — managing a link", () => {
       calls: { findShareDetailForOwner: async () => call() },
       links: {
         findLiveForCall: async () => live,
-        updateLive: async (_id: string, data: Record<string, unknown>) => {
+        updateLive: async (
+          _id: string,
+          _expected: unknown,
+          data: Record<string, unknown>,
+        ) => {
           changes = data;
           return { ...live, ...data };
         },
@@ -438,6 +470,50 @@ describe("CallShareService — managing a link", () => {
     await s.update(ctx, CALL, { expiresInDays: null });
     assert.equal(changes?.expiresInDays, null);
     assert.equal(changes?.expiresAt, null);
+  });
+
+  it("keeps a change made at the same time, applying its own over it", async () => {
+    const before = link();
+    // Someone else turned the phone numbers on while this request ran.
+    const meanwhile = link({ showPhones: true, updatedAt: new Date() });
+    const reads = [before, meanwhile];
+    const writes: { expected: unknown; data: Record<string, unknown> }[] = [];
+    const s = service({
+      calls: { findShareDetailForOwner: async () => call() },
+      links: {
+        findLiveForCall: async () => reads.shift() ?? meanwhile,
+        updateLive: async (
+          _id: string,
+          expected: unknown,
+          data: Record<string, unknown>,
+        ) => {
+          writes.push({ expected, data });
+          // The first write expected the old settings: it no longer matches.
+          return writes.length === 1 ? null : { ...meanwhile, ...data };
+        },
+      },
+    });
+    const state = await s.update(ctx, CALL, { showNotes: true });
+    assert.equal(writes.length, 2);
+    assert.equal(writes[1]?.expected, meanwhile);
+    assert.equal(writes[1]?.data.showPhones, true);
+    assert.equal(writes[1]?.data.showNotes, true);
+    assert.equal(state.link?.settings.showPhones, true);
+    assert.equal(state.link?.settings.showNotes, true);
+  });
+
+  it("gives up with a conflict when the link keeps changing under it", async () => {
+    const s = service({
+      calls: { findShareDetailForOwner: async () => call() },
+      links: {
+        findLiveForCall: async () => link(),
+        updateLive: async () => null,
+      },
+    });
+    await assert.rejects(
+      s.update(ctx, CALL, { showNotes: true }),
+      ConflictException,
+    );
   });
 
   it("will not turn off both the recording and the transcript", async () => {
@@ -597,7 +673,7 @@ describe("CallShareService — the public page", () => {
     await assert.rejects(s.openAudio(TOKEN, {}), BadGatewayException);
   });
 
-  it("counts an open once per viewer in the window, and still counts when Redis is down", async () => {
+  it("counts an open once per viewer in the window", async () => {
     const counted: string[] = [];
     const claims = new Set<string>();
     const s = service({
@@ -606,6 +682,7 @@ describe("CallShareService — the public page", () => {
         recordView: async (id: string) => counted.push(id),
       },
       redis: {
+        isReady: () => true,
         setIfAbsent: async (key: string) => {
           if (claims.has(key)) return false;
           claims.add(key);
@@ -617,19 +694,135 @@ describe("CallShareService — the public page", () => {
     await s.recordView(TOKEN, "203.0.113.7");
     await s.recordView(TOKEN, "198.51.100.2");
     assert.deepEqual(counted, ["link-1", "link-1"]);
+  });
 
-    const down = service({
+  it("counts nothing without Redis: the open is refused and can be retried", async () => {
+    const counted: string[] = [];
+    let asked = false;
+    const offline = service({
+      links: {
+        findByTokenHash: async () => ({ ...link(), call: call() }),
+        recordView: async (id: string) => counted.push(id),
+        recordReport: async (id: string) => counted.push(id),
+      },
+      // Disconnected: a command would wait for the reconnect.
+      redis: {
+        isReady: () => false,
+        setIfAbsent: async () => {
+          asked = true;
+          return true;
+        },
+      },
+    });
+    await assert.rejects(
+      offline.recordView(TOKEN, "203.0.113.7"),
+      ServiceUnavailableException,
+    );
+    await assert.rejects(
+      offline.report(TOKEN, "203.0.113.7"),
+      ServiceUnavailableException,
+    );
+    assert.equal(asked, false);
+
+    const failing = service({
       links: {
         findByTokenHash: async () => ({ ...link(), call: call() }),
         recordView: async (id: string) => counted.push(id),
       },
       redis: {
+        isReady: () => true,
         setIfAbsent: async () => {
           throw new Error("redis down");
         },
       },
     });
-    await down.recordView(TOKEN, "203.0.113.7");
-    assert.equal(counted.length, 3);
+    await assert.rejects(
+      failing.recordView(TOKEN, "203.0.113.7"),
+      ServiceUnavailableException,
+    );
+    assert.deepEqual(counted, []);
+  });
+
+  it("hands the claim back when a count could not be saved", async () => {
+    const released: string[] = [];
+    const s = service({
+      links: {
+        findByTokenHash: async () => ({ ...link(), call: call() }),
+        recordView: async () => {
+          throw new Error("database down");
+        },
+        recordReport: async () => {
+          throw new Error("database down");
+        },
+      },
+      redis: {
+        isReady: () => true,
+        setIfAbsent: async () => true,
+        del: async (key: string) => {
+          released.push(key);
+        },
+      },
+    });
+    await assert.rejects(s.recordView(TOKEN, "203.0.113.7"), /database down/);
+    await assert.rejects(s.report(TOKEN, "203.0.113.7"), /database down/);
+    assert.equal(released.length, 2);
+    assert.ok(released[0]?.startsWith("ringee:call-share:view:link-1:"));
+    assert.ok(released[1]?.startsWith("ringee:call-share:report:link-1:"));
+  });
+
+  it("does not fetch the recording for a viewer who already left", async () => {
+    let signal: AbortSignal | undefined;
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      signal = init?.signal ?? undefined;
+      if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+      return new Response("mp3");
+    }) as typeof fetch;
+    const { s } = publicService({ ...link(), call: call() });
+    const gone = new AbortController();
+    gone.abort();
+    await assert.rejects(
+      s.openAudio(TOKEN, { signal: gone.signal }),
+      BadGatewayException,
+    );
+    assert.equal(signal?.aborted, true);
+  });
+
+  it("lets an open audio stream go on only while the link still shares it", async () => {
+    const access = (overrides: Partial<CallShareLink> = {}) => ({
+      revokedAt: null,
+      expiresAt: null,
+      showRecording: true,
+      allowDownload: false,
+      userId: USER,
+      organizationId: ORG,
+      ...overrides,
+      call: {
+        userId: USER,
+        organizationId: ORG,
+        user: { blockedAt: null },
+      },
+    });
+    const ask = async (found: unknown, download = false, token = TOKEN) =>
+      service({
+        links: {
+          findAccessByTokenHash: async () => {
+            if (found instanceof Error) throw found;
+            return found;
+          },
+        },
+      }).canStillStream(token, download);
+
+    assert.equal(await ask(access()), true);
+    assert.equal(await ask(access({ revokedAt: AT })), false);
+    assert.equal(
+      await ask(access({ expiresAt: new Date(Date.now() - 1000) })),
+      false,
+    );
+    assert.equal(await ask(access({ showRecording: false })), false);
+    assert.equal(await ask(access(), true), false);
+    assert.equal(await ask(access({ allowDownload: true }), true), true);
+    assert.equal(await ask(null), false);
+    assert.equal(await ask(new Error("database down")), false);
+    assert.equal(await ask(access(), false, "short"), false);
   });
 });

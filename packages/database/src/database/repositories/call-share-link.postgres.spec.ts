@@ -160,13 +160,43 @@ describe(
       const { link } = await links.createUnlessLive(input(call.id));
       assert.equal(await links.revoke(link.id, userId), true);
       assert.equal(await links.revoke(link.id, userId), false);
-      assert.equal(await links.updateLive(link.id, { showNotes: true }), null);
+      assert.equal(
+        await links.updateLive(link.id, link, { showNotes: true }),
+        null,
+      );
       const again = await links.createUnlessLive(input(call.id));
       assert.equal(again.created, true);
       assert.equal(
         await prisma.callShareLink.count({ where: { callId: call.id } }),
         2,
       );
+    });
+
+    it("changes a link only while it still shows what the change was based on", async () => {
+      const call = await newCall();
+      const { link } = await links.createUnlessLive(input(call.id));
+      const first = await links.updateLive(link.id, link, { showNotes: true });
+      assert.equal(first?.showNotes, true);
+      // A second change still based on the original settings is refused.
+      assert.equal(
+        await links.updateLive(link.id, link, { showPhones: true }),
+        null,
+      );
+      const second = await links.updateLive(link.id, first!, {
+        showPhones: true,
+      });
+      assert.equal(second?.showNotes, true);
+      assert.equal(second?.showPhones, true);
+    });
+
+    it("reads whether a link still opens without its call's page", async () => {
+      const call = await newCall();
+      const { link } = await links.createUnlessLive(input(call.id));
+      const access = await links.findAccessByTokenHash(link.tokenHash);
+      assert.equal(access?.revokedAt, null);
+      assert.equal(access?.showRecording, true);
+      assert.equal(access?.call.organizationId, organizationId);
+      assert.equal("callTranscriptions" in (access?.call ?? {}), false);
     });
 
     it("counts concurrent opens without losing one", async () => {

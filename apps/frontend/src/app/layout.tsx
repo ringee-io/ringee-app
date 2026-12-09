@@ -224,8 +224,9 @@ export default async function RootLayout({
         )}
       >
         <NextTopLoader color='var(--primary)' showSpinner={false} />
-        {/* Product analytics pageviews (Stage 4B); no-op without a key. */}
-        <PostHogPageviews />
+        {/* Product analytics pageviews (Stage 4B); no-op without a key. Not
+            on a shared call's page, whose URL is its credential. */}
+        {sharedCall ? null : <PostHogPageviews />}
         <NextIntlClientProvider locale={locale} messages={messages}>
           <NuqsAdapter>
             <ThemeProvider

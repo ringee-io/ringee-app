@@ -1,6 +1,8 @@
 import { Injectable, Inject, Logger } from "@nestjs/common";
 
 interface RedisClient {
+  /** Connected and accepting commands, as opposed to queueing them. */
+  readonly isReady: boolean;
   set(
     key: string,
     value: string,
@@ -28,6 +30,15 @@ export class RedisService {
   private readonly logger = new Logger(RedisService.name);
 
   constructor(@Inject("REDIS_CLIENT") private readonly client: RedisClient) {}
+
+  /**
+   * Whether a command sent now goes out at once. While the connection is down
+   * the client queues commands until it reconnects, so a caller that must not
+   * wait on an outage (a rate limiter that fails open) checks this first.
+   */
+  isReady(): boolean {
+    return this.client.isReady;
+  }
 
   /**
    * Set a value in Redis with optional TTL

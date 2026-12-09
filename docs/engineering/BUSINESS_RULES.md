@@ -738,7 +738,9 @@ the link says, and a number is shared only when it is an international number
 (a SIP address is routing). A link must show the recording or the transcript.
 The recording streams through the API from the public copy (`REC-001`), one byte
 range per request, so its storage URL never reaches the viewer and a revoke
-stops the audio as well. Only a finished transcript is shown.
+stops the audio as well: a stream still open re-checks the link every minute
+and ends once it no longer grants the recording. Only a finished transcript is
+shown.
 
 The token is 32 random bytes, like a magic link (`SESS-001`): looked up by its
 SHA-256 hash, and kept encrypted with the app key so the people who manage the
@@ -747,7 +749,9 @@ revoked, expired, a call no longer in the workspace the link was made in, a
 personal workspace whose owner is blocked (`WRK-007`) — like `SESS-002`. The
 public routes are paced per client address. «Opened N times» counts one open
 per viewer every ten minutes; «Report call» counts once per viewer a day and
-emails the team once a day per link, best-effort.
+emails the team once a day per link, best-effort. Counting once needs Redis:
+without it an open or a report is refused (and can be retried), never counted
+twice, and a count that failed to save hands its claim back.
 
 A transcript line is the agent's or the contact's by how it was recorded: a
 voice provider's transcript by its side; a live stream by its track, where
@@ -757,7 +761,9 @@ spoke first (whoever picked up an outbound call, whoever answered an inbound
 one).
 
 The page is never indexed, sends no referrer, and loads no third-party
-analytics or error reporting: its URL is the credential.
+analytics or error reporting; the service worker never caches its requests, and
+a server error on it reaches Sentry with the route template, not the token: its
+URL is the credential.
 
 - **Source of truth:** `CallShareService`, `buildSharedCallView`
   (`packages/services/src/services/call-share/`), `CallShareLinkRepository`,

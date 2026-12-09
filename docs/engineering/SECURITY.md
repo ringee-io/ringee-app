@@ -101,7 +101,9 @@ A shared-call link is the one token kept recoverable: the people who manage the
 call copy the same URL again, so it is stored encrypted with the app key next
 to its hash. Its URL is its credential, so the page at `/c/<token>` loads no
 third-party analytics and no Sentry, sends no referrer and is never indexed;
-its audio streams through the API, so the storage URL never reaches a viewer.
+the service worker never caches its requests, a server error on it is reported
+with the route template instead of the token, and its audio streams through the
+API, so the storage URL never reaches a viewer.
 
 ## Encryption at rest
 

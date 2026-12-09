@@ -23,6 +23,27 @@ export type CallShareLinkWithCall = Prisma.CallShareLinkGetPayload<{
   include: { call: { include: typeof CALL_SHARE_INCLUDE } };
 }>;
 
+/** Only what deciding whether a link still opens needs. */
+const CALL_SHARE_ACCESS_SELECT = {
+  revokedAt: true,
+  expiresAt: true,
+  showRecording: true,
+  allowDownload: true,
+  userId: true,
+  organizationId: true,
+  call: {
+    select: {
+      userId: true,
+      organizationId: true,
+      user: { select: { blockedAt: true } },
+    },
+  },
+} satisfies Prisma.CallShareLinkSelect;
+
+export type CallShareLinkAccess = Prisma.CallShareLinkGetPayload<{
+  select: typeof CALL_SHARE_ACCESS_SELECT;
+}>;
+
 /**
  * The live link of a call — the one `revokedAt IS NULL` row the partial
  * unique index allows (CALL-017).
@@ -127,15 +148,31 @@ export class CallShareLinkRepository {
   }
 
   /**
-   * Changes what a live link shows. `null` when it is no longer live — it was
-   * revoked in the meantime — so a late toggle never edits a dead link.
+   * Changes what a live link shows, only while it still shows `expected` — a
+   * compare-and-set, so two changes made at once never overwrite each other.
+   * `null` when the link was revoked or changed in the meantime: the caller
+   * reads it again and decides.
    */
   async updateLive(
     id: string,
+    expected: CallShareLinkSettings,
     settings: Partial<CallShareLinkSettings>,
   ): Promise<CallShareLink | null> {
     const { count } = await this.prisma.callShareLink.updateMany({
-      where: { id, revokedAt: null },
+      where: {
+        id,
+        revokedAt: null,
+        showRecording: expected.showRecording,
+        showTranscript: expected.showTranscript,
+        showOutcome: expected.showOutcome,
+        showContact: expected.showContact,
+        showAgent: expected.showAgent,
+        showNotes: expected.showNotes,
+        showPhones: expected.showPhones,
+        allowDownload: expected.allowDownload,
+        expiresInDays: expected.expiresInDays,
+        expiresAt: expected.expiresAt,
+      },
       data: { ...settings, updatedAt: new Date() },
     });
     if (count !== 1) return null;
@@ -162,6 +199,16 @@ export class CallShareLinkRepository {
     return this.prisma.callShareLink.findUnique({
       where: { tokenHash },
       include: { call: { include: CALL_SHARE_INCLUDE } },
+    });
+  }
+
+  /** Whether a link still opens, read without the call's page. */
+  async findAccessByTokenHash(
+    tokenHash: string,
+  ): Promise<CallShareLinkAccess | null> {
+    return this.prisma.callShareLink.findUnique({
+      where: { tokenHash },
+      select: CALL_SHARE_ACCESS_SELECT,
     });
   }
 

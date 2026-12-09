@@ -8,6 +8,7 @@ import {
 } from "@ringee/database";
 import {
   CALL_SHARE_EXPIRY_DAYS,
+  isSpeechToTextTranscript,
   type CallShareExpiryDays,
 } from "@ringee/platform";
 import type {
@@ -198,8 +199,7 @@ export function sharedTranscript(
 
   const providerTranscript =
     transcript.source === TranscriptionSource.realtime &&
-    !!transcript.provider &&
-    transcript.provider !== "deepgram";
+    !isSpeechToTextTranscript(transcript.provider);
   const how = {
     inbound: isInboundDirection(call.direction),
     providerTranscript,

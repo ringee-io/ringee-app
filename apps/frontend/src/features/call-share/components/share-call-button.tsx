@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Share } from 'lucide-react';
 import { Button } from '@ringee/frontend-shared/components/ui/button';
@@ -23,11 +23,13 @@ export function ShareCallButton({
   const t = useTranslations('activities.share');
   const share = useCallShare(callId);
   const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
   const live = !!share.state?.link;
 
   return (
     <>
       <Button
+        ref={opener}
         type='button'
         variant='outline'
         className={cn(
@@ -53,6 +55,7 @@ export function ShareCallButton({
         callId={callId}
         kicker={kicker}
         share={share}
+        returnFocusRef={opener}
       />
     </>
   );

@@ -231,6 +231,10 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
   const audio = useRef<HTMLAudioElement>(null);
   const bigPlay = useRef<HTMLButtonElement>(null);
   const linesBox = useRef<HTMLOListElement>(null);
+  const panelBox = useRef<HTMLElement>(null);
+  const transcriptToggle = useRef<HTMLButtonElement>(null);
+  /** The control that opened the transcript: closing it gives the focus back. */
+  const panelOpener = useRef<HTMLElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(
@@ -296,7 +300,8 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
   const play = useCallback(() => {
     const el = audio.current;
     if (!el) return;
-    if (duration > 0 && el.currentTime >= duration - 0.25) el.currentTime = 0;
+    // Play after the end starts over; a line picked near the end plays there.
+    if (el.ended) el.currentTime = 0;
     wantsPlay.current = true;
     setFocus(true);
     if (el.error) {
@@ -310,7 +315,7 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
       // Refused (the audio failed, or no user gesture): the error listener
       // already says so for a failure.
     });
-  }, [duration, t]);
+  }, [t]);
 
   const pause = useCallback(() => audio.current?.pause(), []);
 
@@ -318,7 +323,12 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
     (seconds: number) => {
       const el = audio.current;
       if (!el) return;
-      const next = Math.max(0, Math.min(duration || 0, seconds));
+      // Before the length is known the browser keeps the position and
+      // applies it, clamped, once the metadata is in.
+      const next =
+        duration > 0
+          ? Math.max(0, Math.min(duration, seconds))
+          : Math.max(0, seconds);
       el.currentTime = next;
       setTime(next);
     },
@@ -358,12 +368,33 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
     [play, seek]
   );
 
-  const openPanel = useCallback(
-    (open: boolean) => {
-      setPanel(open);
-      if (open && hasRecording) setFocus(true);
-    },
-    [hasRecording]
+  const openPanel = useCallback(() => {
+    const active = document.activeElement;
+    panelOpener.current = active instanceof HTMLElement ? active : null;
+    setPanel(true);
+    if (hasRecording) setFocus(true);
+  }, [hasRecording]);
+
+  /**
+   * Closes the transcript. Focus inside it goes back to the control that
+   * opened it — or, when that one is no longer on screen, to the player's
+   * transcript button; focus elsewhere stays where it is.
+   */
+  const closePanel = useCallback(() => {
+    const inside = !!panelBox.current?.contains(document.activeElement);
+    setPanel(false);
+    if (!inside) return;
+    const opener = panelOpener.current;
+    const target =
+      opener?.isConnected && opener.getClientRects().length > 0
+        ? opener
+        : transcriptToggle.current;
+    requestAnimationFrame(() => target?.focus({ preventScroll: true }));
+  }, []);
+
+  const togglePanel = useCallback(
+    () => (panelOpen.current ? closePanel() : openPanel()),
+    [closePanel, openPanel]
   );
 
   /** Back to the overview: pause where it was, close the transcript. */
@@ -405,7 +436,7 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
       if (event.defaultPrevented) return;
       if (event.key === 'Escape') {
         if (panelOpen.current && hasRecording) {
-          setPanel(false);
+          closePanel();
           return;
         }
         if (focused.current) overview(true);
@@ -425,7 +456,7 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hasRecording, overview, pause, play, seek]);
+  }, [closePanel, hasRecording, overview, pause, play, seek]);
 
   // ── Waveform ─────────────────────────────────────────────────────────
   const paths = useMemo(
@@ -587,7 +618,10 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
             aria-label={t('stageLabel')}
             onClick={(event) => {
               if (focus) return;
-              if ((event.target as HTMLElement).closest('button, a')) return;
+              // Controls do their own thing — the waveform seeks, it does not
+              // start playback.
+              const target = event.target as HTMLElement;
+              if (target.closest('button, a, [role="slider"]')) return;
               play();
             }}
           >
@@ -729,10 +763,12 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
                   </button>
                   {transcript ? (
                     <button
+                      ref={transcriptToggle}
                       type='button'
                       className={styles.ctl}
+                      aria-label={t('transcript')}
                       aria-pressed={panel}
-                      onClick={() => openPanel(!panel)}
+                      onClick={togglePanel}
                     >
                       <FileText aria-hidden />
                       <span className={styles.ctlLabel}>{t('transcript')}</span>
@@ -761,6 +797,7 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
 
         {transcript ? (
           <aside
+            ref={panelBox}
             className={styles.panel}
             aria-label={t('transcript')}
             aria-hidden={hasRecording && !panel}
@@ -774,7 +811,7 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
                 <button
                   type='button'
                   className={styles.panelClose}
-                  onClick={() => openPanel(false)}
+                  onClick={closePanel}
                   aria-label={t('closeTranscript')}
                   tabIndex={panel ? 0 : -1}
                 >
@@ -799,7 +836,7 @@ function SharedCall({ token, view }: { token: string; view: SharedCallView }) {
       <Footer
         transcriptLink={
           transcript && hasRecording
-            ? { open: panel, toggle: () => openPanel(!panel) }
+            ? { open: panel, toggle: togglePanel }
             : null
         }
         report={() => void report()}
