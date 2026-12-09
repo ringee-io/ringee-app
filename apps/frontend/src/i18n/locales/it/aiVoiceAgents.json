@@ -131,6 +131,37 @@
     "effectiveCalendar": "Questo agente prenota su {name} ({timezone}).",
     "manageAvailability": "Gestisci disponibilità"
   },
+  "machineDetection": {
+    "title": "Rilevamento della segreteria",
+    "hint": "Distingue una persona da una segreteria appena la chiamata riceve risposta, così l'agente non parla con una macchina.",
+    "enable": "Attiva il rilevamento della segreteria",
+    "action": "Quando viene rilevata una segreteria",
+    "actions": {
+      "end_call": "Termina la chiamata",
+      "leave_message": "Lascia un messaggio in segreteria",
+      "continue_conversation": "Continua la conversazione"
+    },
+    "actionHints": {
+      "end_call": "L'agente riaggancia appena risponde una segreteria.",
+      "leave_message": "L'agente lascia il tuo messaggio, poi riaggancia.",
+      "continue_conversation": "L'agente prosegue come se avesse risposto una persona."
+    },
+    "message": "Messaggio in segreteria",
+    "messageHint": "Pronunciato parola per parola in segreteria.",
+    "messagePlaceholder": "Ciao, sono Sofia di Acme. Ti chiamo per il tuo appuntamento: richiamaci quando puoi.",
+    "mode": "Rilevamento",
+    "modes": {
+      "standard": "Standard",
+      "premium": "Premium"
+    },
+    "modeHints": {
+      "standard": "Adatto alla maggior parte delle chiamate.",
+      "premium": "Più preciso, a un prezzo più alto."
+    },
+    "pricePerDetection": "{price} per rilevamento",
+    "billingNote": "Addebitato una volta per chiamata con risposta, che risponda una persona o una macchina. Le chiamate senza risposta non vengono addebitate.",
+    "disabledHint": "Le chiamate partono senza rilevamento: l'agente parla con chiunque, o qualunque cosa, risponda."
+  },
   "voice": {
     "title": "Voce",
     "hint": "Premi play per ascoltare una voce. L'agente parla la sua lingua.",
@@ -386,6 +417,7 @@
     "phone": "Telefono",
     "started": "Iniziata",
     "status": "Stato",
+    "answeredBy": "Risposta da",
     "outcome": "Esito",
     "summary": "Riassunto",
     "outcomes": {
@@ -400,6 +432,12 @@
       "no_conversation": "Nessuna conversazione",
       "wrong_number": "Numero errato",
       "unknown": "Sconosciuto"
+    },
+    "answeredByValues": {
+      "human": "Persona",
+      "machine": "Segreteria",
+      "fax": "Fax",
+      "unknown": "Non determinato"
     }
   },
   "validation": {
@@ -420,7 +458,9 @@
     "saveError": "Impossibile salvare l'agente.",
     "keyVerified": "Chiave API verificata",
     "keyRejected": "Il fornitore ha rifiutato quella chiave.",
-    "keyCheckError": "Impossibile controllare quella chiave."
+    "keyCheckError": "Impossibile controllare quella chiave.",
+    "voicemailMessageRequired": "Scrivi il messaggio che l'agente lascia in segreteria.",
+    "voicemailMessageTooLong": "Il messaggio in segreteria deve avere al massimo 1000 caratteri."
   },
   "blockers": {
     "name": "un nome",

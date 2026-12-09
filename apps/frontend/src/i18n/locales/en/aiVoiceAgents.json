@@ -131,6 +131,37 @@
     "effectiveCalendar": "This agent books on {name} ({timezone}).",
     "manageAvailability": "Manage availability"
   },
+  "machineDetection": {
+    "title": "Answering Machine Detection",
+    "hint": "Tells a person from a voicemail as soon as a call is answered, so the agent doesn't hold a conversation with a machine.",
+    "enable": "Enable answering machine detection",
+    "action": "When voicemail is detected",
+    "actions": {
+      "end_call": "End call",
+      "leave_message": "Leave a voicemail",
+      "continue_conversation": "Continue conversation"
+    },
+    "actionHints": {
+      "end_call": "The agent hangs up as soon as a voicemail answers.",
+      "leave_message": "The agent leaves your message, then hangs up.",
+      "continue_conversation": "The agent carries on as if a person had answered."
+    },
+    "message": "Voicemail message",
+    "messageHint": "Said word for word on the voicemail.",
+    "messagePlaceholder": "Hi, this is Sofia from Acme. I'm calling about your appointment — please call us back when you can.",
+    "mode": "Detection",
+    "modes": {
+      "standard": "Standard",
+      "premium": "Premium"
+    },
+    "modeHints": {
+      "standard": "Good for most calls.",
+      "premium": "More accurate, at a higher price."
+    },
+    "pricePerDetection": "{price} per detection",
+    "billingNote": "Charged once per answered call, whether a person or a machine picks up. Unanswered calls are not charged.",
+    "disabledHint": "Calls go out without detection: the agent talks to whoever, or whatever, answers."
+  },
   "voice": {
     "title": "Voice",
     "hint": "Press play to hear a voice. The agent speaks its language.",
@@ -386,6 +417,7 @@
     "phone": "Phone",
     "started": "Started",
     "status": "Status",
+    "answeredBy": "Answered by",
     "outcome": "Outcome",
     "summary": "Summary",
     "outcomes": {
@@ -400,6 +432,12 @@
       "no_conversation": "No conversation",
       "wrong_number": "Wrong number",
       "unknown": "Unknown"
+    },
+    "answeredByValues": {
+      "human": "Person",
+      "machine": "Voicemail",
+      "fax": "Fax",
+      "unknown": "Undetermined"
     }
   },
   "validation": {
@@ -420,7 +458,9 @@
     "saveError": "Could not save the agent.",
     "keyVerified": "API key verified",
     "keyRejected": "That key was rejected by the provider.",
-    "keyCheckError": "Could not check that key."
+    "keyCheckError": "Could not check that key.",
+    "voicemailMessageRequired": "Write the message the agent leaves on a voicemail.",
+    "voicemailMessageTooLong": "The voicemail message has to be 1000 characters or fewer."
   },
   "blockers": {
     "name": "a name",

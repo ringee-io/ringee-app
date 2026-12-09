@@ -35,6 +35,12 @@ const GREETING_MODES = [
   "assistant_generates_greeting",
   "assistant_waits_for_user",
 ] as const;
+const AMD_MODES = ["standard", "premium"] as const;
+const VOICEMAIL_ACTIONS = [
+  "end_call",
+  "leave_message",
+  "continue_conversation",
+] as const;
 
 /**
  * Validation here is the boundary that decides what a user sees when they get
@@ -274,6 +280,32 @@ export class SaveVoiceAgentDto {
     message: "The meeting title has to be 120 characters or fewer.",
   })
   meetingTitle?: string | null;
+
+  /**
+   * Answering-machine detection on the calls this agent places (AGENT-026).
+   * On by default; a receptionist never places calls, so it never applies.
+   */
+  @IsOptional()
+  @IsBoolean({ message: "Turn answering machine detection on or off." })
+  amdEnabled?: boolean;
+
+  @IsOptional()
+  @IsIn(AMD_MODES, { message: "Choose Standard or Premium detection." })
+  amdMode?: (typeof AMD_MODES)[number];
+
+  @IsOptional()
+  @IsIn(VOICEMAIL_ACTIONS, {
+    message: "Choose what the agent does when it reaches a voicemail.",
+  })
+  voicemailAction?: (typeof VOICEMAIL_ACTIONS)[number];
+
+  /** The words left on a voicemail; required when the action leaves one. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000, {
+    message: "The voicemail message has to be 1000 characters or fewer.",
+  })
+  voicemailMessage?: string | null;
 }
 
 export class CreateVoiceAgentDto extends SaveVoiceAgentDto {

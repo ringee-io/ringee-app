@@ -328,7 +328,8 @@
       "joinLink": "Link de acesso",
       "meetingFallback": "Reunião",
       "providerCost": "Custo do fornecedor de IA",
-      "charged": "IA cobrada"
+      "charged": "IA cobrada",
+      "amdCharged": "Deteção de atendedor de chamadas"
     },
     "contact": {
       "title": "Contacto",
@@ -426,6 +427,12 @@
       "positive": "Positivo",
       "neutral": "Neutro",
       "negative": "Negativo"
+    },
+    "answeredBy": {
+      "human": "Atendeu uma pessoa",
+      "machine": "Correio de voz detetado",
+      "fax": "Fax detetado",
+      "unknown": "Deteção inconclusiva"
     }
   },
   "dialer": {

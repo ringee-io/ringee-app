@@ -92,6 +92,20 @@ export function formatMoney(value: number | null | undefined): string {
   return `$${value.toFixed(digits)}`;
 }
 
+/**
+ * A charge of a few thousandths of a dollar — one answering-machine detection
+ * — in the reader's locale, to the precision it was charged at. Rounded to
+ * cents it would read as free.
+ */
+export function formatFractionalUsd(value: number, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 5
+  }).format(value);
+}
+
 /** The other party — the number the workspace was talking to. */
 export function counterparty(call: CallDetail): string {
   return call.direction === 'inbound' ? call.fromNumber : call.toNumber;

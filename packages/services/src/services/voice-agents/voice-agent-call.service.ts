@@ -59,6 +59,7 @@ import { VoiceAgentBlueprintRegistry } from "./blueprints/voice-agent-blueprint.
 import { assertVoiceAgentAccess } from "./voice-agent-access";
 import { VoiceAgentService } from "./voice-agent.service";
 import { voiceAgentRuntimeVariables } from "./voice-agent-conversation";
+import { machineDetectionModeFor } from "./voice-agent-machine-detection";
 import {
   AI_VOICE_AGENT_CALL_SOURCE,
   AI_VOICE_AGENT_CONTACT_SOURCE,
@@ -557,6 +558,10 @@ export class VoiceAgentCallService {
           callbackTokenHash: hashApiKey(callbackToken),
           idempotencyKey: input.idempotencyKey ?? null,
           responsibleUserId: input.responsibleUserId ?? null,
+          // Whether this call asks for answering-machine detection, pinned
+          // before it is placed: the leg is requested from this, and the
+          // verdict is recorded and charged against it (AGENT-026).
+          amdMode: machineDetectionModeFor(agent),
         };
         const settings = this.dispatch
           ? (await this.dispatch.getSettings()).settings
@@ -771,6 +776,20 @@ export class VoiceAgentCallService {
                 apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS,
             ),
             record: true,
+            // Requested from what the row pinned, so the request, the verdict
+            // and the charge can never disagree about the call (AGENT-026).
+            // The verdict comes back on the call's own status route.
+            ...(agentCall.amdMode
+              ? {
+                  machineDetection: {
+                    mode: agentCall.amdMode,
+                    resultCallbackUrl: this.statusCallbackUrl(
+                      agentCall.id,
+                      callbackToken,
+                    ),
+                  },
+                }
+              : {}),
           })
           .catch((error: unknown) => {
             // Only a refusal the provider stated proves no leg exists. A
@@ -1301,6 +1320,7 @@ export class VoiceAgentCallService {
       // From here on this is the ordinary flow: the row exists as `created`, and
       // whatever the provider answers is read the way an inline start reads it.
       let callId: string | null = null;
+      let queuedAgentCall: AiVoiceAgentCall = row;
       // Set the moment the provider request may leave. Until then nothing has
       // been sent, whatever fails.
       let sending = false;
@@ -1317,7 +1337,11 @@ export class VoiceAgentCallService {
           source: AI_VOICE_AGENT_CALL_SOURCE,
         });
         callId = call.id;
-        await this.agentCalls.update(agentCallId, { callId: call.id });
+        // Detection follows the agent as it is at dispatch, not as it was when
+        // the call was queued, and is pinned before anything is sent.
+        const amdMode = machineDetectionModeFor(agent);
+        await this.agentCalls.update(agentCallId, { callId: call.id, amdMode });
+        queuedAgentCall = { ...row, amdMode };
         await this.reservePlacement(ctx, agentCallId, callId);
         // The last word before the request: the person may have joined the DNC
         // list, or the money run out, while the call was being prepared.
@@ -1326,7 +1350,7 @@ export class VoiceAgentCallService {
         const placed = await this.placeLeg({
           ctx,
           agent,
-          agentCall: row,
+          agentCall: queuedAgentCall,
           callId,
           callingAppId,
           from: row.fromNumber,

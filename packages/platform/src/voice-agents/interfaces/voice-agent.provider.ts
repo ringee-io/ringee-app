@@ -144,6 +144,12 @@ export interface VoiceAgentConfig {
   recordCalls?: boolean;
   /** Gives the assistant one extra model turn after the live call ends. */
   postConversationEnabled?: boolean;
+  /**
+   * What to do when a call this assistant places reaches a voicemail. Absent
+   * leaves the provider's default, which is what every agent had before
+   * answering-machine detection existed (AGENT-026).
+   */
+  voicemailDetection?: VoiceAgentVoicemailDetection | null;
 }
 
 /** A provider assistant as Ringee cares about it. */
@@ -192,6 +198,12 @@ export interface VoiceAgentAssistant {
    * (`undefined`) means unknown, not stale.
    */
   instructions?: string | null;
+  /**
+   * The voicemail reaction the assistant holds, as last saved. `null` means
+   * none is configured; `undefined` means the provider did not say, which is
+   * unknown rather than stale.
+   */
+  voicemailDetection?: VoiceAgentVoicemailDetection | null;
 }
 
 export interface VoiceAgentCallRequest {
@@ -210,6 +222,16 @@ export interface VoiceAgentCallRequest {
   /** Hard cap after which the provider ends the call. */
   timeLimitSeconds?: number;
   record?: boolean;
+  /**
+   * Answering-machine detection for this call (AGENT-026). Absent places the
+   * call exactly as before detection existed. It runs in the background, so
+   * the assistant greets whoever answers without waiting for the verdict, and
+   * the verdict is posted to `resultCallbackUrl`.
+   */
+  machineDetection?: {
+    mode: VoiceAgentMachineDetectionMode;
+    resultCallbackUrl: string;
+  };
 }
 
 /** Attach the existing assistant to the caller's live inbound leg. */
@@ -479,6 +501,37 @@ export type VoiceAgentAssistantWriteFence = (
   write: () => Promise<void>,
 ) => Promise<void>;
 
+/**
+ * How hard the provider listens before it decides who picked up (AGENT-026).
+ * `standard` is the provider's ordinary detector; `premium` its more accurate,
+ * more expensive one. Each detection is priced on its own (BILL-023).
+ */
+export type VoiceAgentMachineDetectionMode = "standard" | "premium";
+
+/**
+ * Who answered an outbound agent call, as answering-machine detection
+ * reported it. `unknown` is a detection that ran and could not decide — it is
+ * treated as a person, so a real call is never cut off on a guess.
+ */
+export type VoiceAgentAnsweredBy = "human" | "machine" | "fax" | "unknown";
+
+/** What the assistant does once the provider says a machine answered. */
+export type VoiceAgentVoicemailAction =
+  | "end_call"
+  | "leave_message"
+  | "continue_conversation";
+
+/**
+ * The assistant's own reaction to a detected voicemail. It is configuration
+ * of the assistant, not of the call: the provider applies it only to calls
+ * placed with detection on (`VoiceAgentCallRequest.machineDetection`).
+ */
+export interface VoiceAgentVoicemailDetection {
+  action: VoiceAgentVoicemailAction;
+  /** The words left on the voicemail. Only for `leave_message`. */
+  message?: string | null;
+}
+
 export interface VoiceAgentProvider {
   /** How this provider hands a conversation between assistants, if at all. */
   assistantHandoffMode(): VoiceAgentHandoffMode;
@@ -576,6 +629,12 @@ export interface VoiceAgentProvider {
    * possible answer rather than an error.
    */
   parseInsightWebhook(body: unknown): VoiceAgentInsightDelivery | null;
+
+  /**
+   * Reads an answering-machine verdict out of a call callback body. Null when
+   * the body carries none — most callbacks of a call are status updates.
+   */
+  parseMachineDetection(body: unknown): VoiceAgentAnsweredBy | null;
 
   /**
    * The conversation's transcript, in order. Empty means the provider has not

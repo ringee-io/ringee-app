@@ -328,7 +328,8 @@
       "joinLink": "Enlace",
       "meetingFallback": "Reunión",
       "providerCost": "Coste del proveedor de IA",
-      "charged": "IA cobrada"
+      "charged": "IA cobrada",
+      "amdCharged": "Detección de buzón de voz"
     },
     "contact": {
       "title": "Contacto",
@@ -426,6 +427,12 @@
       "positive": "Positivo",
       "neutral": "Neutral",
       "negative": "Negativo"
+    },
+    "answeredBy": {
+      "human": "Contestó una persona",
+      "machine": "Buzón de voz detectado",
+      "fax": "Fax detectado",
+      "unknown": "Detección no concluyente"
     }
   },
   "dialer": {

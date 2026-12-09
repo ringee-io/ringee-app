@@ -32,7 +32,9 @@ export function useEnumLabels() {
       agentOutcome: (value: string | null | undefined) =>
         lookup('agentOutcomes', value),
       sentiment: (value: string | null | undefined) =>
-        lookup('sentiments', value)
+        lookup('sentiments', value),
+      answeredBy: (value: string | null | undefined) =>
+        lookup('answeredBy', value)
     };
   }, [t]);
 }

@@ -4810,6 +4810,29 @@ enum AiVoiceAgentOutcome {
   unknown
 }
 
+/// Which answering-machine detector an agent's outbound calls ask the provider
+/// for (AGENT-026). Each detection is charged on its own (BILL-023).
+enum AiVoiceAgentAmdMode {
+  standard
+  premium
+}
+
+/// What an outbound agent does when its call reaches a voicemail (AGENT-026).
+enum AiVoiceAgentVoicemailAction {
+  end_call
+  leave_message
+  continue_conversation
+}
+
+/// Who answered an outbound agent call, per answering-machine detection.
+/// `unknown` is a detection that could not decide; it is treated as a person.
+enum AiVoiceAgentAnsweredBy {
+  human
+  machine
+  fax
+  unknown
+}
+
 enum AiVoiceAgentKnowledgeKind {
   url
   pdf
@@ -4932,6 +4955,15 @@ model AiVoiceAgent {
   /// Hashed shared secret proving a provider tool callback really came from
   /// this agent's assistant. Hashed with the custom-integration key util.
   toolSecretHash String?
+
+  /// Answering-machine detection on the calls this agent places (AGENT-026).
+  /// On by default, for agents created before it existed too. It applies only
+  /// while AI_VOICE_AGENT_AMD_ENABLED is on, and never to a receptionist,
+  /// which places no calls. `voicemailMessage` is what `leave_message` says.
+  amdEnabled       Boolean                     @default(true)
+  amdMode          AiVoiceAgentAmdMode         @default(standard)
+  voicemailAction  AiVoiceAgentVoicemailAction @default(end_call)
+  voicemailMessage String?                     @db.Text
 
   lastError String? @db.Text
 
@@ -5069,6 +5101,20 @@ model AiVoiceAgentCall {
   /// call looking settled while no credits were ever taken — the reconciler
   /// reads this to find claimed-but-undebited calls and retry them.
   aiCostDebitedAt  DateTime?
+
+  /// The detector this call asked for, pinned when it was placed; null means
+  /// no detection was requested (AGENT-026). `answeredBy` is the verdict, the
+  /// first one reported. `amdChargedCredits` is what Ringee charges for the
+  /// detection and `amdCostUsd` the provider's list price behind it, both
+  /// claimed before the debit, so a retried debit takes the amount first
+  /// priced and never one recomputed at a later margin (BILL-023).
+  /// `amdDebitedAt` is set only once that debit went through: a verdict
+  /// without it is still owed, and the reconciler retries it.
+  amdMode           AiVoiceAgentAmdMode?
+  answeredBy        AiVoiceAgentAnsweredBy?
+  amdCostUsd        Float?
+  amdChargedCredits Float?
+  amdDebitedAt      DateTime?
 
   lastError String? @db.Text
 

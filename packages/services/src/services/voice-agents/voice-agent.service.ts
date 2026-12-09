@@ -12,10 +12,12 @@ import { apiConfiguration } from "@ringee/configuration";
 import {
   InboundRouteRepository,
   AiVoiceAgent,
+  AiVoiceAgentAmdMode,
   AiVoiceAgentCustomVoice,
   AiVoiceAgentRepository,
   AiVoiceAgentStatus,
   AiVoiceAgentType,
+  AiVoiceAgentVoicemailAction,
   CalendarIntegrationRepository,
   NumberKind,
   OutboundSource,
@@ -44,6 +46,12 @@ import type { LeadQualificationConfig } from "@ringee/platform";
 import { CalendarService } from "../calendar.service";
 import { CreditService } from "../credit.service";
 import { calculateVoiceClonePrice } from "./voice-clone-pricing";
+import {
+  machineDetectionOffer,
+  voicemailDetectionFor,
+  voicemailDetectionSynced,
+  type MachineDetectionOffer,
+} from "./voice-agent-machine-detection";
 import { NumberPurchasedService } from "../number.purchased.service";
 import { VoiceAgentBlueprintRegistry } from "./blueprints/voice-agent-blueprint.registry";
 import { assertVoiceAgentAccess } from "./voice-agent-access";
@@ -126,6 +134,16 @@ export interface SaveVoiceAgentInput {
   meetingDurationMinutes?: number;
   timezone?: string | null;
   meetingTitle?: string | null;
+  /**
+   * Answering-machine detection on the calls this agent places (AGENT-026).
+   * Omitted fields keep what the agent has; a new agent starts with it on,
+   * Standard, ending the call on a voicemail.
+   */
+  amdEnabled?: boolean;
+  amdMode?: AiVoiceAgentAmdMode;
+  voicemailAction?: AiVoiceAgentVoicemailAction;
+  /** What `leave_message` says. Required with that action, kept otherwise. */
+  voicemailMessage?: string | null;
 }
 
 /** A rendered voice sample, inlined so the browser can play it as a data URL. */
@@ -642,6 +660,14 @@ export class VoiceAgentService {
           )
         : undefined;
 
+    // Checked before the credential: a refused save must not leave a secret
+    // stored provider-side that no agent references.
+    this.assertVoicemailSettings(
+      dto.amdEnabled ?? true,
+      dto.voicemailAction ?? AiVoiceAgentVoicemailAction.end_call,
+      dto.voicemailMessage,
+    );
+
     // The credential is verified before anything is created, so a bad key
     // fails while the user is still looking at the form.
     const apiKeyRef = await this.provisionCredential(modelProvider, dto.apiKey);
@@ -682,6 +708,9 @@ export class VoiceAgentService {
       meetingDurationMinutes: dto.meetingDurationMinutes ?? 30,
       timezone: dto.timezone ?? null,
       meetingTitle: dto.meetingTitle ?? null,
+      // Unset fields take the column defaults: detection on, Standard, end
+      // the call (AGENT-026).
+      ...this.machineDetectionData(dto),
       toolSecretHash: hashApiKey(toolSecret),
       ...(blueprint.type === AiVoiceAgentType.lead_qualification
         ? {
@@ -721,6 +750,18 @@ export class VoiceAgentService {
         "Qualification settings require a Lead Qualification agent.",
       );
 
+    // Checked against what the agent will have after this save, so a partial
+    // save cannot leave "leave a message" with nothing to say — and before the
+    // credential below, which may replace or delete the stored secret: a
+    // refused save must leave the agent's key exactly as it was.
+    this.assertVoicemailSettings(
+      dto.amdEnabled ?? agent.amdEnabled,
+      dto.voicemailAction ?? agent.voicemailAction,
+      dto.voicemailMessage === undefined
+        ? agent.voicemailMessage
+        : dto.voicemailMessage,
+    );
+
     const apiKeyRef =
       dto.modelProvider && dto.modelProvider !== agent.modelProvider
         ? await this.provisionCredential(dto.modelProvider, dto.apiKey, agent)
@@ -753,7 +794,6 @@ export class VoiceAgentService {
     if (dto.callerNumberId && dto.callerNumberId !== agent.callerNumberId) {
       await this.assertCallerNumberUsable(ctx, dto.callerNumberId);
     }
-
     const voice =
       dto.voiceId === undefined
         ? undefined
@@ -824,9 +864,57 @@ export class VoiceAgentService {
       ...(dto.meetingTitle !== undefined
         ? { meetingTitle: dto.meetingTitle }
         : {}),
+      // Reaches the assistant through the sync below, and the next calls
+      // through the dial path; a call already in flight keeps what it had.
+      ...this.machineDetectionData(dto),
     });
 
     return this.syncToProvider(ctx, id);
+  }
+
+  /**
+   * What answering-machine detection costs per detection, and whether this
+   * deployment offers it at all. The prices are the ones the settlement
+   * charges (BILL-021, BILL-023).
+   */
+  machineDetectionOffer(): MachineDetectionOffer {
+    return machineDetectionOffer();
+  }
+
+  /** The detection settings a save writes: only the fields it carries. */
+  private machineDetectionData(dto: SaveVoiceAgentInput) {
+    return {
+      ...(dto.amdEnabled !== undefined ? { amdEnabled: dto.amdEnabled } : {}),
+      ...(dto.amdMode !== undefined ? { amdMode: dto.amdMode } : {}),
+      ...(dto.voicemailAction !== undefined
+        ? { voicemailAction: dto.voicemailAction }
+        : {}),
+      ...(dto.voicemailMessage !== undefined
+        ? { voicemailMessage: dto.voicemailMessage?.trim() || null }
+        : {}),
+    };
+  }
+
+  /**
+   * A voicemail message is required only when the agent will leave one:
+   * detection on and that action chosen. The message is the owner's own
+   * words — the provider could improvise one, but a message nobody approved
+   * is not left on anyone's phone.
+   */
+  private assertVoicemailSettings(
+    enabled: boolean,
+    action: AiVoiceAgentVoicemailAction,
+    message: string | null | undefined,
+  ): void {
+    if (
+      enabled &&
+      action === AiVoiceAgentVoicemailAction.leave_message &&
+      !message?.trim()
+    ) {
+      throw new BadRequestException(
+        "Write the message the agent leaves on a voicemail, or choose another action.",
+      );
+    }
   }
 
   /**
@@ -1357,6 +1445,16 @@ export class VoiceAgentService {
       (assistant.instructions ?? "").includes(
         VOICE_AGENT_DELIVERY_INSTRUCTIONS,
       );
+    // The voicemail reaction lives on the assistant, not on the call, and the
+    // call is placed with detection on: an assistant saved before detection
+    // existed — every agent, the day it is switched on — or before its owner
+    // changed the action would ignore the verdict and keep talking to the
+    // machine. Only an expected reaction is compared, so switching detection
+    // off never re-syncs anything (AGENT-026).
+    const voicemailSynced = voicemailDetectionSynced(
+      voicemailDetectionFor(agent),
+      assistant.voicemailDetection,
+    );
     const matches =
       assistant.runtimeContextConfigured &&
       actual.length === expected.length &&
@@ -1366,14 +1464,15 @@ export class VoiceAgentService {
       namesMatch &&
       voiceMatches &&
       leadingSynced &&
-      deliverySynced;
+      deliverySynced &&
+      voicemailSynced;
     if (matches) {
       await this.ensureHandoffDestinations(ctx, agent, handoffTargets);
       return true;
     }
 
     this.logger.warn(
-      `Agent ${agent.id} has stale tools, handoff or instructions; re-syncing against its current blueprint`,
+      `Agent ${agent.id} has stale tools, handoff, instructions or voicemail handling; re-syncing against its current blueprint`,
     );
     const synced = await this.syncToProvider(ctx, agent.id, {
       callingAppBestEffort: true,
@@ -1635,6 +1734,9 @@ export class VoiceAgentService {
       ),
       recordCalls: true,
       postConversationEnabled: conversation.postConversationEnabled,
+      // Null — detection switched off globally or for this agent, or a
+      // receptionist — leaves the assistant as it was before (AGENT-026).
+      voicemailDetection: voicemailDetectionFor(agent),
     };
   }
 

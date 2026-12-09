@@ -68,8 +68,20 @@ function OutcomeCell({ call }: { call: Call }) {
       </span>
     );
   }
+  // An AI agent call that reached a voicemail is reported as "No answer";
+  // answering-machine detection is what says it was a machine (AGENT-026).
+  const answeredBy = call.aiVoiceAgentCall?.answeredBy;
+  const machine =
+    answeredBy === 'machine' || answeredBy === 'fax'
+      ? labels.answeredBy(answeredBy)
+      : null;
   return outcome ? (
-    <span className='text-sm'>{outcome}</span>
+    <span className='text-sm'>
+      {outcome}
+      {machine ? (
+        <span className='text-muted-foreground'> · {machine}</span>
+      ) : null}
+    </span>
   ) : (
     <span className='text-muted-foreground text-xs'>—</span>
   );

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { VoiceAgentConfig } from "../interfaces/voice-agent.provider";
+import type {
+  VoiceAgentConfig,
+  VoiceAgentVoicemailDetection,
+} from "../interfaces/voice-agent.provider";
 import {
+  toAnsweredBy,
   toAssistantPayload,
   toCallVoiceSettings,
   toCallingAppPatch,
@@ -326,6 +330,8 @@ describe("toVoiceAgentAssistant", () => {
       handoffAssistantIds: [],
       handoffAssistantNames: {},
       instructions: null,
+      // A telephony block without a voicemail reaction: none is configured.
+      voicemailDetection: null,
     });
   });
 
@@ -432,6 +438,116 @@ describe("toVoiceAgentAssistant", () => {
     expect(assistant.instructions).toBe(
       "It is {{current_datetime}} in {{agent_timezone}} at call start.",
     );
+  });
+});
+
+describe("answering-machine detection (AGENT-026)", () => {
+  const telephony = (detection: VoiceAgentVoicemailDetection | undefined) =>
+    toAssistantPayload(
+      config(detection ? { voicemailDetection: detection } : {}),
+      { unauthenticatedWebCalls: false },
+    ).telephony_settings;
+
+  it("maps each voicemail action onto the assistant reference's own values", () => {
+    expect(telephony({ action: "end_call" }).voicemail_detection).toEqual({
+      on_voicemail_detected: { action: "stop_assistant" },
+    });
+    expect(
+      telephony({ action: "continue_conversation" }).voicemail_detection,
+    ).toEqual({ on_voicemail_detected: { action: "continue_assistant" } });
+    expect(
+      telephony({ action: "leave_message", message: "  Hi, call us back.  " })
+        .voicemail_detection,
+    ).toEqual({
+      on_voicemail_detected: {
+        action: "leave_message_and_stop_assistant",
+        // The owner's words, as fixed text: never a prompt the model expands.
+        voicemail_message: { type: "message", message: "Hi, call us back." },
+      },
+    });
+  });
+
+  it("leaves the provider's default alone when detection is not configured", () => {
+    const settings = telephony(undefined);
+    expect("voicemail_detection" in settings).toBe(false);
+    expect(
+      "voicemail_detection" in
+        toAssistantPayload(config({ voicemailDetection: null }), {
+          unauthenticatedWebCalls: false,
+        }).telephony_settings,
+    ).toBe(false);
+  });
+
+  it("reads the stored reaction back for the dial-time drift check", () => {
+    const read = (voicemail_detection: unknown) =>
+      toVoiceAgentAssistant({
+        id: "assistant-1",
+        telephony_settings: { voicemail_detection } as never,
+      }).voicemailDetection;
+
+    expect(
+      read({ on_voicemail_detected: { action: "stop_assistant" } }),
+    ).toEqual({ action: "end_call" });
+    expect(
+      read({ on_voicemail_detected: { action: "continue_assistant" } }),
+    ).toEqual({ action: "continue_conversation" });
+    expect(
+      read({
+        on_voicemail_detected: {
+          action: "leave_message_and_stop_assistant",
+          voicemail_message: { type: "message", message: "Hi" },
+        },
+      }),
+    ).toEqual({ action: "leave_message", message: "Hi" });
+    // A generated message is not the owner's text: it reads as drift.
+    expect(
+      read({
+        on_voicemail_detected: {
+          action: "leave_message_and_stop_assistant",
+          voicemail_message: { type: "prompt", prompt: "Say something" },
+        },
+      }),
+    ).toEqual({ action: "leave_message", message: null });
+    expect(read(undefined)).toBeNull();
+    expect(
+      read({ on_voicemail_detected: { action: "something_new" } }),
+    ).toBeNull();
+    // No telephony block at all says nothing either way: unknown.
+    expect(
+      toVoiceAgentAssistant({ id: "assistant-1" }).voicemailDetection,
+    ).toBeUndefined();
+  });
+
+  it("folds Telnyx's AnsweredBy vocabulary into four answers", () => {
+    const cases: Array<[string, string]> = [
+      ["human", "human"],
+      ["human_residence", "human"],
+      ["human_business", "human"],
+      ["machine_start", "machine"],
+      ["machine_end_beep", "machine"],
+      ["machine_end_silence", "machine"],
+      ["machine_end_other", "machine"],
+      ["fax", "fax"],
+      ["unknown", "unknown"],
+      // Treated as a person downstream: a call is never cut off on a guess.
+      ["not_sure", "unknown"],
+      ["silence", "unknown"],
+      ["MACHINE_START", "machine"],
+    ];
+    for (const [AnsweredBy, expected] of cases) {
+      expect(toAnsweredBy({ AnsweredBy, CallSid: "v3:1" }), AnsweredBy).toBe(
+        expected,
+      );
+    }
+  });
+
+  it("finds no verdict in a callback that carries none", () => {
+    expect(
+      toAnsweredBy({ CallStatus: "completed", CallSid: "v3:1" }),
+    ).toBeNull();
+    expect(toAnsweredBy({ AnsweredBy: "" })).toBeNull();
+    expect(toAnsweredBy(null)).toBeNull();
+    expect(toAnsweredBy("AnsweredBy=machine_start")).toBeNull();
   });
 });
 

@@ -1116,6 +1116,7 @@ provider places the call  ──►  Call row (source = "ai_voice_agent") + AiVo
         │
         ├─ call status callback   ──► token-authenticated route, binds the leg
         │                             and settles the Call row on completion
+        ├─ machine-detection verdict ► the same route and token (AGENT-026)
         ├─ analysis callback       ──► token-authenticated route: summary /
         │                             outcome / sentiment / extracted data
         └─ call.conversation.ended ──► the ordinary signed webhook, normalized
@@ -1261,6 +1262,72 @@ Language: the agent that takes over speaks with its own configured voice, so
 it must be configured for the conversation's language — its voice, prompt and
 transcription are its own. The reminders agent still speaks its configured
 voice language — it does not choose the contact's language from earlier calls.
+
+### Answering-machine detection (AGENT-026)
+
+An outbound agent call asks the provider whether a person or a machine
+answered, so the agent does not hold a conversation with a voicemail box. It is
+on for every outbound agent (`AiVoiceAgent.amdEnabled`, default true) while the
+deployment switch `AI_VOICE_AGENT_AMD_ENABLED` is on; a receptionist and every
+inbound call are untouched. The mode (Standard or Premium) is the agent's own.
+
+What the provider documents, checked 2026-12-08, and what Ringee does with it:
+
+| Provider fact                                                                                                                                                                                                                                                                                    | What Ringee does with it                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /texml/ai_calls/{id}` takes `MachineDetection` (`Enable`, `Disable` default, `DetectMessageEnd`), `DetectionMode` (`Regular` default, `Premium`, `PremiumCallScreening`), `AsyncAmd` (default false: the call waits for the verdict), `AsyncAmdStatusCallback` and its method              | `MachineDetection=Enable`, `AsyncAmd=true`, `DetectionMode` `Regular` (Ringee's Standard) or `Premium`, the verdict posted to the call's own status route               |
+| The assistant's `telephony_settings.voicemail_detection.on_voicemail_detected.action` is `stop_assistant`, `leave_message_and_stop_assistant` or `continue_assistant`; `voicemail_message` is `type: message` (fixed text) or `prompt`. These "only apply if AMD is enabled on the Dial command" | End call, leave a voicemail and continue map onto the three actions; a message is always `type: message` with the owner's words. Written on every assistant save        |
+| "Recommended settings: MachineDetection=Enable, AsyncAmd=true, DetectionMode=Premium" — a recommendation, not a requirement                                                                                                                                                                      | Standard is the default because it costs less; Premium is offered beside it                                                                                             |
+| The asynchronous verdict carries `AnsweredBy` (`human`, `machine_start`, `machine_end_beep`, `machine_end_silence`, `machine_end_other`, `fax`, `unknown`), `CallSid` and `MachineDetectionDuration`, and no `CallStatus`                                                                        | Folded into `human` / `machine` / `fax` / `unknown` in the adapter (`toAnsweredBy`); anything else is `unknown`. With no `CallStatus`, it never moves the call's status |
+| Detail records list `amd` as a record type of its own (`AmdDetailRecord`: `call_session_id`, `call_leg_id`, `cost`, no `call_control_id`); the voice pricing page lists Standard $0.002 and Premium $0.0065 per call                                                                             | Charged at that published price × `CALL_PROFIT_MARGIN` once a verdict exists, by the agent settlement sweep (BILL-023)                                                  |
+
+How it fits the call's lifecycle:
+
+- **Where the request is made.** `VoiceAgentCallService.placeLeg` is the only
+  place an outbound agent leg is requested, for the inline start and the queued
+  dispatch alike. Whether to ask, and in which mode, is pinned on the agent call
+  (`amdMode`) in a write each path already makes before anything is sent, and
+  the request is built from that row — so the request, the verdict and the
+  charge cannot disagree about a call. A queued call follows the agent as it is
+  when it is dispatched.
+- **The assistant's side.** The reaction lives on the assistant, not the call:
+  `composeConfig` adds it whenever detection applies, and omits it otherwise —
+  Telnyx replaces `telephony_settings` whole, so an omitted block is the
+  provider default exactly as every agent had it before. `ensureToolEndpoints`
+  compares the stored reaction before each dial and re-syncs an assistant that
+  lacks it — every agent, the first dial after the switch is turned on — and
+  never re-syncs anyone when detection does not apply. The browser test toggle
+  carries the block through its own `telephony_settings` write.
+- **The verdict.** `AsyncAmdStatusCallback` is the call's status URL, so the
+  verdict is authorized by the call's own token (`applyStatusCallback`). The
+  first verdict is stored (`AiVoiceAgentCall.answeredBy`) and a replay changes
+  nothing. A machine or a fax sets the call's outcome to `no_answer` — what
+  agent calls already report a voicemail as (`event-spec.ts`), so no
+  integration sees a new value — unless a tool recorded a meeting, a callback or
+  a meeting action, checked by the outcome writes themselves so one that lands
+  mid-write stands. `human` and `unknown` change nothing. The verdict and the
+  charge are shown on the call detail, in the agent's call list and in call
+  history.
+- **Out of order.** The verdict normally lands seconds after the answer, before
+  the terminal status callback and long before post-call analysis; analysis
+  cannot override `no_answer` (AGENT-006 guard). A verdict delivered late is
+  still stored and still charged: `listUnsettled` keeps the call until its
+  detection is debited (`amdDebitedAt`).
+- **Unanswered calls** run no detection: no verdict, no charge, the existing
+  no-answer path unchanged.
+
+Still to be confirmed on a staging call before the switch is turned on in
+production, because none of it can be read from the documentation: that
+`stop_assistant` hangs up a TeXML AI call rather than leaving it silent; when a
+left message starts relative to the greeting's beep with `MachineDetection=Enable`
+(the documented recommendation) in each mode; the exact verdict values Premium
+reports on this endpoint; and the `amd` detail records the provider writes for
+these calls (BILL-023).
+
+Rollout: apply `migrations-pending/20261208120000_ai_voice_agent_machine_detection`,
+deploy the API and the orchestrator, then turn `AI_VOICE_AGENT_AMD_ENABLED` on
+(both apps read it; restart both). Turning it off is the emergency stop: calls
+go out exactly as before at once, and no assistant needs touching.
 
 ### Voice delivery and turn-taking
 

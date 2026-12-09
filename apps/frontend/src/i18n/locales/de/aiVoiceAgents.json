@@ -131,6 +131,37 @@
     "effectiveCalendar": "Dieser Agent bucht in {name} ({timezone}).",
     "manageAvailability": "Verfügbarkeit verwalten"
   },
+  "machineDetection": {
+    "title": "Anrufbeantworter-Erkennung",
+    "hint": "Unterscheidet beim Annehmen eines Anrufs eine Person von einer Mailbox, damit der Agent kein Gespräch mit einer Maschine führt.",
+    "enable": "Anrufbeantworter-Erkennung aktivieren",
+    "action": "Wenn eine Mailbox erkannt wird",
+    "actions": {
+      "end_call": "Anruf beenden",
+      "leave_message": "Nachricht hinterlassen",
+      "continue_conversation": "Gespräch fortsetzen"
+    },
+    "actionHints": {
+      "end_call": "Der Agent legt auf, sobald eine Mailbox antwortet.",
+      "leave_message": "Der Agent hinterlässt Ihre Nachricht und legt dann auf.",
+      "continue_conversation": "Der Agent macht weiter, als hätte eine Person angenommen."
+    },
+    "message": "Mailbox-Nachricht",
+    "messageHint": "Wird Wort für Wort auf die Mailbox gesprochen.",
+    "messagePlaceholder": "Hallo, hier ist Sofia von Acme. Ich rufe wegen Ihres Termins an – bitte rufen Sie uns bei Gelegenheit zurück.",
+    "mode": "Erkennung",
+    "modes": {
+      "standard": "Standard",
+      "premium": "Premium"
+    },
+    "modeHints": {
+      "standard": "Für die meisten Anrufe ausreichend.",
+      "premium": "Genauer, zu einem höheren Preis."
+    },
+    "pricePerDetection": "{price} pro Erkennung",
+    "billingNote": "Wird einmal pro angenommenem Anruf berechnet – egal, ob eine Person oder eine Maschine abnimmt. Unbeantwortete Anrufe werden nicht berechnet.",
+    "disabledHint": "Anrufe gehen ohne Erkennung hinaus: Der Agent spricht mit wem oder was auch immer abnimmt."
+  },
   "voice": {
     "title": "Stimme",
     "hint": "Auf Play drücken, um eine Stimme zu hören. Der Agent spricht ihre Sprache.",
@@ -386,6 +417,7 @@
     "phone": "Telefon",
     "started": "Gestartet",
     "status": "Status",
+    "answeredBy": "Angenommen von",
     "outcome": "Ergebnis",
     "summary": "Zusammenfassung",
     "outcomes": {
@@ -400,6 +432,12 @@
       "no_conversation": "Kein Gespräch",
       "wrong_number": "Falsche Nummer",
       "unknown": "Unbekannt"
+    },
+    "answeredByValues": {
+      "human": "Person",
+      "machine": "Mailbox",
+      "fax": "Fax",
+      "unknown": "Unbestimmt"
     }
   },
   "validation": {
@@ -420,7 +458,9 @@
     "saveError": "Der Agent konnte nicht gespeichert werden.",
     "keyVerified": "API-Schlüssel geprüft",
     "keyRejected": "Der Anbieter hat diesen Schlüssel abgelehnt.",
-    "keyCheckError": "Dieser Schlüssel konnte nicht geprüft werden."
+    "keyCheckError": "Dieser Schlüssel konnte nicht geprüft werden.",
+    "voicemailMessageRequired": "Schreiben Sie die Nachricht, die der Agent auf der Mailbox hinterlässt.",
+    "voicemailMessageTooLong": "Die Mailbox-Nachricht darf höchstens 1000 Zeichen lang sein."
   },
   "blockers": {
     "name": "einen Namen",

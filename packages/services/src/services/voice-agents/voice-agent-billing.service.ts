@@ -18,6 +18,7 @@ import {
 import { CreditService } from "../credit.service";
 import { calculateCallCharge } from "../call-cost.util";
 import { RecordingProcessingService } from "../recording-processing.service";
+import { machineDetectionCharge } from "./voice-agent-machine-detection";
 import { VoiceAgentResultService } from "./voice-agent-result.service";
 import { captureJourneyException } from "../analytics/journey-exceptions";
 
@@ -121,6 +122,10 @@ export class VoiceAgentBillingService {
     if (!agentCall.providerConversationId && !agentCall.providerCallControlId) {
       return this.notSettled("The call has no provider handle yet.");
     }
+
+    // Owed as soon as the verdict is in, whether or not the usage records
+    // are published yet — it is priced from neither (BILL-023).
+    await this.settleMachineDetection(agentCall);
 
     const records = await this.provider.fetchUsageRecords({
       ...(agentCall.providerConversationId
@@ -570,6 +575,81 @@ export class VoiceAgentBillingService {
       );
     }
     return { records: extra, pending };
+  }
+
+  // ── Answering-machine detection ──────────────────────────────
+
+  /**
+   * Charges the detection a call asked for and the provider ran (BILL-023).
+   *
+   * A third part of an agent call, beside the voice leg and the AI half. The
+   * provider files a detection under a usage record type of its own, which
+   * neither of those reads, so it is priced at the provider's published price
+   * for the mode the call pinned × `CALL_PROFIT_MARGIN` — the figure the agent
+   * settings quote. It is owed once a verdict was recorded, whatever the
+   * verdict: a detection that found a person cost the same as one that found a
+   * machine. No verdict, no charge — an unanswered call runs no detection, and
+   * having detection switched on costs nothing by itself.
+   *
+   * Exactly once, at the price first set. The price is claimed on the row
+   * before the debit, as the AI half's is, so a retry debits the claimed
+   * amount — never one recomputed after `CALL_PROFIT_MARGIN` changed — and the
+   * call's breakdown always matches its ledger row. The debit is keyed on the
+   * call (`amd-detection:<agent call id>`), so a retry after a crash between
+   * the debit and `amdDebitedAt` finds the debit already taken and only writes
+   * the marker. A failure here is logged and left for the next sweep —
+   * `listUnsettled` keeps the call until the marker is written — and never
+   * holds up the rest of the call's settlement.
+   */
+  private async settleMachineDetection(
+    agentCall: AiVoiceAgentCall,
+  ): Promise<void> {
+    if (!agentCall.amdMode || !agentCall.answeredBy || agentCall.amdDebitedAt) {
+      return;
+    }
+    try {
+      let providerCostUsd = agentCall.amdCostUsd ?? 0;
+      let chargedCredits = agentCall.amdChargedCredits;
+      if (chargedCredits === null) {
+        const price = machineDetectionCharge(agentCall.amdMode);
+        const claimed = await this.agentCalls.claimAmdCharge(
+          agentCall.id,
+          price.providerCostUsd,
+          price.chargedCredits,
+        );
+        // Another worker claimed it first and owns the debit. If that debit
+        // never lands, the sweep finds the claim without its marker.
+        if (!claimed) return;
+        providerCostUsd = price.providerCostUsd;
+        chargedCredits = price.chargedCredits;
+      }
+      if (chargedCredits > 0) {
+        await this.credits.consumeCredits(
+          this.owner(agentCall),
+          chargedCredits,
+          {
+            idempotencyKey: `amd-detection:${agentCall.id}`,
+            source: "telnyx.amd.detection",
+          },
+        );
+      }
+      await this.agentCalls.markAmdDebited(agentCall.id);
+      this.logger.log(
+        `💳 Agent call ${agentCall.id} answering-machine detection (${agentCall.amdMode}) settled: provider $${providerCostUsd}, charged ${chargedCredits}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Agent call ${agentCall.id} answering-machine detection was not charged yet: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      captureJourneyException(error, {
+        component: VoiceAgentBillingService.name,
+        operation: "settlement.machine_detection",
+        journeyStep: "ai_settlement",
+        correlation: { agent_call: agentCall.id },
+      });
+    }
   }
 
   // ── The voice leg ────────────────────────────────────────────

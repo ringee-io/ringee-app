@@ -328,7 +328,8 @@
       "joinLink": "Teilnahmelink",
       "meetingFallback": "Termin",
       "providerCost": "KI-Anbieterkosten",
-      "charged": "KI berechnet"
+      "charged": "KI berechnet",
+      "amdCharged": "Anrufbeantworter-Erkennung"
     },
     "contact": {
       "title": "Kontakt",
@@ -426,6 +427,12 @@
       "positive": "Positiv",
       "neutral": "Neutral",
       "negative": "Negativ"
+    },
+    "answeredBy": {
+      "human": "Eine Person hat angenommen",
+      "machine": "Mailbox erkannt",
+      "fax": "Fax erkannt",
+      "unknown": "Erkennung nicht eindeutig"
     }
   },
   "dialer": {

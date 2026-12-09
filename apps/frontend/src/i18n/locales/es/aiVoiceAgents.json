@@ -131,6 +131,37 @@
     "effectiveCalendar": "Este agente agenda en {name} ({timezone}).",
     "manageAvailability": "Gestionar disponibilidad"
   },
+  "machineDetection": {
+    "title": "Detección de buzón de voz",
+    "hint": "Distingue a una persona de un buzón de voz en cuanto se contesta la llamada, para que el agente no converse con una máquina.",
+    "enable": "Activar la detección de buzón de voz",
+    "action": "Cuando se detecte un buzón de voz",
+    "actions": {
+      "end_call": "Terminar la llamada",
+      "leave_message": "Dejar un mensaje de voz",
+      "continue_conversation": "Continuar la conversación"
+    },
+    "actionHints": {
+      "end_call": "El agente cuelga en cuanto contesta un buzón de voz.",
+      "leave_message": "El agente deja tu mensaje y luego cuelga.",
+      "continue_conversation": "El agente sigue como si hubiera contestado una persona."
+    },
+    "message": "Mensaje de voz",
+    "messageHint": "Se dice palabra por palabra en el buzón de voz.",
+    "messagePlaceholder": "Hola, soy Sofía de Acme. Te llamo por tu cita; devuélvenos la llamada cuando puedas.",
+    "mode": "Detección",
+    "modes": {
+      "standard": "Estándar",
+      "premium": "Premium"
+    },
+    "modeHints": {
+      "standard": "Suficiente para la mayoría de las llamadas.",
+      "premium": "Más precisa, a un precio mayor."
+    },
+    "pricePerDetection": "{price} por detección",
+    "billingNote": "Se cobra una vez por llamada contestada, la conteste una persona o una máquina. Las llamadas sin contestar no se cobran.",
+    "disabledHint": "Las llamadas salen sin detección: el agente le habla a quien, o a lo que, conteste."
+  },
   "voice": {
     "title": "Voz",
     "hint": "Pulsa play para escuchar una voz. El agente habla su idioma.",
@@ -386,6 +417,7 @@
     "phone": "Teléfono",
     "started": "Iniciada",
     "status": "Estado",
+    "answeredBy": "Contestó",
     "outcome": "Resultado",
     "summary": "Resumen",
     "outcomes": {
@@ -400,6 +432,12 @@
       "no_conversation": "Sin conversación",
       "wrong_number": "Número equivocado",
       "unknown": "Desconocido"
+    },
+    "answeredByValues": {
+      "human": "Persona",
+      "machine": "Buzón de voz",
+      "fax": "Fax",
+      "unknown": "Sin determinar"
     }
   },
   "validation": {
@@ -420,7 +458,9 @@
     "saveError": "No se pudo guardar el agente.",
     "keyVerified": "Clave de API verificada",
     "keyRejected": "El proveedor rechazó esa clave.",
-    "keyCheckError": "No se pudo comprobar esa clave."
+    "keyCheckError": "No se pudo comprobar esa clave.",
+    "voicemailMessageRequired": "Escribe el mensaje que el agente deja en el buzón de voz.",
+    "voicemailMessageTooLong": "El mensaje de voz debe tener 1000 caracteres o menos."
   },
   "blockers": {
     "name": "un nombre",

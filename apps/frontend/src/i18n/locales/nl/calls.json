@@ -328,7 +328,8 @@
       "joinLink": "Deelnamelink",
       "meetingFallback": "Afspraak",
       "providerCost": "Kosten AI-provider",
-      "charged": "AI in rekening gebracht"
+      "charged": "AI in rekening gebracht",
+      "amdCharged": "Antwoordapparaatdetectie"
     },
     "contact": {
       "title": "Contact",
@@ -426,6 +427,12 @@
       "positive": "Positief",
       "neutral": "Neutraal",
       "negative": "Negatief"
+    },
+    "answeredBy": {
+      "human": "Een persoon nam op",
+      "machine": "Voicemail gedetecteerd",
+      "fax": "Fax gedetecteerd",
+      "unknown": "Detectie niet eenduidig"
     }
   },
   "dialer": {

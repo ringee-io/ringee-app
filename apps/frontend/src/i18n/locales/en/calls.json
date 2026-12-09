@@ -666,7 +666,8 @@
       "joinLink": "Join link",
       "meetingFallback": "Meeting",
       "providerCost": "AI provider cost",
-      "charged": "AI charged"
+      "charged": "AI charged",
+      "amdCharged": "Answering machine detection"
     },
     "contact": {
       "title": "Contact",
@@ -764,6 +765,12 @@
       "positive": "Positive",
       "neutral": "Neutral",
       "negative": "Negative"
+    },
+    "answeredBy": {
+      "human": "Answered by a person",
+      "machine": "Voicemail detected",
+      "fax": "Fax detected",
+      "unknown": "Detection inconclusive"
     }
   },
   "publicNumberPrompt": {

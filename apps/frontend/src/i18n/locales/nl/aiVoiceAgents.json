@@ -131,6 +131,37 @@
     "effectiveCalendar": "Deze agent boekt in {name} ({timezone}).",
     "manageAvailability": "Beschikbaarheid beheren"
   },
+  "machineDetection": {
+    "title": "Antwoordapparaatdetectie",
+    "hint": "Onderscheidt een persoon van een voicemail zodra de oproep wordt opgenomen, zodat de agent geen gesprek voert met een machine.",
+    "enable": "Antwoordapparaatdetectie inschakelen",
+    "action": "Als er voicemail wordt gedetecteerd",
+    "actions": {
+      "end_call": "Gesprek beëindigen",
+      "leave_message": "Voicemail inspreken",
+      "continue_conversation": "Gesprek voortzetten"
+    },
+    "actionHints": {
+      "end_call": "De agent hangt op zodra een voicemail opneemt.",
+      "leave_message": "De agent spreekt je bericht in en hangt daarna op.",
+      "continue_conversation": "De agent gaat door alsof een persoon opnam."
+    },
+    "message": "Voicemailbericht",
+    "messageHint": "Wordt woord voor woord ingesproken op de voicemail.",
+    "messagePlaceholder": "Hallo, met Sofia van Acme. Ik bel over je afspraak – bel ons gerust terug wanneer het je uitkomt.",
+    "mode": "Detectie",
+    "modes": {
+      "standard": "Standaard",
+      "premium": "Premium"
+    },
+    "modeHints": {
+      "standard": "Geschikt voor de meeste gesprekken.",
+      "premium": "Nauwkeuriger, tegen een hogere prijs."
+    },
+    "pricePerDetection": "{price} per detectie",
+    "billingNote": "Eén keer per opgenomen oproep in rekening gebracht, of er nu een persoon of een machine opneemt. Onbeantwoorde oproepen worden niet in rekening gebracht.",
+    "disabledHint": "Oproepen gaan zonder detectie de deur uit: de agent praat met wie, of wat, er opneemt."
+  },
   "voice": {
     "title": "Stem",
     "hint": "Druk op afspelen om een stem te horen. De agent spreekt haar taal.",
@@ -386,6 +417,7 @@
     "phone": "Telefoon",
     "started": "Gestart",
     "status": "Status",
+    "answeredBy": "Opgenomen door",
     "outcome": "Resultaat",
     "summary": "Samenvatting",
     "outcomes": {
@@ -400,6 +432,12 @@
       "no_conversation": "Geen gesprek",
       "wrong_number": "Verkeerd nummer",
       "unknown": "Onbekend"
+    },
+    "answeredByValues": {
+      "human": "Persoon",
+      "machine": "Voicemail",
+      "fax": "Fax",
+      "unknown": "Onbepaald"
     }
   },
   "validation": {
@@ -420,7 +458,9 @@
     "saveError": "Kon de agent niet opslaan.",
     "keyVerified": "API-sleutel geverifieerd",
     "keyRejected": "De provider heeft die sleutel geweigerd.",
-    "keyCheckError": "Kon die sleutel niet controleren."
+    "keyCheckError": "Kon die sleutel niet controleren.",
+    "voicemailMessageRequired": "Schrijf het bericht dat de agent op de voicemail inspreekt.",
+    "voicemailMessageTooLong": "Het voicemailbericht mag maximaal 1000 tekens lang zijn."
   },
   "blockers": {
     "name": "een naam",

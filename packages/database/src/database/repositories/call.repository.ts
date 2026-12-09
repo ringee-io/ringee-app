@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Injectable, Logger } from "@nestjs/common";
 import {
   Prisma,
+  AiVoiceAgentAnsweredBy,
   Call,
   CallStatus,
   CallOutcome,
@@ -284,6 +285,11 @@ export const CALL_DETAIL_INCLUDE = {
       metadata: true,
       aiCostUsd: true,
       aiChargedCredits: true,
+      // Answering-machine detection: what was asked for, what it found, and
+      // what it was charged (AGENT-026, BILL-023).
+      amdMode: true,
+      answeredBy: true,
+      amdChargedCredits: true,
       lastError: true,
       createdAt: true,
       agent: {
@@ -1444,18 +1450,60 @@ export class CallRepository {
    * analysis can never overwrite a takeover it raced. Null when nothing was
    * written. A different outcome takes a person's disposition with it, as in
    * `recordOutcome`.
+   *
+   * The guards are conditions of both writes, as in
+   * `AiVoiceAgentCallRepository.updateOutcomeIfChanged`: `protectToolActions`
+   * leaves a call a tool recorded a meeting action on, `keepOutcomes` are
+   * outcomes never replaced with another, and `unlessAnsweredBy` are the
+   * verdicts of the call's agent call on which neither write lands.
    */
   async updateOutcomeUnlessTakenOver(
     callId: string,
     outcome: CallOutcome,
-    protectToolActions = false,
+    guards: {
+      protectToolActions?: boolean;
+      keepOutcomes?: readonly CallOutcome[];
+      unlessAnsweredBy?: readonly AiVoiceAgentAnsweredBy[];
+    } = {},
   ): Promise<Call | null> {
+    const others = (guards.keepOutcomes ?? []).filter(
+      (kept) => kept !== outcome,
+    );
+    const verdicts = [...(guards.unlessAnsweredBy ?? [])];
+    const kept: Prisma.CallWhereInput[] = [
+      ...(others.length
+        ? [{ OR: [{ outcome: null }, { outcome: { notIn: others } }] }]
+        : []),
+      ...(verdicts.length
+        ? [
+            {
+              OR: [
+                { aiVoiceAgentCall: { is: null } },
+                {
+                  aiVoiceAgentCall: {
+                    is: {
+                      OR: [
+                        { answeredBy: null },
+                        { answeredBy: { notIn: verdicts } },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ]
+        : []),
+    ];
+    const protectToolActions = guards.protectToolActions ?? false;
     const moved = await this.prisma.call.updateMany({
       where: {
         id: callId,
         answeredByUserId: null,
         ...(protectToolActions ? { automationActions: { none: {} } } : {}),
-        OR: [{ outcome: null }, { outcome: { not: outcome } }],
+        AND: [
+          { OR: [{ outcome: null }, { outcome: { not: outcome } }] },
+          ...kept,
+        ],
       },
       data: {
         outcome,
@@ -1465,11 +1513,15 @@ export class CallRepository {
       },
     });
     if (moved.count === 1) return this.findById(callId);
+    // The call already holds this outcome: return it without a new revision.
+    // Only that — an outcome another writer saved in between is left alone.
     const { count } = await this.prisma.call.updateMany({
       where: {
         id: callId,
+        outcome,
         answeredByUserId: null,
         ...(protectToolActions ? { automationActions: { none: {} } } : {}),
+        ...(kept.length ? { AND: kept } : {}),
       },
       data: { outcome },
     });
@@ -1631,6 +1683,9 @@ export class CallRepository {
             select: {
               id: true,
               outcome: true,
+              // So the list can say an agent call reached a voicemail, which
+              // its outcome (`no_answer`) does not tell apart (AGENT-026).
+              answeredBy: true,
               agent: { select: { id: true, name: true, type: true } },
             },
           },

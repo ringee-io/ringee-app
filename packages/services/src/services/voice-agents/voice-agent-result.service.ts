@@ -5,6 +5,7 @@ import type {
 } from "@ringee/platform";
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import {
+  AiVoiceAgentAnsweredBy,
   AiVoiceAgentCall,
   AiVoiceAgentCallRepository,
   AiVoiceAgentCallStatus,
@@ -26,6 +27,7 @@ import {
   VoiceAgentProviderService,
   type TelephonyConversationDetails,
   type TelephonyEvent,
+  type VoiceAgentAnsweredBy,
   type VoiceAgentInsightResult,
 } from "@ringee/platform";
 import { TranscriptionService } from "../transcription/transcription.service";
@@ -43,6 +45,24 @@ const ATTENDANCE_OUTCOMES: ReadonlySet<AiVoiceAgentOutcome> = new Set([
   AiVoiceAgentOutcome.confirmed,
   AiVoiceAgentOutcome.cannot_attend,
 ]);
+
+/**
+ * Outcomes only a live tool records, because only the tool knows the meeting
+ * or the callback exists (AGENT-006). Analysis never writes one, and nothing
+ * Ringee infers about the call afterwards replaces one.
+ */
+const TOOL_BACKED_OUTCOMES: readonly AiVoiceAgentOutcome[] = [
+  AiVoiceAgentOutcome.meeting_booked,
+  AiVoiceAgentOutcome.callback_scheduled,
+  AiVoiceAgentOutcome.appointment_booked,
+  AiVoiceAgentOutcome.callback_requested,
+];
+
+/** Verdicts that mean no person answered (AGENT-026): never a conversation. */
+const MACHINE_VERDICTS: readonly AiVoiceAgentAnsweredBy[] = [
+  AiVoiceAgentAnsweredBy.machine,
+  AiVoiceAgentAnsweredBy.fax,
+];
 
 /** Who produced an agent call's transcript, recorded on the header. */
 const VOICE_AGENT_TRANSCRIPT_PROVIDER = "telnyx";
@@ -425,7 +445,14 @@ export class VoiceAgentResultService {
         const call = await this.callRepository.findById(agentCall.callId);
         if (call && !call.answeredAt) outcome = AiVoiceAgentOutcome.no_answer;
       }
-      const updated = await this.applyKnownOutcome(agentCall, outcome, true);
+      // The checks above read the row as it was when the analysis began. The
+      // same rules are conditions of the writes, so a tool's outcome, or a
+      // machine verdict (AGENT-026), stored meanwhile still stands.
+      const updated = await this.applyKnownOutcome(agentCall, outcome, {
+        protectToolActions: true,
+        keep: TOOL_BACKED_OUTCOMES,
+        unlessAnsweredBy: MACHINE_VERDICTS,
+      });
       qualificationCall = updated ?? { ...agentCall, outcome };
     }
     if (qualificationExtraction !== undefined)
@@ -438,13 +465,33 @@ export class VoiceAgentResultService {
   /**
    * Persists and publishes an outcome established by either analysis or a live
    * tool. The atomic transition keeps provider retries from emitting twice.
+   * The guards are conditions of the writes themselves, so what a tool stored
+   * after the caller read the row still stands.
    */
   async applyKnownOutcome(
     agentCall: AiVoiceAgentCall,
     outcome: AiVoiceAgentOutcome,
-    fromAnalysis = false,
+    guards: {
+      /** A meeting action a tool recorded on the call stands (AGENT-017). */
+      protectToolActions?: boolean;
+      /** Outcomes this write never replaces, on either row. */
+      keep?: readonly AiVoiceAgentOutcome[];
+      /** Verdicts on whose calls this write never lands (AGENT-026). */
+      unlessAnsweredBy?: readonly AiVoiceAgentAnsweredBy[];
+    } = {},
   ): Promise<AiVoiceAgentCall | null> {
     const callOutcome = this.toCallOutcome(outcome);
+    const protectToolActions = guards.protectToolActions ?? false;
+    const keep = guards.keep ?? [];
+    const unlessAnsweredBy = guards.unlessAnsweredBy ?? [];
+    const keepOnCall = [
+      ...new Set(
+        keep.flatMap((kept) => {
+          const asCallOutcome = this.toCallOutcome(kept);
+          return asCallOutcome ? [asCallOutcome] : [];
+        }),
+      ),
+    ];
     let call: Call | null = null;
     if (agentCall.callId && callOutcome) {
       // The base Call row owns the public disposition used everywhere outside
@@ -456,14 +503,14 @@ export class VoiceAgentResultService {
       call = await this.callRepository.updateOutcomeUnlessTakenOver(
         agentCall.callId,
         callOutcome,
-        fromAnalysis,
+        { protectToolActions, keepOutcomes: keepOnCall, unlessAnsweredBy },
       );
     }
 
     const updated = await this.agentCalls.updateOutcomeIfChanged(
       agentCall.id,
       outcome,
-      fromAnalysis,
+      { protectToolActions, keepOutcomes: keep, unlessAnsweredBy },
     );
     if (!updated) return null;
 
@@ -676,6 +723,13 @@ export class VoiceAgentResultService {
       return false;
     }
 
+    // An answering-machine verdict arrives on this same route, authorized by
+    // the same token (AGENT-026). The detection callback carries no
+    // `CallStatus`, so it never moves the call's status — which keeps a late
+    // one from dragging a finished call back to "in progress".
+    const answeredBy = this.provider.parseMachineDetection(payload);
+    if (answeredBy) await this.applyMachineDetection(agentCall, answeredBy);
+
     const status = this.text(payload.CallStatus);
     if (!status) return true;
 
@@ -695,6 +749,50 @@ export class VoiceAgentResultService {
       hangupCause: this.text(payload.HangupCause),
     });
     return true;
+  }
+
+  /**
+   * Records who answered a call that asked for answering-machine detection,
+   * and classifies the call by it (AGENT-026).
+   *
+   * The provider's assistant acts on the verdict itself — ends the call,
+   * leaves the message, or carries on — so Ringee only writes it down. The
+   * first verdict stands: a replayed or late callback changes nothing, and a
+   * verdict for a call that never asked for one is not stored at all.
+   *
+   * A machine or a fax is not a conversation with a person, whatever the
+   * agent did next. The call is reported the way an agent call reports a
+   * voicemail everywhere — `no_answer` (`event-spec.ts`) — which keeps it out
+   * of answered counts (CALL-012) and lead qualification (AGENT-025), and the
+   * analysis that arrives minutes later cannot turn it into anything else. A
+   * meeting or callback a tool really created still outranks it (AGENT-006),
+   * and so does a meeting action a tool recorded (AGENT-017) — conditions of
+   * the write itself, so a booking that lands between this read and the write
+   * stands too. `human` and `unknown` change nothing: the call goes on as a
+   * call.
+   */
+  async applyMachineDetection(
+    agentCall: AiVoiceAgentCall,
+    answeredBy: VoiceAgentAnsweredBy,
+  ): Promise<void> {
+    if (!agentCall.amdMode) return;
+    const current = await this.agentCalls.recordAnsweredBy(
+      agentCall.id,
+      answeredBy as AiVoiceAgentAnsweredBy,
+    );
+    if (!current?.answeredBy) return;
+    if (!agentCall.answeredBy) {
+      this.logger.log(
+        `🔎 Agent call ${agentCall.id} answered by: ${current.answeredBy}`,
+      );
+    }
+    const reachedMachine = MACHINE_VERDICTS.includes(current.answeredBy);
+    if (reachedMachine && !this.isToolBackedOutcome(current.outcome)) {
+      await this.applyKnownOutcome(current, AiVoiceAgentOutcome.no_answer, {
+        protectToolActions: true,
+        keep: TOOL_BACKED_OUTCOMES,
+      });
+    }
   }
 
   private text(value: unknown): string | null {
@@ -738,12 +836,7 @@ export class VoiceAgentResultService {
   // ── Helpers ──────────────────────────────────────────────────
 
   private isToolBackedOutcome(outcome: AiVoiceAgentOutcome | null): boolean {
-    return (
-      outcome === AiVoiceAgentOutcome.meeting_booked ||
-      outcome === AiVoiceAgentOutcome.callback_scheduled ||
-      outcome === AiVoiceAgentOutcome.appointment_booked ||
-      outcome === AiVoiceAgentOutcome.callback_requested
-    );
+    return outcome !== null && TOOL_BACKED_OUTCOMES.includes(outcome);
   }
 
   private toCallOutcome(outcome: AiVoiceAgentOutcome): CallOutcome | null {

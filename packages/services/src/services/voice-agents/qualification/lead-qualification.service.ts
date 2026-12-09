@@ -616,6 +616,10 @@ export class LeadQualificationService {
           row.outcome !== "no_answer" &&
           row.outcome !== "wrong_number" &&
           row.outcome !== "no_conversation" &&
+          // A machine or a fax is never a conversation (AGENT-026), read from
+          // the verdict itself: it holds before its no_answer is written.
+          row.answeredBy !== "machine" &&
+          row.answeredBy !== "fax" &&
           !!telephony?.answeredAt;
         const answers = mergeQualificationAnswers(
           (row.qualificationAnswers as unknown as QualificationAnswer[]) ?? [],

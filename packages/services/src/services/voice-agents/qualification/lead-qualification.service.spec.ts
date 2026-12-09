@@ -580,6 +580,28 @@ describe("qualification service safety and reconciliation", () => {
       assert.equal(h.counts().tagWrites, reached ? 1 : 0);
     }
   });
+  it("does not count a call a machine answered as reaching the prospect (AGENT-026)", async () => {
+    for (const answeredBy of [null, "human", "unknown", "machine", "fax"]) {
+      const h = harness();
+      h.config.actions = [
+        {
+          id: "incomplete-tag",
+          type: "add_tag",
+          classificationId: "incomplete",
+          targetId: "tag",
+        },
+      ];
+      // The verdict is stored; the no_answer it brings is not written yet.
+      Object.assign(h.call() as unknown as Record<string, unknown>, {
+        answeredBy,
+      });
+      await h.service.complete(h.call(), {
+        answers: [confirmed("need", "A confirmed partial answer")],
+      });
+      const machine = answeredBy === "machine" || answeredBy === "fax";
+      assert.equal(h.counts().tagWrites, machine ? 0 : 1, String(answeredBy));
+    }
+  });
   it("calculates meeting conversion from bookings among qualified results", async () => {
     const h = harness();
     const metrics = await h.service.analytics(ctx, {});
