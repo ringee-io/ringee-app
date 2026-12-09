@@ -26,6 +26,7 @@ export function HistoryDrawerShell({
   title,
   subtitle,
   meta,
+  actions,
   recordId,
   position,
   onPrevious,
@@ -38,6 +39,8 @@ export function HistoryDrawerShell({
   title: string;
   subtitle?: string | null;
   meta?: ReactNode;
+  /** Controls of this record, before copying its id and closing. */
+  actions?: ReactNode;
   recordId: string;
   /** Where the record is in the list; null when it is not in this page. */
   position: { index: number; total: number } | null;
@@ -71,6 +74,7 @@ export function HistoryDrawerShell({
         <div className='flex items-center justify-between gap-2'>
           <span className='text-muted-foreground text-xs'>{eyebrow}</span>
           <div className='flex items-center gap-[3px]'>
+            {actions}
             <Button
               type='button'
               variant='ghost'

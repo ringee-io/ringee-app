@@ -12,6 +12,7 @@ import {
 } from '@/components/history/history-drawer';
 import type { HistoryFormat } from '@/components/history/history-format';
 import { StatusChip } from '@/components/history/history-ui';
+import { ShareCallButton } from '@/features/call-share/components/share-call-button';
 import {
   MEETING_WORTHY,
   isInbound,
@@ -65,6 +66,14 @@ export function ActivityDrawer({
       eyebrow={t('eyebrow')}
       title={label.name(call)}
       subtitle={call.contact?.company}
+      actions={
+        <ShareCallButton
+          callId={call.id}
+          kicker={[label.name(call), call.contact?.company]
+            .filter(Boolean)
+            .join(' · ')}
+        />
+      }
       recordId={call.id}
       meta={
         <>

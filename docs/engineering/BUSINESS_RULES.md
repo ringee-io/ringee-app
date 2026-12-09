@@ -718,6 +718,62 @@ knows and sends as `dayStart`/`dayEnd`.
 - **Risk if violated:** a member reads a teammate's calls, callbacks or
   contacts through the history screens, their counts or their filter options.
 
+### CALL-017 — A shared call shows only what its sharer chose, until the link is revoked or expires
+
+«Share» in the Activities detail makes a public link to one call. Whoever may
+open the call may share it, change what its page shows and revoke it: an admin
+any call in the workspace, an organization member only their own (`CALL-016`).
+A call has one live link at a time — a partial unique index on `callId` where
+`revokedAt IS NULL` settles two creations racing — and a second «Create link»
+returns the live link instead of replacing a URL someone already copied. Its
+options change that same link at once. It never expires unless 7 or 30 days are
+chosen, counted from when they are.
+
+The page (`/c/<token>`, read from `GET /api/shared-calls/:token`) is rebuilt
+from the call on every open, by `buildSharedCallView`, only from what the link
+allows: the recording, the transcript, the outcome with its next step, the
+contact's name and company, the agent's name, the notes, the phone numbers and
+the download. Cost, ids, routing and storage URLs are never part of it, whatever
+the link says, and a number is shared only when it is an international number
+(a SIP address is routing). A link must show the recording or the transcript.
+The recording streams through the API from the public copy (`REC-001`), one byte
+range per request, so its storage URL never reaches the viewer and a revoke
+stops the audio as well: a stream still open re-checks the link every minute
+and ends once it no longer grants the recording. Only a finished transcript is
+shown.
+
+The token is 32 random bytes, like a magic link (`SESS-001`): looked up by its
+SHA-256 hash, and kept encrypted with the app key so the people who manage the
+call can copy the link again. Every failure answers the same 404 — unknown,
+revoked, expired, a call no longer in the workspace the link was made in, a
+personal workspace whose owner is blocked (`WRK-007`) — like `SESS-002`. The
+public routes are paced per client address. «Opened N times» counts one open
+per viewer every ten minutes; «Report call» counts once per viewer a day and
+emails the team once a day per link, best-effort. Counting once needs Redis:
+without it an open or a report is refused (and can be retried), never counted
+twice, and a count that failed to save hands its claim back.
+
+A transcript line is the agent's or the contact's by how it was recorded: a
+voice provider's transcript by its side; a live stream by its track, where
+`inbound` is what the call's own leg hears from its party (the agent's browser
+on an outbound call, the caller on an inbound one); a diarized recording by who
+spoke first (whoever picked up an outbound call, whoever answered an inbound
+one).
+
+The page is never indexed, sends no referrer, and loads no third-party
+analytics or error reporting; the service worker never caches its requests, and
+a server error on it reaches Sentry with the route template, not the token: its
+URL is the credential.
+
+- **Source of truth:** `CallShareService`, `buildSharedCallView`
+  (`packages/services/src/services/call-share/`), `CallShareLinkRepository`,
+  migration `20261209120000_call_share_links`, `CallShareController` /
+  `SharedCallController`, frontend `features/call-share`
+- **Related:** `CALL-016`, `SESS-001`, `SESS-002`, `REC-001`, `WRK-007`,
+  `AUTH-002`
+- **Risk if violated:** a call's audio, transcript or a person's number reaches
+  someone its sharer did not choose, or keeps reaching them after a revoke.
+
 ---
 
 ## Numbers & caller ID (`NUM`)
@@ -1588,7 +1644,9 @@ encrypted copy: `IV | auth tag | ciphertext` under the workspace key (REC-002).
 A client decrypts it with `GET /encryption/key` before it plays or saves it.
 Handing the URL to an `<audio>` element or an `<a download>` gives the user
 ciphertext. The public mp3 is the copy handed to services that fetch by URL:
-CRM sync, Custom Integration events and Deepgram.
+CRM sync, Custom Integration events and Deepgram — and the one a shared call's
+page plays, streamed through the API so its URL never reaches the viewer
+(`CALL-017`).
 
 The browser extension cannot decrypt it: its CSP reaches Ringee's API, not
 storage. It plays `GET /extension/calls/:id/recording`, which decrypts on the

@@ -831,6 +831,7 @@ model Call {
   inboxEvents        InboxEvent[]
   callbacks          CallbackTask[]
   callSessionItems   CallSessionItem[]
+  shareLinks         CallShareLink[]
   aiVoiceAgentCall   AiVoiceAgentCall?
   inboundRoute       InboundRoute?              @relation(fields: [inboundRouteId], references: [id], onDelete: SetNull)
   ringGroup          RingGroup?                 @relation("callRingGroup", fields: [ringGroupId], references: [id], onDelete: SetNull)
@@ -848,6 +849,58 @@ model Call {
   @@index([ringGroupId])
   @@index([answeredByUserId])
   @@index([dispositionId])
+}
+
+/// A public link to one call (CALL-017): whoever opens it sees what the person
+/// who shared it chose, and nothing else — never the cost, ids or routing.
+///
+/// The token is stored twice: as a SHA-256 hash, which is how an open finds the
+/// link, and encrypted with the app key, so the people who may manage the call
+/// can copy the link again. A call has at most one live link: a partial unique
+/// index on `callId` where `revokedAt IS NULL`, which exists only in the
+/// migration's SQL. Revoked links stay, so an old URL keeps saying it is gone.
+model CallShareLink {
+  id             String  @id @default(uuid()) @db.Uuid
+  callId         String  @db.Uuid
+  /// The call's workspace when the link was made. An open checks the call is
+  /// still in it, so a call that left the workspace stops opening.
+  userId         String? @db.Uuid
+  organizationId String? @db.Uuid
+
+  tokenHash      String @unique
+  tokenEncrypted String @db.Text
+
+  // What the page shows. Cost, ids and routing are never among the choices.
+  showRecording  Boolean @default(true)
+  showTranscript Boolean @default(true)
+  showOutcome    Boolean @default(true)
+  showContact    Boolean @default(true)
+  showAgent      Boolean @default(true)
+  showNotes      Boolean @default(false)
+  showPhones     Boolean @default(false)
+  allowDownload  Boolean @default(false)
+
+  /// The choice made (7 or 30 days); null never expires.
+  expiresInDays Int?
+  expiresAt     DateTime?
+
+  viewCount      Int       @default(0)
+  lastViewedAt   DateTime?
+  reportCount    Int       @default(0)
+  lastReportedAt DateTime?
+
+  createdByUserId String?   @db.Uuid
+  revokedAt       DateTime?
+  revokedByUserId String?   @db.Uuid
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  call Call @relation(fields: [callId], references: [id], onDelete: Cascade)
+
+  @@index([callId])
+  @@index([organizationId])
+  @@index([userId])
 }
 
 model CallTranscriptionSegment {

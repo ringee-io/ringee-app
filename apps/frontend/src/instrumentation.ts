@@ -31,4 +31,37 @@ export async function register() {
   }
 }
 
-export const onRequestError = Sentry.captureRequestError;
+/** A shared call's page (`/c/<token>`, CALL-017): its URL is its credential. */
+const SHARED_CALL_PATH = /\/c\/[A-Za-z0-9_-]+/g;
+const scrubSharedCall = (value: string) =>
+  value.replace(SHARED_CALL_PATH, '/c/[token]');
+
+/**
+ * Server errors go to Sentry with the request's path and headers. On a
+ * shared call's page those carry the token, so it is replaced by the route
+ * template first; every other request is reported as it is.
+ */
+export const onRequestError: typeof Sentry.captureRequestError = (
+  error,
+  request,
+  errorContext
+) => {
+  if (!request.path.startsWith('/c/')) {
+    return Sentry.captureRequestError(error, request, errorContext);
+  }
+  const headers = Object.fromEntries(
+    Object.entries(request.headers).map(([name, value]) => [
+      name,
+      Array.isArray(value)
+        ? value.map(scrubSharedCall)
+        : typeof value === 'string'
+          ? scrubSharedCall(value)
+          : value
+    ])
+  );
+  return Sentry.captureRequestError(
+    error,
+    { ...request, path: scrubSharedCall(request.path), headers },
+    errorContext
+  );
+};

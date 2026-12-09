@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs';
 import createNextIntlPlugin from 'next-intl/plugin';
 import withPWA from 'next-pwa' with { type: 'macro' };
+import defaultRuntimeCaching from 'next-pwa/cache';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
@@ -145,7 +146,19 @@ const withConfiguredPWA = withPWA({
   dest: 'public',
   register: true,
   skipWaiting: true,
-  disable: process.env.NODE_ENV === 'development'
+  disable: process.env.NODE_ENV === 'development',
+  // Supplying runtimeCaching replaces next-pwa's rules, so they follow ours.
+  runtimeCaching: [
+    {
+      // A shared call (CALL-017) is read fresh on every request — page data
+      // and audio alike, on the API's origin or this one — so a revoked or
+      // expired link never answers from the service worker's cache.
+      urlPattern: ({ url }) => url.pathname.startsWith('/api/shared-calls/'),
+      handler: 'NetworkOnly',
+      method: 'GET'
+    },
+    ...defaultRuntimeCaching
+  ]
 }) as unknown as (config: NextConfig) => NextConfig;
 
 export default withConfiguredPWA(nextConfig);
