@@ -68,7 +68,26 @@ export function MachineDetectionSection({ draft }: { draft: AgentDraft }) {
 
   if (failed && !offer) {
     return (
-      <Section title={t('title')} hint={t('hint')}>
+      <Section
+        title={t('title')}
+        hint={t('hint')}
+        action={
+          // Turning detection off never waits for the price; turning it on
+          // does, so it is only offered once the price has loaded.
+          draft.amdEnabled ? (
+            <label className='flex items-center gap-2 text-sm'>
+              <Switch
+                checked
+                onCheckedChange={(on) => {
+                  if (!on) draft.setAmdEnabled(false);
+                }}
+                aria-label={t('enable')}
+              />
+              <span>{t('enable')}</span>
+            </label>
+          ) : undefined
+        }
+      >
         <div
           role='status'
           className='flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm'
