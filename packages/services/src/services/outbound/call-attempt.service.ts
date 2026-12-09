@@ -32,7 +32,7 @@ import { ConcurrentCallGuardService } from "../security";
 import { CustomIntegrationOutboundService } from "../custom-integrations/custom-integration-outbound.service";
 import { PendingActionService } from "../ai-pipeline/pending-action.service";
 import { ContactService } from "../contact.service";
-import type { OwnershipContext } from "@ringee/platform";
+import { dialableE164, type OwnershipContext } from "@ringee/platform";
 
 /**
  * The device a campaign session dials from, as the one-call-at-a-time lease
@@ -58,6 +58,12 @@ export type UndialedOutcome =
 export interface DialBlocked {
   reason: string;
   message: string;
+  /**
+   * Only the lead was at fault (its number): it was put back in the queue and
+   * the agent moves on. The agent is told it was skipped, not that the dialer
+   * failed.
+   */
+  leadSkipped?: boolean;
 }
 
 /** Seconds the agent actually talked: from answer to hangup. */
@@ -398,7 +404,15 @@ export class CallAttemptService {
       const live = await this.callRepo
         .findActiveByUserId(userId)
         .catch(() => []);
-      if (live.some((call) => call.toNumber === prospect)) return;
+      // The leg went out on the number as dialed, which for a lead stored
+      // without its `+` is not the stored string (see `dialDestination`).
+      const dialed = dialableE164(prospect);
+      if (
+        live.some(
+          (call) => call.toNumber === prospect || call.toNumber === dialed,
+        )
+      )
+        return;
     }
 
     await this.releaseUndialed({

@@ -221,6 +221,13 @@ export function useDialerEvents(
         const data = JSON.parse(e.data);
         if (!belongsHere(data)) return;
         if (isAboutAnotherAttempt(data.attemptId)) return;
+        // Only the lead was at fault (its number): it went back in the queue
+        // and the next one is already on its way. Say so without turning the
+        // screen into a failure the agent can do nothing about.
+        if (data.leadSkipped) {
+          if (data.message) toast.warning(data.message);
+          return;
+        }
         if (data.message) {
           setDialBlocked({ reason: data.reason, message: data.message });
         }

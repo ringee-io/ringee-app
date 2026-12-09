@@ -419,9 +419,16 @@ export class ContactRepository {
   ): Promise<Contact | null> {
     const ownershipFilter = buildOwnershipFilter(ctx);
     const normalized = normalizePhoneE164(phoneNumber);
+    // A North American number stored without its `+` (`14155552671`) is
+    // dialed on its E.164 form (`dialableE164`), so a call to that form is a
+    // call to this contact, not to a new one.
+    const unprefixed =
+      normalized && /^\+1\d{10}$/.test(normalized) ? normalized.slice(1) : null;
     const phones = [
       ...new Set(
-        [phoneNumber, normalized].filter((phone): phone is string => !!phone),
+        [phoneNumber, normalized, unprefixed].filter(
+          (phone): phone is string => !!phone,
+        ),
       ),
     ];
     const exact = await this.prisma.contact.findFirst({
@@ -443,12 +450,24 @@ export class ContactRepository {
     });
     if (exact) return exact;
     const owners = await this.findPhoneOwners(ctx, phones);
-    if (!owners.length) return null;
+    const ids = owners.map((owner) => owner.id);
+    if (!ids.length && unprefixed) {
+      // The same number stored formatted, still without its `+`
+      // (`1 (415) 555-2671`).
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT c."id" FROM "Contact" c
+        WHERE ${workspaceOwnershipSql(ctx, "c")} AND c."deletedAt" IS NULL
+          AND c."phoneNumber" NOT LIKE '+%'
+          AND regexp_replace(c."phoneNumber", '[^0-9]', '', 'g') = ${unprefixed}
+      `;
+      ids.push(...rows.map((row) => row.id));
+    }
+    if (!ids.length) return null;
     return this.prisma.contact.findFirst({
       where: {
         ...ownershipFilter,
         deletedAt: null,
-        id: { in: owners.map((owner) => owner.id) },
+        id: { in: ids },
       },
       orderBy: { createdAt: "asc" },
     });

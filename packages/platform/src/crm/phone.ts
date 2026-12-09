@@ -281,6 +281,35 @@ export function normalizePhoneE164(
 }
 
 /**
+ * A stored number as a dial places it: E.164 when the value itself says which
+ * country it is in, otherwise null.
+ *
+ * - `+` and the number, formatted or not (`+1 (415) 555-2671`).
+ * - An international access prefix standing for the `+` (`00…`, `011…`).
+ * - Eleven digits starting with `1`: a North American number written with its
+ *   country code but without the `+` (`14155552671`, `1-415-555-2671`). US
+ *   lead lists routinely store numbers this way.
+ *
+ * A national number without its country code is never given one. Unlike
+ * {@link normalizePhoneE164}, which reads it as American to match CRM records,
+ * a dial must not reach a country the number never named: `5512345678` is
+ * Mexico City dialed from Mexico and New Jersey dialed from the US.
+ */
+export function dialableE164(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 64) return null;
+  let international = trimmed.replace(/^(?:00|011)(?=\s*\d)/, "+");
+  if (!international.startsWith("+")) {
+    const digits = international.replace(/[\s()\-.]/g, "");
+    if (!/^1\d{10}$/.test(digits)) return null;
+    international = `+${digits}`;
+  }
+  const parsed = parsePhoneNumberFromString(international, { extract: false });
+  return parsed?.isPossible() ? parsed.number : null;
+}
+
+/**
  * The national significant number of an E.164 value: area code plus local
  * number, without the country code or a trunk prefix (`+14155552671` →
  * `4155552671`, `+447911123456` → `7911123456`). Some CRMs index phones the
