@@ -187,6 +187,7 @@ import {
   CallSessionService,
   CallSessionAccessTokenService,
 } from "./call-session";
+import { CallShareService } from "./call-share";
 import {
   CallRecordingSettingsService,
   TranscriptionService,
@@ -358,6 +359,8 @@ const servicesProviders = [
   // Call Sessions (magic-link dialing)
   CallSessionService,
   CallSessionAccessTokenService,
+  // Public call links (CALL-017)
+  CallShareService,
   // Call Recording & Transcription
   // (TranscriptionMediaGateway is registered only in the backend app so the
   //  Telnyx media WS server binds a single port — see RoutesModule.)

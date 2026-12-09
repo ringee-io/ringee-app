@@ -14,11 +14,17 @@ export default clerkMiddleware(async (auth, req: NextRequest) => {
 
   const headers = new Headers(req.headers);
   headers.delete('x-ringee-locale');
+  headers.delete('x-ringee-shared-call');
   if (
     req.nextUrl.pathname === '/es' ||
     req.nextUrl.pathname.startsWith('/es/')
   ) {
     headers.set('x-ringee-locale', 'es');
+  }
+  // A shared call's URL is its credential (CALL-017): the root layout leaves
+  // the third-party analytics off these pages, so the token never reaches them.
+  if (req.nextUrl.pathname.startsWith('/c/')) {
+    headers.set('x-ringee-shared-call', '1');
   }
   return NextResponse.next({ request: { headers } });
 });

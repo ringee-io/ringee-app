@@ -3,7 +3,13 @@
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 import * as Sentry from '@sentry/nextjs';
 
-if (!process.env.NEXT_PUBLIC_SENTRY_DISABLED) {
+// A shared call's page (`/c/<token>`, CALL-017) is opened by people outside
+// Ringee, and its URL is the credential: no error reports, traces or session
+// replays from it — they would carry the token to a third party.
+const sharedCallPage =
+  typeof window !== 'undefined' && window.location.pathname.startsWith('/c/');
+
+if (!process.env.NEXT_PUBLIC_SENTRY_DISABLED && !sharedCallPage) {
   Sentry.init({
     dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 

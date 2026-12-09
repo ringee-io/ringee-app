@@ -366,6 +366,67 @@ export type CallEventDetail = Prisma.CallGetPayload<{
   include: typeof CALL_EVENT_DETAIL_INCLUDE;
 }>;
 
+/**
+ * What a shared call's page can show, and what decides it (CALL-017): the
+ * names, the outcome and its next step, whether a recording and a finished
+ * transcript exist. The share service builds the public page from this and
+ * only from the fields its link allows; nothing here leaves the server as is.
+ */
+export const CALL_SHARE_INCLUDE = {
+  contact: {
+    select: {
+      name: true,
+      fullName: true,
+      firstName: true,
+      lastName: true,
+      company: true,
+    },
+  },
+  user: { select: { firstName: true, lastName: true, blockedAt: true } },
+  organization: { select: { name: true } },
+  aiVoiceAgentCall: { select: { agent: { select: { name: true } } } },
+  meetings: {
+    orderBy: { scheduledAt: "desc" },
+    select: { title: true, scheduledAt: true, status: true },
+  },
+  callbacks: {
+    orderBy: { scheduledAt: "desc" },
+    select: { scheduledAt: true, status: true },
+  },
+  recordings: {
+    orderBy: { createdAt: "asc" },
+    select: { status: true, url: true, durationSec: true },
+  },
+  publicRecordings: {
+    orderBy: { createdAt: "desc" },
+    take: 1,
+    select: { url: true },
+  },
+  callTranscriptions: {
+    orderBy: { createdAt: "asc" },
+    select: {
+      source: true,
+      status: true,
+      provider: true,
+      language: true,
+      startedAt: true,
+      segments: {
+        orderBy: TRANSCRIPT_SEGMENT_ORDER,
+        select: {
+          text: true,
+          speaker: true,
+          track: true,
+          startMs: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.CallInclude;
+
+export type CallShareDetail = Prisma.CallGetPayload<{
+  include: typeof CALL_SHARE_INCLUDE;
+}>;
+
 /** How long a `pending` call row still reads as a call about to start. */
 const PENDING_CALL_LIVE_MS = 10 * 60_000;
 
@@ -2017,6 +2078,26 @@ export class CallRepository {
         ...(options.filterUserId ? { userId: options.filterUserId } : {}),
       },
       include: CALL_DETAIL_INCLUDE,
+    });
+  }
+
+  /**
+   * A call as sharing reads it (CALL-017), with the same scoping as
+   * `findDetailForOwner`: another workspace's call, and a teammate's for a
+   * member, read as missing.
+   */
+  async findShareDetailForOwner(
+    ctx: OwnershipContext,
+    id: string,
+    options: { filterUserId?: string } = {},
+  ): Promise<CallShareDetail | null> {
+    return this.prisma.call.findFirst({
+      where: {
+        id,
+        ...buildOwnershipFilter(ctx),
+        ...(options.filterUserId ? { userId: options.filterUserId } : {}),
+      },
+      include: CALL_SHARE_INCLUDE,
     });
   }
 

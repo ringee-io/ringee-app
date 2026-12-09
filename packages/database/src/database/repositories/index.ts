@@ -17,6 +17,7 @@ export * from "./dashboard-layout.repository";
 export * from "./user.device.repository";
 export * from "./recording.repository";
 export * from "./public-recording.repository";
+export * from "./call-share-link.repository";
 export * from "./organization.repository";
 export * from "./subscription.repository";
 export * from "./campaign.repository";

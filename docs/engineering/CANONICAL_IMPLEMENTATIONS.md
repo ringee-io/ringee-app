@@ -296,6 +296,7 @@ pick the one matching your runtime.
 | Publishable keys              | `platform/src/sdk/publishable-key.ts`                                          |
 | SDK session / OTP / origin    | `platform/src/sdk/*`, `services/sdk/*`                                         |
 | Magic-link tokens             | `services/call-session/call-session-access-token.service.ts`                   |
+| Shared-call links (CALL-017)  | `CallShareService`, `buildSharedCallView` — `services/call-share/`             |
 | Encryption at rest            | `CryptoService` — `platform/src/crypto/`                                       |
 | Personal API keys (MCP + CLI) | `PersonalApiKeyService` — `services/mcp-access/`; guard `PersonalApiKeyGuard`  |
 | `ringee login` device flow    | `CliAuthService` — `services/mcp-access/cli-auth.service.ts`                   |

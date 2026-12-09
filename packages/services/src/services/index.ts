@@ -49,6 +49,7 @@ export * from "./ai-agents";
 export * from "./custom-integrations";
 export * from "./mcp-access";
 export * from "./call-session";
+export * from "./call-share";
 export * from "./transcription";
 export * from "./ai-pipeline";
 export * from "./backoffice.service";

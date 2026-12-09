@@ -4,7 +4,7 @@ import { fontVariables } from '@ringee/frontend-shared/lib/font';
 import ThemeProvider from '@/components/layout/ThemeToggle/theme-provider';
 import { cn } from '@ringee/frontend-shared/lib/utils';
 import type { Metadata, Viewport } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import NextTopLoader from 'nextjs-toploader';
@@ -131,6 +131,9 @@ export default async function RootLayout({
 
   const locale = await getLocale();
   const messages = await getMessages();
+  // A shared call's URL carries its token (CALL-017): no third-party
+  // analytics there. The middleware marks those requests.
+  const sharedCall = (await headers()).get('x-ringee-shared-call') === '1';
 
   return (
     <html lang={locale} suppressHydrationWarning>
@@ -178,7 +181,7 @@ export default async function RootLayout({
             canonical entity per type — not duplicated on every app/auth route. */}
 
         {/* Google Analytics */}
-        {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && (
+        {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && !sharedCall && (
           <>
             <Script
               strategy='afterInteractive'
@@ -202,7 +205,7 @@ export default async function RootLayout({
         )}
 
         {/* Ahrefs Analytics */}
-        {process.env.NEXT_PUBLIC_AHREFS_KEY && (
+        {process.env.NEXT_PUBLIC_AHREFS_KEY && !sharedCall && (
           <Script
             src='https://analytics.ahrefs.com/analytics.js'
             data-key={process.env.NEXT_PUBLIC_AHREFS_KEY}

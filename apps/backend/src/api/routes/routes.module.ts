@@ -4,6 +4,7 @@ import { RingGroupController } from "./ring-group.controller";
 import { InboundCallController } from "./inbound-call.controller";
 import { Module } from "@nestjs/common";
 import { SseRateLimitGuard } from "../guards/sse-rate-limit.guard";
+import { SharedCallRateLimitGuard } from "../guards/shared-call-rate-limit.guard";
 import { ChatAuthController } from "./chat.auth.controller";
 import { WhatsappController } from "./whatsapp.controller";
 import { McpModule } from "../../mcp/mcp.module";
@@ -63,6 +64,8 @@ import { McpChatgptController } from "./mcp.chatgpt.controller";
 import { CliAuthController } from "./cli-auth.controller";
 import { PersonalApiKeyController } from "./personal-api-key.controller";
 import { CallSessionController } from "./call-session.controller";
+import { CallShareController } from "./call-share.controller";
+import { SharedCallController } from "./shared-call.controller";
 import { WellKnownController } from "./well-known.controller";
 import { CallRecordingSettingsController } from "./call-recording-settings.controller";
 import { TranscriptionController } from "./transcription.controller";
@@ -148,6 +151,8 @@ import { PersonalApiKeyGuard } from "../guards/personal-api-key.guard";
     CliAuthController,
     PersonalApiKeyController,
     CallSessionController,
+    CallShareController,
+    SharedCallController,
     WellKnownController,
     CallRecordingSettingsController,
     TranscriptionController,
@@ -186,6 +191,7 @@ import { PersonalApiKeyGuard } from "../guards/personal-api-key.guard";
   // the Telnyx media-stream WS server binds its port only in the API process.
   providers: [
     SseRateLimitGuard,
+    SharedCallRateLimitGuard,
     EnrichmentFeatureGuard,
     TranscriptionMediaGateway,
     StripeAbuseProtectionService,

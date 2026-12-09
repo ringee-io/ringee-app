@@ -23,6 +23,7 @@ import { DashboardLayoutRepository } from "./repositories/dashboard-layout.repos
 import { UserDeviceRepository } from "./repositories/user.device.repository";
 import { RecordingRepository } from "./repositories/recording.repository";
 import { PublicRecordingRepository } from "./repositories/public-recording.repository";
+import { CallShareLinkRepository } from "./repositories/call-share-link.repository";
 import { OrganizationRepository } from "./repositories/organization.repository";
 import { SubscriptionRepository } from "./repositories/subscription.repository";
 import { CampaignRepository } from "./repositories/campaign.repository";
@@ -136,6 +137,7 @@ const databaseProviders = [
   UserDeviceRepository,
   RecordingRepository,
   PublicRecordingRepository,
+  CallShareLinkRepository,
   OrganizationRepository,
   SubscriptionRepository,
   CampaignRepository,

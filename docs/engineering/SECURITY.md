@@ -16,6 +16,7 @@ Rules: `AUTH-*`, `HOOK-*`, `WRK-*`, `SESS-*` in
 | Provider callback  | request signature over the raw body, fail closed            |
 | Embedded SDK       | publishable key + `Origin` + OTP + live membership re-check |
 | Magic link         | hashed opaque token, uniform failures                       |
+| Shared call link   | hashed opaque token, uniform failures, paced per address    |
 | Custom Integration | hashed API key, constant-time compare                       |
 | Public API         | Custom Integration API key → stored ownership context       |
 | MCP / CLI          | personal API key → its user + their active MCP workspace    |
@@ -35,7 +36,10 @@ legitimately, in six groups:
    hashed, active integration key; the contact and call routes add
    `PublicApiRateLimitGuard` (HOOK-006). The workspace comes only from the key
    (HOOK-007).
-4. **Magic-link session endpoints** — authorization = hashed token.
+4. **Magic-link session endpoints** — authorization = hashed token. So are
+   the shared-call routes (`/api/shared-calls/:token`, CALL-017): the token
+   opens one call's page, read fresh on every request, showing only what its
+   link allows, and `SharedCallRateLimitGuard` paces them per client address.
 5. **MCP transports** — `/api/mcp` and `/api/mcp/sse` = `PersonalApiKeyGuard`
    over a hashed, unrevoked personal key; `/api/mcp/chatgpt/*` = a verified Clerk
    OAuth token; `/api/mcp/k/:key/*` verifies a personal API key. Legacy
@@ -81,6 +85,7 @@ bytes (`HOOK-002`).
 | Webhook signing secret | `whsec_<64 hex>`                            | encrypted                                               |
 | Publishable key        | `pk_live_<payload>.<hmac>`                  | not stored — self-describing and signed                 |
 | Magic-link token       | 32 random bytes, base64url                  | SHA-256 hash only                                       |
+| Shared-call link token | 32 random bytes, base64url                  | SHA-256 hash for lookup + app-key encryption (re-copy)  |
 | SDK correlation        | signed `X-Ringee-Call-Id` custom SIP header | not stored                                              |
 
 The publishable key is deliberately **not** a secret; it is meant to sit in
@@ -91,6 +96,12 @@ revoked by rotating the integration's secret key, because the signed
 
 Compare secrets with `timingSafeEqual`. Store hashes. Never log a token, a
 credential, or a recording URL with its signature.
+
+A shared-call link is the one token kept recoverable: the people who manage the
+call copy the same URL again, so it is stored encrypted with the app key next
+to its hash. Its URL is its credential, so the page at `/c/<token>` loads no
+third-party analytics and no Sentry, sends no referrer and is never indexed;
+its audio streams through the API, so the storage URL never reaches a viewer.
 
 ## Encryption at rest
 

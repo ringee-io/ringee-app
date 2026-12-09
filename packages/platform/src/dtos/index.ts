@@ -7,6 +7,7 @@ export * from "./stripe.dto";
 export * from "./free-trial.dto";
 export * from "./demo-request.dto";
 export * from "./recording.dto";
+export * from "./call-share.dto";
 export * from "./csv-import.schema";
 export * from "./csv-import.formats";
 export * from "./campaign.dto";
