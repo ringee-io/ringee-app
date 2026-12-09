@@ -1266,19 +1266,26 @@ describe("saving an agent's detection settings (AGENT-026)", () => {
 
   it("acts only on an agent in the caller's workspace", async () => {
     const { service, writes } = buildAgents({});
-
-    // The same agent id, from another organization, and from the personal
-    // workspace of the very member who owns it: refused, nothing written.
-    for (const other of [
-      { userId: "user-2", organizationId: "org-2" },
-      { userId: "user-1", organizationId: null },
-    ]) {
-      await assert.rejects(
-        service.update(other as never, "agent-1", {
-          amdEnabled: false,
-        } as never),
-        NotFoundException,
-      );
+    // The owner's personal workspace is admitted to the module here, so the
+    // refusal below comes from the workspace-scoped lookup, not the pilot.
+    const pilot = config.AI_VOICE_AGENT_PERSONAL_PILOT_USER_IDS;
+    config.AI_VOICE_AGENT_PERSONAL_PILOT_USER_IDS = ["user-1"];
+    try {
+      // The same agent id, from another organization, and from the personal
+      // workspace of the very member who owns it: refused, nothing written.
+      for (const other of [
+        { userId: "user-2", organizationId: "org-2" },
+        { userId: "user-1", organizationId: null },
+      ]) {
+        await assert.rejects(
+          service.update(other as never, "agent-1", {
+            amdEnabled: false,
+          } as never),
+          NotFoundException,
+        );
+      }
+    } finally {
+      config.AI_VOICE_AGENT_PERSONAL_PILOT_USER_IDS = pilot;
     }
     assert.equal(writes.length, 0);
 
