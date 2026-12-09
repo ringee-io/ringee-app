@@ -19,13 +19,15 @@ import type {
   QualificationTemplate,
   QualificationOptions,
   VoiceAgent,
+  VoiceAgentAmdMode,
   VoiceAgentCallerNumber,
   VoiceAgentConversationSettings,
   VoiceAgentExtractionField,
   VoiceAgentModelOption,
   VoiceAgentModelProvider,
   VoiceAgentType,
-  VoiceAgentVoice
+  VoiceAgentVoice,
+  VoiceAgentVoicemailAction
 } from '../types';
 
 /**
@@ -55,6 +57,7 @@ export const FIELD_STEPS: Record<
   meetingDurationMinutes: 'setup',
   timezone: 'setup',
   meetingTitle: 'setup',
+  voicemailMessage: 'setup',
   voiceId: 'voice',
   companyName: 'company',
   companyWebsite: 'company',
@@ -220,6 +223,22 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
     agent?.meetingTitle ?? 'Meeting'
   );
 
+  /**
+   * Answering-machine detection on the calls the agent places. Defaults match
+   * the server's: on, Standard, end the call. A receptionist places no calls,
+   * so its draft never sends them.
+   */
+  const placesCalls = type !== 'receptionist';
+  const [amdEnabled, setAmdEnabled] = useState(agent?.amdEnabled ?? true);
+  const [amdMode, setAmdMode] = useState<VoiceAgentAmdMode>(
+    agent?.amdMode ?? 'standard'
+  );
+  const [voicemailAction, setVoicemailAction] =
+    useState<VoiceAgentVoicemailAction>(agent?.voicemailAction ?? 'end_call');
+  const [voicemailMessage, setVoicemailMessage] = useState(
+    agent?.voicemailMessage ?? ''
+  );
+
   const [saving, setSaving] = useState(false);
 
   /**
@@ -324,6 +343,14 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
       }
     }
 
+    if (placesCalls && amdEnabled && voicemailAction === 'leave_message') {
+      if (!voicemailMessage.trim()) {
+        found.voicemailMessage = t('voicemailMessageRequired');
+      } else if (voicemailMessage.length > 1000) {
+        found.voicemailMessage = t('voicemailMessageTooLong');
+      }
+    }
+
     fields.forEach((field, index) => {
       if (!field.label.trim()) {
         found[`extractionFields.${index}.label`] = t('fieldLabelRequired');
@@ -364,6 +391,10 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
     type,
     duration,
     timezone,
+    placesCalls,
+    amdEnabled,
+    voicemailAction,
+    voicemailMessage,
     fields,
     conversation,
     t
@@ -459,6 +490,14 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
       extractionFields: fields.filter((f) => f.key && f.label),
       ...(conversationChanged && conversation ? { conversation } : {}),
       callerNumberId: callerNumberId || null,
+      ...(placesCalls
+        ? {
+            amdEnabled,
+            amdMode,
+            voicemailAction,
+            voicemailMessage: voicemailMessage.trim() || null
+          }
+        : {}),
       ...(type === 'appointment_booking' || type === 'lead_qualification'
         ? {
             calendarId: calendarId || null,
@@ -484,6 +523,11 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
       conversation,
       conversationChanged,
       callerNumberId,
+      placesCalls,
+      amdEnabled,
+      amdMode,
+      voicemailAction,
+      voicemailMessage,
       type,
       calendarId,
       duration,
@@ -615,6 +659,14 @@ export function useAgentDraft(type: VoiceAgentType, agent?: VoiceAgent) {
     setTimezone,
     meetingTitle,
     setMeetingTitle,
+    amdEnabled,
+    setAmdEnabled,
+    amdMode,
+    setAmdMode,
+    voicemailAction,
+    setVoicemailAction,
+    voicemailMessage,
+    setVoicemailMessage,
     blockers,
     errors,
     saveError,

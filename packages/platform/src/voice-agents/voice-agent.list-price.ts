@@ -19,3 +19,24 @@ export const VOICE_AGENT_LIST_PRICE_PER_MINUTE_USD = {
    */
   hostedModel: 0.004,
 } as const;
+
+/**
+ * The voice provider's published price for one answering-machine detection,
+ * per mode, before Ringee's margin (AGENT-026, BILL-023).
+ *
+ * Unlike the minute above, billing **does** read this: the provider reports a
+ * detection as its own usage record type, which the agent settlement does not
+ * read, so Ringee charges each detection it was told about at this price ×
+ * `CALL_PROFIT_MARGIN`, and the agent settings quote the same figure. A
+ * detection is charged whatever it found — a person or a machine — and only
+ * when one ran: an unanswered call runs none. When the provider changes this
+ * price, change it here; the quote and the charge move together.
+ *
+ * Source: telnyx.com/pricing/voice-api, "Standard answering machine
+ * detection $0.002 per call" and "Premium answering machine detection $0.0065
+ * per call" (checked 2026-12-08).
+ */
+export const MACHINE_DETECTION_LIST_PRICE_USD = {
+  standard: 0.002,
+  premium: 0.0065,
+} as const;

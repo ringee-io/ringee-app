@@ -42,9 +42,19 @@ function build(
     dial?: () => Promise<unknown>;
     releaseHolds?: () => Promise<void>;
     closeCall?: () => Promise<unknown>;
+    /** The agent as it stands when the call is dispatched. */
+    agent?: Record<string, unknown>;
+    /** Whether the assistant's tools and voicemail reaction verify. */
+    toolsVerified?: boolean;
   } = {},
 ) {
   const log: string[] = [];
+  const requests: Array<Record<string, unknown>> = [];
+  const rowWrites: Array<Record<string, unknown>> = [];
+  /** The agent-call row as written so far. */
+  const stored: Record<string, unknown> = { ...ROW };
+  /** The detection mode the row held when each provider request left. */
+  const modesAtSend: unknown[] = [];
   const released: Array<Record<string, unknown>> = [];
   const requeued: Array<{ reason: string; options: unknown }> = [];
   let checks = 0;
@@ -67,16 +77,21 @@ function build(
         providerAssistantId: "assistant-1",
         providerTexmlAppId: "app-1",
         timezone: "UTC",
+        ...options.agent,
       }),
       assertReadyForCalls: () => {},
       ensureInsightGroup: async () => {},
-      ensureToolEndpoints: async () => true,
+      ensureToolEndpoints: async () => options.toolsVerified ?? true,
       ensureCallingApp: async () => {},
     } as never,
     {} as never,
     {
       findById: async () => ({ ...ROW }),
-      update: async (_id: string, data: object) => ({ ...ROW, ...data }),
+      update: async (_id: string, data: Record<string, unknown>) => {
+        rowWrites.push(data);
+        Object.assign(stored, data);
+        return { ...ROW, ...data };
+      },
     } as never,
     {
       createCall: async () => {
@@ -90,7 +105,9 @@ function build(
       },
     } as never,
     {
-      startCall: async () => {
+      startCall: async (request: Record<string, unknown>) => {
+        requests.push(request);
+        modesAtSend.push(stored.amdMode ?? null);
         log.push("dial");
         return options.dial
           ? options.dial()
@@ -187,7 +204,15 @@ function build(
     service.dispatchQueued(ROW.id, { maxWaitMs: 0 }) as Promise<
       Record<string, unknown>
     >;
-  return { dispatch, log, released, requeued };
+  return {
+    dispatch,
+    log,
+    released,
+    requeued,
+    requests,
+    rowWrites,
+    modesAtSend,
+  };
 }
 
 describe("dispatching a queued call", () => {
@@ -195,6 +220,65 @@ describe("dispatching a queued call", () => {
     const { dispatch, log } = build();
     assert.equal((await dispatch()).outcome, "placed");
     assert.equal(log.filter((entry) => entry === "dial").length, 1);
+  });
+
+  // AGENT-026: a queued call follows the agent as it is when it is sent, and
+  // pins that on the row before anything leaves.
+  it("asks for answering-machine detection as the agent is at dispatch", async () => {
+    const before = config.AI_VOICE_AGENT_AMD_ENABLED;
+    config.AI_VOICE_AGENT_AMD_ENABLED = true;
+    try {
+      const { dispatch, requests, rowWrites, modesAtSend } = build({
+        agent: { amdEnabled: true, amdMode: "premium" },
+      });
+      assert.equal((await dispatch()).outcome, "placed");
+      assert.ok(
+        rowWrites.some(
+          (write) => write.callId === "call-1" && write.amdMode === "premium",
+        ),
+        "pinned with the call row",
+      );
+      // Already on the row when the request leaves: a verdict that beats the
+      // provider's answer is recorded against it.
+      assert.deepEqual(modesAtSend, ["premium"]);
+      assert.equal(
+        (requests[0]!.machineDetection as { mode: string }).mode,
+        "premium",
+      );
+    } finally {
+      config.AI_VOICE_AGENT_AMD_ENABLED = before;
+    }
+  });
+
+  it("sends a queued call without detection when its assistant could not be verified", async () => {
+    const before = config.AI_VOICE_AGENT_AMD_ENABLED;
+    config.AI_VOICE_AGENT_AMD_ENABLED = true;
+    try {
+      const { dispatch, requests, modesAtSend } = build({
+        agent: { amdEnabled: true, amdMode: "premium" },
+        toolsVerified: false,
+      });
+      assert.equal((await dispatch()).outcome, "placed");
+      assert.equal("machineDetection" in requests[0]!, false);
+      assert.deepEqual(modesAtSend, [null]);
+    } finally {
+      config.AI_VOICE_AGENT_AMD_ENABLED = before;
+    }
+  });
+
+  it("sends a queued call without detection while the switch is off", async () => {
+    const before = config.AI_VOICE_AGENT_AMD_ENABLED;
+    config.AI_VOICE_AGENT_AMD_ENABLED = false;
+    try {
+      const { dispatch, requests, rowWrites } = build({
+        agent: { amdEnabled: true, amdMode: "standard" },
+      });
+      assert.equal((await dispatch()).outcome, "placed");
+      assert.ok(rowWrites.some((write) => write.amdMode === null));
+      assert.equal("machineDetection" in requests[0]!, false);
+    } finally {
+      config.AI_VOICE_AGENT_AMD_ENABLED = before;
+    }
   });
 
   it("checks the number again right before the request: one added to the DNC list is never dialed", async () => {

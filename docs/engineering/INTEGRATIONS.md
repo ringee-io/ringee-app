@@ -147,8 +147,10 @@ The canonical AI call outcomes emitted to consumers use the same spellings as
 `CallOutcome`: `meeting_booked`, `callback_scheduled`, `no_answer`,
 `no_conversation`, `not_interested` and `wrong_number`. A meeting or callback
 outcome is accepted only after its live tool succeeds. A carrier no-answer,
-busy result or voicemail is reported as `no_answer`; `no_conversation` is
-reserved for a call that was answered but contained no meaningful exchange.
+busy result or voicemail is reported as `no_answer` — a voicemail found by
+answering-machine detection included (AGENT-026), so detection adds no outcome
+value; `no_conversation` is reserved for a call that was answered but contained
+no meaningful exchange.
 
 #### Idempotent starts (HOOK-008)
 

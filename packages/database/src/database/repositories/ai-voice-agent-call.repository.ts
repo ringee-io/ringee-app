@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
+  AiVoiceAgentAnsweredBy,
   AiVoiceAgentCall,
   AiVoiceAgentCallStatus,
   AiVoiceAgentOutcome,
@@ -537,7 +538,7 @@ export class AiVoiceAgentCallRepository {
               averageDuration: number | null;
               totalCost: number;
             }>
-          >`SELECT COUNT(*)::int AS "totalCalls", COUNT(DISTINCT q."contactId") FILTER (WHERE c."answeredAt" IS NOT NULL)::int AS "contactsReached", COUNT(*) FILTER (WHERE q."qualificationStatus" IN ('completed','disqualified'))::int AS "completed", AVG(q."qualificationScore")::float AS "averageScore", COUNT(*) FILTER (WHERE q."qualificationCompletedAt" IS NOT NULL AND q."qualificationResult"->>'qualified' = 'true')::int AS "qualified", COUNT(*) FILTER (WHERE q."meetingId" IS NOT NULL)::int AS "meetingsBooked", COUNT(*) FILTER (WHERE q."qualificationCompletedAt" IS NOT NULL AND q."meetingId" IS NOT NULL AND q."qualificationResult"->>'qualified' = 'true')::int AS "qualifiedMeetings", AVG(c."durationSeconds")::float AS "averageDuration", COALESCE(SUM(COALESCE(c."totalCost",0) + COALESCE(q."aiChargedCredits",0)),0)::float AS "totalCost" FROM "AiVoiceAgentCall" q LEFT JOIN "Call" c ON c."id" = q."callId" WHERE ${where}`,
+          >`SELECT COUNT(*)::int AS "totalCalls", COUNT(DISTINCT q."contactId") FILTER (WHERE c."answeredAt" IS NOT NULL AND (q."answeredBy" IS NULL OR q."answeredBy" NOT IN ('machine','fax')))::int AS "contactsReached", COUNT(*) FILTER (WHERE q."qualificationStatus" IN ('completed','disqualified'))::int AS "completed", AVG(q."qualificationScore")::float AS "averageScore", COUNT(*) FILTER (WHERE q."qualificationCompletedAt" IS NOT NULL AND q."qualificationResult"->>'qualified' = 'true')::int AS "qualified", COUNT(*) FILTER (WHERE q."meetingId" IS NOT NULL)::int AS "meetingsBooked", COUNT(*) FILTER (WHERE q."qualificationCompletedAt" IS NOT NULL AND q."meetingId" IS NOT NULL AND q."qualificationResult"->>'qualified' = 'true')::int AS "qualifiedMeetings", AVG(c."durationSeconds")::float AS "averageDuration", COALESCE(SUM(COALESCE(c."totalCost",0) + COALESCE(q."aiChargedCredits",0)),0)::float AS "totalCost" FROM "AiVoiceAgentCall" q LEFT JOIN "Call" c ON c."id" = q."callId" WHERE ${where}`,
           this.prisma.$queryRaw<
             Array<{ classification: string; count: number }>
           >`SELECT COALESCE(q."qualificationClassification", 'pending') AS classification, COUNT(*)::int AS count FROM "AiVoiceAgentCall" q WHERE ${where} GROUP BY q."qualificationClassification"`,
@@ -719,12 +720,26 @@ export class AiVoiceAgentCallRepository {
    * Atomically changes the outcome only when it is a real transition.
    * Concurrent replays of the same analysis therefore have a single winner,
    * whose persisted `updatedAt` is the revision for downstream idempotency.
+   *
+   * The guards are conditions of the write itself, so what was stored after
+   * the caller read the row still counts. `protectToolActions`: a meeting
+   * action a tool recorded on the call stands. `keepOutcomes`: outcomes this
+   * write never replaces with another. `unlessAnsweredBy`: answering-machine
+   * verdicts on whose calls this write never lands.
    */
   async updateOutcomeIfChanged(
     id: string,
     outcome: AiVoiceAgentOutcome,
-    protectToolActions = false,
+    guards: {
+      protectToolActions?: boolean;
+      keepOutcomes?: readonly AiVoiceAgentOutcome[];
+      unlessAnsweredBy?: readonly AiVoiceAgentAnsweredBy[];
+    } = {},
   ): Promise<AiVoiceAgentCall | null> {
+    const kept = (guards.keepOutcomes ?? []).filter(
+      (keptOutcome) => keptOutcome !== outcome,
+    );
+    const verdicts = [...(guards.unlessAnsweredBy ?? [])];
     const [updated] = await this.prisma.aiVoiceAgentCall.updateManyAndReturn({
       where: {
         id,
@@ -732,12 +747,25 @@ export class AiVoiceAgentCallRepository {
           { OR: [{ outcome: null }, { outcome: { not: outcome } }] },
           // A tool's recorded action stands over a later analysis. A call
           // with no Call row carries no such action, so its analysis lands.
-          ...(protectToolActions
+          ...(guards.protectToolActions
             ? [
                 {
                   OR: [
                     { callId: null },
                     { call: { automationActions: { none: {} } } },
+                  ],
+                },
+              ]
+            : []),
+          ...(kept.length
+            ? [{ OR: [{ outcome: null }, { outcome: { notIn: kept } }] }]
+            : []),
+          ...(verdicts.length
+            ? [
+                {
+                  OR: [
+                    { answeredBy: null },
+                    { answeredBy: { notIn: verdicts } },
                   ],
                 },
               ]
@@ -778,6 +806,57 @@ export class AiVoiceAgentCallRepository {
   }
 
   /**
+   * Records an answering-machine verdict, the first one only (AGENT-026).
+   *
+   * Written only on a call that asked for detection, so a verdict nobody
+   * requested is never stored or charged, and only while none is stored, so a
+   * replayed or late callback cannot change what the call was classified as.
+   * Returns the row as it now stands, whichever delivery wrote the verdict.
+   */
+  async recordAnsweredBy(
+    id: string,
+    answeredBy: AiVoiceAgentAnsweredBy,
+  ): Promise<AiVoiceAgentCall | null> {
+    await this.prisma.aiVoiceAgentCall.updateMany({
+      where: { id, answeredBy: null, amdMode: { not: null } },
+      data: { answeredBy },
+    });
+    return this.prisma.aiVoiceAgentCall.findUnique({ where: { id } });
+  }
+
+  /**
+   * Claims a detection's charge before it is debited (BILL-023). The price is
+   * written once, so a retried debit takes the amount first priced rather than
+   * one recomputed at whatever margin is configured by then, and the call's
+   * breakdown always matches its ledger row. Returns whether this write made
+   * the claim: a replay, or a worker that lost the race, gets false.
+   */
+  async claimAmdCharge(
+    id: string,
+    costUsd: number,
+    chargedCredits: number,
+  ): Promise<boolean> {
+    const res = await this.prisma.aiVoiceAgentCall.updateMany({
+      where: { id, amdChargedCredits: null },
+      data: { amdCostUsd: costUsd, amdChargedCredits: chargedCredits },
+    });
+    return res.count === 1;
+  }
+
+  /**
+   * Records that a claimed detection charge was debited, which is what takes
+   * the call off the sweep. Kept apart from the claim, as `aiCostDebitedAt`
+   * is from `costSettledAt`: a call interrupted between the claim and the
+   * debit stays owed, and the sweep finishes the debit.
+   */
+  async markAmdDebited(id: string): Promise<void> {
+    await this.prisma.aiVoiceAgentCall.updateMany({
+      where: { id, amdDebitedAt: null },
+      data: { amdDebitedAt: new Date() },
+    });
+  }
+
+  /**
    * Rows the reconciliation sweep still owes work on.
    *
    * Two kinds, not one: a call that has not been priced yet, and a call whose
@@ -803,6 +882,11 @@ export class AiVoiceAgentCallRepository {
    * with its money already taken, which no other list would ever pick up
    * again. Bounded by `stalledAfter` so a call the provider will never report
    * on stops being chased instead of holding a slot in the sweep forever.
+   *
+   * So is an answering-machine detection that ran and is not debited yet
+   * (BILL-023). Its verdict can land after everything else on the call has
+   * settled — a callback retried late — and without its own condition here
+   * the charge would wait for a sweep that never comes back to the call.
    */
   listUnsettled(
     window: { updatedBefore: Date; stalledAfter: Date },
@@ -821,6 +905,11 @@ export class AiVoiceAgentCallRepository {
               { costSettledAt: null },
               { aiCostDebitedAt: null },
               { call: { is: { totalCost: null } } },
+              {
+                amdMode: { not: null },
+                answeredBy: { not: null },
+                amdDebitedAt: null,
+              },
               {
                 status: {
                   in: [

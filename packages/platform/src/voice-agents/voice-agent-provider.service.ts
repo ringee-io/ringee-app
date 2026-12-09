@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type {
   VoiceClone,
   VoiceCloneInput,
+  VoiceAgentAnsweredBy,
   VoiceAgentAssistant,
   VoiceAgentAssistantWriteFence,
   VoiceAgentCallHandle,
@@ -166,6 +167,10 @@ export class VoiceAgentProviderService implements VoiceAgentProvider {
 
   parseInsightWebhook(body: unknown): VoiceAgentInsightDelivery | null {
     return this.getServiceProvider().parseInsightWebhook(body);
+  }
+
+  parseMachineDetection(body: unknown): VoiceAgentAnsweredBy | null {
+    return this.getServiceProvider().parseMachineDetection(body);
   }
 
   fetchTranscript(conversationId: string): Promise<VoiceAgentTranscriptTurn[]> {

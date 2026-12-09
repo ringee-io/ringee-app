@@ -182,10 +182,34 @@ export interface VoiceAgent {
   meetingDurationMinutes: number;
   timezone: string | null;
   meetingTitle: string | null;
+  /** Answering-machine detection on the calls it places (on by default). */
+  amdEnabled: boolean;
+  amdMode: VoiceAgentAmdMode;
+  voicemailAction: VoiceAgentVoicemailAction;
+  /** What it says on a voicemail when `voicemailAction` leaves a message. */
+  voicemailMessage: string | null;
   lastError: string | null;
   createdAt: string;
   knowledgeSources?: VoiceAgentKnowledgeSource[];
   callCount?: number;
+}
+
+/** Which answering-machine detector the agent's calls ask for. */
+export type VoiceAgentAmdMode = 'standard' | 'premium';
+
+/** What the agent does when its call reaches a voicemail. */
+export type VoiceAgentVoicemailAction =
+  | 'end_call'
+  | 'leave_message'
+  | 'continue_conversation';
+
+/** Who answered, per answering-machine detection. */
+export type VoiceAgentAnsweredBy = 'human' | 'machine' | 'fax' | 'unknown';
+
+/** Whether detection is offered here, and the price of one detection. */
+export interface MachineDetectionOffer {
+  available: boolean;
+  pricePerDetection: Record<VoiceAgentAmdMode, number>;
 }
 
 export interface VoiceAgentCall {
@@ -199,6 +223,8 @@ export interface VoiceAgentCall {
   summary: string | null;
   sentiment: string | null;
   extractedData: Record<string, unknown> | null;
+  /** Null when no detection ran: not requested, or nobody answered. */
+  answeredBy?: VoiceAgentAnsweredBy | null;
   createdAt: string;
 }
 

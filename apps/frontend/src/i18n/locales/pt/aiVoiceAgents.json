@@ -131,6 +131,38 @@
     "effectiveCalendar": "Este agente agenda em {name} ({timezone}).",
     "manageAvailability": "Gerenciar disponibilidade"
   },
+  "machineDetection": {
+    "title": "Deteção de atendedor de chamadas",
+    "hint": "Distingue uma pessoa de um correio de voz assim que a chamada é atendida, para que o agente não converse com uma máquina.",
+    "enable": "Ativar a deteção de atendedor de chamadas",
+    "action": "Quando for detetado um correio de voz",
+    "actions": {
+      "end_call": "Terminar a chamada",
+      "leave_message": "Deixar uma mensagem de voz",
+      "continue_conversation": "Continuar a conversa"
+    },
+    "actionHints": {
+      "end_call": "O agente desliga assim que um correio de voz atende.",
+      "leave_message": "O agente deixa a sua mensagem e depois desliga.",
+      "continue_conversation": "O agente continua como se tivesse atendido uma pessoa."
+    },
+    "message": "Mensagem de voz",
+    "messageHint": "Dita palavra por palavra no correio de voz.",
+    "messagePlaceholder": "Olá, fala a Sofia da Acme. Estou a ligar por causa da sua marcação; ligue-nos de volta quando puder.",
+    "mode": "Deteção",
+    "modes": {
+      "standard": "Padrão",
+      "premium": "Premium"
+    },
+    "modeHints": {
+      "standard": "Adequada para a maioria das chamadas.",
+      "premium": "Mais precisa, a um preço mais alto."
+    },
+    "pricePerDetection": "{price} por deteção",
+    "billingNote": "Cobrada uma vez por chamada atendida, quer atenda uma pessoa ou uma máquina. As chamadas não atendidas não são cobradas.",
+    "disabledHint": "As chamadas saem sem deteção: o agente fala com quem, ou com o que, atender.",
+    "loadError": "Não foi possível carregar a deteção de atendedor de chamadas."
+  },
   "voice": {
     "title": "Voz",
     "hint": "Carrega em reproduzir para ouvir uma voz. O agente fala a língua dela.",
@@ -386,6 +418,7 @@
     "phone": "Telefone",
     "started": "Iniciada",
     "status": "Estado",
+    "answeredBy": "Atendida por",
     "outcome": "Resultado",
     "summary": "Resumo",
     "outcomes": {
@@ -400,6 +433,12 @@
       "no_conversation": "Sem conversa",
       "wrong_number": "Número errado",
       "unknown": "Desconhecido"
+    },
+    "answeredByValues": {
+      "human": "Pessoa",
+      "machine": "Correio de voz",
+      "fax": "Fax",
+      "unknown": "Indeterminado"
     }
   },
   "validation": {
@@ -420,7 +459,9 @@
     "saveError": "Não foi possível guardar o agente.",
     "keyVerified": "Chave de API verificada",
     "keyRejected": "O fornecedor rejeitou essa chave.",
-    "keyCheckError": "Não foi possível verificar essa chave."
+    "keyCheckError": "Não foi possível verificar essa chave.",
+    "voicemailMessageRequired": "Escreva a mensagem que o agente deixa no correio de voz.",
+    "voicemailMessageTooLong": "A mensagem de voz tem de ter no máximo 1000 caracteres."
   },
   "blockers": {
     "name": "um nome",

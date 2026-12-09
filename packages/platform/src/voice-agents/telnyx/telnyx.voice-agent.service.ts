@@ -4,6 +4,7 @@ import { TelnyxKnowledgeStore } from "./telnyx.knowledge.store";
 import type {
   VoiceClone,
   VoiceCloneInput,
+  VoiceAgentAnsweredBy,
   VoiceAgentAssistant,
   VoiceAgentAssistantWriteFence,
   VoiceAgentCallHandle,
@@ -29,6 +30,7 @@ import { VoiceAgentCallRefusedError } from "../interfaces/voice-agent.provider";
 import { limitVoiceCloneSample } from "../voice-clone-audio";
 import { curateVoices, type RawProviderVoice } from "../voices.catalog";
 import {
+  toAnsweredBy,
   toAssistantPayload,
   toCallVoiceSettings,
   toCallingAppPatch,
@@ -245,6 +247,12 @@ export class TelnyxVoiceAgentService implements VoiceAgentProvider {
         ...(telephony.recording_settings
           ? { recording_settings: telephony.recording_settings }
           : {}),
+        // The voicemail reaction too (AGENT-026): dropped here, an agent that
+        // was opened for a test would stop handling voicemail until the next
+        // dial noticed and re-synced it.
+        ...(telephony.voicemail_detection
+          ? { voicemail_detection: telephony.voicemail_detection }
+          : {}),
         supports_unauthenticated_web_calls: options.enabled,
       },
       ...(options.dynamicVariables
@@ -316,6 +324,26 @@ export class TelnyxVoiceAgentService implements VoiceAgentProvider {
         ...(request.record === undefined
           ? {}
           : { Record: request.record, RecordingChannels: "dual" }),
+        // Answering-machine detection (AGENT-026), with the settings the
+        // assistant reference recommends for `voicemail_detection`:
+        // `MachineDetection=Enable` and `AsyncAmd=true`, so the assistant greets
+        // whoever answers instead of holding a person in silence while the
+        // detector listens. The tier is the agent's: `Regular` (the API's own
+        // default, Ringee's "standard") or `Premium`. The verdict is posted to
+        // the call's own token-authenticated callback.
+        ...(request.machineDetection
+          ? {
+              MachineDetection: "Enable",
+              AsyncAmd: true,
+              DetectionMode:
+                request.machineDetection.mode === "premium"
+                  ? "Premium"
+                  : "Regular",
+              AsyncAmdStatusCallback:
+                request.machineDetection.resultCallbackUrl,
+              AsyncAmdStatusCallbackMethod: "POST",
+            }
+          : {}),
       })
       .catch((error: unknown) => {
         // Telnyx answering 4xx refused the call, so no leg exists. A 5xx, a
@@ -434,6 +462,10 @@ export class TelnyxVoiceAgentService implements VoiceAgentProvider {
 
   parseInsightWebhook(body: unknown): VoiceAgentInsightDelivery | null {
     return toInsightDelivery(body);
+  }
+
+  parseMachineDetection(body: unknown): VoiceAgentAnsweredBy | null {
+    return toAnsweredBy(body);
   }
 
   async deleteInsightGroup(groupId: string): Promise<void> {

@@ -376,6 +376,13 @@ const apiConfiguration = {
   AI_VOICE_AGENT_PERSONAL_PILOT_USER_IDS: parsePersonalPilotUserIds(
     process.env.AI_VOICE_AGENT_PERSONAL_PILOT_USER_IDS,
   ),
+  // Answering-machine detection on outbound AI voice agent calls (AGENT-026).
+  // The rollout switch and the emergency stop for the whole feature: off (the
+  // default) places every agent call exactly as before — no detection
+  // requested, no detection charged, no voicemail handling synced to the
+  // provider — whatever each agent has saved. On, each agent's own setting
+  // decides, and that setting is on by default.
+  AI_VOICE_AGENT_AMD_ENABLED: process.env.AI_VOICE_AGENT_AMD_ENABLED === "true",
   // AI Pipeline — Follow-up Intelligence batch enrichment. Context activation
   // is already explicit, so AI runs unless it is deliberately disabled.
   AI_FOLLOWUP_AI_ENABLED: process.env.AI_FOLLOWUP_AI_ENABLED !== "false",

@@ -59,6 +59,7 @@ import { VoiceAgentBlueprintRegistry } from "./blueprints/voice-agent-blueprint.
 import { assertVoiceAgentAccess } from "./voice-agent-access";
 import { VoiceAgentService } from "./voice-agent.service";
 import { voiceAgentRuntimeVariables } from "./voice-agent-conversation";
+import { machineDetectionModeFor } from "./voice-agent-machine-detection";
 import {
   AI_VOICE_AGENT_CALL_SOURCE,
   AI_VOICE_AGENT_CONTACT_SOURCE,
@@ -557,6 +558,10 @@ export class VoiceAgentCallService {
           callbackTokenHash: hashApiKey(callbackToken),
           idempotencyKey: input.idempotencyKey ?? null,
           responsibleUserId: input.responsibleUserId ?? null,
+          // Whether this call asks for answering-machine detection, pinned
+          // before it is placed: the leg is requested from this, and the
+          // verdict is recorded and charged against it (AGENT-026).
+          amdMode: machineDetectionModeFor(agent),
         };
         const settings = this.dispatch
           ? (await this.dispatch.getSettings()).settings
@@ -633,7 +638,20 @@ export class VoiceAgentCallService {
 
     try {
       await this.ensureInsightDelivery(agent);
-      await this.ensureToolDelivery(ctx, agent, Boolean(beforePlacement));
+      const toolsVerified = await this.ensureToolDelivery(
+        ctx,
+        agent,
+        Boolean(beforePlacement),
+      );
+      const amdMode = this.detectionToRequest(
+        agentCall.id,
+        agentCall.amdMode,
+        toolsVerified,
+      );
+      if (amdMode !== agentCall.amdMode) {
+        await this.agentCalls.update(agentCall.id, { amdMode });
+        agentCall = { ...agentCall, amdMode };
+      }
       const callingAppId = await this.requireCallingApp(agent);
       // All potentially slow preparation is done. Durable callers commit their
       // current authorization immediately before the external side effect.
@@ -771,6 +789,20 @@ export class VoiceAgentCallService {
                 apiConfiguration.AI_VOICE_AGENT_MAX_CALL_SECONDS,
             ),
             record: true,
+            // Requested from what the row pinned, so the request, the verdict
+            // and the charge can never disagree about the call (AGENT-026).
+            // The verdict comes back on the call's own status route.
+            ...(agentCall.amdMode
+              ? {
+                  machineDetection: {
+                    mode: agentCall.amdMode,
+                    resultCallbackUrl: this.statusCallbackUrl(
+                      agentCall.id,
+                      callbackToken,
+                    ),
+                  },
+                }
+              : {}),
           })
           .catch((error: unknown) => {
             // Only a refusal the provider stated proves no leg exists. A
@@ -1187,6 +1219,7 @@ export class VoiceAgentCallService {
       // call waits (a number removed, the person added to the DNC list).
       let agent: AiVoiceAgent;
       let callingAppId: string;
+      let toolsVerified = false;
       try {
         assertVoiceAgentAccess(ctx);
         const owner = await this.users.getUserById(ctx.userId);
@@ -1247,7 +1280,7 @@ export class VoiceAgentCallService {
         }
 
         await this.ensureInsightDelivery(agent);
-        await this.ensureToolDelivery(ctx, agent);
+        toolsVerified = await this.ensureToolDelivery(ctx, agent);
         callingAppId = await this.requireCallingApp(agent);
       } catch (error) {
         return await this.settleBeforeCommit(
@@ -1301,6 +1334,7 @@ export class VoiceAgentCallService {
       // From here on this is the ordinary flow: the row exists as `created`, and
       // whatever the provider answers is read the way an inline start reads it.
       let callId: string | null = null;
+      let queuedAgentCall: AiVoiceAgentCall = row;
       // Set the moment the provider request may leave. Until then nothing has
       // been sent, whatever fails.
       let sending = false;
@@ -1317,7 +1351,15 @@ export class VoiceAgentCallService {
           source: AI_VOICE_AGENT_CALL_SOURCE,
         });
         callId = call.id;
-        await this.agentCalls.update(agentCallId, { callId: call.id });
+        // Detection follows the agent as it is at dispatch, not as it was when
+        // the call was queued, and is pinned before anything is sent.
+        const amdMode = this.detectionToRequest(
+          agentCallId,
+          machineDetectionModeFor(agent),
+          toolsVerified,
+        );
+        await this.agentCalls.update(agentCallId, { callId: call.id, amdMode });
+        queuedAgentCall = { ...row, amdMode };
         await this.reservePlacement(ctx, agentCallId, callId);
         // The last word before the request: the person may have joined the DNC
         // list, or the money run out, while the call was being prepared.
@@ -1326,7 +1368,7 @@ export class VoiceAgentCallService {
         const placed = await this.placeLeg({
           ctx,
           agent,
-          agentCall: row,
+          agentCall: queuedAgentCall,
           callId,
           callingAppId,
           from: row.fromNumber,
@@ -1799,7 +1841,7 @@ export class VoiceAgentCallService {
     ctx: OwnershipContext,
     agent: AiVoiceAgent,
     required = false,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const verified = await this.agents
       .ensureToolEndpoints(ctx, agent)
       .catch((error: unknown) => {
@@ -1817,6 +1859,27 @@ export class VoiceAgentCallService {
       throw new Error(
         `The tools of agent ${agent.id} could not be verified before dialing`,
       );
+    return verified;
+  }
+
+  /**
+   * The answering-machine detection a call asks for (AGENT-026): the agent's
+   * own, but only from an assistant whose voicemail reaction was verified or
+   * re-synced right before the dial. An assistant holding another reaction,
+   * or none, would act on the verdict in a way its owner did not choose, so an
+   * unverified one gets the call as calls went out before detection existed,
+   * and no detection is charged for it.
+   */
+  private detectionToRequest<T extends string>(
+    agentCallId: string,
+    requested: T | null,
+    toolsVerified: boolean,
+  ): T | null {
+    if (!requested || toolsVerified) return requested;
+    this.logger.warn(
+      `Agent call ${agentCallId} is placed without answering-machine detection: its assistant's voicemail handling could not be verified`,
+    );
+    return null;
   }
 
   private async requireCallingApp(agent: AiVoiceAgent): Promise<string> {

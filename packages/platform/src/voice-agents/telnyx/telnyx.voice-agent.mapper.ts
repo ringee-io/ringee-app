@@ -1,4 +1,5 @@
 import type {
+  VoiceAgentAnsweredBy,
   VoiceAgentAssistant,
   VoiceAgentCallingAppSettings,
   VoiceAgentConfig,
@@ -9,6 +10,8 @@ import type {
   VoiceAgentTool,
   VoiceAgentToolHeader,
   VoiceAgentTranscriptTurn,
+  VoiceAgentVoicemailAction,
+  VoiceAgentVoicemailDetection,
 } from "../interfaces/voice-agent.provider";
 
 /**
@@ -45,6 +48,24 @@ export interface TelnyxAssistantResponse {
       enabled?: boolean;
       channels?: string;
       format?: string;
+    } | null;
+    voicemail_detection?: TelnyxVoicemailDetection | null;
+  } | null;
+}
+
+/**
+ * `telephony_settings.voicemail_detection` on a Telnyx assistant: what it does
+ * when answering-machine detection — enabled on the call itself — reports a
+ * machine. The assistant reference documents the three actions and the two
+ * message types; it applies "only if AMD is enabled on the Dial command".
+ */
+export interface TelnyxVoicemailDetection {
+  on_voicemail_detected?: {
+    action?: string | null;
+    voicemail_message?: {
+      type?: string | null;
+      message?: string | null;
+      prompt?: string | null;
     } | null;
   } | null;
 }
@@ -88,7 +109,81 @@ export interface TelnyxAssistantPayload {
       channels: "dual";
       format: "mp3";
     };
+    voicemail_detection?: TelnyxVoicemailDetection;
   };
+}
+
+/** Ringee's voicemail actions, in the assistant reference's own words. */
+const TELNYX_VOICEMAIL_ACTIONS: Record<VoiceAgentVoicemailAction, string> = {
+  end_call: "stop_assistant",
+  leave_message: "leave_message_and_stop_assistant",
+  continue_conversation: "continue_assistant",
+};
+
+/**
+ * The assistant's reaction to a detected voicemail. A message is sent only
+ * with the action that leaves one, and always as fixed text (`type:
+ * "message"`): the owner wrote the words, so the model does not improvise
+ * them.
+ */
+export function toTelnyxVoicemailDetection(
+  detection: VoiceAgentVoicemailDetection,
+): TelnyxVoicemailDetection {
+  const message = detection.message?.trim();
+  return {
+    on_voicemail_detected: {
+      action: TELNYX_VOICEMAIL_ACTIONS[detection.action],
+      ...(detection.action === "leave_message" && message
+        ? { voicemail_message: { type: "message", message } }
+        : {}),
+    },
+  };
+}
+
+/**
+ * Reads the stored reaction back, for the dial-time drift check. An action
+ * Ringee never writes (or none at all) is "not configured": the check then
+ * re-syncs an agent that is meant to have one.
+ */
+export function fromTelnyxVoicemailDetection(
+  raw: TelnyxVoicemailDetection | null | undefined,
+): VoiceAgentVoicemailDetection | null {
+  const detected = raw?.on_voicemail_detected;
+  switch (detected?.action) {
+    case "stop_assistant":
+      return { action: "end_call" };
+    case "continue_assistant":
+      return { action: "continue_conversation" };
+    case "leave_message_and_stop_assistant": {
+      const voicemail = detected.voicemail_message;
+      return {
+        action: "leave_message",
+        message: voicemail?.type === "message" ? str(voicemail.message) : null,
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * Telnyx's `AnsweredBy` verdict, folded into Ringee's four answers.
+ *
+ * The TeXML detection guide lists `human`, `machine_start`,
+ * `machine_end_beep`, `machine_end_silence`, `machine_end_other`, `fax` and
+ * `unknown`; the premium tier names its people and machines more finely
+ * (`human_residence`, `human_business`). Anything else — `not_sure`,
+ * `silence`, a value added later — is `unknown`, which the domain treats as a
+ * person: a real call is never cut off on a guess.
+ */
+export function toAnsweredBy(body: unknown): VoiceAgentAnsweredBy | null {
+  if (!isRecord(body)) return null;
+  const raw = str(body.AnsweredBy)?.trim().toLowerCase();
+  if (!raw) return null;
+  if (raw === "human" || raw.startsWith("human_")) return "human";
+  if (raw === "machine" || raw.startsWith("machine_")) return "machine";
+  if (raw === "fax" || raw.startsWith("fax_")) return "fax";
+  return "unknown";
 }
 
 /**
@@ -304,6 +399,16 @@ export function toAssistantPayload(
               format: "mp3" as const,
             },
           }),
+      // Omitted unless configured: Telnyx replaces `telephony_settings` whole,
+      // so an agent without detection keeps the provider's default exactly as
+      // it had it before (AGENT-026).
+      ...(config.voicemailDetection
+        ? {
+            voicemail_detection: toTelnyxVoicemailDetection(
+              config.voicemailDetection,
+            ),
+          }
+        : {}),
     },
   };
 }
@@ -350,6 +455,15 @@ export function toVoiceAgentAssistant(
     ),
     ...(handoffVoice ? { handoffVoice } : {}),
     instructions: raw.instructions ?? null,
+    // Only when the provider sent its telephony block at all: a response
+    // without one says nothing about voicemail, which is unknown, not "none".
+    ...(raw.telephony_settings
+      ? {
+          voicemailDetection: fromTelnyxVoicemailDetection(
+            raw.telephony_settings.voicemail_detection,
+          ),
+        }
+      : {}),
   };
 }
 

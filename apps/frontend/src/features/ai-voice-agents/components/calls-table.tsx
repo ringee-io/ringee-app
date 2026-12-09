@@ -99,6 +99,7 @@ export function CallsTable({
               <TableHead>{t('phone')}</TableHead>
               <TableHead>{t('started')}</TableHead>
               <TableHead>{t('status')}</TableHead>
+              <TableHead>{t('answeredBy')}</TableHead>
               <TableHead>{t('outcome')}</TableHead>
               <TableHead>{t('summary')}</TableHead>
               <TableHead className='w-12'>
@@ -117,6 +118,26 @@ export function CallsTable({
                   <Badge variant='secondary' className='rounded-lg'>
                     {call.status}
                   </Badge>
+                </TableCell>
+                {/* Answering-machine detection's verdict, when one ran. A
+                    voicemail's outcome is "No answer", which alone does not
+                    tell it from a phone that just rang out. */}
+                <TableCell>
+                  {call.answeredBy ? (
+                    <Badge
+                      variant={
+                        call.answeredBy === 'machine' ||
+                        call.answeredBy === 'fax'
+                          ? 'outline'
+                          : 'secondary'
+                      }
+                      className='rounded-lg'
+                    >
+                      {t(`answeredByValues.${call.answeredBy}`)}
+                    </Badge>
+                  ) : (
+                    <span className='text-muted-foreground'>—</span>
+                  )}
                 </TableCell>
                 <TableCell>
                   {call.outcome ? (

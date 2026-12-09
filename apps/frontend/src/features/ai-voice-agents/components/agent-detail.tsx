@@ -59,6 +59,7 @@ import { CallsTable } from './calls-table';
 import { KnowledgePanel } from './knowledge-panel';
 import { CompanySection } from './sections/company-section';
 import { ConversationSection } from './sections/conversation-section';
+import { MachineDetectionSection } from './sections/machine-detection-section';
 import { ResultsSection } from './sections/results-section';
 import { SetupSection } from './sections/setup-section';
 import { VoiceSection } from './sections/voice-section';
@@ -462,8 +463,11 @@ function AgentDetailView({
               </TabsContent>
             </>
           ) : null}
-          <TabsContent value='setup' className='pt-6'>
+          <TabsContent value='setup' className='space-y-8 pt-6'>
             <SetupSection draft={draft} type={agent.type} />
+            {/* Detection is about the calls an agent places; a receptionist
+                places none. */}
+            {receptionist ? null : <MachineDetectionSection draft={draft} />}
           </TabsContent>
 
           <TabsContent value='voice' className='pt-6'>

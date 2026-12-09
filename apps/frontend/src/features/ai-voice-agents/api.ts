@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import type {
   CompanyProfile,
   LeadQualificationConfig,
+  MachineDetectionOffer,
   QualificationOptions,
   QualificationTemplate,
   QualificationSimulation,
@@ -15,6 +16,7 @@ import type {
   ReusableCompanyContext,
   TestSession,
   VoiceAgent,
+  VoiceAgentAmdMode,
   VoiceAgentCall,
   VoiceAgentCallerNumber,
   VoiceAgentCallResult,
@@ -27,6 +29,7 @@ import type {
   VoiceAgentType,
   VoiceAgentTypeInfo,
   VoiceAgentVoice,
+  VoiceAgentVoicemailAction,
   VoiceAgentVoicePreview,
   VoiceCloneReadingSample,
   VoiceCloneQuote
@@ -54,6 +57,10 @@ export interface SaveAgentBody {
   meetingDurationMinutes?: number;
   timezone?: string | null;
   meetingTitle?: string | null;
+  amdEnabled?: boolean;
+  amdMode?: VoiceAgentAmdMode;
+  voicemailAction?: VoiceAgentVoicemailAction;
+  voicemailMessage?: string | null;
 }
 
 /**
@@ -128,6 +135,10 @@ export function useVoiceAgentApi() {
           `${BASE}/voices/${encodeURIComponent(voiceId)}/preview`
         ),
       listModels: () => api.get<VoiceAgentModelOption[]>(`${BASE}/models`),
+
+      /** Whether answering-machine detection is offered, and its price. */
+      machineDetectionOffer: () =>
+        api.get<MachineDetectionOffer>(`${BASE}/answering-machine-detection`),
 
       /**
        * Optional outbound calendar sync targets. Ringee remains the source of

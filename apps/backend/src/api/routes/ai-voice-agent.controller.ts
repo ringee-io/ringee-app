@@ -230,6 +230,15 @@ export class AiVoiceAgentController {
     return this.agents.listCallerNumbers(createOwnershipContext(user));
   }
 
+  /**
+   * Whether answering-machine detection is offered, and what one detection
+   * costs per mode — the prices the settlement charges (AGENT-026, BILL-023).
+   */
+  @Get("answering-machine-detection")
+  machineDetectionOffer() {
+    return this.agents.machineDetectionOffer();
+  }
+
   @Get("models")
   listModels() {
     // The whole catalogue entry: someone choosing between Ringee AI and their

@@ -328,7 +328,8 @@
       "joinLink": "Lien de connexion",
       "meetingFallback": "Rendez-vous",
       "providerCost": "Coût du fournisseur IA",
-      "charged": "IA facturée"
+      "charged": "IA facturée",
+      "amdCharged": "Détection de répondeur"
     },
     "contact": {
       "title": "Contact",
@@ -426,6 +427,12 @@
       "positive": "Positif",
       "neutral": "Neutre",
       "negative": "Négatif"
+    },
+    "answeredBy": {
+      "human": "Une personne a répondu",
+      "machine": "Messagerie vocale détectée",
+      "fax": "Fax détecté",
+      "unknown": "Détection non concluante"
     }
   },
   "dialer": {

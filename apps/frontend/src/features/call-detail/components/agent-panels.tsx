@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   Bot,
   CalendarCheck,
@@ -18,6 +18,7 @@ import { Separator } from '@ringee/frontend-shared/components/ui/separator';
 import { useEnumLabels } from '../lib/labels';
 import {
   formatDateTime,
+  formatFractionalUsd,
   formatMoney,
   humanize,
   outcomeTone,
@@ -49,7 +50,7 @@ export function AgentAnalysisPanel({
 }) {
   const t = useTranslations('calls.detail');
   const labels = useEnumLabels();
-  const { summary, outcome, sentiment } = agentCall;
+  const { summary, outcome, sentiment, answeredBy } = agentCall;
   const SentimentIcon =
     SENTIMENT_ICONS[sentiment as keyof typeof SENTIMENT_ICONS] ?? Meh;
 
@@ -71,6 +72,19 @@ export function AgentAnalysisPanel({
           {sentiment ? (
             <ToneBadge tone={sentimentTone(sentiment)} icon={SentimentIcon}>
               {labels.sentiment(sentiment)}
+            </ToneBadge>
+          ) : null}
+          {/* Answering-machine detection: who picked up. The outcome of a
+              voicemail is "No answer", which this tells apart. */}
+          {answeredBy ? (
+            <ToneBadge
+              tone={
+                answeredBy === 'machine' || answeredBy === 'fax'
+                  ? 'bad'
+                  : 'neutral'
+              }
+            >
+              {labels.answeredBy(answeredBy)}
             </ToneBadge>
           ) : null}
         </div>
@@ -255,13 +269,22 @@ export function AgentCostPanel({
   agentCall: CallDetailAgentCall;
 }) {
   const t = useTranslations('calls.detail');
-  if (agentCall.aiChargedCredits === null) return null;
+  const locale = useLocale();
+  const amdCharged = agentCall.amdChargedCredits ?? null;
+  if (agentCall.aiChargedCredits === null && amdCharged === null) return null;
 
   return (
     <div className='divide-y'>
-      <Fact label={t('ai.charged')}>
-        {t('credits', { value: agentCall.aiChargedCredits.toFixed(2) })}
-      </Fact>
+      {agentCall.aiChargedCredits !== null ? (
+        <Fact label={t('ai.charged')}>
+          {t('credits', { value: agentCall.aiChargedCredits.toFixed(2) })}
+        </Fact>
+      ) : null}
+      {amdCharged !== null ? (
+        <Fact label={t('ai.amdCharged')}>
+          {formatFractionalUsd(amdCharged, locale)}
+        </Fact>
+      ) : null}
     </div>
   );
 }

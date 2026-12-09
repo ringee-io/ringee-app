@@ -1,6 +1,6 @@
 # Billing and credits
 
-Rules: `BILL-001`..`BILL-022` in [BUSINESS_RULES.md](BUSINESS_RULES.md).
+Rules: `BILL-001`..`BILL-023` in [BUSINESS_RULES.md](BUSINESS_RULES.md).
 
 Ringee is prepaid. Customers buy **credits** (USD) through Stripe and consume them
 per call minute, per message, per transcription minute, per AI token and per
@@ -60,6 +60,7 @@ a failure. Side effects are gated on the returned boolean (`BILL-004`).
 | Live transcription           | `transcription-realtime:<headerId>`                                        |
 | Recording transcription      | `transcription-recording:<headerId>`                                       |
 | Human voice clone            | `voice-clone:<localCloneId>` (source `ai-voice-agent.voice-clone`)         |
+| Agent call machine detection | `amd-detection:<agentCallId>` (source `telnyx.amd.detection`)              |
 | Offer reward                 | `OfferRewardService.idempotencyKey(participationId)`                       |
 | First-list onboarding gift   | `onboarding:first-list:org:<orgId>` or `…:user:<userId>`                   |
 | Caller-ID verification       | `caller-id-verification:<numberId>:<requestedAt>`                          |
@@ -122,6 +123,18 @@ written once and never re-read, so while such a conversation has no engine
 token records are available, for up to two hours from the dial. After that it
 settles with the leg's engine records and all reported conversation tokens,
 without counting records already read twice.
+
+**Answering-machine detection is an agent call's third part** (BILL-023). The
+provider files a detection under a usage record type the agent settlement does
+not read, keyed by the call's session and leg, so it is priced rather than
+metered: the published price of the mode the call pinned × `CALL_PROFIT_MARGIN`
+($0.005 Standard, $0.01625 Premium at 2.5), once a verdict was recorded —
+whatever it found — and nothing when no detection ran. The same sweep debits it
+under `amd-detection:<agentCallId>`. Like the AI half, the price is claimed on
+the call before the debit (`AiVoiceAgentCall.amdChargedCredits`, beside
+`amdCostUsd`), so a retry debits the claimed amount rather than one repriced at
+a later margin, and `amdDebitedAt` marks the debit as done. The agent settings
+quote the same function, so the shown price is the charged price (BILL-021).
 
 ## Auto-reload and monthly funding
 

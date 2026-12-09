@@ -321,7 +321,8 @@
       "joinLink": "Link di accesso",
       "meetingFallback": "Riunione",
       "providerCost": "Costo del fornitore IA",
-      "charged": "IA addebitata"
+      "charged": "IA addebitata",
+      "amdCharged": "Rilevamento della segreteria"
     },
     "contact": {
       "title": "Contatto",
@@ -419,6 +420,12 @@
       "positive": "Positivo",
       "neutral": "Neutro",
       "negative": "Negativo"
+    },
+    "answeredBy": {
+      "human": "Ha risposto una persona",
+      "machine": "Segreteria rilevata",
+      "fax": "Fax rilevato",
+      "unknown": "Rilevamento non conclusivo"
     }
   },
   "dialer": {

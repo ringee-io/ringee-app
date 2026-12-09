@@ -580,6 +580,86 @@ describe("qualification service safety and reconciliation", () => {
       assert.equal(h.counts().tagWrites, reached ? 1 : 0);
     }
   });
+  it("does not count a call a machine answered as reaching the prospect (AGENT-026)", async () => {
+    for (const answeredBy of [null, "human", "unknown", "machine", "fax"]) {
+      const h = harness();
+      h.config.actions = [
+        {
+          id: "tag-action",
+          classificationId: "hot",
+          type: "add_tag",
+          targetId: "tag",
+        },
+      ];
+      // The verdict is stored; the no_answer it brings is not written yet.
+      Object.assign(h.call() as unknown as Record<string, unknown>, {
+        answeredBy,
+      });
+      await h.service.complete(h.call(), {
+        answers: [
+          confirmed("need", "Reliable calls"),
+          confirmed("interest", true),
+        ],
+      });
+      const result = h.call()
+        .qualificationResult as unknown as LeadQualificationResult;
+      const label = String(answeredBy);
+      if (answeredBy === "machine" || answeredBy === "fax") {
+        assert.equal(result.score, null, label);
+        assert.equal(result.qualified, false, label);
+        assert.equal(result.classificationId, "incomplete", label);
+        assert.equal(h.journal.has("tag-action"), false, label);
+      } else {
+        assert.equal(result.classificationId, "hot", label);
+        assert.equal(result.qualified, true, label);
+        assert.equal(h.journal.has("tag-action"), true, label);
+      }
+    }
+  });
+  it("waits for a requested verdict before closing, so a late machine stays out (AGENT-026)", async () => {
+    for (const verdict of ["machine", "human"]) {
+      const h = harness();
+      h.config.actions = [
+        {
+          id: "tag-action",
+          classificationId: "hot",
+          type: "add_tag",
+          targetId: "tag",
+        },
+      ];
+      // Detection was asked for, and the analysis lands before the verdict.
+      Object.assign(h.call() as unknown as Record<string, unknown>, {
+        amdMode: "standard",
+        answeredBy: null,
+      });
+      await h.service.complete(h.call(), {
+        answers: [
+          confirmed("need", "Reliable calls"),
+          confirmed("interest", true),
+        ],
+      });
+      assert.equal(h.call().qualificationCompletedAt, null, verdict);
+      assert.ok(h.call().qualificationAnalysis, verdict);
+      assert.equal(h.journal.size, 0, verdict);
+
+      // The verdict arrives; the next sweep closes the result with it.
+      Object.assign(h.call() as unknown as Record<string, unknown>, {
+        answeredBy: verdict,
+      });
+      await h.service.sweep();
+      assert.ok(h.call().qualificationCompletedAt, verdict);
+      const result = h.call()
+        .qualificationResult as unknown as LeadQualificationResult;
+      if (verdict === "machine") {
+        assert.equal(result.qualified, false);
+        assert.equal(result.classificationId, "incomplete");
+        assert.equal(h.journal.has("tag-action"), false);
+      } else {
+        assert.equal(result.classificationId, "hot");
+        assert.equal(h.journal.has("tag-action"), true);
+      }
+    }
+  });
   it("calculates meeting conversion from bookings among qualified results", async () => {
     const h = harness();
     const metrics = await h.service.analytics(ctx, {});

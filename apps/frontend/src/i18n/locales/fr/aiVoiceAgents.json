@@ -131,6 +131,38 @@
     "effectiveCalendar": "Cet agent réserve sur {name} ({timezone}).",
     "manageAvailability": "Gérer les disponibilités"
   },
+  "machineDetection": {
+    "title": "Détection de répondeur",
+    "hint": "Distingue une personne d'une messagerie vocale dès que l'appel est décroché, pour que l'agent ne converse pas avec une machine.",
+    "enable": "Activer la détection de répondeur",
+    "action": "Quand une messagerie vocale est détectée",
+    "actions": {
+      "end_call": "Raccrocher",
+      "leave_message": "Laisser un message vocal",
+      "continue_conversation": "Poursuivre la conversation"
+    },
+    "actionHints": {
+      "end_call": "L'agent raccroche dès qu'une messagerie vocale répond.",
+      "leave_message": "L'agent laisse votre message, puis raccroche.",
+      "continue_conversation": "L'agent continue comme si une personne avait répondu."
+    },
+    "message": "Message vocal",
+    "messageHint": "Prononcé mot pour mot sur la messagerie vocale.",
+    "messagePlaceholder": "Bonjour, ici Sofia de chez Acme. Je vous appelle au sujet de votre rendez-vous ; rappelez-nous quand vous le pourrez.",
+    "mode": "Détection",
+    "modes": {
+      "standard": "Standard",
+      "premium": "Premium"
+    },
+    "modeHints": {
+      "standard": "Suffisante pour la plupart des appels.",
+      "premium": "Plus précise, à un prix plus élevé."
+    },
+    "pricePerDetection": "{price} par détection",
+    "billingNote": "Facturée une fois par appel décroché, qu'une personne ou une machine réponde. Les appels sans réponse ne sont pas facturés.",
+    "disabledHint": "Les appels partent sans détection : l'agent parle à qui, ou à ce qui, répond.",
+    "loadError": "Impossible de charger la détection de répondeur."
+  },
   "voice": {
     "title": "Voix",
     "hint": "Appuyez sur lecture pour entendre une voix. L'agent parle sa langue.",
@@ -386,6 +418,7 @@
     "phone": "Téléphone",
     "started": "Démarré",
     "status": "Statut",
+    "answeredBy": "Répondu par",
     "outcome": "Résultat",
     "summary": "Résumé",
     "outcomes": {
@@ -400,6 +433,12 @@
       "no_conversation": "Pas de conversation",
       "wrong_number": "Mauvais numéro",
       "unknown": "Inconnu"
+    },
+    "answeredByValues": {
+      "human": "Personne",
+      "machine": "Messagerie",
+      "fax": "Fax",
+      "unknown": "Indéterminé"
     }
   },
   "validation": {
@@ -420,7 +459,9 @@
     "saveError": "Impossible d'enregistrer l'agent.",
     "keyVerified": "Clé d'API vérifiée",
     "keyRejected": "Le fournisseur a rejeté cette clé.",
-    "keyCheckError": "Impossible de vérifier cette clé."
+    "keyCheckError": "Impossible de vérifier cette clé.",
+    "voicemailMessageRequired": "Écrivez le message que l'agent laisse sur la messagerie vocale.",
+    "voicemailMessageTooLong": "Le message vocal doit compter 1000 caractères au maximum."
   },
   "blockers": {
     "name": "un nom",

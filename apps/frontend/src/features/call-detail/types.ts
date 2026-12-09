@@ -53,6 +53,9 @@ export type AiVoiceAgentOutcome =
   | 'wrong_number'
   | 'unknown';
 
+/** Who answered an agent call, per answering-machine detection. */
+export type AiVoiceAgentAnsweredBy = 'human' | 'machine' | 'fax' | 'unknown';
+
 export type AiVoiceAgentType =
   | 'appointment_booking'
   | 'reminders_notifications'
@@ -151,6 +154,12 @@ export interface CallDetailAgentCall {
   metadata: Record<string, unknown> | null;
   aiCostUsd: number | null;
   aiChargedCredits: number | null;
+  /** The detector the call asked for; null when it asked for none. */
+  amdMode?: 'standard' | 'premium' | null;
+  /** The detector's verdict; null when none came back (nobody answered). */
+  answeredBy?: AiVoiceAgentAnsweredBy | null;
+  /** What the detection was charged, once it settled. */
+  amdChargedCredits?: number | null;
   lastError: string | null;
   createdAt: string;
   agent: CallDetailAgent | null;
@@ -199,5 +208,7 @@ export interface CallDetail {
 export interface CallListAgentRef {
   id: string;
   outcome: AiVoiceAgentOutcome | null;
+  /** Detection's verdict, so the list can say "Voicemail" (AGENT-026). */
+  answeredBy?: AiVoiceAgentAnsweredBy | null;
   agent: { id: string; name: string; type: AiVoiceAgentType } | null;
 }

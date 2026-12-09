@@ -363,6 +363,9 @@ because those are exactly the calls nothing else was going to price. The sweep
 accepts `providerCallControlId` and backfills the conversation id from the
 records themselves.
 
+A call that asked for answering-machine detection carries a third part, priced
+rather than metered and settled by the same sweep under its own key: BILL-023.
+
 - **Source of truth:** `services/voice-agents/voice-agent-billing.service.ts`
   (+ spec); swept by the `ringee.voice-agent-sweep` Temporal Schedule
 
@@ -437,6 +440,47 @@ after the server confirms it. Draft cleanup deletes only a still-empty list.
 - **Risk if violated:** free credit farmed by repeating the onboarding or by
   each member of an organization, or paid on top of money a customer already
   has
+
+### BILL-023 — An agent call's answering-machine detection is charged once, at its published price
+
+Answering-machine detection on an outbound agent call (AGENT-026) is a third
+part of the call's price, beside the voice leg and the AI half (BILL-020). The
+provider reports a detection as a usage record type of its own (`amd` in its
+detail records), which the agent settlement does not read, and that record is
+keyed by the call's session and leg rather than the control id Ringee holds.
+So a detection is priced, not metered:
+
+- The price is the provider's published price for the mode the call pinned
+  (`MACHINE_DETECTION_LIST_PRICE_USD`: Standard $0.002, Premium $0.0065) ×
+  `CALL_PROFIT_MARGIN`, the margin of the call it belongs to — $0.005 and
+  $0.01625 at the production margin of 2.5.
+- It is owed once a verdict was recorded (`AiVoiceAgentCall.answeredBy`),
+  whatever the verdict: a detection that found a person costs the same as one
+  that found a machine. A call that asked for none (`amdMode` null) or got no
+  verdict — nobody answered — is charged nothing, and switching detection on
+  costs nothing by itself. A call placed while the switch was on is charged for
+  its detection even if the switch was turned off since.
+- It is debited once, under `amd-detection:<agentCallId>` (source
+  `telnyx.amd.detection`), by the `ringee.voice-agent-sweep` settlement and
+  never by the callback. The price is claimed on the call before the debit
+  (`amdCostUsd`, `amdChargedCredits`, first claim wins), so a retry debits the
+  amount first priced, never one recomputed after `CALL_PROFIT_MARGIN` changed,
+  and the call's breakdown always matches its ledger row. `amdDebitedAt` is
+  written after the debit: a crash between the two retries into the ledger's
+  duplicate refusal and only writes the marker, and `listUnsettled` keeps a
+  call with a verdict and no marker until it is written.
+- The agent settings quote the same function (`machineDetectionCharge`), so the
+  price a workspace is shown is the price it pays (BILL-021).
+
+Verify on staging before production: that the provider's `amd` records for
+agent calls show one detection per answered call at these prices, and that no
+part of a detection is also inside the `sip-trunking` cost of the leg.
+
+- **Source of truth:** `voice-agents/voice-agent-machine-detection.ts`
+  (`machineDetectionCharge`), `VoiceAgentBillingService.settleMachineDetection`
+  (+ `voice-agent-machine-detection.spec.ts`)
+- **Risk if violated:** detections given away (paid to the provider, never
+  charged to the workspace), charged twice, or charged on calls nobody answered
 
 ---
 
@@ -1946,7 +1990,9 @@ When `book_appointment` created a meeting, the outcome is `meeting_booked`.
 When `schedule_callback` created a callback, the outcome is
 `callback_scheduled`. Post-call analysis may neither manufacture nor overwrite
 either result: the tool knows a row exists; the analysis is only reading what
-was said. Historical `appointment_booked` and `callback_requested` rows remain
+was said. The analysis checks the row it read, and the same rule is a condition
+of its outcome writes on both rows, so a tool outcome stored while it ran still
+stands. Historical `appointment_booked` and `callback_requested` rows remain
 readable but are normalized at every public boundary.
 
 For the same reason a person outranks the analysis: on a receptionist call a
@@ -2813,3 +2859,55 @@ replay actions. Browser tests and scoring previews cannot mutate production data
 Source: `voice-agents/qualification/`, `LeadQualificationBlueprint`,
 `AiVoiceAgentCallRepository`, `CallbackService`, `QualificationCampaignService`.
 Details: [LEAD_QUALIFICATION.md](LEAD_QUALIFICATION.md).
+
+### AGENT-026 — An outbound agent call asks whether a machine answered, and a machine is never a conversation
+
+Every outbound AI voice agent call asks the provider for answering-machine
+detection while the deployment switch `AI_VOICE_AGENT_AMD_ENABLED` is on and the
+agent has it on (`AiVoiceAgent.amdEnabled` — on by default, for agents created
+before it existed too). A receptionist never does: it places no calls, and
+inbound calls are untouched. Whether a call asks, and in which mode, is pinned on
+the agent call before the leg is placed (`AiVoiceAgentCall.amdMode`), in the one
+dial path every surface shares (AGENT-004) — so the dashboard, the public API,
+n8n, MCP and the CLI get it without anything in their requests, and the verdict
+and its charge are judged against what the call actually asked for.
+
+- Detection runs in the background (`AsyncAmd`), so the assistant greets whoever
+  answers without making a person wait. The provider's assistant acts on the
+  verdict itself, through its own voicemail setting
+  (`telephony_settings.voicemail_detection`): end the call, leave the owner's
+  message (fixed text, never generated), or carry on. Ringee writes that setting
+  with the assistant, and re-syncs an assistant that does not hold the expected
+  one before its next dial, like any other drift (`ensureToolEndpoints`) — an
+  assistant that reports no telephony settings at all included. A call whose
+  assistant could not be verified or re-synced is placed without detection, as
+  calls were before it existed, and nothing is charged for it.
+- The verdict reaches Ringee on the call's own token-authenticated status
+  route. The first verdict stands — a replayed or contradicting callback changes
+  nothing — and a verdict for a call that did not ask is not stored.
+- A machine or a fax is never a conversation with a person. The call is reported
+  as `no_answer`, the outcome agent calls already report a voicemail with, so
+  integrations see no new value; that keeps it out of answered counts (CALL-012)
+  and lead qualification (AGENT-025). Qualification also reads the verdict
+  itself, and holds the result of a call that asked for detection until its
+  verdict arrives, within the grace it already gives a missing answer, so a
+  late machine verdict still finds the result open. The analysis that arrives
+  minutes later cannot turn the call into anything else: its outcome writes
+  never land on a call whose verdict is a machine or a fax, even one recorded
+  while it ran. A meeting or callback a tool really created still outranks the
+  verdict (AGENT-006), and so does a meeting action a tool recorded on the call
+  (AGENT-017). Both are conditions of the outcome writes themselves, so a
+  booking that lands between the verdict's read and its write stands too.
+  `human` and `unknown` change nothing: an inconclusive detection is treated as
+  a person.
+- The switch is the rollback: off, every call is placed exactly as before, no
+  assistant is re-synced for it, and nothing new is charged; a detection that
+  already ran is still charged (BILL-023).
+
+- **Source of truth:** `voice-agents/voice-agent-machine-detection.ts`,
+  `VoiceAgentCallService.placeLeg`, `VoiceAgentResultService.applyMachineDetection`,
+  `VoiceAgentService.ensureToolEndpoints`, `telnyx.voice-agent.mapper.ts`
+  (+ `voice-agent-machine-detection.spec.ts`)
+- **Risk if violated:** agents holding conversations with voicemail boxes at
+  full cost; voicemails counted as answered calls, qualified leads or
+  confirmations; a person cut off on an inconclusive guess
