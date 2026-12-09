@@ -1119,7 +1119,9 @@ as stored and judged as before (rotation refuses it as unparseable); the dialer
 never picks a country for it.
 
 The queue excludes Do Not Call leads by the stored string, so when the dialed
-form differs the gates check it against the list too, before any lease. A
+form differs the gates also look the complete number up in the list in any
+spelling (with or without its `+`, formatted, and for NANP its ten-digit
+national form), before any lease. A
 contact lookup by an E.164 `+1` number also finds the contact stored without
 its `+`, so the call is linked to the lead's contact instead of a new one.
 
@@ -1129,7 +1131,8 @@ skips that lead: `call.blocked` carries `leadSkipped`, the agent sees a warning
 rather than a failed dial, and the next lead goes out after 1 second (`CMP-013`).
 
 - **Source of truth:** `dialableE164` (`packages/platform/src/crm/phone.ts`),
-  `DialerOrchestrationService.checkDialGates`, `ContactRepository.findByPhone`
+  `DialerOrchestrationService.checkDialGates`,
+  `DNCEntryRepository.isListedInAnySpelling`, `ContactRepository.findByPhone`
 - **Why:** on 2026-12-08 a US customer's list mixed `+1…` and `1…` numbers. Every
   `1…` lead was refused as "no recognized international calling plan" (463
   refusals against 22 dials in one hour), each one an error on the agent's

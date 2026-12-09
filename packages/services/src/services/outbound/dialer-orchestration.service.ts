@@ -908,12 +908,13 @@ export class DialerOrchestrationService implements OnModuleDestroy {
     }
 
     // The queue keeps Do Not Call leads out by the number as stored. A lead
-    // stored without its `+` is dialed on its E.164 form, which is how the list
-    // may hold it, so that form is checked too — before any lease is taken.
+    // stored another way is dialed on its E.164 form, and the list may spell
+    // that number differently again (`12125550001`, `+1 212…`), so the
+    // complete number is checked in any spelling — before any lease is taken.
     const destination = dialDestination(lead);
     if (
       destination !== lead.contact.phoneNumber &&
-      (await this.complianceService.isOnDNC(
+      (await this.complianceService.isOnDNCInAnySpelling(
         { userId: agent.userId, organizationId: campaign.organizationId },
         destination,
       ))

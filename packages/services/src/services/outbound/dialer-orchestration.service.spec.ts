@@ -2408,7 +2408,7 @@ describe("DialerOrchestrationService", () => {
     ) => {
       const asked: string[] = [];
       Object.assign(world.complianceService, {
-        isOnDNC: async (_owner: unknown, phone: string) => {
+        isOnDNCInAnySpelling: async (_owner: unknown, phone: string) => {
           asked.push(phone);
           return listed.includes(phone);
         },

@@ -118,6 +118,18 @@ export class ComplianceService {
   }
 
   /**
+   * Same scope rules as `isOnDNC`, but the list is searched for the complete
+   * number however its entries spell it (`DNCEntryRepository.isListedInAnySpelling`).
+   * The campaign dialer asks with the E.164 form of a lead stored another way.
+   */
+  async isOnDNCInAnySpelling(
+    owner: DNCOwnerScope,
+    e164: string,
+  ): Promise<boolean> {
+    return this.dncRepo.isListedInAnySpelling(owner, e164);
+  }
+
+  /**
    * Same scope rules as `isOnDNC` but returns the matching entry so callers
    * can show the reason / source / addedAt to the user.
    */
