@@ -47,7 +47,9 @@ with every other.
 need no narrowing (WRK-001 already restricts them).
 
 - **Source of truth:** `resolveMemberFilter` in `ownership.types.ts`
-- **Affected:** pending actions, recordings, call history, dashboard analytics
+- **Affected:** pending actions, recordings, call history, callbacks, dashboard
+  analytics and contacts-by-call-outcome. Outcome matching and returned latest
+  call facts use the same member scope; an administrator keeps the workspace view.
 - **Risk if violated:** a member reads a teammate's calls and recordings
 
 ### WRK-004 — Freelancers are unrestricted; role limits apply only inside an org
@@ -1022,6 +1024,14 @@ campaign operation.
 `campaign.organizationId !== ctx.organizationId` → 403. Non-admins additionally
 need a `CampaignMember` row.
 
+Campaign analytics enforce workspace ownership and current organization/campaign
+membership in `OutboundAnalyticsService`, even without an adapter.
+`CampaignService.addLeadsManually`, `CampaignService.deleteLead` and
+`CampaignConfigService.transitionStatus` check current administrator authority
+inside their owning services. Adapter guards remain in place. CRM sync
+and inbound `contact.upserted` use the existing workspace-checked
+`addContactToCampaign` system path; they do not borrow a user's admin authority.
+
 ### CMP-003 — A lead is claimed by exactly one agent
 
 `SELECT FOR UPDATE SKIP LOCKED` in `CampaignLeadRepository.lockNextLead`.
@@ -1552,6 +1562,10 @@ Temporal schedule every 5s in batches of 100. Every event shares the envelope
 `{ event, eventId, occurredAt, data }`, plus `workspaceId` and `integrationId`
 outbound.
 
+Bulk DNC adds emit `dnc.created` for every newly inserted number, using the same
+producer as a single add. Rows skipped by the unique workspace/phone indexes
+produce no new event, including concurrent or repeated bulk requests.
+
 - **Source of truth:** `packages/platform/src/custom-integrations/`
 
 ### HOOK-004 — Integration API keys are stored hashed
@@ -1621,6 +1635,13 @@ with each other, and the stored value reveals nothing the client sent.
   `variables` replays the first call (another agent or number is `422`). Keys do
   not expire; a client that wants a second call to the same person sends a new key.
 - Without the header nothing changes.
+- MCP `start_ai_voice_agent_call` accepts the optional `idempotencyKey`, and the
+  source CLI accepts `--idempotency-key` (next release). These starts use the
+  same replay/race rules and the authenticated scope
+  `personal:<userId>:<organizationId-or-personal>`, so they cannot collide with
+  integration keys or another user/workspace. MCP/CLI keep the `agent_mcp`
+  dispatch source; REST keeps `agent_api`. A keyed MCP response adds
+  `idempotent_replayed`; an unkeyed response keeps its existing fields.
 - **Source of truth:** `voice-agent-call.service.ts` (`startCallForClient`,
   `clientIdempotencyKey`) and its spec
 
@@ -1756,9 +1777,20 @@ the stored number, after an explicit human "yes, delete".
 
 ### MCP-003 — Credit-spending actions require human confirmation first
 
-### MCP-004 — `start_call` does not place a call server-side
+### MCP-004 — No MCP tool places a human call
 
-It pushes to the user's active devices. With no active device, nothing happens.
+`start_call`, which pushed a call to the user's active devices instead of
+placing it server-side, is no longer registered (it stays commented out in
+`apps/backend/src/mcp/mcp.func.ts`). The only MCP tool that dials is
+`start_ai_voice_agent_call`, through `VoiceAgentCallService` like every other
+surface. The server instructions and the `search_contacts` description still
+name `start_call`; removing that is a change to text assistants read, planned as
+DP-505 in `docs/developer-platform`. Whether MCP and the CLI get a human-dial
+operation again (a dialer link, as the public API has) is an open decision
+(`CL-6` in `docs/developer-platform/PARITY-MATRIX.md`).
+
+- **Source of truth:** `apps/backend/src/mcp/mcp.func.ts`,
+  `apps/backend/test/contracts/mcp-tools.baseline.json`
 
 ### MCP-005 — Phone numbers are E.164; datetimes are ISO-8601 with an offset
 
@@ -1800,6 +1832,16 @@ name stable or the CLI/MCP split in the backoffice breaks.
 - **Source of truth:** `packages/services/src/services/mcp-access/mcp-usage.service.ts`
 
 ---
+
+### MCP-009 — A tool refusal is an MCP error
+
+Business refusals set `isError: true` and retain their JSON `ok: false` and
+`error` fields. Nest HTTP exceptions become the same JSON error with their
+explicit code preserved (or a status-based code). Successful text payloads stay
+unchanged. The existing CLI reads `data.error` and exits with code 1; refused
+calls are also counted as failures by the MCP usage observer.
+
+- **Source of truth:** `apps/backend/src/mcp/mcp.settings.ts`
 
 ## Calendars & meetings (`CAL`)
 

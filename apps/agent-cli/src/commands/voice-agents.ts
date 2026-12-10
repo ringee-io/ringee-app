@@ -154,6 +154,10 @@ export function registerVoiceAgents(program: Command): void {
       {} as Record<string, string>,
     )
     .option("--external-id <id>", "your own id, echoed back on the result")
+    .option(
+      "--idempotency-key <key>",
+      "reuse the same key when retrying this call",
+    )
     .option("-y, --yes", "confirm placing the real, billed call")
     .action((agentId: string, opts) =>
       run(async () => {
@@ -168,6 +172,7 @@ export function registerVoiceAgents(program: Command): void {
           agentId,
           to: opts.to,
           fromNumberId: opts.from,
+          idempotencyKey: opts.idempotencyKey,
           variables: opts.var,
           ...(opts.externalId
             ? { metadata: { external_id: opts.externalId } }
@@ -184,6 +189,28 @@ export function registerVoiceAgents(program: Command): void {
             `The conversation runs on its own. Read the result with:  ringee voice-agents call-result ${res.callId}`,
           ),
         );
+      }),
+    );
+
+  agents
+    .command("cancel-call <callId>")
+    .description("Cancel an agent call while it is still queued")
+    .option("-y, --yes", "confirm cancelling the queued call")
+    .action((callId: string, opts) =>
+      run(async () => {
+        if (!opts.yes) {
+          fail("Re-run with --yes to confirm cancelling this queued call.");
+          process.exitCode = 1;
+          return;
+        }
+        const res = await getClient().cancelAiVoiceAgentCall({
+          callId,
+          confirm: true,
+        });
+        if (wantsJson()) return json(res);
+        heading("Call cancelled");
+        kv("call id", res.callId);
+        kv("status", res.status);
       }),
     );
 

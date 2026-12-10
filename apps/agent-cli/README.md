@@ -68,13 +68,19 @@ The connection is resolved in this order — environment first, so CI and agent
 harnesses are never silently redirected by a saved login:
 
 1. `RINGEE_MCP_URL` — an explicit MCP URL (plus `RINGEE_API_KEY` if set)
-2. `RINGEE_BACKEND_URL` + `RINGEE_USER_ID` (+ `RINGEE_ORG_ID`) — legacy URL
+2. `RINGEE_BACKEND_URL` + `RINGEE_USER_ID` (+ `RINGEE_ORG_ID`) — a retired
+   URL, see below
 3. `RINGEE_API_KEY` (+ `RINGEE_BACKEND_URL`, default `https://api.ringee.io`)
 4. the credentials saved by `ringee login`
 
-The legacy connector URL (`https://api.ringee.io/api/mcp/<userId>/sse`, the URL
-itself is the credential) keeps working. `ringee config show` prints which
-source is in use; `ringee config check` connects and lists the tools.
+For `RINGEE_MCP_URL`, use a connector URL created in the dashboard under
+Integrations → Connectors (`https://api.ringee.io/api/mcp/k/<key>/sse`; it
+carries a personal API key), or the plain endpoint together with
+`RINGEE_API_KEY`. The old URLs with a user or organization id in the path
+(`/api/mcp/<userId>/sse`) answer `410 Gone`, and option 2 still builds one of
+them ahead of an API key or a saved login: unset `RINGEE_USER_ID` and
+`RINGEE_ORG_ID`. `ringee config show` prints which source is in use;
+`ringee config check` connects and lists the tools.
 
 ## Run
 
@@ -149,7 +155,8 @@ ringee voice-agents list
 ringee voice-agents create-qualification --name "Sales qualification" --template bant
 ringee voice-agents update-qualification <agentId> --config qualification.json
 ringee voice-agents qualifications --min-score 80 --status completed
-ringee voice-agents call <agentId> --to +E164 [--from <numberId>] [--var name=value] --yes
+ringee voice-agents call <agentId> --to +E164 [--from <numberId>] [--var name=value] [--idempotency-key <key>] --yes
+ringee voice-agents cancel-call <callId> --yes
 ringee voice-agents call-result <callId>
 
 ringee config show | check
@@ -180,3 +187,8 @@ spends credits, mints magic links, or deletes data by accident:
   callbacks go with it; the contact and its call history survive).
 - `dnc remove` needs `--yes` — it makes a suppressed number callable again.
 - `voice-agents call` needs `--yes` — it places a real, billed phone call.
+- Reuse `--idempotency-key` when retrying the same agent call. The server scopes
+  it to your user and active workspace; a new call needs a new key. The optional
+  flag and `cancel-call` are available from source and await the next CLI release.
+- `voice-agents cancel-call` requires `--yes` and only withdraws a queued call;
+  it cannot hang up a call that has already been dialed.

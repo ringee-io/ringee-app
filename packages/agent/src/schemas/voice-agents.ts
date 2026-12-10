@@ -6,6 +6,12 @@ export const ListAiVoiceAgentsSchema = z.object({
 });
 
 export const StartAiVoiceAgentCallSchema = z.object({
+  idempotencyKey: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[A-Za-z0-9._:@/+=~-]+$/)
+    .optional(),
   agentId: uuid,
   to: phoneNumber,
   fromNumberId: uuid.optional(),
@@ -21,6 +27,15 @@ export const StartAiVoiceAgentCallSchema = z.object({
 export const GetAiVoiceAgentCallSchema = z.object({
   callId: uuid,
 });
+
+export const CancelAiVoiceAgentCallSchema = z.object({
+  callId: uuid,
+  confirm: z.literal(true),
+});
+
+export type CancelAiVoiceAgentCallInput = z.infer<
+  typeof CancelAiVoiceAgentCallSchema
+>;
 
 export type ListAiVoiceAgentsInput = z.infer<typeof ListAiVoiceAgentsSchema>;
 export type StartAiVoiceAgentCallInput = z.infer<

@@ -33,6 +33,7 @@
     "dev": "tsc -p tsconfig.build.json --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "contracts:drift": "node --import tsx src/contracts/drift-report.main.ts",
     "install-skills": "node scripts/install-skills.mjs",
     "package-skills": "node scripts/package-skills.mjs"
   },

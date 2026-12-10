@@ -18,6 +18,7 @@ import {
   OutboundEventEnum,
   OutboundEventName,
   OwnershipContext,
+  workspaceKeyOf,
 } from "@ringee/platform";
 import {
   buildCallDetailData,
@@ -33,6 +34,18 @@ import {
 
 /** `UserRepository.findById` loads the addresses; the model type omits them. */
 type UserWithEmails = User & { emails?: UserEmail[] };
+
+interface OutboundEventInput {
+  ctx: OwnershipContext;
+  eventEnum: CustomIntegrationEventType;
+  subjectId: string;
+  /** Stable identity for one event transition; defaults to the subject. */
+  dedupeKey?: string;
+  data: Record<string, unknown>;
+  occurredAt?: Date;
+  /** Durable producers must observe failure so their journal can retry. */
+  throwOnError?: boolean;
+}
 
 export interface OutboundEventEnvelope {
   event: OutboundEventName;
@@ -135,25 +148,55 @@ export class CustomIntegrationOutboundService {
 
   /**
    * Fan out an event to every active custom integration in the workspace that
-   * is subscribed to it AND has an outbound URL configured. Fire-and-forget:
-   * errors are logged, never thrown.
+   * is subscribed to it AND has an outbound URL configured. Errors are logged
+   * unless a durable producer requests failure propagation.
    */
-  async enqueue(input: {
-    ctx: OwnershipContext;
-    eventEnum: CustomIntegrationEventType;
-    subjectId: string;
-    /** Stable identity for one event transition; defaults to the subject. */
-    dedupeKey?: string;
-    data: Record<string, unknown>;
-    occurredAt?: Date;
-    /** Durable producers must observe failure so their journal can retry. */
-    throwOnError?: boolean;
-  }): Promise<void> {
-    try {
-      const integrations = await this.integrations.findActiveSubscribed(
-        input.ctx,
-        input.eventEnum,
+  async enqueue(input: OutboundEventInput): Promise<void> {
+    await this.enqueueWithSubscribers(input, () =>
+      this.integrations.findActiveSubscribed(input.ctx, input.eventEnum),
+    );
+  }
+
+  /** Resolve subscribers once per workspace/event in this batch, with bounded fan-out. */
+  async enqueueBatch(inputs: OutboundEventInput[]): Promise<void> {
+    const subscribers = new Map<
+      string,
+      ReturnType<CustomIntegrationRepository["findActiveSubscribed"]>
+    >();
+    const concurrency = 5;
+    for (let offset = 0; offset < inputs.length; offset += concurrency) {
+      await Promise.all(
+        inputs.slice(offset, offset + concurrency).map((input) =>
+          this.enqueueWithSubscribers(input, () => {
+            const key = JSON.stringify([
+              workspaceKeyOf(input.ctx),
+              input.eventEnum,
+            ]);
+            let pending = subscribers.get(key);
+            if (!pending) {
+              pending = this.integrations
+                .findActiveSubscribed(input.ctx, input.eventEnum)
+                .catch((error: unknown) => {
+                  subscribers.delete(key);
+                  throw error;
+                });
+              subscribers.set(key, pending);
+            }
+            return pending;
+          }),
+        ),
       );
+    }
+  }
+
+  private async enqueueWithSubscribers(
+    input: OutboundEventInput,
+    findSubscribers: () => ReturnType<
+      CustomIntegrationRepository["findActiveSubscribed"]
+    >,
+  ): Promise<void> {
+    try {
+      const integrations = await findSubscribers();
       if (integrations.length === 0) return;
 
       const eventName =

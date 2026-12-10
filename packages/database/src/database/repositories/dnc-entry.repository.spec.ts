@@ -77,3 +77,33 @@ describe("DNCEntryRepository.isListedInAnySpelling", () => {
     ]);
   });
 });
+
+it("bulk insertion returns only the rows PostgreSQL inserted, with duplicate skipping (DP-106)", async () => {
+  const inserted = [{ id: "new-row", phoneNumber: "+12125550100" }];
+  const queries: unknown[] = [];
+  const repo = new DNCEntryRepository({
+    dNCEntry: {
+      createManyAndReturn: async (query: unknown) => {
+        queries.push(query);
+        return inserted;
+      },
+    },
+  } as never);
+  const input = [
+    {
+      userId: "caller",
+      organizationId: "org",
+      phoneNumber: "+12125550100",
+      source: "mcp",
+    },
+  ];
+  assert.equal(await repo.createManyAndReturn(input), inserted);
+  assert.deepEqual(queries, [
+    {
+      data: [{ ...input[0], reason: undefined, addedByUserId: undefined }],
+      skipDuplicates: true,
+    },
+  ]);
+  assert.deepEqual(await repo.createManyAndReturn([]), []);
+  assert.equal(queries.length, 1);
+});

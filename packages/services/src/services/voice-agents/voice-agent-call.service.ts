@@ -352,13 +352,18 @@ export class VoiceAgentCallService {
     ctx: OwnershipContext,
     agentId: string,
     input: StartVoiceAgentCallForClientInput,
-    client: { scope: string; idempotencyKey?: string; integrationId?: string },
+    client: {
+      scope: string;
+      idempotencyKey?: string;
+      integrationId?: string;
+      dispatchSource?: "agent_api" | "agent_mcp";
+    },
   ): Promise<StartVoiceAgentCallForClientResult> {
     const clientKey = client.idempotencyKey?.trim();
     // An integration starts calls in volume and retries: it may wait for
     // capacity in the queue (CPS-006), and it is paced as background work.
     const dispatch = {
-      source: "agent_api",
+      source: client.dispatchSource ?? "agent_api",
       queue: true,
       integrationId: client.integrationId,
     } as const;
@@ -1519,12 +1524,18 @@ export class VoiceAgentCallService {
   async cancelQueued(
     ctx: OwnershipContext,
     id: string,
+    options?: { memberUserId?: string },
   ): Promise<{ id: string; status: AiVoiceAgentCallStatus }> {
     assertVoiceAgentAccess(ctx);
     if (!this.dispatches) {
       throw new NotFoundException("AI voice agent call not found");
     }
-    const result = await this.dispatches.cancel(ctx, id, new Date());
+    const result = await this.dispatches.cancel(
+      ctx,
+      id,
+      new Date(),
+      options?.memberUserId,
+    );
     if (result.result === "not_found")
       throw new NotFoundException("AI voice agent call not found");
     if (result.result === "not_cancellable") {

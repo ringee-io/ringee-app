@@ -55,7 +55,7 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     summary:
       "List the Personal + organization workspaces and which one is active.",
     sensitivity: "read",
-    cli: "ringee workspaces list",
+    cli: "ringee workspace list",
     component: "WorkspaceCard",
     annotations: {
       readOnlyHint: true,
@@ -71,7 +71,7 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     summary:
       "Switch the active workspace (personal or an organization). No re-login.",
     sensitivity: "write",
-    cli: "ringee workspaces switch <personal|orgId>",
+    cli: "ringee workspace use <personal|orgId|name>",
     component: "WorkspaceCard",
     annotations: {
       readOnlyHint: false,
@@ -692,6 +692,22 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
       destructiveHint: false,
       idempotentHint: false,
       openWorldHint: true,
+    },
+  },
+  {
+    action: "voiceAgents.cancelCall",
+    tool: "cancel_ai_voice_agent_call",
+    title: "Cancel a queued AI voice agent call",
+    summary:
+      "Withdraw an agent call before it is dialed. Requires human confirmation.",
+    sensitivity: "destructive",
+    requiresConfirmation: true,
+    cli: "ringee voice-agents cancel-call <callId> --yes",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {

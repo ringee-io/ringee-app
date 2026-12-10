@@ -52,6 +52,7 @@ export class OutboundAnalyticsController {
   ) {
     await this.authorize(user, campaignId);
     return this.analyticsService.getCampaignSummary(
+      createOwnershipContext(user),
       campaignId,
       startDate ? new Date(startDate) : undefined,
       endDate ? new Date(endDate) : undefined,
@@ -67,6 +68,7 @@ export class OutboundAnalyticsController {
   ) {
     await this.authorize(user, campaignId);
     return this.analyticsService.getDispositionDistribution(
+      createOwnershipContext(user),
       campaignId,
       startDate ? new Date(startDate) : undefined,
       endDate ? new Date(endDate) : undefined,
@@ -82,6 +84,7 @@ export class OutboundAnalyticsController {
   ) {
     await this.authorize(user, campaignId);
     return this.analyticsService.getAgentPerformance(
+      createOwnershipContext(user),
       campaignId,
       startDate ? new Date(startDate) : undefined,
       endDate ? new Date(endDate) : undefined,
@@ -96,6 +99,7 @@ export class OutboundAnalyticsController {
   ) {
     await this.authorize(user, campaignId);
     return this.analyticsService.getDispositionsByAgent(
+      createOwnershipContext(user),
       campaignId,
       agentUserId,
     );
@@ -110,6 +114,7 @@ export class OutboundAnalyticsController {
   ) {
     await this.authorize(user, campaignId);
     return this.analyticsService.getHourlyCallVolume(
+      createOwnershipContext(user),
       campaignId,
       startDate ? new Date(startDate) : undefined,
       endDate ? new Date(endDate) : undefined,

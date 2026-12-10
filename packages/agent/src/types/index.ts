@@ -760,6 +760,13 @@ export interface StartAiVoiceAgentCallResult {
   callId: string;
   status: string;
   note?: string;
+  idempotent_replayed?: boolean;
+}
+
+export interface CancelAiVoiceAgentCallResult {
+  ok: true;
+  callId: string;
+  status: "cancelled";
 }
 
 export interface LeadQualificationResult {

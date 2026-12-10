@@ -82,6 +82,8 @@ import {
   ListAiVoiceAgentsSchema,
   StartAiVoiceAgentCallSchema,
   GetAiVoiceAgentCallSchema,
+  CancelAiVoiceAgentCallSchema,
+  type CancelAiVoiceAgentCallInput,
   type ListAiVoiceAgentsInput,
   type StartAiVoiceAgentCallInput,
   type GetAiVoiceAgentCallInput,
@@ -121,6 +123,7 @@ import type {
   UpdateCallSessionResult,
   ListAiVoiceAgentsResult,
   StartAiVoiceAgentCallResult,
+  CancelAiVoiceAgentCallResult,
   AiVoiceAgentCallResult,
   ListWorkspacesResult,
   SwitchWorkspaceResult,
@@ -460,6 +463,15 @@ export class RingeeClient {
     return this.call(
       "start_ai_voice_agent_call",
       StartAiVoiceAgentCallSchema.parse(input),
+    );
+  }
+
+  cancelAiVoiceAgentCall(
+    input: CancelAiVoiceAgentCallInput,
+  ): Promise<CancelAiVoiceAgentCallResult> {
+    return this.call(
+      "cancel_ai_voice_agent_call",
+      CancelAiVoiceAgentCallSchema.parse(input),
     );
   }
 

@@ -60,6 +60,73 @@ describe("contact call history on PostgreSQL", { skip: !url }, () => {
     }
   });
 
+  it("qualifies and returns outcomes only from the member's own calls (DP-101)", async () => {
+    const contact = await prisma.contact.create({
+      data: { ...ctx, phoneNumber: "+12125550173" },
+    });
+    try {
+      const ownAt = new Date("2026-12-01T12:00:00Z");
+      await prisma.call.createMany({
+        data: [
+          {
+            ...ctx,
+            contactId: contact.id,
+            fromNumber: otherPhone,
+            toNumber: contact.phoneNumber,
+            outcome: CallOutcome.sale,
+            createdAt: ownAt,
+          },
+          {
+            ...ctx,
+            userId: teammate,
+            contactId: contact.id,
+            fromNumber: otherPhone,
+            toNumber: contact.phoneNumber,
+            outcome: CallOutcome.not_interested,
+            createdAt: new Date("2026-12-02T12:00:00Z"),
+          },
+        ],
+      });
+      for (const match of ["any", "last"] as const) {
+        const own = await contacts.listByCallOutcome(ctx, {
+          outcomes: [CallOutcome.sale],
+          match,
+          memberUserId: userId,
+        });
+        const found = own.data.find((row) => row.id === contact.id);
+        assert.ok(found);
+        assert.deepEqual(found.calls, [
+          { outcome: CallOutcome.sale, createdAt: ownAt },
+        ]);
+        const teammateOnly = await contacts.listByCallOutcome(ctx, {
+          outcomes: [CallOutcome.not_interested],
+          match,
+          memberUserId: userId,
+        });
+        assert.equal(
+          teammateOnly.data.some((row) => row.id === contact.id),
+          false,
+        );
+      }
+      const admin = await contacts.listByCallOutcome(ctx, {
+        outcomes: [CallOutcome.not_interested],
+        match: "last",
+      });
+      assert.ok(admin.data.some((row) => row.id === contact.id));
+      assert.equal(
+        (
+          await contacts.listByCallOutcome(personal, {
+            outcomes: [CallOutcome.sale],
+          })
+        ).data.some((row) => row.id === contact.id),
+        false,
+      );
+    } finally {
+      await prisma.call.deleteMany({ where: { contactId: contact.id } });
+      await prisma.contact.delete({ where: { id: contact.id } });
+    }
+  });
+
   it("recovers old unlinked calls and lastCallAt, with workspace and member isolation", async () => {
     const contact = await prisma.contact.create({
       data: { ...ctx, phoneNumber: phone },

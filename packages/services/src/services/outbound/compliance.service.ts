@@ -147,19 +147,27 @@ export class ComplianceService {
   }
 
   publishDncCreated(entry: DNCEntry) {
-    void this.customIntegrationOutbound.enqueue({
+    void this.customIntegrationOutbound.enqueue(this.dncCreatedEvent(entry));
+  }
+
+  private dncCreatedEvent(entry: DNCEntry) {
+    return {
       ctx: {
         userId: entry.userId,
         organizationId: entry.organizationId ?? null,
       },
-      eventEnum: "dnc_created",
+      eventEnum: "dnc_created" as const,
       subjectId: entry.id,
       data: buildDncEventData(entry),
-    });
+    };
   }
 
   async bulkAddToDNC(entries: DNCCreateInput[]) {
-    return this.dncRepo.createMany(entries);
+    const added = await this.dncRepo.createManyAndReturn(entries);
+    await this.customIntegrationOutbound.enqueueBatch(
+      added.map((entry) => this.dncCreatedEvent(entry)),
+    );
+    return added.length;
   }
 
   async removeFromDNCByPhone(owner: DNCOwnerScope, phoneNumber: string) {

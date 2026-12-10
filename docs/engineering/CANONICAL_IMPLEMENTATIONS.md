@@ -251,37 +251,38 @@ pick the one matching your runtime.
 
 ## Frontend
 
-| Responsibility                 | Owner                                                                                                         |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Client HTTP                    | `useApi()` → `ApiClient` — `frontend-shared/src/hooks/use.api.ts`, `lib/api.ts`                               |
-| Server-component HTTP          | `apiServer` — `frontend-shared/src/lib/api.server.ts`                                                         |
-| Device identity                | `getRingeeDeviceId` / `DEVICE_ID_HEADER` — `frontend-shared/src/realtime/device-id`                           |
-| UI primitives                  | `frontend-shared/src/components/ui`                                                                           |
-| Form controls                  | `frontend-shared/src/components/forms/form-*`                                                                 |
-| Tables                         | `useDataTable` + `config/data-table.ts`                                                                       |
-| Admin page gate                | `RoleGuard` — `frontend-shared/src/components/role-guard.tsx`                                                 |
-| AI Voice Agents nav access     | `useVoiceAgentModuleAccess` / `isNavItemAvailable` — `frontend-shared/src/hooks/use-voice-agent-access.ts`    |
-| Realtime user events           | `frontend-shared/src/realtime/user-events-client.ts`                                                          |
-| Realtime socket mount          | `AccountLockdownProvider` — `features/security/components/account-lockdown-provider.tsx`                      |
-| Inbound call offers (client)   | `features/calls/store/inbound-offers.store.ts`                                                                |
-| Manual dial, from any surface  | `useDial` — `apps/frontend/src/features/calls/hooks/use.dial.ts`                                              |
-| DNC confirmation before a dial | `confirmDncCall` → `DncPromptDialog` — `features/calls/store/dnc-prompt.store.ts`                             |
-| Public-number warning (dial)   | `confirmPublicNumberCall` → `PublicNumberPromptDialog` — `features/calls/store/public-number-prompt.store.ts` |
-| Campaign calling session UI    | `AgentSessionDialog` → `AgentWorkspace` — `features/dialer/components/`                                       |
-| Starting a campaign session    | `AgentWorkspace` (`useDialerSession`); from elsewhere `AgentSessionDialog autoStart` + `SessionStartCard`     |
-| A campaign's calling window    | `useCallingWindowText` — `features/campaigns/lib/calling-window.ts`                                           |
-| Selling the Organization plan  | `OrganizationUpgradePanel` — `frontend-shared/src/components/organization-upgrade-panel.tsx`                  |
-| Ringee logo mark (the globe)   | `RingeeMark` / `RINGEE_MARK_PATH` — `frontend-shared/src/components/ringee-mark.tsx`                          |
-| Campaign disposition write     | `useDisposeLead` — `apps/frontend/src/features/dialer/hooks/use-dispose-lead.ts`                              |
-| Campaign outcome buttons       | `DispositionGrid` — `apps/frontend/src/features/dialer/components/disposition-grid.tsx`                       |
-| Manual post-call buttons       | `PostCallView` — `packages/dialer-ui` (workspace dispositions via `DialerDataClient.listDispositions`)        |
-| Workspace dispositions (UI)    | `DispositionsPanel` (`#settings/dispositions`), `useWorkspaceDispositions` — `features/dispositions/`         |
-| Picking a campaign's set       | `DispositionPicker` — `features/dispositions/components/disposition-picker.tsx`                               |
-| Canonical outcome → label      | `useEnumLabels().outcome` — `features/call-detail/lib/labels.ts` (`calls.detail.outcomes.*`)                  |
-| Playing / saving a recording   | `decryptRecordingToBlob` / `downloadRecording` — `frontend-shared/src/lib/crypto.ts` (REC-001)                |
-| "Download recording" control   | `RecordingDownloadButton` — `features/recordings/components/recording-download-button.tsx`                    |
-| Validation 400 → `fields` map  | `validationExceptionFactory` — `apps/backend/src/api/validation-error.ts`                                     |
-| `ApiError` → sentence / fields | `describeApiError`, `fieldErrorsFrom` — `features/ai-voice-agents/lib/api-error.ts`                           |
+| Responsibility                         | Owner                                                                                                             |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Client HTTP                            | `useApi()` → `ApiClient` — `frontend-shared/src/hooks/use.api.ts`, `lib/api.ts`                                   |
+| Server-component HTTP                  | `apiServer` — `frontend-shared/src/lib/api.server.ts`                                                             |
+| Device identity                        | `getRingeeDeviceId` / `DEVICE_ID_HEADER` — `frontend-shared/src/realtime/device-id`                               |
+| UI primitives                          | `frontend-shared/src/components/ui`                                                                               |
+| Form controls                          | `frontend-shared/src/components/forms/form-*`                                                                     |
+| Tables                                 | `useDataTable` + `config/data-table.ts`                                                                           |
+| Admin page gate                        | `RoleGuard` — `frontend-shared/src/components/role-guard.tsx`                                                     |
+| AI Voice Agents nav access             | `useVoiceAgentModuleAccess` / `isNavItemAvailable` — `frontend-shared/src/hooks/use-voice-agent-access.ts`        |
+| Realtime user events                   | `frontend-shared/src/realtime/user-events-client.ts`                                                              |
+| Realtime socket mount                  | `AccountLockdownProvider` — `features/security/components/account-lockdown-provider.tsx`                          |
+| Inbound call offers (client)           | `features/calls/store/inbound-offers.store.ts`                                                                    |
+| Manual dial, from any surface          | `useDial` — `apps/frontend/src/features/calls/hooks/use.dial.ts`                                                  |
+| DNC confirmation before a dial         | `confirmDncCall` → `DncPromptDialog` — `features/calls/store/dnc-prompt.store.ts`                                 |
+| Public-number warning (dial)           | `confirmPublicNumberCall` → `PublicNumberPromptDialog` — `features/calls/store/public-number-prompt.store.ts`     |
+| Campaign calling session UI            | `AgentSessionDialog` → `AgentWorkspace` — `features/dialer/components/`                                           |
+| Starting a campaign session            | `AgentWorkspace` (`useDialerSession`); from elsewhere `AgentSessionDialog autoStart` + `SessionStartCard`         |
+| A campaign's calling window            | `useCallingWindowText` — `features/campaigns/lib/calling-window.ts`                                               |
+| Selling the Organization plan          | `OrganizationUpgradePanel` — `frontend-shared/src/components/organization-upgrade-panel.tsx`                      |
+| Ringee logo mark (the globe)           | `RingeeMark` / `RINGEE_MARK_PATH` — `frontend-shared/src/components/ringee-mark.tsx`                              |
+| Campaign disposition write             | `useDisposeLead` — `apps/frontend/src/features/dialer/hooks/use-dispose-lead.ts`                                  |
+| Campaign outcome buttons               | `DispositionGrid` — `apps/frontend/src/features/dialer/components/disposition-grid.tsx`                           |
+| Manual post-call buttons               | `PostCallView` — `packages/dialer-ui` (workspace dispositions via `DialerDataClient.listDispositions`)            |
+| Workspace dispositions (UI)            | `DispositionsPanel` (`#settings/dispositions`), `useWorkspaceDispositions` — `features/dispositions/`             |
+| Picking a campaign's set               | `DispositionPicker` — `features/dispositions/components/disposition-picker.tsx`                                   |
+| Canonical outcome → label              | `useEnumLabels().outcome` — `features/call-detail/lib/labels.ts` (`calls.detail.outcomes.*`)                      |
+| Playing / saving a recording           | `decryptRecordingToBlob` / `downloadRecording` — `frontend-shared/src/lib/crypto.ts` (REC-001)                    |
+| Recording reference for events and MCP | `callRecordingData` — `services/custom-integrations/custom-integration-event-builders.ts`; latest public mp3 only |
+| "Download recording" control           | `RecordingDownloadButton` — `features/recordings/components/recording-download-button.tsx`                        |
+| Validation 400 → `fields` map          | `validationExceptionFactory` — `apps/backend/src/api/validation-error.ts`                                         |
+| `ApiError` → sentence / fields         | `describeApiError`, `fieldErrorsFrom` — `features/ai-voice-agents/lib/api-error.ts`                               |
 
 ## Security primitives
 

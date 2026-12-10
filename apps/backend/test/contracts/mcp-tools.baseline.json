@@ -1,0 +1,2184 @@
+{
+  "server": {
+    "name": "Ringee",
+    "version": "2.0.0",
+    "instructions": "You are connected to Ringee — a VoIP platform for international calling, contact\nmanagement, outbound campaigns, callbacks, meetings and call analytics. Use the\navailable tools to read and act on the authenticated user's data.\n\nGuidelines:\n1. Resolve contacts with search_contacts before calling start_call,\n   create_callback or schedule_meeting (you need a contactId).\n2. Phone numbers must be in E.164 format (e.g. +14155552671).\n3. Dates and times must be ISO-8601 with timezone offset (e.g.\n   2026-05-23T14:30:00-04:00). All datetimes are interpreted as absolute.\n4. start_call sends a push to the user's active devices — it does not place\n   the call server-side. If no device is active, ask the user to open Ringee.\n5. log_call_outcome requires the callId of an existing call. Use the values\n   returned by other tools, never invent ids. To record one of the\n   workspace's own dispositions (\"Demo booked\"), take its id from\n   list_dispositions and pass it as dispositionId — the outcome is then the\n   canonical one it maps to. A bare outcome still works.\n6. create_call_session returns a joinUrl — share that URL exactly as given. The\n   raw token is embedded once and cannot be re-fetched; use get_call_session\n   to check status afterwards.\n7. update_call_session can replace the contact queue only before the first\n   call. Pass campaignId=null to detach a session from its campaign.\n8. delete_call_session is a revoke: history is preserved, but the magic link\n   stops working immediately.\n9. create_contact / update_contact require a phoneNumber in E.164. Before\n   updating or deleting, always resolve the target with search_contacts or\n   get_contact — never act on a contactId the user did not approve.\n10. delete_contact is DESTRUCTIVE and double-guarded: pass confirm=true AND\n    confirmPhoneNumber equal to the contact's stored phoneNumber. Always\n    read the phoneNumber back to the human user and obtain an explicit\n    \"yes, delete\" before calling. Never auto-confirm.\n11. search_leads / reveal_lead / import_leads_as_contacts use the user's\n    connected enrichment provider (Apollo or Prospeo). search_leads returns\n    a jobId; pass it to reveal_lead or import_leads_as_contacts. These actions\n    never consume Ringee credits, although search/reveal may consume the\n    connected enrichment provider's own allowance.\n12. Every read and write is scoped to the ACTIVE workspace (personal or one\n    organization). Use list_workspaces to see the options and switch_workspace\n    to change it — no re-login needed. If the user asks for their personal vs\n    an organization's data, switch first, then run the action.\n13. find_contacts_by_outcome is read-only (no credits): pass CallOutcome values\n    (e.g. sale, interested, meeting_booked) to find who already converted or\n    engaged and learn the real ICP from them. Use match=\"last\" to look only at\n    each contact's most recent call.\n14. list_calls is read-only (no credits): it returns the FULL detail of each\n    call — direction, status, timing, duration, outcome/note, the transcription\n    and the recording URL when present. Filter by contactId (resolve it with\n    search_contacts first), outcome, status, campaign or a date range. Cost and\n    low-level telephony fields are not returned.\n15. Campaign tools (list_campaigns, get_campaign, list_campaign_leads,\n    add_campaign_leads, delete_campaign_lead, update_campaign_status,\n    get_campaign_analytics) only work in an ORGANIZATION workspace — switch\n    with switch_workspace first. Reads are open to members; every write and\n    delete is organization-admin only. Always resolve the campaignId with\n    list_campaigns; never invent one.\n16. delete_campaign_lead is DESTRUCTIVE (it drops the lead's call attempts and\n    campaign callbacks; the Contact and its call history survive). Pass\n    confirm=true only after reading the lead's contact name and phone back to\n    the user and getting an explicit yes.\n17. Anywhere a campaignId filter is accepted (list_calls, get_call_analytics,\n    get_day_activity) the literal 'none' means \"calls made OUTSIDE any\n    campaign\" — the manual dialer, extension, call sessions and SDK. Use it\n    when the user asks about non-campaign calling.\n18. get_call_analytics returns the same numbers as the Ringee dashboard\n    overview. Rates (answerRate, conversionRate, meetingRate,\n    positiveOutcomeRate, contactRate) are ALREADY percentages 0-100 — never\n    multiply them by 100 again.\n19. get_day_activity reports one calendar day. Pass utcOffset (e.g. -04:00) so\n    \"today\"/\"yesterday\" mean the user's day, not UTC's. Without it the day is\n    computed in UTC.\n20. add_to_dnc suppresses numbers: every future dial to them is blocked. Use it\n    as soon as someone asks not to be contacted. remove_from_dnc undoes that\n    and is treated as destructive — require confirm=true and an explicit\n    request for that specific number.\n21. AI pipeline tools (list_ai_pipelines, get_ai_pipeline_results) are\n    read-only and organization-admin only. Results are scoped to ONE context:\n    a single campaign, the organization's calls outside campaigns, or (for\n    freelancers) personal calls. Start from list_ai_pipelines.\n22. Keep responses concise and action-oriented.\n\nUTC Current Date: <the time of the connection>\n\nSession:\n- userId: user-1\n- organizationId: org-1"
+  },
+  "tools": [
+    {
+      "name": "add_campaign_leads",
+      "description": "Add leads to a campaign. Each entry creates a Contact (or reuses the existing one with the same phone number) and attaches it to the campaign. Contacts already in the campaign are skipped, never duplicated. Phone numbers must be E.164. Organization admins only. Returns how many contacts were created, leads added and duplicates skipped.",
+      "annotations": {
+        "title": "Add campaign leads",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "leads": {
+            "description": "Leads to add. A Contact is created (or reused by phone number) for each one, then attached to the campaign. Duplicates within the campaign are skipped, never duplicated.",
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "phone": {
+                  "description": "E.164 phone number.",
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 20,
+                  "pattern": "^\\+[1-9]\\d{1,14}$"
+                },
+                "email": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "format": "email",
+                  "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                },
+                "company": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "jobTitle": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "state": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "website": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "revenue": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "companySize": {
+                  "type": "string",
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "name",
+                "phone"
+              ]
+            }
+          }
+        },
+        "required": [
+          "campaignId",
+          "leads"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "add_to_dnc",
+      "description": "Suppress one or more phone numbers: every future dial to them from this workspace is blocked. Numbers must be E.164. Numbers already suppressed are reported as duplicates, not re-added. Use this whenever someone asks not to be contacted again.",
+      "annotations": {
+        "title": "Add to DNC",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "phoneNumbers": {
+            "description": "Phone numbers to suppress, E.164. Every future dial to these numbers is blocked for this workspace.",
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 20,
+              "pattern": "^\\+[1-9]\\d{1,14}$"
+            }
+          },
+          "reason": {
+            "description": "Why they were suppressed (e.g. 'requested removal').",
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "phoneNumbers"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "cancel_ai_voice_agent_call",
+      "description": "Cancel an AI voice agent call while it is queued and has not been dialed. Read the call with get_ai_voice_agent_call first and confirm with the human. A call already dialing, cancelled or expired cannot be cancelled here.",
+      "annotations": {
+        "title": "Cancel a queued AI voice agent call",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "callId": {
+            "description": "UUID of the queued AI voice agent call to cancel.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "confirm": {
+            "description": "Confirm cancelling this queued call after the human requested it.",
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "callId",
+          "confirm"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_call_session",
+      "description": "Create a Ringee call session: a queue of contacts/phone numbers to call. Returns a magic-link URL the user (or a collaborator) can open without logging in to dial each contact one by one and record outcomes. Phone numbers must be E.164. Provide contactId when possible to enrich the UI with name/company. campaignId and organization scope come from the authenticated session.",
+      "annotations": {
+        "title": "Create call session",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "description": "Human-readable title for the session (visible to the magic-link recipient).",
+            "type": "string",
+            "maxLength": 200
+          },
+          "campaignId": {
+            "description": "Optional campaign UUID to attribute the session against.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "contacts": {
+            "description": "Ordered queue of contacts/numbers to dial.",
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contactId": {
+                  "description": "Existing Ringee contact UUID. If provided, name/phone are looked up server-side.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "phoneNumber": {
+                  "description": "Destination phone number, E.164 (e.g. +14155552671). Required when contactId is absent.",
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 20
+                },
+                "name": {
+                  "description": "Display name shown in the dialer UI.",
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "company": {
+                  "description": "Company shown in the dialer UI.",
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "jobTitle": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "state": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "website": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "revenue": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "companySize": {
+                  "type": "string",
+                  "maxLength": 100
+                }
+              }
+            }
+          },
+          "expiresInMinutes": {
+            "description": "How long the magic link stays valid. Default 60 minutes.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 43200
+          },
+          "maxCalls": {
+            "description": "Optional cap on the number of calls placed before the session auto-completes.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "metadata": {
+            "description": "Free-form JSON metadata persisted with the session (not exposed to the magic-link UI).",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "contacts"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_callback",
+      "description": "Schedule a reminder to call a contact back at a specific future time. Creates a callback task and a reminder. Returns the callback id and scheduled time.",
+      "annotations": {
+        "title": "Schedule callback",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "description": "UUID of the contact who should be called back.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "scheduledAt": {
+            "description": "ISO-8601 datetime (with timezone) when the callback should fire. Must be in the future.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "callId": {
+            "description": "Optional UUID of the source call this callback originated from.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "note": {
+            "description": "Optional reminder note for the user — e.g. talking points.",
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "contactId",
+          "scheduledAt"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_contact",
+      "description": "Create a new contact in the user's (or organization's) Ringee directory. phoneNumber must be unique within the scope — the tool fails fast if a contact with the same number already exists. Returns the new contact id and a compact representation.",
+      "annotations": {
+        "title": "Create contact",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "description": "Destination phone number in E.164 format (e.g. +14155552671). Must be unique within the user/organization.",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 20,
+            "pattern": "^\\+[1-9]\\d{1,14}$"
+          },
+          "name": {
+            "description": "Display name. If omitted, firstName/lastName are used.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "firstName": {
+            "description": "Given name.",
+            "type": "string",
+            "maxLength": 50
+          },
+          "lastName": {
+            "description": "Family name.",
+            "type": "string",
+            "maxLength": 50
+          },
+          "email": {
+            "description": "Primary email.",
+            "type": "string",
+            "maxLength": 100,
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "jobTitle": {
+            "description": "Role at the company.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "state": {
+            "description": "State or region.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "website": {
+            "description": "Company website.",
+            "type": "string",
+            "maxLength": 255
+          },
+          "revenue": {
+            "description": "Company revenue or range.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "companySize": {
+            "description": "Company size or range.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "organization": {
+            "description": "Company name (stored as contact.company).",
+            "type": "string",
+            "maxLength": 100
+          },
+          "source": {
+            "description": "Where this contact came from (e.g. 'mcp', 'event', 'referral'). Defaults to 'mcp' when omitted.",
+            "type": "string",
+            "maxLength": 50
+          },
+          "note": {
+            "description": "Optional initial note attached to the contact.",
+            "type": "string",
+            "maxLength": 2000
+          },
+          "tagIds": {
+            "description": "Optional tag UUIDs to attach on creation.",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "phoneNumber"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "create_lead_qualification_agent",
+      "description": "Create a Lead Qualification voice agent using an editable template. Organization administrators only. Does not place a call or activate automation.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "templateId": {
+            "type": "string",
+            "enum": [
+              "bant",
+              "basic",
+              "b2b",
+              "real_estate",
+              "agency",
+              "saas",
+              "custom"
+            ]
+          },
+          "companyName": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "companyDescription": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "voiceId": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "qualificationConfig": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "delete_call_session",
+      "description": "Revoke a call session. Past calls are preserved (no destructive delete) but the session is marked revoked and all active magic-link tokens stop working immediately.",
+      "annotations": {
+        "title": "Revoke call session",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "callSessionId": {
+            "description": "UUID of the call session to revoke.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "callSessionId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "delete_campaign_lead",
+      "description": "Remove one lead from a campaign. DESTRUCTIVE: the lead's call attempts and campaign callbacks go with it (the Contact and its call history are preserved). A lead that is currently locked/dialing/in a call cannot be removed. Requires confirm=true; always read the contact's name and phone back to the user first. Organization admins only.",
+      "annotations": {
+        "title": "Delete campaign lead",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "leadId": {
+            "description": "UUID of the CampaignLead row (NOT the contact id). Get it from list_campaign_leads.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "confirm": {
+            "description": "Must be the literal boolean true. Removing a lead also deletes its call attempts and callbacks for this campaign. The Contact itself is kept.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "campaignId",
+          "leadId",
+          "confirm"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "delete_contact",
+      "description": "Soft-delete a contact (sets deletedAt). DESTRUCTIVE — requires strict double-confirmation: (1) confirm must be the literal boolean true, and (2) confirmPhoneNumber must exactly match the contact's stored phoneNumber in E.164. Always fetch the contact with get_contact first and read the phoneNumber back to the human user for explicit approval before calling this tool. Never auto-confirm without a clear human ask.",
+      "annotations": {
+        "title": "Delete contact",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "description": "UUID of the contact to delete (soft delete — sets deletedAt).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "confirm": {
+            "description": "Must be the literal boolean true. Forces the model to make deletion explicit; do not pass true unless the human user has unambiguously asked to delete this specific contact.",
+            "type": "boolean",
+            "const": true
+          },
+          "confirmPhoneNumber": {
+            "description": "Must EXACTLY match the contact's stored phoneNumber (E.164). Fetch it with get_contact first — this guard prevents deleting the wrong contact.",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 20,
+            "pattern": "^\\+[1-9]\\d{1,14}$"
+          }
+        },
+        "required": [
+          "contactId",
+          "confirm",
+          "confirmPhoneNumber"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "find_contacts_by_outcome",
+      "description": "Find the contacts whose calls reached a given set of outcomes — e.g. who converted (sale), showed interest, or booked a meeting. Use this to learn the real ICP from who already bought or engaged. match='any' (default) matches a contact with ANY call in those outcomes; match='last' considers only the most recent call. Contacts flagged doNotCall/unsubscribed are excluded unless includeUnreachable=true. Read-only, spends no credits. Returns ICP-relevant fields (company, jobTitle, seniority, department, country, score, lifecycleStage) plus lastOutcome and lastCallAt.",
+      "annotations": {
+        "title": "Find contacts by outcome",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "outcomes": {
+            "description": "Call outcomes that mark conversion or engagement, e.g. [\"sale\",\"interested\",\"meeting_booked\"]. A contact matches when one of its calls reached any of these outcomes. Use this to learn the real ICP from who already bought or engaged.",
+            "minItems": 1,
+            "maxItems": 11,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "meeting_booked",
+                "sale",
+                "interested",
+                "follow_up",
+                "callback_scheduled",
+                "not_interested",
+                "no_answer",
+                "no_conversation",
+                "voicemail",
+                "wrong_number",
+                "gatekeeper"
+              ]
+            }
+          },
+          "match": {
+            "description": "\"any\" (default): the contact had ANY call with one of these outcomes. \"last\": only the contact's most recent call is considered.",
+            "type": "string",
+            "enum": [
+              "any",
+              "last"
+            ]
+          },
+          "includeUnreachable": {
+            "description": "By default contacts flagged doNotCall or unsubscribed are excluded. Set true to include them.",
+            "type": "boolean"
+          },
+          "page": {
+            "description": "1-based page number. Defaults to 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "description": "Page size. Defaults to 10, max 50.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "outcomes"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_ai_pipeline_results",
+      "description": "Read one AI pipeline's analysis for one context. A context is either a single campaign, the organization's calls outside campaigns, or (for freelancers) personal calls — each is analysed separately. Returns the context's activation state, when it last ran, its confidence, and the resulting recommended actions. For objection_intelligence it also returns the ranked objections with their recommended responses and the run-over-run trend. Read-only. Organization admins only.",
+      "annotations": {
+        "title": "AI pipeline results",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pipeline": {
+            "description": "Which pipeline's analysis to read. See list_ai_pipelines.",
+            "type": "string",
+            "enum": [
+              "follow_up_recommendations",
+              "script_optimization",
+              "objection_intelligence"
+            ]
+          },
+          "contextType": {
+            "description": "Which slice of data the pipeline analysed: one 'campaign', the organization's calls outside campaigns, or a freelancer's 'personal' calls. Each context is analysed and enabled independently.",
+            "type": "string",
+            "enum": [
+              "campaign",
+              "organization_outside_campaign",
+              "personal"
+            ]
+          },
+          "campaignId": {
+            "description": "Required when contextType is 'campaign'.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "description": "Filter the resulting actions by state. Defaults to pending.",
+            "type": "string",
+            "enum": [
+              "pending",
+              "completed",
+              "dismissed",
+              "snoozed"
+            ]
+          }
+        },
+        "required": [
+          "pipeline",
+          "contextType"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_ai_voice_agent_call",
+      "description": "Read the result of an AI voice agent call: its telephony status, the outcome the conversation reached, a summary, and any custom data the agent was configured to extract. Poll this after start_ai_voice_agent_call — analysis lands shortly after the call ends.",
+      "annotations": {
+        "title": "Get an AI voice agent call",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "callId": {
+            "description": "UUID returned by start_ai_voice_agent_call.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "callId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_call_analytics",
+      "description": "The numbers behind the Ringee dashboard overview: call volume, answer rate, outcome counts, conversion/meeting rates, average duration, the outcome funnel and the per-outcome breakdown. Optional blocks add the day-by-day trend, the best time of day and the per-agent table. campaignId='none' restricts everything to calls made OUTSIDE any campaign (manual dialer, extension, call sessions, SDK); a campaign UUID restricts to that campaign; omit it for all calls. Rates are already percentages (0-100). Read-only.",
+      "annotations": {
+        "title": "Call analytics",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "description": "Preset window. Ignored when from/to are given. Defaults to the backend's own default (last 30 days).",
+            "type": "string",
+            "enum": [
+              "today",
+              "yesterday",
+              "7d",
+              "30d",
+              "this_month",
+              "last_month"
+            ]
+          },
+          "from": {
+            "description": "Custom window start (ISO-8601). Must be paired with `to`.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "to": {
+            "description": "Custom window end (ISO-8601). Must be paired with `from`.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "campaignId": {
+            "description": "Restrict to one campaign (UUID), or pass the literal 'none' for calls made OUTSIDE any campaign. Omit to cover every call.",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "Restrict every metric to calls with this outcome.",
+            "type": "string",
+            "enum": [
+              "meeting_booked",
+              "sale",
+              "interested",
+              "follow_up",
+              "callback_scheduled",
+              "not_interested",
+              "no_answer",
+              "no_conversation",
+              "voicemail",
+              "wrong_number",
+              "gatekeeper"
+            ]
+          },
+          "scope": {
+            "description": "'personal' counts only your own calls; 'organization' covers the whole workspace. Defaults to organization when an org is active.",
+            "type": "string",
+            "enum": [
+              "personal",
+              "organization"
+            ]
+          },
+          "memberUserId": {
+            "description": "Narrow org-wide numbers to one member (organization admins only).",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "include": {
+            "description": "Which blocks to compute. Defaults to [\"kpis\",\"funnel\",\"by-outcome\"].",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "kpis",
+                "funnel",
+                "by-outcome",
+                "over-time",
+                "best-time-of-day",
+                "agents"
+              ]
+            }
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_call_session",
+      "description": "Fetch a call session's safe metadata (status, counts, expiration) — does NOT expose the raw magic-link token. Use this to check progress or whether a session is still valid.",
+      "annotations": {
+        "title": "Get call session",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "callSessionId": {
+            "description": "UUID of the call session to fetch.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "callSessionId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_campaign",
+      "description": "Fetch one campaign's full configuration: status, dialer mode, working hours/timezone, retry limits and lead count. Read-only.",
+      "annotations": {
+        "title": "Get campaign",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "description": "UUID of the campaign. Resolve it with list_campaigns first.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "campaignId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_campaign_analytics",
+      "description": "Campaign performance from its dial attempts: total attempts, connected calls, conversions, contact/conversion rate, average handle time, leads by status and the disposition distribution. Optionally the per-agent breakdown and the hourly call-volume histogram. Rates are already percentages (0-100). Read-only.",
+      "annotations": {
+        "title": "Campaign analytics",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "startDate": {
+            "description": "Start of the window (ISO-8601). Pair it with endDate.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "endDate": {
+            "description": "End of the window (ISO-8601). Pair it with startDate.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "includeAgents": {
+            "description": "Include the per-agent performance breakdown. Default true.",
+            "type": "boolean"
+          },
+          "includeHourly": {
+            "description": "Include the hourly call-volume histogram. Default false.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "campaignId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_contact",
+      "description": "Fetch the full record for a single contact, including recent calls, notes, meetings and tags. Call this when the user asks for details or when you need history before placing a follow-up call.",
+      "annotations": {
+        "title": "Get contact",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "description": "UUID of the contact. Use search_contacts first if you only have a phone/name.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "contactId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_day_activity",
+      "description": "Everything that happened on ONE calendar day: the calls placed/received (with outcome, duration and contact), plus the callbacks and meetings scheduled for that day. Pass utcOffset (e.g. -04:00) so the day means the user's day and not UTC's. Filter with campaignId (a UUID, or 'none' for calls outside any campaign) and outcome. Read-only.",
+      "annotations": {
+        "title": "Day activity",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "description": "The calendar day to report on, YYYY-MM-DD (e.g. 2026-06-02).",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "utcOffset": {
+            "description": "Timezone offset the day boundaries are computed in. Defaults to +00:00 (UTC). Pass the user's offset so 'yesterday' means their yesterday.",
+            "type": "string",
+            "pattern": "^[+-]\\d{2}:\\d{2}$"
+          },
+          "campaignId": {
+            "description": "Restrict the calls to one campaign (UUID), or 'none' for calls outside any campaign. Omit for everything.",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "Only calls whose logged outcome is one of these.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "meeting_booked",
+                "sale",
+                "interested",
+                "follow_up",
+                "callback_scheduled",
+                "not_interested",
+                "no_answer",
+                "no_conversation",
+                "voicemail",
+                "wrong_number",
+                "gatekeeper"
+              ]
+            }
+          },
+          "includeCallbacks": {
+            "description": "Include callbacks scheduled for that day. Default true.",
+            "type": "boolean"
+          },
+          "includeMeetings": {
+            "description": "Include meetings scheduled for that day. Default true.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Max calls to return. Defaults to 50.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "import_leads_as_contacts",
+      "description": "Bulk-import selected candidates from a search_leads job as Ringee contacts. Skips candidates already present (phone-number dedup). Does NOT reveal hidden emails/phones — use reveal_lead first if you need contact info unlocked. Returns counts and the new contact ids.",
+      "annotations": {
+        "title": "Import leads as contacts",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "description": "UUID of the lead search job containing the candidates to import.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "externalIds": {
+            "description": "Candidate externalIds from that job's results to import as contacts.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "tagIds": {
+            "description": "Optional tag UUIDs to assign to every imported contact.",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "jobId",
+          "externalIds"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_ai_pipelines",
+      "description": "List the AI analysis pipelines available to this workspace (e.g. follow-up recommendations, objection intelligence) with, for each one, how many contexts have it enabled, how many actions are pending and how many new calls are eligible since the last run. Start here, then read one pipeline with get_ai_pipeline_results. Organization admins only.",
+      "annotations": {
+        "title": "List AI pipelines",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_ai_voice_agents",
+      "description": "List the workspace's AI voice agents — the pre-built agents that call a person and hold a conversation. Returns each agent's id, name, type, status, how many calls it has placed and the number it calls from, plus the variables its type accepts and the numbers this workspace can call from. Resolve an agentId here before calling start_ai_voice_agent_call.",
+      "annotations": {
+        "title": "List AI voice agents",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "description": "How many agents to return. Defaults to 20.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_callbacks",
+      "description": "List scheduled callbacks (call-back reminders) for the active workspace, soonest first, with the contact and the campaign they came from. Filter by status — 'scheduled' and 'due' are the ones still owed. Read-only.",
+      "annotations": {
+        "title": "List callbacks",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "Only callbacks in this state. Omit for all of them.",
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "due",
+              "in_progress",
+              "completed",
+              "missed",
+              "cancelled"
+            ]
+          },
+          "page": {
+            "description": "1-based page number. Defaults to 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "description": "Page size. Defaults to 10, max 50.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_calls",
+      "description": "List the user's (or organization's) calls with their FULL detail: who was called, direction, status, when it happened, how long it lasted, the logged outcome and note, plus the call transcription and the recording URL when available. Filter by contactId (resolve it with search_contacts first), outcome, status, campaign (campaignId='none' isolates calls made outside any campaign), or a created-at date range. Newest first. Read-only and spends no credits. Cost and low-level telephony fields are intentionally not returned.",
+      "annotations": {
+        "title": "List calls",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "description": "Filter to a single contact's calls. Resolve the contactId with search_contacts first when the user names a person.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "outcome": {
+            "description": "Only return calls whose logged outcome is one of these (e.g. [\"sale\",\"interested\"]).",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "meeting_booked",
+                "sale",
+                "interested",
+                "follow_up",
+                "callback_scheduled",
+                "not_interested",
+                "no_answer",
+                "no_conversation",
+                "voicemail",
+                "wrong_number",
+                "gatekeeper"
+              ]
+            }
+          },
+          "status": {
+            "description": "Only return calls in these states (e.g. [\"completed\"]). Most past calls are \"completed\".",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "ringing",
+                "answered",
+                "recording",
+                "completed",
+                "failed"
+              ]
+            }
+          },
+          "dateFrom": {
+            "description": "ISO-8601 datetime (with timezone). Only calls created at or after this.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "dateTo": {
+            "description": "ISO-8601 datetime (with timezone). Only calls created at or before this.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "campaignId": {
+            "description": "Only calls dialed in this campaign (UUID), or the literal 'none' for calls made OUTSIDE any campaign (manual dialer, extension, call sessions, SDK). Omit for every call.",
+            "type": "string"
+          },
+          "page": {
+            "description": "1-based page number. Defaults to 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "description": "Page size. Defaults to 10, max 50.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_campaign_leads",
+      "description": "List the leads queued in a campaign with their dialing state: status, attempts, last/next call time and the underlying contact. Filter by status to answer questions like 'who is still pending?' or 'which leads are exhausted?'. Read-only.",
+      "annotations": {
+        "title": "List campaign leads",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "description": "Filter by lead status. \"called\" (any attempt, still alive) and \"dead\" are aggregate aliases; the rest are real CampaignLeadStatus values.",
+            "type": "string",
+            "enum": [
+              "pending",
+              "queued",
+              "locked",
+              "dialing",
+              "in_call",
+              "wrap_up",
+              "dispositioned",
+              "scheduled",
+              "completed",
+              "exhausted",
+              "dnc",
+              "called",
+              "dead"
+            ]
+          },
+          "page": {
+            "description": "1-based page number. Defaults to 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "description": "Page size. Defaults to 10, max 50.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "campaignId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_campaigns",
+      "description": "List the organization's outbound campaigns with their status and lead count. Campaigns only exist in an organization workspace. Organization admins see every campaign; members see only the ones they're assigned to. Use this to resolve a campaignId before any other campaign tool.",
+      "annotations": {
+        "title": "List campaigns",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "description": "Free-text filter over campaign name and description.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "status": {
+            "description": "Only campaigns in this lifecycle state.",
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "completed"
+            ]
+          },
+          "page": {
+            "description": "1-based page number. Defaults to 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "description": "Page size. Defaults to 10, max 50.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_dispositions",
+      "description": "List the workspace's dispositions — the outcomes its people pick after a call, such as 'Demo booked' or 'Wrong person' — each with the canonical outcome it maps to. Pass an id to log_call_outcome as dispositionId. isDefault marks the ones the dialer offers by default. Read-only.",
+      "annotations": {
+        "title": "List dispositions",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_dnc",
+      "description": "List the numbers on the active workspace's do-not-call list, newest first, with the reason and how they got there (manual, disposition or import). Pass search to check a specific number. Read-only.",
+      "annotations": {
+        "title": "List DNC entries",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "description": "Filter by phone-number fragment.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "page": {
+            "description": "1-based page number. Defaults to 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "description": "Page size. Defaults to 10, max 50.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_lead_qualifications",
+      "description": "List structured qualification results and contacts with score, status or classification filters. Unanswered calls have no Cold classification.",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "classification": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "incomplete",
+              "disqualified",
+              "in_progress"
+            ]
+          },
+          "minScore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "maxScore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_workspaces",
+      "description": "List the workspaces this user can operate in — their Personal account plus every organization they belong to — and which one is currently active. Use switch_workspace to change it. Contacts, calls, sessions and leads are all scoped to the active workspace.",
+      "annotations": {
+        "title": "List workspaces",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "log_call_outcome",
+      "description": "Record the outcome of a past call (e.g. meeting_booked, interested, voicemail). Use after the user describes how a call went. Pass a dispositionId from list_dispositions to record one of the workspace's own dispositions — the outcome is then the one it maps to — or a canonical outcome. The call must belong to the current user/organization.",
+      "annotations": {
+        "title": "Log call outcome",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "callId": {
+            "description": "UUID of the call whose outcome should be recorded.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "outcome": {
+            "description": "Canonical outcome for the call. Pick the most specific value. Required unless dispositionId is given.",
+            "type": "string",
+            "enum": [
+              "meeting_booked",
+              "sale",
+              "interested",
+              "follow_up",
+              "callback_scheduled",
+              "not_interested",
+              "no_answer",
+              "no_conversation",
+              "voicemail",
+              "wrong_number",
+              "gatekeeper"
+            ]
+          },
+          "dispositionId": {
+            "description": "A workspace disposition from list_dispositions (e.g. 'Demo booked'). When given, the call's outcome is the disposition's canonical outcome and any outcome sent with it is ignored.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "outcomeNote": {
+            "description": "Free-text follow-up note. Visible in the call detail view.",
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "callId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "remove_from_dnc",
+      "description": "Release a number from the do-not-call list so it can be dialed again. DESTRUCTIVE for compliance: only do this when the user explicitly asked for that specific number. Requires confirm=true. Confirm the number with list_dnc first and read it back to the user.",
+      "annotations": {
+        "title": "Remove from DNC",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "description": "The suppressed number to release, E.164. Use list_dnc to confirm it first.",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 20,
+            "pattern": "^\\+[1-9]\\d{1,14}$"
+          },
+          "confirm": {
+            "description": "Must be the literal boolean true. Releasing a number makes it callable again — only do this when the user explicitly asked for it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "phoneNumber",
+          "confirm"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "reveal_lead",
+      "description": "Reveal email (and optionally mobile phone) for a single candidate from a previous search_leads job. Also upserts a Contact in Ringee with the revealed data so the lead is immediately callable. Spends no Ringee credits, but consumes the enrichment provider's credits — only call when the user has explicitly chosen this lead.",
+      "annotations": {
+        "title": "Reveal lead",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "description": "UUID of the lead search job returned by search_leads.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "externalId": {
+            "description": "Candidate.externalId from the search result you want to reveal.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revealPhone": {
+            "description": "Set true to also reveal a mobile phone number. Costs extra credits with the upstream provider.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "jobId",
+          "externalId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "schedule_meeting",
+      "description": "Book a meeting with a contact on a Ringee calendar. Omit calendarId to use the workspace's global calendar. When that calendar has a Google/Microsoft account connected, the event is synced and a Meet/Teams link is generated. Provide attendeeEmail to send a calendar invite.",
+      "annotations": {
+        "title": "Schedule meeting",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "description": "UUID of the contact the meeting is with.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "scheduledAt": {
+            "description": "ISO-8601 datetime (with timezone) when the meeting starts.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "title": {
+            "description": "Meeting title shown in calendars and reminders.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "duration": {
+            "description": "Meeting duration in minutes. Defaults to 30.",
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 480
+          },
+          "location": {
+            "description": "Physical address or video-call URL.",
+            "type": "string",
+            "maxLength": 500
+          },
+          "notes": {
+            "description": "Optional agenda / preparation notes.",
+            "type": "string",
+            "maxLength": 2000
+          },
+          "attendeeEmail": {
+            "description": "External attendee email. When provided and a calendar is connected, the invite is delivered through the user's Google/Microsoft calendar.",
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "calendarProvider": {
+            "description": "Force a specific calendar integration. Defaults to whichever is connected.",
+            "type": "string",
+            "enum": [
+              "google",
+              "microsoft"
+            ]
+          },
+          "calendarId": {
+            "description": "UUID of the Ringee calendar to book on. Omit to use the workspace's global calendar. The calendar decides the available hours, time zone and capacity.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "callId": {
+            "description": "Optional UUID of the call this meeting was booked from. Sets the call outcome to meeting_booked.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "contactId",
+          "scheduledAt"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_contacts",
+      "description": "Search the user's (or organization's) Ringee contact directory by name, phone, email, company, job title, state, website, revenue, or company size. Pass query \"*\" to list ALL contacts (paginated). Returns a paginated list of matching contacts with their id, name, phone, email and lastCallAt. Use this to resolve a contactId before calling start_call, create_callback, or schedule_meeting.",
+      "annotations": {
+        "title": "Search contacts",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "description": "Free-text search across contact name, phone number, email, and company. Use to find existing contacts before placing a call or scheduling a meeting.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "page": {
+            "description": "1-based page number. Defaults to 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "description": "Page size. Defaults to 10, max 50.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_leads",
+      "description": "Prospect new leads via the user's connected enrichment provider (Apollo or Prospeo). Results are NOT contacts yet — they are candidates. To turn them into Ringee contacts, either call reveal_lead (to also unlock email/phone) or import_leads_as_contacts. Returns a jobId you must pass to those follow-up tools. Provider auto-selected if omitted (Apollo preferred when both are connected).",
+      "annotations": {
+        "title": "Search leads",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "description": "Optional enrichment provider to use. Defaults to whichever the user has connected — Apollo is preferred when both are available.",
+            "type": "string",
+            "enum": [
+              "apollo",
+              "prospeo"
+            ]
+          },
+          "keywords": {
+            "description": "Free-text / boolean keyword search (e.g. 'VP marketing SaaS').",
+            "type": "string",
+            "maxLength": 500
+          },
+          "jobTitles": {
+            "description": "Match any of these job titles (e.g. ['VP Sales', 'Head of Sales']).",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "jobTitlesExclude": {
+            "description": "Exclude leads matching any of these titles.",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "seniorities": {
+            "description": "Seniority bands (e.g. ['c_suite','vp','director','manager']). Provider-specific.",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50
+            }
+          },
+          "departments": {
+            "description": "Departments (e.g. ['sales','marketing','engineering']).",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50
+            }
+          },
+          "personCountries": {
+            "description": "ISO country codes or names for the person's location.",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60
+            }
+          },
+          "personCities": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          "industries": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          "companyDomains": {
+            "description": "Company domains (e.g. ['stripe.com']).",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "companyNames": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "employeeCountRanges": {
+            "description": "Employee-count buckets (e.g. ['1-10','11-50','51-200']).",
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "technologies": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          "hasEmail": {
+            "type": "boolean"
+          },
+          "hasPhone": {
+            "type": "boolean"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "page": {
+            "description": "1-based page. Defaults to 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "perPage": {
+            "description": "Results per page. Defaults to 25, capped at 25.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "start_ai_voice_agent_call",
+      "description": "Have an AI voice agent call a phone number and hold the conversation it was built for — booking a meeting, or delivering a reminder and finding out where the person stands. Returns immediately with a call id; the conversation happens asynchronously. Read the transcript, summary, outcome and any extracted data afterwards with get_ai_voice_agent_call. This places a real billed phone call, so confirm with the human first.",
+      "annotations": {
+        "title": "Start an AI voice agent call",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "description": "Reuse this key when retrying the same call. Scoped to your user and active workspace; a new call needs a new key.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z0-9._:@/+=~-]+$"
+          },
+          "agentId": {
+            "description": "UUID of the AI voice agent that should place the call.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "to": {
+            "description": "Destination phone number in E.164 format, e.g. +13055550123.",
+            "type": "string",
+            "pattern": "^\\+[1-9]\\d{1,14}$"
+          },
+          "fromNumberId": {
+            "description": "UUID of the Ringee number to call from — list_ai_voice_agents returns the ones this workspace may use. Defaults to the number assigned to the agent; required when the agent has none and the workspace has more than one.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "variables": {
+            "description": "Values for the agent type's own variables — list_ai_voice_agents reports which ones it accepts. Unknown names are rejected.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "description": "Free-form values echoed back on the call result, e.g. a CRM record id.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "agentId",
+          "to"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "switch_workspace",
+      "description": "Switch the active workspace. Pass workspaceId 'personal' for the user's own account, or an organization id from list_workspaces (an exact organization name also works). The change applies to every subsequent action — there is no need to re-authenticate. Returns the updated workspace list with the new active one flagged.",
+      "annotations": {
+        "title": "Switch workspace",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "description": "Which workspace to operate in. Pass the literal 'personal' for your own account, or an organization id from list_workspaces (an exact organization name also works). Applies to all subsequent actions.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "update_call_session",
+      "description": "Update an existing call session. You can change the title, swap the campaign, extend the expiration, update metadata, or replace the contact queue (only if no calls have started yet). Pass campaignId=null to detach the campaign.",
+      "annotations": {
+        "title": "Update call session",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "callSessionId": {
+            "description": "UUID of the call session to update.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "campaignId": {
+            "description": "Pass null to detach the session from its current campaign.",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiresInMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 43200
+          },
+          "metadata": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "contacts": {
+            "description": "Replace the queue. Only allowed before the session has started any calls.",
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contactId": {
+                  "description": "Existing Ringee contact UUID. If provided, name/phone are looked up server-side.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "phoneNumber": {
+                  "description": "Destination phone number, E.164 (e.g. +14155552671). Required when contactId is absent.",
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 20
+                },
+                "name": {
+                  "description": "Display name shown in the dialer UI.",
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "company": {
+                  "description": "Company shown in the dialer UI.",
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "jobTitle": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "state": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "website": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "revenue": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "companySize": {
+                  "type": "string",
+                  "maxLength": 100
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "callSessionId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "update_campaign_status",
+      "description": "Move a campaign through its lifecycle. Allowed transitions: draft→active, active→paused, active→completed, paused→active, paused→completed. 'completed' is terminal. Activating requires at least one lead, at least one disposition and a usable outbound number — the tool reports which requirement is missing. Organization admins only.",
+      "annotations": {
+        "title": "Update campaign status",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "description": "New lifecycle state. Only these transitions are allowed: draft→active, active→paused|completed, paused→active|completed. Activating requires at least one lead, one disposition and a usable outbound number.",
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "completed"
+            ]
+          }
+        },
+        "required": [
+          "campaignId",
+          "status"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "update_contact",
+      "description": "Patch fields on an existing contact. Only provided fields are changed. Verifies the contact belongs to the current user/organization before writing. Pass tagIds to REPLACE the contact's tag set (omit to leave tags untouched).",
+      "annotations": {
+        "title": "Update contact",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "description": "UUID of the contact to update. Must belong to the current user/organization.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "phoneNumber": {
+            "description": "New phone number, E.164. Must remain unique within the user/organization.",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 20,
+            "pattern": "^\\+[1-9]\\d{1,14}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "firstName": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 100,
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "jobTitle": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "revenue": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "companySize": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "organization": {
+            "description": "Company name (stored as contact.company).",
+            "type": "string",
+            "maxLength": 100
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "tagIds": {
+            "description": "Replace the contact's tags with this exact set (omit to leave tags unchanged).",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "contactId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "update_lead_qualification_agent",
+      "description": "Replace a qualification agent's validated questions, scoring and actions. Organization administrators only. Existing calls retain their version.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "qualificationConfig": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "agentId",
+          "qualificationConfig"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    }
+  ]
+}
