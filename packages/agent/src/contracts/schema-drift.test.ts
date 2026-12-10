@@ -5,6 +5,7 @@ import { TOOL_CATALOG } from "../tools/catalog.js";
 import {
   agentInputSchema,
   computeDrift,
+  renderDriftReport,
   type ServerContract,
 } from "./schema-drift.js";
 
@@ -35,6 +36,33 @@ const clientSource = readFileSync(
   "utf8",
 );
 const drift = computeDrift(server, clientSource);
+
+test("the Markdown report escapes backslashes before pipes in table cells", () => {
+  const report = renderDriftReport(
+    {
+      clientSchemas: new Map(),
+      items: [
+        {
+          tool: "example",
+          kind: "constraint",
+          path: "pattern",
+          server: String.raw`\d+\|x`,
+          agent: "a|b\\c",
+          winner: "server",
+          why: "Line one\nLine two",
+        },
+      ],
+    },
+    "test snapshot",
+  );
+  assert.ok(
+    report.includes(
+      String.raw`| constraint | ` +
+        "`pattern`" +
+        String.raw` | \\d+\\\|x | a\|b\\c | server | Line one Line two |`,
+    ),
+  );
+});
 
 test("the MCP server, TOOL_CATALOG and RingeeClient name the same tools", () => {
   const serverTools = server.tools.map((tool) => tool.name).sort();

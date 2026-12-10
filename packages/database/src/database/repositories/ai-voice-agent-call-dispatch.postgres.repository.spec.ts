@@ -579,7 +579,7 @@ describe("agent call dispatch queue on PostgreSQL", { skip: !url }, () => {
         ]);
         const status = (await callOf(call.id)).status;
         if (commit === "committed") {
-          assert.equal(cancel.result, "not_cancellable");
+          assert.deepEqual(cancel, { result: "not_cancellable", status });
           assert.equal(status, "created");
           outcomes.committed++;
         } else {

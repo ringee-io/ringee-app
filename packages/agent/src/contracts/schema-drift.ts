@@ -330,7 +330,7 @@ export function renderDriftReport(
   }
   const tools = [...new Set(result.items.map((i) => i.tool))].sort();
   const escape = (text: string) =>
-    text.replace(/\|/g, "\\|").replace(/\n/g, " ");
+    text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
   const lines = [
     "# Schema and catalog drift report (DP-005)",
     "",

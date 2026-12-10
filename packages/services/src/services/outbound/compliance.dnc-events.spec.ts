@@ -33,8 +33,8 @@ describe("DNC bulk events (DP-106 / D-06)", () => {
         },
       },
       customIntegrationOutbound: {
-        enqueue: async (event: unknown) => {
-          emitted.push(event);
+        enqueueBatch: async (events: unknown[]) => {
+          emitted.push(...events);
         },
       },
     }) as ComplianceService;

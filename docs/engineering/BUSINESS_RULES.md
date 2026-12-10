@@ -1025,9 +1025,10 @@ campaign operation.
 need a `CampaignMember` row.
 
 Campaign analytics enforce workspace ownership and current organization/campaign
-membership in `OutboundAnalyticsService`, even without an adapter. Manual lead
-addition, lead deletion and status transitions check current administrator
-authority inside their owning services. Adapter guards remain in place. CRM sync
+membership in `OutboundAnalyticsService`, even without an adapter.
+`CampaignService.addLeadsManually`, `CampaignService.deleteLead` and
+`CampaignConfigService.transitionStatus` check current administrator authority
+inside their owning services. Adapter guards remain in place. CRM sync
 and inbound `contact.upserted` use the existing workspace-checked
 `addContactToCampaign` system path; they do not borrow a user's admin authority.
 

@@ -8,6 +8,36 @@ import { OutboundAnalyticsService } from "./outbound-analytics.service";
 import type { OwnershipContext } from "@ringee/platform";
 
 const ctx = { userId: "caller", organizationId: "org" };
+const summary = {
+  totalAttempts: 17,
+  connected: 8,
+  conversions: 2,
+  avgHandleTimeSec: 60,
+  uniqueLeadsDialed: 15,
+  contactRate: 8 / 17,
+  conversionRate: 2 / 17,
+};
+const leadsByStatus = [{ status: "pending", count: 3 }];
+const analyticsResults = {
+  getCampaignSummary: { ...summary, leadsByStatus },
+  getAgentPerformance: [
+    {
+      agentUserId: "agent",
+      attempts: 11,
+      connected: 6,
+      totalTalkSec: 240,
+      conversions: 1,
+      contactRate: 6 / 11,
+    },
+  ],
+  getDispositionDistribution: [
+    { dispositionCode: "qualified", count: 7, percentage: 70 },
+  ],
+  getDispositionsByAgent: [
+    { agentUserId: "agent", dispositionCode: "qualified", count: 5 },
+  ],
+  getHourlyCallVolume: [{ hour: 9, attempts: 13, connected: 4 }],
+};
 
 function fixture(
   options: {
@@ -51,25 +81,29 @@ function fixture(
     organizations: { isWorkspaceAdmin: async () => options.admin ?? true },
     campaignRepo: {
       findById: async () => campaign,
-      updateStatus: async () => {
+      updateStatus: async (_id: string, status: string) => {
         effects.push("transition");
-        return campaign;
+        return { ...campaign, status };
       },
     },
   }) as CampaignConfigService;
-  const read = async () => {
-    effects.push("analytics");
-    return {};
-  };
+  const read =
+    <T>(result: T) =>
+    async () => {
+      effects.push("analytics");
+      return result;
+    };
   const analytics = new OutboundAnalyticsService(
     {
-      getCampaignSummary: read,
-      getAgentPerformance: read,
-      getDispositionDistribution: read,
-      getDispositionsByAgent: read,
-      getHourlyCallVolume: read,
+      getCampaignSummary: read(summary),
+      getAgentPerformance: read(analyticsResults.getAgentPerformance),
+      getDispositionDistribution: read(
+        analyticsResults.getDispositionDistribution,
+      ),
+      getDispositionsByAgent: read(analyticsResults.getDispositionsByAgent),
+      getHourlyCallVolume: read(analyticsResults.getHourlyCallVolume),
     } as never,
-    { countByStatus: read } as never,
+    { countByStatus: read(leadsByStatus) } as never,
     campaigns,
     {
       isWorkspaceAdmin: async () => options.admin ?? true,
@@ -101,8 +135,25 @@ describe("campaign write authority in the owning service (DP-102)", () => {
     });
     it(`${name}: permits an administrator in the campaign workspace`, async () => {
       const f = fixture();
-      await invoke(f);
-      assert.equal(f.effects.length, 1);
+      const result = await invoke(f);
+      assert.deepEqual(
+        result,
+        name === "transitionStatus"
+          ? { id: "campaign", organizationId: "org", status: "paused" }
+          : name === "deleteLead"
+            ? { success: true }
+            : {
+                success: true,
+                summary: {
+                  totalRows: 0,
+                  contactsCreated: 0,
+                  leadsAdded: 0,
+                  duplicatesSkipped: 0,
+                  invalidRows: 0,
+                  errors: [],
+                },
+              },
+      );
     });
     for (const scenario of ["foreign", "personal", "missing"] as const) {
       it(`${name}: refuses a ${scenario} campaign before writing`, async () => {
@@ -136,8 +187,10 @@ describe("campaign analytics authorize inside every service entry point (DP-102)
     for (const admin of [true, false]) {
       it(`${method}: permits ${admin ? "admins" : "assigned members"}`, async () => {
         const f = fixture({ admin });
-        await f.analytics[method](ctx, "campaign");
-        assert.ok(f.effects.length > 0);
+        assert.deepEqual(
+          await f.analytics[method](ctx, "campaign"),
+          analyticsResults[method],
+        );
       });
     }
     for (const options of [

@@ -6,6 +6,16 @@ import { DNCEntryRepository, PrismaClient } from "@ringee/database";
 import { ComplianceService } from "./compliance.service";
 
 const url = process.env.RINGEE_FOLLOWUP_TEST_DATABASE_URL;
+if (url) {
+  const target = new URL(url);
+  if (
+    !["postgres:", "postgresql:"].includes(target.protocol) ||
+    !["localhost", "127.0.0.1"].includes(target.hostname) ||
+    target.pathname !== "/ringee_followup_test"
+  ) {
+    throw new Error("Use a local ringee_followup_test database");
+  }
+}
 describe("bulk DNC events on PostgreSQL (DP-106)", { skip: !url }, () => {
   const prisma = new PrismaClient({ datasourceUrl: url });
   const userId = randomUUID();
@@ -14,8 +24,10 @@ describe("bulk DNC events on PostgreSQL (DP-106)", { skip: !url }, () => {
   const service = Object.assign(Object.create(ComplianceService.prototype), {
     dncRepo: new DNCEntryRepository(prisma as never),
     customIntegrationOutbound: {
-      enqueue: async (event: { subjectId: string; ctx: unknown }) => {
-        events.push(event);
+      enqueueBatch: async (
+        batch: Array<{ subjectId: string; ctx: unknown }>,
+      ) => {
+        events.push(...batch);
       },
     },
   }) as ComplianceService;

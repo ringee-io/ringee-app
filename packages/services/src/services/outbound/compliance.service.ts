@@ -147,20 +147,26 @@ export class ComplianceService {
   }
 
   publishDncCreated(entry: DNCEntry) {
-    void this.customIntegrationOutbound.enqueue({
+    void this.customIntegrationOutbound.enqueue(this.dncCreatedEvent(entry));
+  }
+
+  private dncCreatedEvent(entry: DNCEntry) {
+    return {
       ctx: {
         userId: entry.userId,
         organizationId: entry.organizationId ?? null,
       },
-      eventEnum: "dnc_created",
+      eventEnum: "dnc_created" as const,
       subjectId: entry.id,
       data: buildDncEventData(entry),
-    });
+    };
   }
 
   async bulkAddToDNC(entries: DNCCreateInput[]) {
     const added = await this.dncRepo.createManyAndReturn(entries);
-    for (const entry of added) this.publishDncCreated(entry);
+    await this.customIntegrationOutbound.enqueueBatch(
+      added.map((entry) => this.dncCreatedEvent(entry)),
+    );
     return added.length;
   }
 

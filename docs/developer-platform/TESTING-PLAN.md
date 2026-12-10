@@ -61,8 +61,9 @@ integrationId, data`; AI-call events carry `agent`, `externalId`, `user`, `call`
 ### 2.3 Template replay
 
 For each of the twelve commercial templates, replay currently checks operation
-names against the route fixture, emitted event names and capability checks
-(including the known D-07 exceptions). This needs no n8n instance. It does not
+names against the route fixture, emitted event names and literal `!==` capability
+guards (including the known D-07 exceptions). Other guards, including `=== true`
+refusals, are not checked. This needs no n8n instance. It does not
 validate template parameter values or resolve expressions against response
 fields: for example, the appointment template's `call_id` expression is not
 covered. Parameter and referenced-field replay remain follow-up work; the HTTP
