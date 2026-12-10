@@ -72,7 +72,14 @@
       "downloadRecording": "Scarica registrazione",
       "source": "Origine",
       "details": "Dettagli",
-      "copyCallId": "Copia ID chiamata"
+      "copyCallId": "Copia ID chiamata",
+      "shareCall": "Condividi chiamata"
+    },
+    "agentFilter": {
+      "label": "Agente IA",
+      "all": "Persone e agenti IA",
+      "anyAgent": "Tutti gli agenti IA",
+      "peopleOnly": "Solo persone"
     },
     "rowActions": {
       "menu": "Azioni",
@@ -189,6 +196,10 @@
         "title": "Filtra richiami",
         "user": "Utente",
         "allUsers": "Tutti gli utenti",
+        "agent": "Agente IA",
+        "allAgents": "Persone e agenti IA",
+        "anyAgent": "Tutti gli agenti IA",
+        "peopleOnly": "Solo persone",
         "line": "Numero Ringee",
         "myLine": "Il mio numero Ringee",
         "allLines": "Tutti i numeri",

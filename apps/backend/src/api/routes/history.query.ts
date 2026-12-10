@@ -1,6 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import { isUUID } from "class-validator";
 import { CurrentUserData, resolveMemberFilter } from "@ringee/platform";
+import type { HistoryAgentFilter } from "@ringee/database";
 
 /**
  * Query parameters shared by the two history screens — Activities
@@ -76,6 +77,22 @@ export function optionalChoice<T extends string>(
       `${field} must be one of: ${choices.join(", ")}`,
     );
   return raw as T;
+}
+
+/**
+ * Who handled the records (`agentId`): one AI voice agent's id, `any` for
+ * every agent's, `none` for only people's. An agent of another workspace is
+ * not refused, it just matches nothing: the rows are the workspace's own.
+ */
+export function optionalAgentFilter(
+  raw: string | undefined,
+): HistoryAgentFilter | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  if (raw === "any") return { kind: "any" };
+  if (raw === "none") return { kind: "none" };
+  if (!isUUID(raw))
+    throw new BadRequestException("agentId must be a UUID, any or none");
+  return { kind: "agent", agentId: raw };
 }
 
 /**

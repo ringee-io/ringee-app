@@ -72,7 +72,14 @@
       "downloadRecording": "Télécharger l'enregistrement",
       "source": "Origine",
       "details": "Détails",
-      "copyCallId": "Copier l'ID d'appel"
+      "copyCallId": "Copier l'ID d'appel",
+      "shareCall": "Partager l'appel"
+    },
+    "agentFilter": {
+      "label": "Agent IA",
+      "all": "Personnes et agents IA",
+      "anyAgent": "Tous les agents IA",
+      "peopleOnly": "Personnes uniquement"
     },
     "rowActions": {
       "menu": "Actions",
@@ -189,6 +196,10 @@
         "title": "Filtrer les rappels",
         "user": "Utilisateur",
         "allUsers": "Tous les utilisateurs",
+        "agent": "Agent IA",
+        "allAgents": "Personnes et agents IA",
+        "anyAgent": "Tous les agents IA",
+        "peopleOnly": "Personnes uniquement",
         "line": "Numéro Ringee",
         "myLine": "Mon numéro Ringee",
         "allLines": "Tous les numéros",

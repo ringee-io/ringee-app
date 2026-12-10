@@ -4,7 +4,8 @@ import "reflect-metadata";
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CallbackStatus } from "@ringee/database";
+import { BadRequestException } from "@nestjs/common";
+import { AgentFilterTooBroadError, CallbackStatus } from "@ringee/database";
 import { CallbackService } from "./callback.service";
 import {
   VoiceAgentCallStartError,
@@ -165,5 +166,57 @@ describe("CallbackService AI voice-agent callbacks", () => {
     assert.equal(await service.processDueCallbacks(), 1);
     assert.equal(statuses[0]?.status, CallbackStatus.completed);
     assert.ok(statuses[0]?.completedAt instanceof Date);
+  });
+});
+
+describe("CallbackService history by who places the callbacks", () => {
+  function withRepo(repo: Record<string, unknown>) {
+    const none = {} as never;
+    return new CallbackService(
+      repo as never,
+      none,
+      none,
+      none,
+      none,
+      none,
+      none,
+      none,
+      none,
+      none,
+      none,
+    );
+  }
+
+  it("asks for a shorter period when it cannot tell people's callbacks from agents'", async () => {
+    const tooBroad = async () => {
+      throw new AgentFilterTooBroadError();
+    };
+    const service = withRepo({
+      listForOwner: tooBroad,
+      summarizeHistory: tooBroad,
+    });
+    const owner = { userId: "user-1", organizationId: "org-1" };
+    for (const read of [
+      () => service.listForOwner(owner, { aiAgent: { kind: "none" } }),
+      () => service.summarizeHistory(owner, { aiAgent: { kind: "any" } }),
+    ])
+      await assert.rejects(read(), (error: unknown) => {
+        assert.ok(error instanceof BadRequestException);
+        assert.match(error.message, /shorter period/);
+        return true;
+      });
+  });
+
+  it("lets any other failure through as it is", async () => {
+    const failure = new Error("database down");
+    const service = withRepo({
+      summarizeHistory: async () => {
+        throw failure;
+      },
+    });
+    await assert.rejects(
+      service.summarizeHistory({ userId: "user-1" }, {}),
+      (error: unknown) => error === failure,
+    );
   });
 });

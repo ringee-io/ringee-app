@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { Eye, PhoneCall } from 'lucide-react';
+import { Eye, PhoneCall, Share } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   DropdownMenuItem,
@@ -19,6 +19,7 @@ import { RecordingDownloadButton } from '@/features/recordings/components/record
 import { AudioPlayerModal } from '@/features/recordings/components/audio-player-modal';
 import { recordingFileName } from '@/features/recordings/lib/recording-file-name';
 import { useQuickDialerCall } from '@/features/calls/hooks/use.quick.dialer.call';
+import { ShareCallMenuDialog } from '@/features/call-share/components/share-call-menu-dialog';
 
 interface CallListRowActionsProps {
   callId: string;
@@ -30,6 +31,11 @@ interface CallListRowActionsProps {
   /** When the call started; dates the downloaded recording's file name. */
   startedAt?: string | null;
   phoneNumber?: string;
+  /**
+   * Whose call it is ("David Park · Meridian Shipping"), for the share
+   * dialog's header. The call's numbers when left out.
+   */
+  shareLabel?: string;
   onView?: () => void;
 }
 
@@ -41,6 +47,7 @@ export function CallListRowActions({
   callTo,
   startedAt,
   phoneNumber,
+  shareLabel,
   onView
 }: CallListRowActionsProps) {
   const t = useTranslations('common');
@@ -50,6 +57,11 @@ export function CallListRowActions({
   const { handleRecall } = useQuickDialerCall();
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [playerOpen, setPlayerOpen] = useState(false);
+  // Each «Share call» mounts a fresh dialog (its own key), so the link is
+  // read when it is wanted and never for every row of the list.
+  const [shareOpening, setShareOpening] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const recordingName = recordingFileName({
     from: callFrom,
     to: callTo,
@@ -59,7 +71,11 @@ export function CallListRowActions({
 
   return (
     <>
-      <TableRowActions label={t('openActions')} menuLabel={t('actions')}>
+      <TableRowActions
+        label={t('openActions')}
+        menuLabel={t('actions')}
+        triggerRef={trigger}
+      >
         {onView ? (
           <DropdownMenuItem onClick={onView}>
             <Eye className='h-4 w-4' />
@@ -86,6 +102,16 @@ export function CallListRowActions({
           asMenuItem
           onView={() => setTranscriptOpen(true)}
         />
+
+        <DropdownMenuItem
+          onClick={() => {
+            setShareOpening((opening) => opening + 1);
+            setShareOpen(true);
+          }}
+        >
+          <Share className='h-4 w-4' />
+          {tHistory('shareCall')}
+        </DropdownMenuItem>
 
         {recordingUrl && callFrom && callTo ? (
           <>
@@ -120,6 +146,21 @@ export function CallListRowActions({
         onOpenChange={setTranscriptOpen}
         callId={callId}
       />
+
+      {shareOpening > 0 ? (
+        <ShareCallMenuDialog
+          key={shareOpening}
+          callId={callId}
+          kicker={
+            shareLabel ||
+            phoneNumber ||
+            [callFrom, callTo].filter(Boolean).join(' → ')
+          }
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          returnFocusRef={trigger}
+        />
+      ) : null}
 
       {recordingUrl && callFrom && callTo ? (
         <AudioPlayerModal

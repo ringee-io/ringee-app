@@ -72,7 +72,14 @@
       "downloadRecording": "Descargar grabación",
       "source": "Origen",
       "details": "Detalles",
-      "copyCallId": "Copiar ID de llamada"
+      "copyCallId": "Copiar ID de llamada",
+      "shareCall": "Compartir llamada"
+    },
+    "agentFilter": {
+      "label": "Agente de IA",
+      "all": "Personas y agentes de IA",
+      "anyAgent": "Todos los agentes de IA",
+      "peopleOnly": "Solo personas"
     },
     "rowActions": {
       "menu": "Acciones",
@@ -189,6 +196,10 @@
         "title": "Filtrar devoluciones",
         "user": "Usuario",
         "allUsers": "Todos los usuarios",
+        "agent": "Agente de IA",
+        "allAgents": "Personas y agentes de IA",
+        "anyAgent": "Todos los agentes de IA",
+        "peopleOnly": "Solo personas",
         "line": "Número de Ringee",
         "myLine": "Mi número de Ringee",
         "allLines": "Todos los números",

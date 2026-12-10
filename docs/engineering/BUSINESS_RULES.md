@@ -709,20 +709,43 @@ Connected and talk time count answered calls (`CALL-012`). Overdue is measured
 on the server's clock; "today" is the viewer's own day, which only the browser
 knows and sends as `dayStart`/`dayEnd`.
 
-- **Source of truth:** `historyViewer` (`apps/backend/src/api/routes/history.query.ts`),
-  `callHistoryWhere` / `CallRepository.summarizeHistory` / `historyFilterOptions`,
-  `callbackHistoryWhere` / `CallbackTaskRepository.summarizeHistory` /
+AI voice agents work the same calls and callbacks people do, so both screens —
+and the call history — also narrow to who handled a record (`agentId`): one
+agent, every agent (`any`) or only people (`none`), and the counts follow. A
+call is an agent's when it carries an agent's mark — `source = ai_voice_agent`
+or an agent call bound to it; one agent's calls are those it placed or answered
+and those it took over (AGENT-021), so a call two agents worked counts for both.
+A callback is an agent's when the agent places it: assigned to it (`agentId`: a
+handoff, a follow-up objective, a qualification), or scheduled on its own call
+with `schedule_callback`, which names no agent and reuses its agent call's id
+(`AGENT-014`). A callback a person scheduled from an agent's call stays the
+person's: telling the two apart compares ids, so a period with more than 20,000
+such callbacks is refused with a request for a shorter one, never guessed.
+`userId` still names the member who owns a record: an agent call carries the
+person or automation owner that started it, so a member's own work is that
+member with "only people". The agents offered come from the records the viewer
+may see, like every other option.
+
+- **Source of truth:** `historyViewer` / `optionalAgentFilter` (`apps/backend/src/api/routes/history.query.ts`),
+  `callHistoryWhere` / `callAgentWhere` / `CallRepository.summarizeHistory` /
+  `historyFilterOptions` / `historyAgentOptions`, `callbackHistoryWhere` /
+  `callbackAgentWhere` / `CallbackTaskRepository.summarizeHistory` /
   `historyFilterOptions`, `repositories/history-filters.ts`
 - **Related:** `CALL-014` (the Call page is always the person's own day),
   `LIST-001`
 - **Risk if violated:** a member reads a teammate's calls, callbacks or
-  contacts through the history screens, their counts or their filter options.
+  contacts through the history screens, their counts or their filter options;
+  an agent's work is counted as a person's (or a person's callback as the
+  agent's), and the two cannot be measured apart.
 
 ### CALL-017 — A shared call shows only what its sharer chose, until the link is revoked or expires
 
-«Share» in the Activities detail makes a public link to one call. Whoever may
-open the call may share it, change what its page shows and revoke it: an admin
-any call in the workspace, an organization member only their own (`CALL-016`).
+«Share» makes a public link to one call — from the Activities detail, the call
+detail screen, and the «Share call» item of a call list's row menu (call
+history, recordings, an agent's calls), which reads the link only when chosen.
+Whoever may open the call may share it, change what its page shows and revoke
+it: an admin any call in the workspace, an organization member only their own
+(`CALL-016`).
 A call has one live link at a time — a partial unique index on `callId` where
 `revokedAt IS NULL` settles two creations racing — and a second «Create link»
 returns the live link instead of replacing a URL someone already copied. Its

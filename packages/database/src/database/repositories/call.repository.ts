@@ -12,6 +12,7 @@ import {
 import { PrismaService } from "../prisma.service";
 import { OwnershipContext, buildOwnershipFilter } from "@ringee/platform";
 import {
+  callAgentWhere,
   callLineWhere,
   contactInListWhere,
   contactSearchWhere,
@@ -20,6 +21,7 @@ import {
   outboundCallWhere,
   phoneDigitsOf,
   visibleListWhere,
+  type HistoryAgentFilter,
 } from "./history-filters";
 import {
   acceptHumanOutcome,
@@ -93,6 +95,8 @@ const HISTORY_MEETING_SELECT = {
 /** How many companies the Activities company filter offers at most. */
 const HISTORY_OPTION_LIMIT = 500;
 
+export type { HistoryAgentFilter } from "./history-filters";
+
 /**
  * What a workspace's call history is narrowed to — the history screens, the
  * Activities screen and the MCP day summary all read calls through it.
@@ -120,6 +124,11 @@ export interface CallHistoryFilters {
   /** One call by id: a link into the history from another screen. */
   callId?: string;
   /**
+   * Who handled the call: one AI voice agent (including the calls it took
+   * over), any agent, or only people (CALL-016).
+   */
+  aiAgent?: HistoryAgentFilter;
+  /**
    * Set when the viewer is an organization member: the lists and callbacks
    * shown with a call are narrowed to theirs (LIST-001).
    */
@@ -138,6 +147,8 @@ export interface CallHistorySummary {
 /** The values the Activities filters offer (`historyFilterOptions`). */
 export interface CallHistoryFilterOptions {
   users: { id: string; name: string }[];
+  /** The AI voice agents that placed, answered or took over these calls. */
+  agents: { id: string; name: string }[];
   lines: string[];
   campaigns: { id: string; name: string }[];
   lists: { id: string; name: string }[];
@@ -184,6 +195,7 @@ export function callHistoryWhere(
     and.push({ callAttempts: { some: { campaignId: filters.campaignId } } });
   }
   if (filters.excludeCampaignCalls) and.push({ callAttempts: { none: {} } });
+  if (filters.aiAgent) and.push(callAgentWhere(filters.aiAgent));
 
   return {
     ...buildOwnershipFilter(ctx),
@@ -1899,44 +1911,53 @@ export class CallRepository {
       dateTo: filters.dateTo,
     });
 
-    const [userRows, outLines, inLines, campaigns, companies, outcomes, lists] =
-      await Promise.all([
-        options.includeUsers
-          ? this.prisma.call.groupBy({
-              by: ["userId"],
-              where: { AND: [where, { userId: { not: null } }] },
-            })
-          : Promise.resolve([]),
-        this.prisma.call.groupBy({
-          by: ["fromNumber"],
-          where: { AND: [where, outboundCallWhere] },
-        }),
-        this.prisma.call.groupBy({
-          by: ["toNumber"],
-          where: { AND: [where, inboundCallWhere] },
-        }),
-        this.prisma.campaign.findMany({
-          where: { callAttempts: { some: { call: where } } },
-          select: { id: true, name: true },
-          orderBy: { name: "asc" },
-        }),
-        this.prisma.contact.findMany({
-          where: { calls: { some: where }, company: { not: null } },
-          distinct: ["company"],
-          select: { company: true },
-          orderBy: { company: "asc" },
-          take: HISTORY_OPTION_LIMIT,
-        }),
-        this.prisma.call.groupBy({
-          by: ["outcome"],
-          where: { AND: [where, { outcome: { not: null } }] },
-        }),
-        this.prisma.contactList.findMany({
-          where: visibleListWhere(ctx, filters.viewerMemberId),
-          select: { id: true, name: true },
-          orderBy: { name: "asc" },
-        }),
-      ]);
+    const [
+      userRows,
+      agents,
+      outLines,
+      inLines,
+      campaigns,
+      companies,
+      outcomes,
+      lists,
+    ] = await Promise.all([
+      options.includeUsers
+        ? this.prisma.call.groupBy({
+            by: ["userId"],
+            where: { AND: [where, { userId: { not: null } }] },
+          })
+        : Promise.resolve([]),
+      this.agentsInCalls(ctx, where),
+      this.prisma.call.groupBy({
+        by: ["fromNumber"],
+        where: { AND: [where, outboundCallWhere] },
+      }),
+      this.prisma.call.groupBy({
+        by: ["toNumber"],
+        where: { AND: [where, inboundCallWhere] },
+      }),
+      this.prisma.campaign.findMany({
+        where: { callAttempts: { some: { call: where } } },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      }),
+      this.prisma.contact.findMany({
+        where: { calls: { some: where }, company: { not: null } },
+        distinct: ["company"],
+        select: { company: true },
+        orderBy: { company: "asc" },
+        take: HISTORY_OPTION_LIMIT,
+      }),
+      this.prisma.call.groupBy({
+        by: ["outcome"],
+        where: { AND: [where, { outcome: { not: null } }] },
+      }),
+      this.prisma.contactList.findMany({
+        where: visibleListWhere(ctx, filters.viewerMemberId),
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      }),
+    ]);
 
     const userIds = userRows.flatMap((row) => (row.userId ? [row.userId] : []));
     const users = userIds.length
@@ -1957,6 +1978,7 @@ export class CallRepository {
             .trim(),
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
+      agents,
       lines: [
         ...new Set([
           ...outLines.map((row) => row.fromNumber),
@@ -1977,6 +1999,47 @@ export class CallRepository {
   }
 
   /**
+   * The AI voice agents in the calls a viewer may see in a period, for the
+   * call history's agent filter — the same agents the Activities filters
+   * offer, without the rest of its options.
+   */
+  async historyAgentOptions(
+    ctx: OwnershipContext,
+    filters: Pick<CallHistoryFilters, "userId" | "dateFrom" | "dateTo">,
+  ): Promise<{ id: string; name: string }[]> {
+    return this.agentsInCalls(
+      ctx,
+      callHistoryWhere(ctx, {
+        userId: filters.userId,
+        dateFrom: filters.dateFrom,
+        dateTo: filters.dateTo,
+      }),
+    );
+  }
+
+  /**
+   * The workspace's AI voice agents that placed, answered or took over one of
+   * `calls` (AGENT-021), by name. An agent deleted since stays: its calls are
+   * still in the history.
+   */
+  private agentsInCalls(
+    ctx: OwnershipContext,
+    calls: Prisma.CallWhereInput,
+  ): Promise<{ id: string; name: string }[]> {
+    return this.prisma.aiVoiceAgent.findMany({
+      where: {
+        ...buildOwnershipFilter(ctx),
+        OR: [
+          { calls: { some: { call: { is: calls } } } },
+          { participations: { some: { agentCall: { call: { is: calls } } } } },
+        ],
+      },
+      select: { id: true, name: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    });
+  }
+
+  /**
    * The calls immediately around `id` in the filtered history order.
    *
    * History is newest-first, so `previousId` is the nearest newer call and
@@ -1991,6 +2054,7 @@ export class CallRepository {
       filterUserId?: string;
       dateFrom?: string;
       dateTo?: string;
+      aiAgent?: HistoryAgentFilter;
     } = {},
   ): Promise<{
     previousId: string | null;
@@ -2009,6 +2073,7 @@ export class CallRepository {
             },
           }
         : {}),
+      ...(options.aiAgent ? { AND: [callAgentWhere(options.aiAgent)] } : {}),
     };
 
     const current = await this.prisma.call.findFirst({

@@ -72,7 +72,14 @@
       "downloadRecording": "Download recording",
       "source": "Source",
       "details": "Details",
-      "copyCallId": "Copy call ID"
+      "copyCallId": "Copy call ID",
+      "shareCall": "Share call"
+    },
+    "agentFilter": {
+      "label": "AI agent",
+      "all": "People and AI agents",
+      "anyAgent": "All AI agents",
+      "peopleOnly": "People only"
     },
     "rowActions": {
       "menu": "Actions",
@@ -212,6 +219,10 @@
         "title": "Filter callbacks",
         "user": "User",
         "allUsers": "All users",
+        "agent": "AI agent",
+        "allAgents": "People and AI agents",
+        "anyAgent": "All AI agents",
+        "peopleOnly": "People only",
         "line": "Ringee number",
         "myLine": "My Ringee number",
         "allLines": "All numbers",

@@ -72,6 +72,8 @@ export interface ActivitySummary {
 
 export interface ActivityFilterOptions {
   users: { id: string; name: string }[];
+  /** The AI voice agents that placed, answered or took over these calls. */
+  agents: { id: string; name: string }[];
   lines: string[];
   campaigns: { id: string; name: string }[];
   lists: { id: string; name: string }[];

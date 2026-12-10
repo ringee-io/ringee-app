@@ -73,6 +73,7 @@ const TABS: readonly Tab[] = ['all', 'outbound', 'inbound'];
 const SORTS: readonly Sort[] = ['newest', 'oldest'];
 const FILTER_KEYS = [
   'userId',
+  'agentId',
   'line',
   'campaignId',
   'listId',
@@ -267,6 +268,15 @@ export function ActivitiesView() {
   }, [api, change, ready, t]);
 
   // ── Filters ─────────────────────────────────────────────────
+  // Who handled the call: AI voice agents work the same calls people do, and
+  // are measured the same way — the counts above follow this filter too.
+  const agents = options.data?.agents ?? [];
+  const agentLabel = (value: string) =>
+    value === 'none'
+      ? t('filters.peopleOnly')
+      : value === 'any'
+        ? t('filters.anyAgent')
+        : (view.filterLabels.agentId ?? value);
   const fields: FilterField[] = [
     ...(seesTeam
       ? [
@@ -278,6 +288,23 @@ export function ActivitiesView() {
               value: user.id,
               label: user.name || tCommon('unnamedUser')
             }))
+          }
+        ]
+      : []),
+    ...(agents.length || view.filters.agentId
+      ? [
+          {
+            key: 'agentId',
+            label: t('filters.agent'),
+            anyLabel: t('filters.allAgents'),
+            options: [
+              { value: 'none', label: t('filters.peopleOnly') },
+              { value: 'any', label: t('filters.anyAgent') },
+              ...agents.map((agent) => ({
+                value: agent.id,
+                label: agent.name
+              }))
+            ]
           }
         ]
       : []),
@@ -345,7 +372,9 @@ export function ActivitiesView() {
             ? fmt.phone(value)
             : key === 'outcome'
               ? label.outcomeLabel(value)
-              : (view.filterLabels[key] ?? value)
+              : key === 'agentId'
+                ? agentLabel(value)
+                : (view.filterLabels[key] ?? value)
         }`
       })),
     ...(view.tab !== 'all'

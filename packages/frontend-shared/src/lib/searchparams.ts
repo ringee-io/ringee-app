@@ -35,6 +35,9 @@ export const searchParams = {
   dateTo: parseAsString,
   // Admin member filter (history / recordings) — DB userId
   memberId: parseAsString,
+  // Call history: who handled the call — an AI voice agent's id, "any" or
+  // "none" (people only)
+  agentId: parseAsString,
   // Tag filtering for contacts
   tags: parseAsArrayOf(parseAsString).withDefault([]),
   // Disposition filtering inside a contact list (the breakdown's keys)

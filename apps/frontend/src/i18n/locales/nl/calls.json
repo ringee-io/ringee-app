@@ -72,7 +72,14 @@
       "downloadRecording": "Opname downloaden",
       "source": "Bron",
       "details": "Details",
-      "copyCallId": "Gespreks-ID kopiëren"
+      "copyCallId": "Gespreks-ID kopiëren",
+      "shareCall": "Gesprek delen"
+    },
+    "agentFilter": {
+      "label": "AI-agent",
+      "all": "Mensen en AI-agenten",
+      "anyAgent": "Alle AI-agenten",
+      "peopleOnly": "Alleen mensen"
     },
     "rowActions": {
       "menu": "Acties",
@@ -189,6 +196,10 @@
         "title": "Terugbelverzoeken filteren",
         "user": "Gebruiker",
         "allUsers": "Alle gebruikers",
+        "agent": "AI-agent",
+        "allAgents": "Mensen en AI-agenten",
+        "anyAgent": "Alle AI-agenten",
+        "peopleOnly": "Alleen mensen",
         "line": "Ringee-nummer",
         "myLine": "Mijn Ringee-nummer",
         "allLines": "Alle nummers",

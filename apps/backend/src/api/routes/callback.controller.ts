@@ -22,6 +22,7 @@ import {
 } from "@ringee/database";
 import {
   historyViewer,
+  optionalAgentFilter,
   optionalChoice,
   optionalInstant,
   optionalText,
@@ -41,6 +42,8 @@ interface CallbackListQuery {
   listId?: string;
   company?: string;
   callbackId?: string;
+  /** An AI voice agent's id, `any` or `none` (people's callbacks). */
+  agentId?: string;
   dateFrom?: string;
   dateTo?: string;
   bucket?: string;
@@ -62,8 +65,9 @@ const MAX_DAY_MS = 26 * 60 * 60 * 1000;
 
 /**
  * The callback list's filters, checked: whose callbacks (`historyViewer` — a
- * member is always narrowed to themselves), a search, a line, a campaign, a
- * list, a company, a status, a date range, a tab and the viewer's day.
+ * member is always narrowed to themselves), who places them (an AI voice
+ * agent, any, or a person), a search, a line, a campaign, a list, a company,
+ * a status, a date range, a tab and the viewer's day.
  */
 function callbackHistoryFilters(
   user: CurrentUserData,
@@ -92,6 +96,7 @@ function callbackHistoryFilters(
     listId: optionalUuid(query.listId, "listId"),
     company: optionalText(query.company, "company"),
     callbackId: optionalUuid(query.callbackId, "callbackId"),
+    aiAgent: optionalAgentFilter(query.agentId),
     scheduledFrom: optionalInstant(query.dateFrom, "dateFrom"),
     scheduledTo: optionalInstant(query.dateTo, "dateTo"),
     bucket: optionalChoice(query.bucket, "bucket", CALLBACK_BUCKETS),
@@ -121,7 +126,8 @@ export class CallbackController {
    *   `userId` they send.
    *
    * The Callbacks screen also searches, filters (number, campaign, list,
-   * company), picks a tab (`bucket`) against the viewer's own day
+   * company, the AI voice agent that places it — `agentId`, `any` or
+   * `none`), picks a tab (`bucket`) against the viewer's own day
    * (`dayStart`/`dayEnd`, which only the browser knows), orders "Next to
    * call" (`sort=next`) and asks for each callback's context
    * (`include=context`).
@@ -161,10 +167,10 @@ export class CallbackController {
   }
 
   /**
-   * What the Callbacks filters offer: the people, numbers, campaigns,
-   * companies and statuses in the callbacks the caller may see in the
-   * period, and the lists they may see. A member is offered only what is in
-   * their own callbacks, and no other people.
+   * What the Callbacks filters offer: the people, AI voice agents, numbers,
+   * campaigns, companies and statuses in the callbacks the caller may see in
+   * the period, and the lists they may see. A member is offered only what is
+   * in their own callbacks, and no other people.
    */
   @Get("filter-options")
   async filterOptions(

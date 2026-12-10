@@ -71,6 +71,8 @@ export interface CallbackSummary {
 
 export interface CallbackFilterOptions {
   users: { id: string; name: string }[];
+  /** The AI voice agents that place these callbacks. */
+  agents: { id: string; name: string }[];
   lines: string[];
   campaigns: { id: string; name: string }[];
   lists: { id: string; name: string }[];

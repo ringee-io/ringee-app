@@ -27,6 +27,7 @@ import { RecordingDownloadButton } from '@/features/recordings/components/record
 import { recordingFileName } from '@/features/recordings/lib/recording-file-name';
 import { useQuickDialerCall } from '@/features/calls/hooks/use.quick.dialer.call';
 import { describeApiError } from '@/features/ai-voice-agents/lib/api-error';
+import { ShareCallButton } from '@/features/call-share/components/share-call-button';
 import { useCallDetailApi } from '../api';
 import { useEnumLabels } from '../lib/labels';
 import {
@@ -204,6 +205,17 @@ export function CallDetail({
               />
             </>
           ) : null}
+          <ShareCallButton
+            key={call.id}
+            callId={call.id}
+            kicker={[
+              contactName(call) ?? counterparty(call),
+              call.contact?.company
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            className='mr-0 h-8 rounded-lg px-3 text-sm has-[>svg]:px-2.5'
+          />
           <Button
             variant='outline'
             size='sm'
