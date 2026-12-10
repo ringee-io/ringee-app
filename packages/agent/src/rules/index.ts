@@ -112,6 +112,11 @@ export const OPERATING_RULES: OperatingRule[] = [
     rule: "When reporting on a specific day, pass the user's utcOffset (e.g. -04:00) so the day boundaries are theirs. Without it the day is computed in UTC — say so if you had to fall back.",
     appliesTo: ["read"],
   },
+  {
+    id: "cancel-agent-call-confirm",
+    rule: "Before cancelling an AI voice agent call, resolve its callId with get_ai_voice_agent_call, check it is queued and obtain the human's explicit confirmation. Pass confirm=true to cancel_ai_voice_agent_call. Cancellation cannot hang up a call already dialed.",
+    appliesTo: ["destructive"],
+  },
 ];
 
 /** Render the rules as a numbered markdown list for prompts/skills. */

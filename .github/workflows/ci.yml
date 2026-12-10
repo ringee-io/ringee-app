@@ -54,6 +54,8 @@ jobs:
         with:
           # Don't leave the token in .git/config while PR-controlled commands run.
           persist-credentials: false
+          # Contract gates compare against the PR target (or previous push).
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
         with:
@@ -122,6 +124,8 @@ jobs:
       # SQL suites opt in locally with RINGEE_FOLLOWUP_TEST_DATABASE_URL or
       # RINGEE_DIALER_TEST_PG_SOCKET; leave both unset here.
       - name: Test
+        env:
+          MCP_CONTRACT_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: pnpm test
 
       # Report-only until DP-207 (docs/developer-platform/IMPLEMENTATION-PLAN.md):
@@ -129,6 +133,7 @@ jobs:
       # and any tool, route or command it names that does not exist. It exits 0
       # on findings; the contract gates themselves run inside `pnpm test`.
       - name: Parity report (report-only)
+        shell: bash
         run: node scripts/developer-platform/parity-report.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Build

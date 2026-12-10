@@ -706,6 +706,19 @@ describe("agent call dispatch queue on PostgreSQL", { skip: !url }, () => {
   });
 
   describe("cancelling", () => {
+    it("cannot cancel another member's queued call (DP-105)", async () => {
+      await reset();
+      const { call } = await enqueue("a");
+      assert.deepEqual(
+        await repo.cancel(ctx, call.id, later(10), otherUserId),
+        { result: "not_found" },
+      );
+      assert.equal((await callOf(call.id)).status, "queued");
+      assert.deepEqual(await repo.cancel(ctx, call.id, later(20), userId), {
+        result: "cancelled",
+      });
+    });
+
     it("is checked against the workspace: another workspace cannot see or cancel it", async () => {
       await reset();
       const { call } = await enqueue("a");

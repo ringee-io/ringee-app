@@ -653,6 +653,7 @@ export class ContactRepository {
       includeUnreachable?: boolean;
       page?: number;
       limit?: number;
+      memberUserId?: string;
     },
   ): Promise<{
     data: ContactWithLastCall[];
@@ -667,6 +668,12 @@ export class ContactRepository {
     } = options;
 
     const ownershipFilter = buildOwnershipFilter(ctx);
+    const callWhere: Prisma.CallWhereInput = {
+      ...ownershipFilter,
+      ...(ctx.organizationId && options.memberUserId
+        ? { userId: options.memberUserId }
+        : {}),
+    };
     // Marketing-preference exclusions, applied unless explicitly overridden.
     const reachableFilter: Prisma.ContactWhereInput = includeUnreachable
       ? {}
@@ -683,7 +690,7 @@ export class ContactRepository {
     if (match === "last") {
       // Latest call per in-scope contact, then keep the qualifying ones.
       const latestCalls = await this.prisma.call.findMany({
-        where: { contact: { is: baseWhere } },
+        where: { ...callWhere, contact: { is: baseWhere } },
         orderBy: [{ contactId: "asc" }, { createdAt: "desc" }],
         distinct: ["contactId"],
         select: { contactId: true, outcome: true },
@@ -696,7 +703,7 @@ export class ContactRepository {
     } else {
       where = {
         ...baseWhere,
-        calls: { some: { outcome: { in: outcomes } } },
+        calls: { some: { ...callWhere, outcome: { in: outcomes } } },
       };
     }
 
@@ -707,6 +714,7 @@ export class ContactRepository {
       orderBy: { lastCallAt: "desc" },
       include: {
         calls: {
+          where: callWhere,
           orderBy: { createdAt: "desc" },
           take: 1,
           select: { outcome: true, createdAt: true },

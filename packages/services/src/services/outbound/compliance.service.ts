@@ -159,7 +159,9 @@ export class ComplianceService {
   }
 
   async bulkAddToDNC(entries: DNCCreateInput[]) {
-    return this.dncRepo.createMany(entries);
+    const added = await this.dncRepo.createManyAndReturn(entries);
+    for (const entry of added) this.publishDncCreated(entry);
+    return added.length;
   }
 
   async removeFromDNCByPhone(owner: DNCOwnerScope, phoneNumber: string) {

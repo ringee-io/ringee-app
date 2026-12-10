@@ -5,6 +5,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import { McpFunc } from "./mcp.func";
 import { McpToolsRepository } from "./mcp.tools.repository";
+import { HttpException } from "@nestjs/common";
 
 dayjs.extend(utc);
 
@@ -119,6 +120,59 @@ const noopJsonSchemaValidator = {
   }),
 } as never;
 
+/** Domain refusals keep their JSON text contract and also fail at protocol level. */
+function isRefusal(content: Array<{ type: string; text?: string }>): boolean {
+  return content.some((block) => {
+    if (block.type !== "text" || !block.text) return false;
+    try {
+      const value: unknown = JSON.parse(block.text);
+      return (
+        !!value &&
+        typeof value === "object" &&
+        "ok" in value &&
+        value.ok === false
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
+function exceptionContent(error: HttpException) {
+  const response = error.getResponse();
+  const body =
+    typeof response === "object" ? (response as Record<string, unknown>) : {};
+  const message = body.message ?? response;
+  const codes: Record<number, string> = {
+    400: "validation_failed",
+    401: "unauthorized",
+    402: "insufficient_credits",
+    403: "forbidden",
+    404: "not_found",
+    409: "conflict",
+    422: "validation_failed",
+    429: "rate_limited",
+    503: "unavailable",
+  };
+  return [
+    {
+      type: "text" as const,
+      text: JSON.stringify(
+        {
+          ok: false,
+          error: Array.isArray(message) ? message.join("; ") : String(message),
+          code:
+            typeof body.code === "string"
+              ? body.code
+              : (codes[error.getStatus()] ?? "operation_failed"),
+        },
+        null,
+        2,
+      ),
+    },
+  ];
+}
+
 export class McpSettings {
   /**
    * `ctx` may be a function: a long-lived SSE session passes one so every tool
@@ -152,10 +206,14 @@ export class McpSettings {
           const result = await (func as unknown as Record<string, Function>)[
             entry.func as string
           ].call(func, currentCtx(), input);
-          observer?.onToolCall(toolName, true, Date.now() - startedAt);
-          return { content: result };
+          const refused = isRefusal(result);
+          observer?.onToolCall(toolName, !refused, Date.now() - startedAt);
+          return { content: result, ...(refused ? { isError: true } : {}) };
         } catch (err) {
           observer?.onToolCall(toolName, false, Date.now() - startedAt);
+          if (err instanceof HttpException) {
+            return { content: exceptionContent(err), isError: true };
+          }
           throw err;
         }
       };

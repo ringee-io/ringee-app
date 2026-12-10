@@ -31,6 +31,7 @@ import {
   LeadQualificationService,
   qualificationTemplate,
   validateQualificationConfig,
+  callRecordingData,
 } from "@ringee/services";
 import {
   DashboardContext,
@@ -62,6 +63,8 @@ import {
   CreateCallSessionSchema,
   GetAiVoiceAgentCallInput,
   GetAiVoiceAgentCallSchema,
+  CancelAiVoiceAgentCallInput,
+  CancelAiVoiceAgentCallSchema,
   ListAiVoiceAgentsInput,
   ListAiVoiceAgentsSchema,
   StartAiVoiceAgentCallInput,
@@ -233,10 +236,13 @@ export class McpFunc {
     call: Call & {
       contact?: Contact | null;
       recordings?: { url: string | null; transcript: string | null }[];
+      publicRecordings?: { url: string | null }[];
       callTranscriptions?: { text: string | null; status: string }[];
     },
   ) {
-    const recordingUrl = call.recordings?.find((r) => r.url)?.url ?? null;
+    const recordingUrl =
+      callRecordingData({ publicRecordings: call.publicRecordings })?.url ??
+      null;
 
     // Prefer the dedicated transcription text; fall back to a transcript stored
     // on the recording itself.
@@ -661,6 +667,7 @@ export class McpFunc {
         outcomes: input.outcomes as CallOutcome[],
         match,
         includeUnreachable: input.includeUnreachable ?? false,
+        memberUserId: await this.callHistoryUserId(ctx),
         page: input.page ?? 1,
         limit: input.limit ?? 10,
       },
@@ -732,6 +739,7 @@ export class McpFunc {
         dateTo: input.dateTo,
         ...this.callCampaignFilter(input.campaignId),
         includeTranscriptions: true,
+        includePublicRecordings: true,
       });
 
     return text({
@@ -1738,8 +1746,7 @@ export class McpFunc {
     this.assertOrganization(ctx);
     const isAdmin = await this.isOrgAdmin(ctx);
 
-    // Ownership is enforced here — the analytics service takes a bare
-    // campaignId and does no tenancy check of its own.
+    // Keep the adapter check as defense in depth; the service also authorizes.
     const campaign = await this.campaignService.getCampaignById(
       ctx,
       input.campaignId,
@@ -1752,14 +1759,21 @@ export class McpFunc {
     const includeHourly = input.includeHourly ?? false;
 
     const [summary, dispositions, agents, hourly] = await Promise.all([
-      this.outboundAnalyticsService.getCampaignSummary(campaign.id, start, end),
+      this.outboundAnalyticsService.getCampaignSummary(
+        ctx,
+        campaign.id,
+        start,
+        end,
+      ),
       this.outboundAnalyticsService.getDispositionDistribution(
+        ctx,
         campaign.id,
         start,
         end,
       ),
       includeAgents
         ? this.outboundAnalyticsService.getAgentPerformance(
+            ctx,
             campaign.id,
             start,
             end,
@@ -1767,6 +1781,7 @@ export class McpFunc {
         : Promise.resolve(null),
       includeHourly
         ? this.outboundAnalyticsService.getHourlyCallVolume(
+            ctx,
             campaign.id,
             start,
             end,
@@ -1894,11 +1909,18 @@ export class McpFunc {
         dateTo: end.toISOString(),
         outcome: input.outcome as CallOutcome[] | undefined,
         ...this.callCampaignFilter(input.campaignId),
+        includePublicRecordings: true,
       }),
       includeCallbacks
         ? this.callbackService.listForOwner(
             { userId: ctx.userId, organizationId: ctx.organizationId ?? null },
-            { scheduledFrom: start, scheduledTo: end, limit: 50 },
+            {
+              scheduledFrom: start,
+              scheduledTo: end,
+              limit: 50,
+              userId: callUserId,
+              viewerMemberId: callUserId,
+            },
           )
         : Promise.resolve(null),
       includeMeetings
@@ -1978,9 +2000,12 @@ export class McpFunc {
     },
   })
   async listCallbacks(ctx: OwnershipContext, input: ListCallbacksInput) {
+    const memberUserId = await this.callHistoryUserId(ctx);
     const { data, meta } = await this.callbackService.listForOwner(
       { userId: ctx.userId, organizationId: ctx.organizationId ?? null },
       {
+        userId: memberUserId,
+        viewerMemberId: memberUserId,
         status: input.status as CallbackStatus | undefined,
         page: input.page ?? 1,
         limit: input.limit ?? 10,
@@ -2059,8 +2084,8 @@ export class McpFunc {
       organizationId: ctx.organizationId ?? null,
     };
 
-    // Single number goes through addToDNC so the custom-integration webhook
-    // fires; bulk uses the skipDuplicates insert like the import endpoint.
+    // Preserve the single-number response (including entryId); both paths
+    // produce dnc.created, and bulk skips numbers already suppressed.
     if (input.phoneNumbers.length === 1) {
       const phoneNumber = input.phoneNumbers[0];
       const existing = await this.complianceService.findOnDNC(
@@ -2536,7 +2561,7 @@ export class McpFunc {
     ctx: OwnershipContext,
     input: StartAiVoiceAgentCallInput,
   ) {
-    const started = await this.voiceAgentCallService.startCall(
+    const started = await this.voiceAgentCallService.startCallForClient(
       ctx,
       input.agentId,
       {
@@ -2544,9 +2569,13 @@ export class McpFunc {
         fromNumberId: input.fromNumberId,
         variables: input.variables,
         metadata: input.metadata,
-        // An LLM tool can loop: it is background work, and may wait for
-        // capacity in the queue (CPS-003, CPS-006).
-        dispatch: { source: "agent_mcp", queue: true },
+      },
+      {
+        // A personal key acts as its user in the active workspace. Different
+        // keys and transports for that principal replay the same operation.
+        scope: `personal:${ctx.userId}:${ctx.organizationId ?? "personal"}`,
+        idempotencyKey: input.idempotencyKey,
+        dispatchSource: "agent_mcp",
       },
     );
 
@@ -2554,11 +2583,46 @@ export class McpFunc {
       ok: true,
       callId: started.id,
       status: started.status,
+      ...(input.idempotencyKey
+        ? { idempotent_replayed: started.replayed }
+        : {}),
       note:
         started.status === "queued"
           ? "The call is waiting for call capacity and has not been dialed. Poll get_ai_voice_agent_call: it becomes initiating when it is placed."
           : "The conversation runs asynchronously. Poll get_ai_voice_agent_call for the outcome.",
     });
+  }
+
+  @McpTool({
+    toolName: "cancel_ai_voice_agent_call",
+    description:
+      "Cancel an AI voice agent call while it is queued and has not been dialed. " +
+      "Read the call with get_ai_voice_agent_call first and confirm with the human. " +
+      "A call already dialing, cancelled or expired cannot be cancelled here.",
+    zod: CancelAiVoiceAgentCallSchema,
+    annotations: {
+      title: "Cancel a queued AI voice agent call",
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  })
+  async cancelAiVoiceAgentCall(
+    ctx: OwnershipContext,
+    input: CancelAiVoiceAgentCallInput,
+  ) {
+    if (input.confirm !== true) {
+      throw new BadRequestException("Confirm cancelling this queued call.");
+    }
+    const cancelled = await this.voiceAgentCallService.cancelQueued(
+      ctx,
+      input.callId,
+      {
+        memberUserId: await this.callHistoryUserId(ctx),
+      },
+    );
+    return text({ ok: true, callId: cancelled.id, status: cancelled.status });
   }
 
   @McpTool({

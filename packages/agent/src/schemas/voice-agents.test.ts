@@ -5,6 +5,7 @@ import {
   UpdateLeadQualificationAgentSchema,
   ListLeadQualificationsSchema,
   StartAiVoiceAgentCallSchema,
+  CancelAiVoiceAgentCallSchema,
 } from "./voice-agents.js";
 
 test("qualification creation accepts all editable templates and a custom configuration", () => {
@@ -91,4 +92,49 @@ test("qualification calls preserve the shared call variables and metadata contra
   });
   assert.deepEqual(parsed.variables, { first_name: "Alex" });
   assert.deepEqual(parsed.metadata, { qualification_source: "example" });
+});
+
+test("client call keys are optional, bounded and accepted without dropping them", () => {
+  const input = {
+    agentId: "11111111-1111-4111-8111-111111111111",
+    to: "+14155550100",
+  };
+  assert.deepEqual(StartAiVoiceAgentCallSchema.parse(input), input);
+  assert.equal(
+    StartAiVoiceAgentCallSchema.parse({
+      ...input,
+      idempotencyKey: "crm:lead-42/retry_1",
+    }).idempotencyKey,
+    "crm:lead-42/retry_1",
+  );
+  for (const idempotencyKey of [
+    "",
+    "with spaces",
+    "bad\nkey",
+    "x".repeat(256),
+  ]) {
+    assert.equal(
+      StartAiVoiceAgentCallSchema.safeParse({ ...input, idempotencyKey })
+        .success,
+      false,
+    );
+  }
+});
+
+test("queued call cancellation requires a real id and explicit confirmation", () => {
+  const input = {
+    callId: "11111111-1111-4111-8111-111111111111",
+    confirm: true,
+  };
+  assert.deepEqual(CancelAiVoiceAgentCallSchema.parse(input), input);
+  for (const invalid of [
+    { callId: input.callId },
+    { ...input, confirm: false },
+    { ...input, callId: "invented" },
+  ]) {
+    assert.equal(
+      CancelAiVoiceAgentCallSchema.safeParse(invalid).success,
+      false,
+    );
+  }
 });

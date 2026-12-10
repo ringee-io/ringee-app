@@ -21,6 +21,8 @@ import {
   OUTBOUND_EVENT_NAME_TO_ENUM,
   ProviderDispatchDeferredError,
   RedisService,
+  isInWorkspace,
+  type OwnershipContext,
 } from "@ringee/platform";
 import {
   CallService,
@@ -173,6 +175,8 @@ const AGENT = "11111111-1111-4111-8111-111111111111";
 const NUMBER = "22222222-2222-4222-8222-222222222222";
 const CONTACT = "33333333-3333-4333-8333-333333333333";
 const CALL = "44444444-4444-4444-8444-444444444444";
+const SECOND_CALL = "66666666-6666-4666-8666-666666666666";
+const ANALYZED_CALL = "77777777-7777-4777-8777-777777777777";
 const AGENT_CALL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const OTHER = "99999999-9999-4999-8999-999999999999";
 const ORG_CTX = { userId: "user-1", organizationId: "org-1" };
@@ -181,6 +185,7 @@ const at = new Date("2026-12-01T14:00:00.000Z");
 
 const state = {
   redisCount: 1,
+  redisError: null as Error | null,
   start: (): unknown => ({
     id: AGENT_CALL,
     status: "initiating",
@@ -293,6 +298,16 @@ const callEventDetailRow = {
   callbacks: [],
   callAttempts: [],
 };
+const analyzedCallEventDetailRow = {
+  ...callEventDetailRow,
+  id: ANALYZED_CALL,
+  source: "ai_voice_agent",
+  aiVoiceAgentCall: {
+    ...agentCallRow,
+    callId: ANALYZED_CALL,
+    agent: { id: AGENT, name: agentRow.name },
+  },
+};
 
 const outbound = new CustomIntegrationOutboundService(
   {} as never,
@@ -302,9 +317,17 @@ const outbound = new CustomIntegrationOutboundService(
   {} as never,
   {
     findByIdForOwner: async (_ctx: unknown, id: string) =>
-      id === CALL ? callRow : null,
+      id === CALL
+        ? callRow
+        : id === ANALYZED_CALL
+          ? analyzedCallEventDetailRow
+          : null,
     findEventDetailForOwner: async (_ctx: unknown, id: string) =>
-      id === CALL ? callEventDetailRow : null,
+      id === CALL
+        ? callEventDetailRow
+        : id === ANALYZED_CALL
+          ? analyzedCallEventDetailRow
+          : null,
   } as never,
 );
 const clickToCall = new CustomIntegrationClickToCallService(
@@ -358,7 +381,12 @@ const clickToCall = new CustomIntegrationClickToCallService(
     },
     {
       provide: RedisService,
-      useValue: { incrementWithExpiry: async () => state.redisCount },
+      useValue: {
+        incrementWithExpiry: async () => {
+          if (state.redisError) throw state.redisError;
+          return state.redisCount;
+        },
+      },
     },
     {
       provide: VoiceAgentService,
@@ -429,8 +457,9 @@ const clickToCall = new CustomIntegrationClickToCallService(
           data: [contactRow],
           meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
         }),
-        getContactById: async (_ctx: unknown, id: string) => {
-          if (id !== CONTACT) throw new NotFoundException("Contact not found");
+        getContactById: async (ctx: OwnershipContext, id: string) => {
+          if (id !== CONTACT || !isInWorkspace(ctx, contactRow))
+            throw new NotFoundException("Contact not found");
           return contactRow;
         },
         createContact: async () => {
@@ -460,12 +489,20 @@ const clickToCall = new CustomIntegrationClickToCallService(
     {
       provide: CallService,
       useValue: {
-        listByOwnerPaginated: async () => ({
-          data: [callRow],
-          total: 1,
-          page: 1,
-          totalPages: 1,
-        }),
+        listByOwnerPaginated: async (
+          ctx: OwnershipContext,
+          options: { contactId?: string },
+        ) => {
+          const data = [
+            callRow,
+            { ...callRow, id: SECOND_CALL, contactId: OTHER },
+          ].filter(
+            (call) =>
+              isInWorkspace(ctx, call) &&
+              (!options.contactId || call.contactId === options.contactId),
+          );
+          return { data, total: data.length, page: 1, totalPages: 1 };
+        },
       },
     },
     { provide: CustomIntegrationOutboundService, useValue: outbound },
@@ -516,21 +553,49 @@ after(async () => {
 /** Statuses seen per route, to prove every one the contract lists is exercised. */
 const observed = new Map<string, Set<number>>();
 
+/** Validate literal segments against the published route; only parameters vary. */
+function publishedRequestPath(published: string, requestPath: string): string {
+  const queryAt = requestPath.indexOf("?");
+  const pathname = queryAt < 0 ? requestPath : requestPath.slice(0, queryAt);
+  const supplied = pathname.split("/");
+  const segments = published.split("?")[0]!.split("/");
+  assert.equal(
+    supplied.length,
+    segments.length,
+    `request must use published path ${published}`,
+  );
+  const expected = segments
+    .map((segment, index) =>
+      segment.startsWith(":") ? supplied[index] : segment,
+    )
+    .join("/");
+  assert.equal(
+    pathname,
+    expected,
+    `request must use published path ${published}`,
+  );
+  return expected + (queryAt < 0 ? "" : requestPath.slice(queryAt));
+}
+
 async function hit(
   routeId: string,
   path: string,
   init: RequestInit & { key?: string | null; record?: boolean } = {},
 ) {
   const { key = KEY, record = true, ...rest } = init;
-  const response = await fetch(`${base}${path}`, {
-    method: route(routeId).method,
-    ...rest,
-    headers: {
-      ...(key ? { "X-Ringee-Api-Key": key } : {}),
-      ...(rest.body ? { "Content-Type": "application/json" } : {}),
-      ...(rest.headers as Record<string, string> | undefined),
+  const published = route(routeId);
+  const response = await fetch(
+    `${base}${publishedRequestPath(published.path, path)}`,
+    {
+      method: published.method,
+      ...rest,
+      headers: {
+        ...(key ? { "X-Ringee-Api-Key": key } : {}),
+        ...(rest.body ? { "Content-Type": "application/json" } : {}),
+        ...(rest.headers as Record<string, string> | undefined),
+      },
     },
-  });
+  );
   if (record) {
     const seen = observed.get(routeId) ?? new Set<number>();
     seen.add(response.status);
@@ -653,6 +718,25 @@ describe("public API contract: authentication (DP-001)", () => {
 });
 
 describe("public API contract: pacing (HOOK-006)", () => {
+  it("keeps authenticated capabilities available when Redis rejects, without bypassing authentication", async () => {
+    state.redisError = new Error("Redis unavailable");
+    try {
+      for (const key of [KEY, PERSONAL_KEY]) {
+        const response = await send("capabilities.get", { key });
+        assert.equal(response.status, 200);
+        assert.deepEqual(response.body, contract.capabilities);
+      }
+      for (const key of [null, "cik_live_unknown"]) {
+        assert.equal(
+          (await send("capabilities.get", { key, record: false })).status,
+          401,
+        );
+      }
+    } finally {
+      state.redisError = null;
+    }
+  });
+
   for (const { id, paced } of contract.routes) {
     it(`${id}: ${paced ? "answers 429 with Retry-After past the limit" : "is not paced by the per-integration limit"}`, async () => {
       state.redisCount = 601;
@@ -762,10 +846,9 @@ describe("public API contract: AI voice agents", () => {
       const plain = await start();
       assert.equal(plain.status, 201);
       assertShape(plain.body, "StartedCall");
-      assert.deepEqual(Object.keys(plain.body as object).sort(), [
-        "id",
-        "status",
-      ]);
+      assert.equal((plain.body as { id: string }).id, AGENT_CALL);
+      assert.equal((plain.body as { status: string }).status, "initiating");
+      assert.equal("idempotent_replayed" in (plain.body as object), false);
       const keyed = await start({
         "Idempotency-Key": "n8n:wf:exec:node:r0:i0",
       });
@@ -964,16 +1047,18 @@ describe("public API contract: AI voice agents", () => {
     const response = await send("agents.cancelCall");
     assert.equal(response.status, 201);
     assertShape(response.body, "CancelledCall");
-    state.cancel = () => {
-      throw new ConflictException({
-        statusCode: 409,
-        error: "Conflict",
-        code: contract.errorCodes.notCancellable,
-        status: "ringing",
-        message:
-          "This call is ringing and can no longer be cancelled before it is dialed.",
-      });
-    };
+    const calls = Object.assign(
+      Object.create(VoiceAgentCallService.prototype),
+      {
+        dispatches: {
+          cancel: async () => ({
+            result: "not_cancellable",
+            status: "ringing",
+          }),
+        },
+      },
+    ) as VoiceAgentCallService;
+    state.cancel = () => calls.cancelQueued(ORG_CTX, AGENT_CALL);
     try {
       const refused = await send("agents.cancelCall");
       assert.equal(refused.status, 409);
@@ -1066,6 +1151,13 @@ describe("public API contract: contacts (HOOK-009)", () => {
     const response = await send("contacts.get");
     assert.equal(response.status, 200);
     assertShape(response.body, "Contact");
+    const foreign = await send("contacts.get", { key: PERSONAL_KEY });
+    assert.equal(
+      foreign.status,
+      404,
+      "the same existing contact is outside the personal key's workspace",
+    );
+    assertShape(foreign.body, "Error");
     assert.equal((await hit("contacts.get", "/v1/contacts/nope")).status, 400);
     const missing = await hit("contacts.get", `/v1/contacts/${OTHER}`);
     assert.equal(missing.status, 404);
@@ -1155,12 +1247,31 @@ describe("public API contract: contacts (HOOK-009)", () => {
 
 describe("public API contract: calls (HOOK-010)", () => {
   it("calls.list: a page of summaries with the filters the node sends", async () => {
+    const unfiltered = await send("calls.list");
+    assert.equal((unfiltered.body as { data: unknown[] }).data.length, 2);
     const response = await hit(
       "calls.list",
       `/v1/calls?contact_id=${CONTACT}&outcome=meeting_booked&status=completed&date_from=2026-12-01T00:00:00.000Z&date_to=2026-12-02T00:00:00.000Z&page=1&limit=100`,
     );
     assert.equal(response.status, 200);
     assertShape(response.body, "CallPage");
+    assert.deepEqual(
+      (
+        response.body as { data: Array<{ id: string; contactId: string }> }
+      ).data.map((call) => ({ id: call.id, contactId: call.contactId })),
+      [{ id: CALL, contactId: CONTACT }],
+    );
+    assert.equal((response.body as { total: number }).total, 1);
+    const otherContact = await hit(
+      "calls.list",
+      `/v1/calls?contact_id=${OTHER}`,
+    );
+    assert.deepEqual(
+      (otherContact.body as { data: Array<{ id: string }> }).data.map(
+        (call) => call.id,
+      ),
+      [SECOND_CALL],
+    );
     const summary = (response.body as { data: Array<Record<string, unknown>> })
       .data[0]!;
     assert.equal("cost" in summary, false, "cost stays private");
@@ -1197,11 +1308,27 @@ describe("public API contract: calls (HOOK-010)", () => {
     assert.equal(response.status, 200);
     assertShape(response.body, "CallDetail");
     assert.equal(
+      "voiceAgentCall" in (response.body as object),
+      false,
+      "ordinary calls keep the AI-call detail optional",
+    );
+    assert.equal(
       (response.body as { recording: { url: string } }).recording.url,
       "https://cdn.example/recording-1.mp3",
     );
     assert.equal((await hit("calls.get", "/v1/calls/nope")).status, 400);
     assert.equal((await hit("calls.get", `/v1/calls/${OTHER}`)).status, 404);
+  });
+
+  it("calls.get: an analyzed AI call retains the outcome and summary built by buildCallDetailData", async () => {
+    const response = await hit("calls.get", `/v1/calls/${ANALYZED_CALL}`);
+    assert.equal(response.status, 200);
+    assertShape(response.body, "CallDetail");
+    const detail = response.body as {
+      voiceAgentCall: { outcome: string; summary: string };
+    };
+    assert.equal(detail.voiceAgentCall.outcome, agentCallRow.outcome);
+    assert.equal(detail.voiceAgentCall.summary, agentCallRow.summary);
   });
 
   it("calls.recording: a private mp3 download; 404 when there is none", async () => {
@@ -1407,6 +1534,28 @@ describe("the public API's guards stay off the Dialer SDK routes (COMPATIBILITY 
 });
 
 describe("the response checker refuses what would break a consumer (negative checks)", () => {
+  it("rejects stale request URLs when a published route changes, ignoring only query strings and substituting parameters", () => {
+    assert.equal(
+      publishedRequestPath(
+        "/v1/contacts/:id",
+        `/v1/contacts/${CONTACT}?limit=1`,
+      ),
+      `/v1/contacts/${CONTACT}?limit=1`,
+    );
+    assert.throws(() =>
+      publishedRequestPath(
+        "/v2/contacts/:id",
+        `/v1/contacts/${CONTACT}?limit=1`,
+      ),
+    );
+    assert.throws(() =>
+      publishedRequestPath(
+        "/v1/contacts/:id/activity",
+        `/v1/contacts/${CONTACT}`,
+      ),
+    );
+    assert.throws(() => publishedRequestPath("/v1/contacts", "/v1/calls"));
+  });
   const contact = JSON.parse(
     JSON.stringify({
       ...contactRow,

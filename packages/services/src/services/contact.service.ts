@@ -219,6 +219,8 @@ export class ContactService {
       includeUnreachable?: boolean;
       page?: number;
       limit?: number;
+      /** Authenticated member scope, as for call history (WRK-003). */
+      memberUserId?: string;
     },
   ) {
     return this.repo.listByCallOutcome(ctx, options);

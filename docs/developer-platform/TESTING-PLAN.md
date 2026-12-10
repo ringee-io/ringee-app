@@ -60,10 +60,13 @@ integrationId, data`; AI-call events carry `agent`, `externalId`, `user`, `call`
 
 ### 2.3 Template replay
 
-For each of the twelve commercial templates, the operations, parameters and
-events extracted from its JSON (COMPATIBILITY §3.9) are checked against the
-contract fixture: the routes exist, the parameters are accepted and the fields
-the template reads are in the responses. This needs no n8n instance.
+For each of the twelve commercial templates, replay currently checks operation
+names against the route fixture, emitted event names and capability checks
+(including the known D-07 exceptions). This needs no n8n instance. It does not
+validate template parameter values or resolve expressions against response
+fields: for example, the appointment template's `call_id` expression is not
+covered. Parameter and referenced-field replay remain follow-up work; the HTTP
+contract tests separately verify their representative requests and responses.
 
 ### 2.4 Published CLI
 
@@ -94,21 +97,32 @@ sees what assistants will read. Implemented in
 `apps/backend/src/mcp/mcp.contract.spec.ts`; the baseline is
 `apps/backend/test/contracts/mcp-tools.baseline.json`.
 
+CI compares the live input contract with the target branch's snapshot for
+compatibility, and separately checks freshness against the PR's checked-in
+snapshot. Local recording still uses the checked-in snapshot. A target branch
+without this file bootstraps the gate; an invalid or unavailable target commit
+fails instead of silently falling back.
+
 The checker compares a candidate snapshot to the baseline and fails on:
 
-- a removed tool, parameter or output property;
+- a removed tool or input parameter;
 - a parameter that became required, or a new required parameter;
 - a narrower type, enum, pattern, length or numeric bound;
 - a changed annotation in the unsafe direction (`readOnlyHint` true → false,
   `destructiveHint` false → true without a matching catalog policy change).
 
-It passes new tools, new optional parameters, new output properties and widened
-constraints, but still fails until they are recorded
+It passes new tools, non-narrowing optional parameters and widened constraints,
+but still fails until they are recorded
 (`UPDATE_CONTRACTS=1 pnpm --filter ./apps/backend run test:contracts`), so every
 change shows up as a reviewed baseline diff. Recording refuses a breaking change
 unless `ALLOW_BREAKING_CONTRACT_CHANGE=1`: an intentional break needs a baseline
 update in its own reviewed PR and is forbidden for published tools without a new
 tool name.
+
+The current snapshot and comparator retain only `inputSchema`; they cannot
+detect removed output properties. Output-schema storage and compatibility
+checking must be added with **DP-204 in Phase 2**, including negative tests for
+removed output properties. No output-schema gate is enforced today.
 
 ## 4. Parity tests
 

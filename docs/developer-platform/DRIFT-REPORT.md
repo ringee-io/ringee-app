@@ -18,8 +18,8 @@ or ChatGPT can send it and the server's validation drops it — and wording.
 | Kind | Differences |
 | --- | --- |
 | constraint | 8 |
-| description | 144 |
-| **Total** | **152** across 35 tools |
+| description | 147 |
+| **Total** | **155** across 36 tools |
 
 ## Differences by tool
 
@@ -36,6 +36,13 @@ or ChatGPT can send it and the server's validation drops it — and wording.
 | --- | --- | --- | --- | --- | --- |
 | description | `phoneNumbers` | Phone numbers to suppress, E.164. Every future dial to these numbers is blocked for this workspace. | — | decide | wording: Claude reads the server's, ChatGPT and the CLI help read the agent's |
 | description | `reason` | Why they were suppressed (e.g. 'requested removal'). | — | decide | wording: Claude reads the server's, ChatGPT and the CLI help read the agent's |
+
+### `cancel_ai_voice_agent_call`
+
+| Kind | Where | Server | Agent | Keep | Why |
+| --- | --- | --- | --- | --- | --- |
+| description | `callId` | UUID of the queued AI voice agent call to cancel. | — | decide | wording: Claude reads the server's, ChatGPT and the CLI help read the agent's |
+| description | `confirm` | Confirm cancelling this queued call after the human requested it. | — | decide | wording: Claude reads the server's, ChatGPT and the CLI help read the agent's |
 
 ### `create_call_session`
 
@@ -311,6 +318,7 @@ or ChatGPT can send it and the server's validation drops it — and wording.
 | --- | --- | --- | --- | --- | --- |
 | description | `agentId` | UUID of the AI voice agent that should place the call. | — | decide | wording: Claude reads the server's, ChatGPT and the CLI help read the agent's |
 | description | `fromNumberId` | UUID of the Ringee number to call from — list_ai_voice_agents returns the ones this workspace may use. Defaults to th… | — | decide | wording: Claude reads the server's, ChatGPT and the CLI help read the agent's |
+| description | `idempotencyKey` | Reuse this key when retrying the same call. Scoped to your user and active workspace; a new call needs a new key. | — | decide | wording: Claude reads the server's, ChatGPT and the CLI help read the agent's |
 | description | `metadata` | Free-form values echoed back on the call result, e.g. a CRM record id. | — | decide | wording: Claude reads the server's, ChatGPT and the CLI help read the agent's |
 | constraint | `to minLength` | — | 3 | server | only the agent limits it: the CLI refuses values the server accepts |
 | constraint | `to maxLength` | — | 20 | server | only the agent limits it: the CLI refuses values the server accepts |

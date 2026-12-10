@@ -35,6 +35,18 @@ function declaredCommands(): Set<string> {
 }
 
 const commands = declaredCommands();
+const groups = new Set(
+  [...commands]
+    .filter((command) => command.includes(" "))
+    .map((command) => command.split(" ")[0]!),
+);
+
+function isDeclaredExample(example: string): boolean {
+  const words = example.replace(/^ringee /, "").split(" ");
+  return groups.has(words[0]!)
+    ? words.length >= 2 && commands.has(words.slice(0, 2).join(" "))
+    : commands.has(words[0]!);
+}
 
 test("finds the CLI's commands", () => {
   for (const known of ["contacts search", "workspace use", "login"]) {
@@ -43,16 +55,16 @@ test("finds the CLI's commands", () => {
 });
 
 test("every catalog CLI example names a declared command", () => {
-  const unknown = TOOL_CATALOG.filter((entry) => {
-    const words = entry.cli.replace(/^ringee /, "").split(" ");
-    return (
-      !commands.has(words.slice(0, 2).join(" ")) && !commands.has(words[0]!)
-    );
-  }).map((entry) => `${entry.tool}: ${entry.cli}`);
+  const unknown = TOOL_CATALOG.filter(
+    (entry) => !isDeclaredExample(entry.cli),
+  ).map((entry) => `${entry.tool}: ${entry.cli}`);
   assert.deepEqual(unknown, []);
 });
 
 test("would notice an example naming a command that does not exist (negative check)", () => {
-  assert.equal(commands.has("workspaces list"), false);
-  assert.equal(commands.has("workspaces"), false);
+  assert.equal(isDeclaredExample("ringee workspaces list"), false);
+  assert.equal(isDeclaredExample("ringee contacts seach acme"), false);
+  assert.equal(isDeclaredExample("ringee contacts"), false);
+  assert.equal(isDeclaredExample("ringee contacts search acme"), true);
+  assert.equal(isDeclaredExample("ringee login"), true);
 });

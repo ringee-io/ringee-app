@@ -250,7 +250,7 @@
       "status": "Partially aligned",
       "sensitive": true,
       "oneImplementation": false,
-      "action": "Decide read semantics for members first (P1), then Public (P4-C)"
+      "action": "Member call scope aligned (DP-101); Public waits for D-10 (P4-C)"
     },
     {
       "id": "CT-8",
@@ -424,11 +424,11 @@
         "names": ["list_calls"],
         "note": "inside"
       },
-      "service": "RecordingService.getPlaybackAudio (REST) vs raw row (MCP)",
-      "status": "Inconsistent",
+      "service": "RecordingService.getPlaybackAudio (REST); callRecordingData (MCP)",
+      "status": "Partially aligned",
       "sensitive": true,
       "oneImplementation": false,
-      "action": "Align MCP on the reference events use (P1)"
+      "action": "Shareable reference aligned (DP-103); dedicated MCP/CLI read (P4-A)"
     },
     {
       "id": "CL-4",
@@ -538,18 +538,18 @@
         "mark": "missing"
       },
       "cli": {
-        "mark": "partial",
+        "mark": "ok",
         "names": ["callbacks list"]
       },
       "mcp": {
-        "mark": "partial",
+        "mark": "ok",
         "names": ["list_callbacks"]
       },
       "service": "CallbackService.listForOwner",
-      "status": "Inconsistent",
+      "status": "Partially aligned",
       "sensitive": true,
       "oneImplementation": false,
-      "action": "Align read semantics with the dashboard route (P1); Public read (P4-B)"
+      "action": "Member scope aligned (DP-101); Public read (P4-B)"
     },
     {
       "id": "CB-2",
@@ -934,11 +934,11 @@
         "mark": "ok",
         "names": ["update_campaign_status"]
       },
-      "service": "CampaignConfigService.transitionStatus (admin check only in adapters)",
+      "service": "CampaignConfigService.transitionStatus",
       "status": "Partially aligned",
       "sensitive": true,
-      "oneImplementation": false,
-      "action": "Authority into service first (P1)"
+      "oneImplementation": true,
+      "action": "Service authority enforced (DP-102); Public (P4-B)"
     },
     {
       "id": "CP-4",
@@ -976,11 +976,11 @@
         "mark": "ok",
         "names": ["add_campaign_leads"]
       },
-      "service": "CampaignService.addLeadsManually (admin check only in adapters)",
+      "service": "CampaignService.addLeadsManually",
       "status": "Partially aligned",
       "sensitive": true,
-      "oneImplementation": false,
-      "action": "Authority into service (P1), then Public (P4-B)"
+      "oneImplementation": true,
+      "action": "Service authority enforced (DP-102); Public (P4-B)"
     },
     {
       "id": "CP-6",
@@ -998,11 +998,11 @@
         "mark": "ok",
         "names": ["delete_campaign_lead"]
       },
-      "service": "CampaignService.deleteLead (admin check only in adapters)",
+      "service": "CampaignService.deleteLead",
       "status": "Partially aligned",
       "sensitive": true,
-      "oneImplementation": false,
-      "action": "Authority into service (P1)"
+      "oneImplementation": true,
+      "action": "Service authority enforced (DP-102); Public (P4-B)"
     },
     {
       "id": "CP-7",
@@ -1019,11 +1019,11 @@
         "mark": "ok",
         "names": ["get_campaign_analytics"]
       },
-      "service": "OutboundAnalyticsService (ownership checked by caller)",
+      "service": "OutboundAnalyticsService",
       "status": "Partially aligned",
       "sensitive": true,
-      "oneImplementation": false,
-      "action": "Ownership into service (P1), then Public (P4-A)"
+      "oneImplementation": true,
+      "action": "Service ownership and membership enforced (DP-102); Public (P4-A)"
     },
     {
       "id": "CP-8",
@@ -1073,18 +1073,18 @@
         "mark": "deferred"
       },
       "cli": {
-        "mark": "partial",
+        "mark": "ok",
         "names": ["analytics day"]
       },
       "mcp": {
-        "mark": "partial",
+        "mark": "ok",
         "names": ["get_day_activity"]
       },
       "service": "CallService + CallbackService + MeetingService (composed in adapter)",
       "status": "Inconsistent",
       "sensitive": true,
       "oneImplementation": false,
-      "action": "Align read semantics with the dashboard routes (P1); composition into a service (P2)"
+      "action": "Member callbacks aligned (DP-101); composition into a service (P2)"
     },
     {
       "id": "DN-1",
@@ -1138,18 +1138,18 @@
         "mark": "missing"
       },
       "cli": {
-        "mark": "partial",
+        "mark": "ok",
         "names": ["dnc add"]
       },
       "mcp": {
-        "mark": "partial",
+        "mark": "ok",
         "names": ["add_to_dnc"]
       },
       "service": "ComplianceService.addToDNC / bulkAddToDNC",
-      "status": "Inconsistent",
+      "status": "Partially aligned",
       "sensitive": true,
-      "oneImplementation": false,
-      "action": "Bulk path emits no `dnc.created`; decide (P1); Public (P4-B)"
+      "oneImplementation": true,
+      "action": "Bulk dnc.created per inserted number (DP-106); Public (P4-B)"
     },
     {
       "id": "DN-4",
@@ -1309,19 +1309,19 @@
         "names": ["POST /v1/ai-voice-agents/:id/calls"]
       },
       "cli": {
-        "mark": "partial",
+        "mark": "ok",
         "names": ["voice-agents call"],
         "note": "--yes"
       },
       "mcp": {
-        "mark": "partial",
+        "mark": "ok",
         "names": ["start_ai_voice_agent_call"]
       },
       "service": "VoiceAgentCallService.startCall / startCallForClient",
-      "status": "Partially aligned",
+      "status": "Aligned",
       "sensitive": true,
       "oneImplementation": true,
-      "action": "Optional idempotency key for MCP/CLI (P1)"
+      "action": "Replay-safe with a client key (DP-104); CLI changes await release"
     },
     {
       "id": "VA-5",
@@ -1354,16 +1354,18 @@
         "names": ["POST /v1/ai-voice-agents/calls/:id/cancel"]
       },
       "cli": {
-        "mark": "missing"
+        "mark": "ok",
+        "names": ["voice-agents cancel-call"]
       },
       "mcp": {
-        "mark": "missing"
+        "mark": "ok",
+        "names": ["cancel_ai_voice_agent_call"]
       },
       "service": "VoiceAgentCallService.cancelQueued",
-      "status": "Missing",
+      "status": "Aligned",
       "sensitive": true,
       "oneImplementation": true,
-      "action": "Add MCP/CLI (P4-A); MCP already queues calls"
+      "action": "MCP + source CLI available (DP-105); CLI changes await release"
     },
     {
       "id": "VA-7",

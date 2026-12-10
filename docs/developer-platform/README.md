@@ -2,11 +2,12 @@
 
 Audit, architecture and implementation plan for one programmable platform with
 shared business logic, consistent contracts, automated parity and full backward
-compatibility. **Status:** Phase 0 (contract gates, parity report, build
-spike, documentation corrections) is implemented on branch
-`feat/developer-platform-phase-0` and changes no runtime behavior; results are in
-[PROGRESS.md](PROGRESS.md). Later phases wait for the owner's decisions in the
-plan.
+compatibility. **Status:** Phases 0 and 1 are implemented locally on branch
+`feat/developer-platform-phase-0`; validation and rollout status are in
+[PROGRESS.md](PROGRESS.md). Phase 1 prepares the recommendations for decisions
+D-04, D-05, D-06 and D-09 for review; their rollout approval remains pending.
+The audit summary below records the original baseline; current source coverage
+is in [PARITY-MATRIX.md](PARITY-MATRIX.md). No deployment or CLI release has run.
 
 | Document                                         | Read it for                                                                  |
 | ------------------------------------------------ | ---------------------------------------------------------------------------- |

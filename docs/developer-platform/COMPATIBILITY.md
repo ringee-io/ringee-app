@@ -217,7 +217,9 @@ service. Changing either is an owner decision (plan, decision D-08).
   `RINGEE_USER_ID`, `RINGEE_ORG_ID`, MCP `clientInfo.name = "ringee-cli"`.
 - `--json` prints the tool result object unchanged; scripts parse it.
 - Exit codes today: `1` when a tool throws or a guard refuses (`--yes` missing),
-  `0` when a tool answers `{ ok: false }`. Any change to the latter is a decision.
+  `0` when a tool answers `{ ok: false }` without `isError`. Phase 1 implements
+  recommendation D-04 for rollout review: those refusals set `isError: true`
+  while retaining `ok` and `error`, so the existing CLI exits `1`.
 
 ### 4.4 ChatGPT app
 

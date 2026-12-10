@@ -98,6 +98,13 @@ Authorization is a personal API key (`ringee_sk_…`, `MCP-006`) or, for ChatGPT
 a Clerk OAuth token. The old URLs with a user or organization UUID in the path
 answer 410 — see [SECURITY.md](SECURITY.md) and `DEBT-005`.
 
+Business refusals carry `isError: true`, retaining JSON `ok: false` and `error`
+so the published CLI reports failure with exit code 1. Successful text payloads
+are unchanged. `cancel_ai_voice_agent_call` withdraws a queued call only, with
+`callId` and explicit `confirm: true`; a member cannot cancel a teammate's call.
+The source CLI provides `voice-agents cancel-call <callId> --yes` for the next
+approved release.
+
 `log_call_outcome` takes either a canonical `outcome` (as it always did) or a
 workspace `dispositionId` from `list_dispositions`; with a disposition the
 backend records the outcome it maps to and ignores any outcome sent beside it
@@ -179,6 +186,12 @@ response is the unchanged `{ id, status }`.
 A client that retries should first read `GET /api/v1/capabilities` (HOOK-011): a
 deployment that predates idempotent starts answers `404` there and ignores the
 header, so a retry would dial again.
+
+MCP/CLI use the same `startCallForClient` path, with optional `idempotencyKey`
+(`--idempotency-key` in the source CLI). The server derives the scope from user
+plus active workspace, separate from every integration key. Dispatch remains
+`agent_mcp`; REST remains `agent_api`. A keyed MCP response adds
+`idempotent_replayed`. CLI changes wait for the next approved release.
 
 ### Public REST: contacts and calls
 

@@ -211,32 +211,89 @@ export function compareSchemas(
   const a = asObject(after);
   const bAny = !hasValidation(b);
   const aAny = !hasValidation(a);
-  if (bAny || aAny) {
-    if (bAny && !aAny) {
-      push("breaking", path, "a value that accepted anything is now validated");
-    } else if (!bAny && aAny) {
+  if (aAny) {
+    if (!bAny) {
       push("additive", path, "validation removed (accepts anything now)");
     }
     if (!sameText(b.description, a.description)) {
       push("changed", `${path}.description`, "description changed");
     }
+    compareDefault(b, a, path, push);
+    return out;
+  }
+  if (bAny) {
+    push("breaking", path, "a value that accepted anything is now validated");
+    // Continue to identify the actual narrowed keyword as well, including
+    // constraints conjoined with an otherwise unchanged anyOf.
+  }
+
+  // Exclusive unions cannot be widened branch-by-branch: a new overlapping
+  // branch can make an old value match twice and therefore become invalid.
+  if ("oneOf" in b || "oneOf" in a) {
+    if (JSON.stringify(b.oneOf) !== JSON.stringify(a.oneOf)) {
+      const beforeBranches = b.oneOf as JsonSchema[] | undefined;
+      const afterBranches = a.oneOf as JsonSchema[] | undefined;
+      const forward =
+        beforeBranches?.flatMap((branch, index) =>
+          compareSchemas(
+            branch,
+            afterBranches?.[index],
+            `${path}.oneOf[${index}]`,
+          ),
+        ) ?? [];
+      const reverse =
+        afterBranches?.flatMap((branch, index) =>
+          compareSchemas(
+            branch,
+            beforeBranches?.[index],
+            `${path}.oneOf[${index}]`,
+          ),
+        ) ?? [];
+      if (
+        beforeBranches &&
+        afterBranches &&
+        beforeBranches.length === afterBranches.length &&
+        [...forward, ...reverse].every(
+          (difference) => difference.severity === "changed",
+        )
+      ) {
+        // Annotation-only edits preserve every branch's accepted values, so
+        // the number of matching branches cannot change.
+        out.push(...forward);
+      } else {
+        push(
+          "breaking",
+          `${path}.oneOf`,
+          "oneOf changed; preservation of exactly one matching branch is not proven",
+        );
+      }
+    }
+    out.push(
+      ...compareSchemas(stripUnion(b, "oneOf"), stripUnion(a, "oneOf"), path),
+    );
     return out;
   }
 
-  // Unions: every branch the client could have matched must still match.
+  // Inclusive unions: every old branch must still match a candidate branch.
   const bBranches = branches(b);
   const aBranches = branches(a);
   if (bBranches || aBranches) {
-    const beforeList = bBranches ?? [stripUnion(b)];
-    const afterList = aBranches ?? [stripUnion(a)];
+    const beforeList = bBranches ?? [stripUnion(b, "anyOf")];
+    const afterList = aBranches ?? [stripUnion(a, "anyOf")];
     beforeList.forEach((branch, index) => {
-      const covered = afterList.some(
-        (candidate) =>
-          !compareSchemas(branch, candidate, path).some(
-            (d) => d.severity === "breaking",
-          ),
-      );
-      if (!covered) {
+      const matched = afterList
+        .map((candidate) =>
+          compareSchemas(branch, candidate, `${path}.anyOf[${index}]`),
+        )
+        .filter(
+          (differences) => !differences.some((d) => d.severity === "breaking"),
+        )
+        .sort((left, right) => left.length - right.length)[0];
+      if (matched) {
+        // A widening or wording change is compatible, but must still be
+        // recorded by the independent snapshot freshness check.
+        out.push(...matched);
+      } else {
         push(
           "breaking",
           `${path}.anyOf[${index}]`,
@@ -247,10 +304,11 @@ export function compareSchemas(
     if (afterList.length > beforeList.length) {
       push("additive", path, "union accepts more members");
     }
-    compareDefault(b, a, path, push);
-    if (!sameText(b.description, a.description)) {
-      push("changed", `${path}.description`, "description changed");
-    }
+    // anyOf is conjoined with its siblings; a matching branch cannot erase a
+    // new minLength, type, pattern, object rule, or other outer constraint.
+    out.push(
+      ...compareSchemas(stripUnion(b, "anyOf"), stripUnion(a, "anyOf"), path),
+    );
     return out;
   }
 
@@ -339,11 +397,25 @@ export function compareSchemas(
   }
   for (const name of Object.keys(aProps)) {
     if (name in bProps) continue;
-    push(
-      aRequired.has(name) ? "breaking" : "additive",
-      `${path}.properties.${name}`,
-      aRequired.has(name) ? "new required parameter" : "new optional parameter",
+    const at = `${path}.properties.${name}`;
+    const fallbackDifferences = compareSchemas(
+      b.additionalProperties as JsonSchema | boolean | undefined,
+      aProps[name],
+      at,
     );
+    const narrowsFallback = fallbackDifferences.some(
+      (difference) => difference.severity === "breaking",
+    );
+    push(
+      aRequired.has(name) || narrowsFallback ? "breaking" : "additive",
+      at,
+      aRequired.has(name)
+        ? "new required parameter"
+        : narrowsFallback
+          ? "new optional parameter restricts values accepted by the old fallback"
+          : "new optional parameter",
+    );
+    out.push(...fallbackDifferences);
   }
   for (const name of aRequired) {
     if (!bRequired.has(name) && name in bProps) {
@@ -456,12 +528,15 @@ function hasValidation(schema: JsonSchema): boolean {
 }
 
 function branches(schema: JsonSchema): JsonSchema[] | null {
-  const list = (schema.anyOf ?? schema.oneOf) as JsonSchema[] | undefined;
+  const list = schema.anyOf as JsonSchema[] | undefined;
   return Array.isArray(list) ? list : null;
 }
 
-function stripUnion(schema: JsonSchema): JsonSchema {
-  const { anyOf: _anyOf, oneOf: _oneOf, ...rest } = schema;
+function stripUnion(
+  schema: JsonSchema,
+  keyword: "anyOf" | "oneOf",
+): JsonSchema {
+  const { [keyword]: _union, ...rest } = schema;
   return rest;
 }
 

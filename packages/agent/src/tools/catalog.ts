@@ -695,6 +695,22 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     },
   },
   {
+    action: "voiceAgents.cancelCall",
+    tool: "cancel_ai_voice_agent_call",
+    title: "Cancel a queued AI voice agent call",
+    summary:
+      "Withdraw an agent call before it is dialed. Requires human confirmation.",
+    sensitivity: "destructive",
+    requiresConfirmation: true,
+    cli: "ringee voice-agents cancel-call <callId> --yes",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
     action: "voiceAgents.callResult",
     tool: "get_ai_voice_agent_call",
     title: "AI voice agent call result",

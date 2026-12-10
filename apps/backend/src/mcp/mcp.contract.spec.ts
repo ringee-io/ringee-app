@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -38,6 +39,39 @@ const BASELINE = resolve(
 const UPDATE = process.env.UPDATE_CONTRACTS === "1";
 const ALLOW_BREAKING = process.env.ALLOW_BREAKING_CONTRACT_CHANGE === "1";
 
+/** CI supplies a commit SHA, never a shell command or an artifact from the PR. */
+function targetBranchBaseline(): McpContractSnapshot | undefined {
+  const ref = process.env.MCP_CONTRACT_BASE_REF;
+  if (!ref) return undefined;
+  assert.match(
+    ref,
+    /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i,
+    "MCP_CONTRACT_BASE_REF must be a commit SHA",
+  );
+  if (/^0+$/.test(ref)) return undefined;
+  const cwd = resolve(__dirname, "../../../..");
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  git("cat-file", "-e", `${ref}^{commit}`);
+  const path = "apps/backend/test/contracts/mcp-tools.baseline.json";
+  // The first contract-gate PR has no target snapshot to compare with.
+  if (!git("ls-tree", "--name-only", ref, "--", path).trim()) return undefined;
+  return JSON.parse(git("show", `${ref}:${path}`)) as McpContractSnapshot;
+}
+
+function breakingChanges(
+  baseline: McpContractSnapshot,
+  candidate: McpContractSnapshot,
+) {
+  return compareMcpContracts(baseline, candidate).filter(
+    (difference) => difference.severity === "breaking",
+  );
+}
+
 let mcp: StubMcpServer;
 let live: McpContractSnapshot;
 
@@ -50,6 +84,21 @@ after(async () => {
 });
 
 describe("MCP contract baseline (DP-003)", () => {
+  it("keeps compatibility with the target branch independently of the PR snapshot", (t) => {
+    const target = targetBranchBaseline();
+    if (!target) {
+      t.diagnostic(
+        "No target-branch snapshot: local checks use the recorded copy; a first snapshot bootstraps the CI gate.",
+      );
+      return;
+    }
+    assert.deepEqual(
+      breakingChanges(target, live),
+      [],
+      `Breaking change against the target branch:\n${formatDifferences(compareMcpContracts(target, live))}`,
+    );
+  });
+
   it("publishes exactly the recorded tools, schemas, hints and instructions", () => {
     const baseline: McpContractSnapshot = existsSync(BASELINE)
       ? JSON.parse(readFileSync(BASELINE, "utf8"))
@@ -92,6 +141,53 @@ describe("MCP contract baseline (DP-003)", () => {
 });
 
 describe("the additive-only checker (negative checks)", () => {
+  // These mutations test the comparator, not whichever tools happen to ship
+  // today. Keep list_tags and search_contacts.tagId absent from this fixture.
+  const fixed: McpContractSnapshot = {
+    server: {
+      name: "Comparator fixture",
+      version: "1",
+      instructions: "Fixed instructions",
+    },
+    tools: [
+      {
+        name: "search_contacts",
+        description: "Search contacts",
+        annotations: { readOnlyHint: true, destructiveHint: false },
+        inputSchema: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            query: { type: "string", minLength: 1 },
+            page: { type: "integer", minimum: 1 },
+            limit: { type: "integer", minimum: 1, maximum: 50 },
+          },
+        },
+      },
+      {
+        name: "log_call_outcome",
+        description: "Log outcome",
+        annotations: { readOnlyHint: false, destructiveHint: false },
+        inputSchema: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            outcome: { type: "string", enum: ["sale", "interested"] },
+          },
+        },
+      },
+      {
+        name: "create_contact",
+        description: "Create contact",
+        annotations: { readOnlyHint: false, destructiveHint: false },
+        inputSchema: {
+          type: "object",
+          additionalProperties: false,
+          properties: {},
+        },
+      },
+    ],
+  };
   const property = (
     snapshot: McpContractSnapshot,
     tool: string,
@@ -108,10 +204,25 @@ describe("the additive-only checker (negative checks)", () => {
     ...new Set(differences.map((d) => d.severity)),
   ];
   const mutate = (change: (copy: McpContractSnapshot) => void) => {
-    const copy = structuredClone(live);
+    const copy = structuredClone(fixed);
     change(copy);
-    return compareMcpContracts(live, copy);
+    return compareMcpContracts(fixed, copy);
   };
+
+  it("a regenerated PR snapshot cannot hide a narrowing from the target baseline", () => {
+    const candidate = structuredClone(fixed);
+    property(candidate, "search_contacts", "limit").maximum = 20;
+    const recordedInPr = structuredClone(candidate);
+    assert.deepEqual(
+      compareMcpContracts(recordedInPr, candidate),
+      [],
+      "the PR snapshot is fresh",
+    );
+    assert.ok(
+      breakingChanges(fixed, candidate).length > 0,
+      "the target-branch compatibility check still refuses it",
+    );
+  });
 
   const breakingCases: Array<[string, (c: McpContractSnapshot) => void]> = [
     [

@@ -9,7 +9,7 @@ as the work it records.
 | ----------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
 | Audit and plan          | Done 2026-12-10                                              | This folder                                                                                           |
 | 0 — Baselines and gates | Done 2026-12-10, on branch `feat/developer-platform-phase-0` | Not committed or merged yet. Docker image part of DP-006 not verified (Docker daemon unavailable)     |
-| 1 — Integrity alignment | Not started                                                  | DP-101, DP-106, DP-107 also need decisions D-05, D-06, D-04                                           |
+| 1 — Integrity alignment | Implemented locally 2026-12-10                               | DP-101…DP-107; four recommendations prepared; rollout approval pending                                |
 | 2 — Foundation          | Not started                                                  | Needs D-01. DP-203 must use a fallback: the backend cannot import the agent package as it is (DP-006) |
 | 3 — Contacts pilot      | Not started                                                  | Needs D-02                                                                                            |
 | 4 — Expansion waves     | Not started                                                  | Wave C needs D-10 / D-11                                                                              |
@@ -17,14 +17,14 @@ as the work it records.
 
 ## Milestones
 
-| Milestone               | Criteria (from the plan)                                                                                    | Status                                                   |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| M0 Gates live           | Five contract suites in CI, negative checks proven, drift report and spike verdict recorded                 | Met locally 2026-12-10; live in CI once the branch lands |
-| M1 Integrity aligned    | No MCP/dashboard read deviations; replay-safe MCP start; MCP cancel; campaign writes authorized in services | Not started                                              |
-| M2 Foundation           | Catalog of 78 operations; one schema source; structured MCP results; OpenAPI; blocking gates                | Not started                                              |
-| M3 Pilot                | Contact cells ✅; n8n contract suite unchanged                                                              | Not started                                              |
-| M4 Wave A               | MCP/CLI ≥ 90%, Public API ≥ 70% availability                                                                | Not started                                              |
-| M5 Wave B + enforcement | Public ≥ 85%, MCP/CLI ≥ 95%, one implementation ≥ 90%, consistent on all three ≥ 60%                        | Not started                                              |
+| Milestone               | Criteria (from the plan)                                                                                    | Status                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| M0 Gates live           | Five contract suites in CI, negative checks proven, drift report and spike verdict recorded                 | Met locally 2026-12-10; live in CI once the branch lands                 |
+| M1 Integrity aligned    | No MCP/dashboard read deviations; replay-safe MCP start; MCP cancel; campaign writes authorized in services | Met locally 2026-12-10; staging verification pending deployment approval |
+| M2 Foundation           | Catalog of 78 operations; one schema source; structured MCP results; OpenAPI; blocking gates                | Not started                                                              |
+| M3 Pilot                | Contact cells ✅; n8n contract suite unchanged                                                              | Not started                                                              |
+| M4 Wave A               | MCP/CLI ≥ 90%, Public API ≥ 70% availability                                                                | Not started                                                              |
+| M5 Wave B + enforcement | Public ≥ 85%, MCP/CLI ≥ 95%, one implementation ≥ 90%, consistent on all three ≥ 60%                        | Not started                                                              |
 
 ## Metrics
 
@@ -34,10 +34,11 @@ since 2026-12-10 (the first row was computed by hand from
 Availability is over operations eligible now; "consistent on all three" is over
 the 41 operations eligible on every interface.
 
-| Date       | Source       | Public API | CLI   | MCP   | Pairs available | Available on all three | Consistent on all three | One implementation |
-| ---------- | ------------ | ---------- | ----- | ----- | --------------- | ---------------------- | ----------------------- | ------------------ |
-| 2026-12-10 | Audit (hand) | 51.2%      | 73.3% | 76.7% | 68.7%           | 31.7%                  | 19.5%                   | 50.0%              |
-| 2026-12-10 | Manifest v0  | 51.2%      | 73.3% | 76.7% | 68.7%           | 31.7%                  | 19.5%                   | 50.0%              |
+| Date       | Source         | Public API | CLI   | MCP   | Pairs available | Available on all three | Consistent on all three | One implementation |
+| ---------- | -------------- | ---------- | ----- | ----- | --------------- | ---------------------- | ----------------------- | ------------------ |
+| 2026-12-10 | Audit (hand)   | 51.2%      | 73.3% | 76.7% | 68.7%           | 31.7%                  | 19.5%                   | 50.0%              |
+| 2026-12-10 | Manifest v0    | 51.2%      | 73.3% | 76.7% | 68.7%           | 31.7%                  | 19.5%                   | 50.0%              |
+| 2026-12-10 | Phase 1 source | 51.2%      | 75.0% | 78.3% | 69.9%           | 34.1%                  | 24.4%                   | 59.3%              |
 
 ## Phase 0 results
 
@@ -149,6 +150,74 @@ Finding IDs are the audit's (AUDIT.md §3.4), not the decisions below.
   parameters, hints) instead of being entirely report-only.
 - The template replay check (COMPATIBILITY gate 5) landed with DP-001.
 
+## Phase 1 results
+
+DP-101 through DP-107 are implemented locally. The user's request authorizes
+implementation of Phase 1; recommendations D-04, D-05, D-06 and D-09 are prepared
+for review, without recording an approval that has not been received. Deployment,
+subscriber communication and the CLI release remain separate owner actions.
+
+- **DP-101:** MCP callback list/day activity use the dashboard's member filters.
+  Contacts-by-outcome narrows both matching and returned latest-call facts to
+  that member's calls; personal and organization ownership remain distinct.
+- **DP-102:** manual lead add/delete and status transitions verify current
+  administrator authority in their services. Every campaign analytics entry
+  point checks ownership and membership there; adapter checks remain. CRM sync
+  and inbound contact events keep the workspace-checked `addContactToCampaign`
+  system path.
+- **DP-103:** call reads use `callRecordingData`, the event recording projection,
+  with the latest public mp3 or no URL; encrypted archive URLs are never returned.
+- **DP-104:** optional `idempotencyKey` goes through `startCallForClient` with
+  `agent_mcp`; REST defaults remain `agent_api`. MCP keys use authenticated user
+  plus workspace and cannot meet integration keys. Unkeyed output is unchanged;
+  keyed output adds `idempotent_replayed`. The CLI flag is ready in source.
+- **DP-105:** `cancel_ai_voice_agent_call` and source CLI `voice-agents cancel-call`
+  use atomic `cancelQueued`, with explicit confirmation and member restriction.
+- **DP-106:** bulk DNC inserts return only new rows and reuse `publishDncCreated`;
+  duplicates and racing requests emit no new event. Existing subscribers will
+  receive events for bulk additions after rollout; announce that behavior first.
+- **DP-107:** JSON refusals set `isError: true` without changing their text.
+  HTTP exceptions become JSON errors retaining explicit codes; success payloads
+  stay unchanged. The published CLI already reads this error shape and exits 1.
+  No structured-output work from Phase 2 was introduced.
+
+### Validation
+
+- Backend: 369 tests, including 228 compatibility tests, green. Public API and
+  published CLI fixtures are unchanged; the MCP baseline records only the new
+  tool and optional key.
+- Services: 2,198 tests green. Database: unit/contract suites green. Agent: 45
+  tests green. CLI: four real-process tests with a stub MCP server cover
+  confirmation, flag forwarding, JSON output and refusal exit code 1.
+- Disposable PostgreSQL 17: nine contact-history tests, twelve client-key tests,
+  34 dispatch/cancellation tests and one concurrent DNC event test, all green.
+  All providers and event delivery are stubbed. Only the disposable database had
+  its schema and existing DNC indexes applied; no application database was used.
+- Typechecks for services, database, agent, CLI and ChatGPT app pass. Backend,
+  orchestrator, agent and targeted CLI builds pass. `pnpm format:check` passes;
+  repository lint retains only the existing warning backlog, with architecture
+  boundaries unchanged. The first lint run found generated Attio declarations
+  from an over-broad root CLI build; formatting those ignored build artifacts
+  removes their errors without changing tracked Attio sources.
+- An additional backend-wide `tsc -p tsconfig.json --noEmit` (including test
+  files excluded by the normal build) still reports six existing test errors:
+  four in `dialer.controller.spec.ts`, one in `public-api.contract.spec.ts` and
+  one in `mcp.campaign-local-timezone.spec.ts`. These diagnostics predate Phase 1
+  and the review corrections; the public contract test's line numbers shifted.
+  No new Phase 1 test has a type error. Normal backend build and all 369 backend
+  tests pass. `pnpm lint` exits zero with 144 existing warnings and zero errors.
+- No production calls, messages or charges; no schema migration, credential
+  change, version bump, deployment, merge or publication. Source CLI additions
+  await the next approved release.
+- Read-only staging verification remains pending an approved deployment.
+
+The contract review also verifies Redis failure tolerance after authentication,
+contact ownership and call filtering, analyzed AI-call fields, real cancellation
+refusals and HTTP 500-to-200 webhook retries. CI compares the target snapshot
+separately from PR snapshot freshness; fixed comparator fixtures cover nullable
+unions, exclusive unions and new-property fallbacks. Template expression replay
+and output-schema comparison remain explicitly deferred in TESTING-PLAN.md.
+
 ## Tasks
 
 | ID     | Task                                               | Phase | Status                                      | PR  |
@@ -161,13 +230,13 @@ Finding IDs are the audit's (AUDIT.md §3.4), not the decisions below.
 | DP-006 | Backend import spike for agent-package schemas     | 0     | Done: not viable as is; fallback recorded   |     |
 | DP-007 | Parity manifest v0 and report                      | 0     | Done                                        |     |
 | DP-008 | Documentation corrections (AUDIT D-01…D-07)        | 0     | Done for D-01…D-06; D-07 is in another repo |     |
-| DP-101 | MCP read semantics for members                     | 1     | Not started                                 |     |
-| DP-102 | Authority into campaign services                   | 1     | Not started                                 |     |
-| DP-103 | MCP recording reference                            | 1     | Not started                                 |     |
-| DP-104 | Idempotency key for MCP/CLI AI call starts         | 1     | Not started                                 |     |
-| DP-105 | MCP tool to cancel a queued AI call                | 1     | Not started                                 |     |
-| DP-106 | DNC bulk events                                    | 1     | Not started                                 |     |
-| DP-107 | MCP error model                                    | 1     | Not started                                 |     |
+| DP-101 | MCP read semantics for members                     | 1     | Implemented and tested locally              |     |
+| DP-102 | Authority into campaign services                   | 1     | Implemented and tested locally              |     |
+| DP-103 | MCP recording reference                            | 1     | Implemented and tested locally              |     |
+| DP-104 | Idempotency key for MCP/CLI AI call starts         | 1     | Implemented and tested locally              |     |
+| DP-105 | MCP tool to cancel a queued AI call                | 1     | Implemented and tested locally              |     |
+| DP-106 | DNC bulk events                                    | 1     | Implemented and tested locally              |     |
+| DP-107 | MCP error model                                    | 1     | Implemented and tested locally              |     |
 | DP-201 | Execution context and factories                    | 2     | Not started                                 |     |
 | DP-202 | Operation catalog                                  | 2     | Not started                                 |     |
 | DP-203 | Backend MCP derived from the catalog               | 2     | Not started                                 |     |
@@ -188,22 +257,22 @@ Finding IDs are the audit's (AUDIT.md §3.4), not the decisions below.
 
 ## Decisions
 
-| ID   | Decision                                                     | Status  | Date | Outcome |
-| ---- | ------------------------------------------------------------ | ------- | ---- | ------- |
-| D-01 | Architecture option C, catalog in `packages/agent`           | Pending |      |         |
-| D-02 | Pilot resource (Contacts recommended)                        | Pending |      |         |
-| D-03 | Naming for new public routes                                 | Pending |      |         |
-| D-04 | MCP refusals as `isError`, CLI exit code 1                   | Pending |      |         |
-| D-05 | Member read semantics for contacts-by-outcome and aggregates | Pending |      |         |
-| D-06 | `dnc.created` for bulk adds                                  | Pending |      |         |
-| D-07 | Calling templates versus `queuedCalls`                       | Pending |      |         |
-| D-08 | Integration keys when the creator is blocked or leaves       | Pending |      |         |
-| D-09 | Idempotency scope for personal keys                          | Pending |      |         |
-| D-10 | Public exposure of sensitive groups; dialer link on MCP/CLI  | Pending |      |         |
-| D-11 | Webhook subscription API (with manual migration)             | Pending |      |         |
-| D-12 | CLI release policy and publish approval                      | Pending |      |         |
-| D-13 | Callback external id (with manual migration)                 | Pending |      |         |
-| D-14 | Split `McpFunc` per resource                                 | Pending |      |         |
+| ID   | Decision                                                     | Status                             | Date       | Outcome                                                        |
+| ---- | ------------------------------------------------------------ | ---------------------------------- | ---------- | -------------------------------------------------------------- |
+| D-01 | Architecture option C, catalog in `packages/agent`           | Pending                            |            |                                                                |
+| D-02 | Pilot resource (Contacts recommended)                        | Pending                            |            |                                                                |
+| D-03 | Naming for new public routes                                 | Pending                            |            |                                                                |
+| D-04 | MCP refusals as `isError`, CLI exit code 1                   | Prepared; rollout approval pending | 2026-12-10 | isError with existing ok/error; CLI exit 1                     |
+| D-05 | Member read semantics for contacts-by-outcome and aggregates | Prepared; rollout approval pending | 2026-12-10 | Outcome matching and latest call narrowed to member            |
+| D-06 | `dnc.created` for bulk adds                                  | Prepared; rollout approval pending | 2026-12-10 | Event per inserted number; notify subscribers before rollout   |
+| D-07 | Calling templates versus `queuedCalls`                       | Pending                            |            |                                                                |
+| D-08 | Integration keys when the creator is blocked or leaves       | Pending                            |            |                                                                |
+| D-09 | Idempotency scope for personal keys                          | Prepared; rollout approval pending | 2026-12-10 | Authenticated user + workspace; separate integration namespace |
+| D-10 | Public exposure of sensitive groups; dialer link on MCP/CLI  | Pending                            |            |                                                                |
+| D-11 | Webhook subscription API (with manual migration)             | Pending                            |            |                                                                |
+| D-12 | CLI release policy and publish approval                      | Pending                            |            |                                                                |
+| D-13 | Callback external id (with manual migration)                 | Pending                            |            |                                                                |
+| D-14 | Split `McpFunc` per resource                                 | Pending                            |            |                                                                |
 
 ## Risks
 
@@ -225,3 +294,4 @@ Finding IDs are the audit's (AUDIT.md §3.4), not the decisions below.
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-10 | Audit, parity matrix, architecture, compatibility baseline, plan and testing plan written                                                                                                                 |
 | 2026-12-10 | Phase 0: contract gates DP-001…DP-005 with negative checks, parity manifest and report (DP-007), build spike verdict (DP-006), documentation corrections AUDIT D-01…D-06 (DP-008); new finding AUDIT D-08 |
+| 2026-12-10 | Phase 1 implemented locally: member reads, service authority, recording references, keyed starts, queued cancellation, DNC bulk events and MCP errors; four recommendations prepared for rollout review   |

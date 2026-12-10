@@ -13,6 +13,7 @@ import {
   Campaign,
   CampaignLeadStatus,
   Prisma,
+  OrganizationRepository,
 } from "@ringee/database";
 import {
   OwnershipContext,
@@ -50,11 +51,21 @@ export class CampaignService {
     private readonly tagRepo: TagRepository,
     private readonly contactService: ContactService,
     private readonly leadWrites: CampaignLeadWriteService,
+    private readonly organizations: OrganizationRepository,
   ) {}
 
   private ensureOrganization(ctx: OwnershipContext): void {
     if (!ctx.organizationId) {
       throw new ForbiddenException("Campaigns require an organization");
+    }
+  }
+
+  private async assertAdmin(ctx: OwnershipContext): Promise<void> {
+    this.ensureOrganization(ctx);
+    if (!(await this.organizations.isWorkspaceAdmin(ctx))) {
+      throw new ForbiddenException(
+        "This action is restricted to organization admins",
+      );
     }
   }
 
@@ -247,7 +258,7 @@ export class CampaignService {
     campaignId: string,
     leadId: string,
   ): Promise<{ success: true }> {
-    this.ensureOrganization(ctx);
+    await this.assertAdmin(ctx);
 
     const campaign = await this.campaignRepo.findById(campaignId);
 
@@ -288,7 +299,7 @@ export class CampaignService {
     campaignId: string,
     leads: ManualLeadDto[],
   ): Promise<CampaignLeadsImportResult> {
-    this.ensureOrganization(ctx);
+    await this.assertAdmin(ctx);
 
     const campaign = await this.campaignRepo.findById(campaignId);
 

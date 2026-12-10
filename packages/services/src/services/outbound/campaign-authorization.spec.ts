@@ -1,0 +1,172 @@
+import "reflect-metadata";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { ForbiddenException, NotFoundException } from "@nestjs/common";
+import { CampaignService } from "../campaign.service";
+import { CampaignConfigService } from "./campaign-config.service";
+import { OutboundAnalyticsService } from "./outbound-analytics.service";
+import type { OwnershipContext } from "@ringee/platform";
+
+const ctx = { userId: "caller", organizationId: "org" };
+
+function fixture(
+  options: {
+    admin?: boolean;
+    assigned?: boolean;
+    member?: boolean;
+    organizationId?: string;
+    missing?: boolean;
+  } = {},
+) {
+  const effects: string[] = [];
+  const campaign = options.missing
+    ? null
+    : {
+        id: "campaign",
+        organizationId: options.organizationId ?? "org",
+        status: "active",
+      };
+  const campaigns = Object.assign(Object.create(CampaignService.prototype), {
+    organizations: { isWorkspaceAdmin: async () => options.admin ?? true },
+    campaignRepo: { findById: async () => campaign },
+    campaignMemberRepo: { isMember: async () => options.assigned ?? true },
+    campaignLeadRepo: {
+      findByIdWithContact: async () => ({
+        id: "lead",
+        campaignId: "campaign",
+        status: "pending",
+      }),
+      deleteById: async () => {
+        effects.push("delete");
+      },
+      findExistingContactIds: async () => [],
+    },
+    leadWrites: {
+      releaseLeadsIfRunning: async () => {
+        effects.push("add");
+      },
+    },
+  }) as CampaignService;
+  const config = Object.assign(Object.create(CampaignConfigService.prototype), {
+    organizations: { isWorkspaceAdmin: async () => options.admin ?? true },
+    campaignRepo: {
+      findById: async () => campaign,
+      updateStatus: async () => {
+        effects.push("transition");
+        return campaign;
+      },
+    },
+  }) as CampaignConfigService;
+  const read = async () => {
+    effects.push("analytics");
+    return {};
+  };
+  const analytics = new OutboundAnalyticsService(
+    {
+      getCampaignSummary: read,
+      getAgentPerformance: read,
+      getDispositionDistribution: read,
+      getDispositionsByAgent: read,
+      getHourlyCallVolume: read,
+    } as never,
+    { countByStatus: read } as never,
+    campaigns,
+    {
+      isWorkspaceAdmin: async () => options.admin ?? true,
+      isWorkspaceMember: async () => options.member ?? true,
+    } as never,
+  );
+  return { campaigns, config, analytics, effects };
+}
+
+const writes = {
+  addLeadsManually: (
+    f: ReturnType<typeof fixture>,
+    owner: OwnershipContext = ctx,
+  ) => f.campaigns.addLeadsManually(owner, "campaign", []),
+  deleteLead: (f: ReturnType<typeof fixture>, owner: OwnershipContext = ctx) =>
+    f.campaigns.deleteLead(owner, "campaign", "lead"),
+  transitionStatus: (
+    f: ReturnType<typeof fixture>,
+    owner: OwnershipContext = ctx,
+  ) => f.config.transitionStatus(owner, "campaign", "paused"),
+};
+
+describe("campaign write authority in the owning service (DP-102)", () => {
+  for (const [name, invoke] of Object.entries(writes)) {
+    it(`${name}: refuses members without an adapter, even when assigned`, async () => {
+      const f = fixture({ admin: false, assigned: true });
+      await assert.rejects(invoke(f), ForbiddenException);
+      assert.deepEqual(f.effects, []);
+    });
+    it(`${name}: permits an administrator in the campaign workspace`, async () => {
+      const f = fixture();
+      await invoke(f);
+      assert.equal(f.effects.length, 1);
+    });
+    for (const scenario of ["foreign", "personal", "missing"] as const) {
+      it(`${name}: refuses a ${scenario} campaign before writing`, async () => {
+        const f = fixture({
+          organizationId: scenario === "foreign" ? "other" : undefined,
+          missing: scenario === "missing",
+        });
+        await assert.rejects(
+          invoke(
+            f,
+            scenario === "personal"
+              ? { ...ctx, organizationId: undefined }
+              : ctx,
+          ),
+        );
+        assert.deepEqual(f.effects, []);
+      });
+    }
+  }
+});
+
+describe("campaign analytics authorize inside every service entry point (DP-102)", () => {
+  const methods = [
+    "getCampaignSummary",
+    "getAgentPerformance",
+    "getDispositionDistribution",
+    "getDispositionsByAgent",
+    "getHourlyCallVolume",
+  ] as const;
+  for (const method of methods) {
+    for (const admin of [true, false]) {
+      it(`${method}: permits ${admin ? "admins" : "assigned members"}`, async () => {
+        const f = fixture({ admin });
+        await f.analytics[method](ctx, "campaign");
+        assert.ok(f.effects.length > 0);
+      });
+    }
+    for (const options of [
+      { admin: false, assigned: false },
+      { admin: false, member: false },
+      { organizationId: "other" },
+      { missing: true },
+    ]) {
+      it(`${method}: refuses ${JSON.stringify(options)} before querying`, async () => {
+        const f = fixture(options);
+        await assert.rejects(f.analytics[method](ctx, "campaign"));
+        assert.deepEqual(f.effects, []);
+      });
+    }
+    it(`${method}: refuses a personal workspace`, async () => {
+      const f = fixture();
+      await assert.rejects(
+        f.analytics[method]({ userId: ctx.userId }, "campaign"),
+        ForbiddenException,
+      );
+      assert.deepEqual(f.effects, []);
+    });
+  }
+
+  it("reports a missing campaign through the existing service error", async () => {
+    const f = fixture({ missing: true });
+    await assert.rejects(
+      f.analytics.getCampaignSummary(ctx, "campaign"),
+      NotFoundException,
+    );
+  });
+});

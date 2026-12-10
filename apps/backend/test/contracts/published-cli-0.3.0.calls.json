@@ -651,6 +651,11 @@
       "arguments": {}
     },
     {
+      "command": "ringee analytics calls --outcome interested",
+      "tool": "get_call_analytics",
+      "arguments": { "outcome": "interested" }
+    },
+    {
       "command": "ringee analytics calls --range <each range>",
       "tool": "get_call_analytics",
       "arguments": { "range": "today" },

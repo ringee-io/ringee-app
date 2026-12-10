@@ -542,10 +542,17 @@ export class AiVoiceAgentCallDispatchRepository {
     ctx: OwnershipContext,
     agentCallId: string,
     now: Date,
+    memberUserId?: string,
   ): Promise<CancelResult> {
     return this.prisma.$transaction(async (tx) => {
       const call = await tx.aiVoiceAgentCall.findFirst({
-        where: { id: agentCallId, ...buildOwnershipFilter(ctx) },
+        where: {
+          id: agentCallId,
+          ...buildOwnershipFilter(ctx),
+          ...(ctx.organizationId && memberUserId
+            ? { userId: memberUserId }
+            : {}),
+        },
         select: { id: true, status: true },
       });
       if (!call) return { result: "not_found" as const };

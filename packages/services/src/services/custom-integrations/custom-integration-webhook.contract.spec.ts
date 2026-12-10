@@ -221,7 +221,7 @@ describe("webhook envelope (DP-002)", () => {
 });
 
 describe("webhook delivery (DP-002)", () => {
-  async function receiver() {
+  async function receiver(statuses = [200]) {
     const received: Array<{
       method?: string;
       headers: IncomingHttpHeaders;
@@ -233,7 +233,9 @@ describe("webhook delivery (DP-002)", () => {
       req.on("data", (chunk) => (body += chunk));
       req.on("end", () => {
         received.push({ method: req.method, headers: req.headers, body });
-        res.writeHead(200).end("ok");
+        const status =
+          statuses[Math.min(received.length - 1, statuses.length - 1)] ?? 200;
+        res.writeHead(status).end(status === 200 ? "ok" : "retry");
       });
     });
     await new Promise<void>((resolve) =>
@@ -264,22 +266,40 @@ describe("webhook delivery (DP-002)", () => {
 
   function deliveryService(url: string, payload: Record<string, unknown>) {
     const sent: string[] = [];
+    const retries: Array<{ id: string; nextAttemptAt: Date; error: string }> =
+      [];
+    const delivery = {
+      id: "delivery-1",
+      integrationId: "integration-1",
+      destinationUrl: url,
+      payload,
+      attemptCount: 0,
+      status: "pending",
+      nextAttemptAt: new Date(),
+    };
     const service = new CustomIntegrationDeliveryService(
       {
-        claimDueBatch: async () => [
-          {
-            id: "delivery-1",
-            integrationId: "integration-1",
-            destinationUrl: url,
-            payload,
-            attemptCount: 0,
-          },
-        ],
+        claimDueBatch: async (now: Date) =>
+          delivery.status === "pending" && delivery.nextAttemptAt <= now
+            ? [{ ...delivery }]
+            : [],
         markSent: async (_id: string, signature: string) => {
           sent.push(signature);
+          delivery.status = "sent";
         },
-        markFailed: async () => undefined,
-        scheduleRetry: async () => undefined,
+        markFailed: async () => {
+          delivery.status = "failed";
+        },
+        scheduleRetry: async (
+          id: string,
+          nextAttemptAt: Date,
+          error: string,
+        ) => {
+          retries.push({ id, nextAttemptAt, error });
+          delivery.status = "pending";
+          delivery.nextAttemptAt = nextAttemptAt;
+          delivery.attemptCount++;
+        },
       } as never,
       {
         findById: async () => ({
@@ -293,11 +313,12 @@ describe("webhook delivery (DP-002)", () => {
       { decryptSigningSecret: () => "whsec_contract" } as never,
       {} as never,
     );
-    return { service, sent };
+    return { service, sent, retries, delivery };
   }
 
-  it("POSTs the stored envelope as JSON with headers and a signature the n8n node accepts", async () => {
-    const hook = await receiver();
+  it("retries a 500 response with the original eventId, body and valid signature, then records the 200 response as sent", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    const hook = await receiver([500, 200]);
     try {
       const payload = {
         event: "call.completed",
@@ -307,13 +328,43 @@ describe("webhook delivery (DP-002)", () => {
         integrationId: "integration-1",
         data: { callId: "call-1" },
       };
-      const { service, sent } = deliveryService(hook.url, payload);
+      const { service, sent, retries, delivery } = deliveryService(
+        hook.url,
+        payload,
+      );
       await withPrivateNetwork(async () => {
-        await service.drain(1);
-        await service.drain(1);
+        const firstAttemptAt = Date.now();
+        assert.equal(await service.drain(1), 1);
+        assert.equal(sent.length, 0);
+        assert.equal(retries.length, 1);
+        assert.deepEqual(retries[0], {
+          id: "delivery-1",
+          nextAttemptAt: new Date(firstAttemptAt + 2_000),
+          error: "non-2xx status 500",
+        });
+        assert.equal(delivery.status, "pending");
+        assert.equal(delivery.attemptCount, 1);
+        assert.equal(
+          await service.drain(1),
+          0,
+          "retry must wait for its scheduled time",
+        );
+        t.mock.timers.tick(2_000);
+        assert.equal(await service.drain(1), 1);
+        assert.equal(delivery.status, "sent");
+        assert.equal(
+          await service.drain(1),
+          0,
+          "a sent delivery is no longer retryable",
+        );
       });
 
       assert.equal(hook.received.length, 2, "two attempts");
+      assert.equal(
+        hook.received[1]!.body,
+        hook.received[0]!.body,
+        "retry preserves the exact stored body",
+      );
       for (const attempt of hook.received) {
         assert.equal(attempt.method, "POST");
         assert.equal(attempt.headers["content-type"], "application/json");
@@ -326,7 +377,11 @@ describe("webhook delivery (DP-002)", () => {
         // At least once: every attempt carries the same event, and the same eventId.
         assert.deepEqual(JSON.parse(attempt.body), payload);
       }
-      assert.equal(sent.length, 2, "each attempt recorded as sent");
+      assert.equal(
+        sent.length,
+        1,
+        "only the successful retry is recorded as sent",
+      );
     } finally {
       await hook.close();
     }

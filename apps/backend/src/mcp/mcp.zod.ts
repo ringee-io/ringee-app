@@ -1229,6 +1229,15 @@ export type ListAiVoiceAgentsInput = {
 };
 
 export const StartAiVoiceAgentCallSchema = {
+  idempotencyKey: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[A-Za-z0-9._:@/+=~-]+$/)
+    .optional()
+    .describe(
+      "Reuse this key when retrying the same call. Scoped to your user and active workspace; a new call needs a new key.",
+    ),
   agentId: z
     .string()
     .uuid()
@@ -1258,11 +1267,9 @@ export const StartAiVoiceAgentCallSchema = {
     ),
 };
 
-export type StartAiVoiceAgentCallInput = {
-  [K in keyof typeof StartAiVoiceAgentCallSchema]: z.infer<
-    (typeof StartAiVoiceAgentCallSchema)[K]
-  >;
-};
+export type StartAiVoiceAgentCallInput = z.infer<
+  z.ZodObject<typeof StartAiVoiceAgentCallSchema>
+>;
 
 export const GetAiVoiceAgentCallSchema = {
   callId: z
@@ -1274,6 +1281,24 @@ export const GetAiVoiceAgentCallSchema = {
 export type GetAiVoiceAgentCallInput = {
   [K in keyof typeof GetAiVoiceAgentCallSchema]: z.infer<
     (typeof GetAiVoiceAgentCallSchema)[K]
+  >;
+};
+
+export const CancelAiVoiceAgentCallSchema = {
+  callId: z
+    .string()
+    .uuid()
+    .describe("UUID of the queued AI voice agent call to cancel."),
+  confirm: z
+    .literal(true)
+    .describe(
+      "Confirm cancelling this queued call after the human requested it.",
+    ),
+};
+
+export type CancelAiVoiceAgentCallInput = {
+  [K in keyof typeof CancelAiVoiceAgentCallSchema]: z.infer<
+    (typeof CancelAiVoiceAgentCallSchema)[K]
   >;
 };
 

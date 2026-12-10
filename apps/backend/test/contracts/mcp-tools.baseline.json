@@ -126,6 +126,38 @@
       }
     },
     {
+      "name": "cancel_ai_voice_agent_call",
+      "description": "Cancel an AI voice agent call while it is queued and has not been dialed. Read the call with get_ai_voice_agent_call first and confirm with the human. A call already dialing, cancelled or expired cannot be cancelled here.",
+      "annotations": {
+        "title": "Cancel a queued AI voice agent call",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "callId": {
+            "description": "UUID of the queued AI voice agent call to cancel.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "confirm": {
+            "description": "Confirm cancelling this queued call after the human requested it.",
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "callId",
+          "confirm"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
       "name": "create_call_session",
       "description": "Create a Ringee call session: a queue of contacts/phone numbers to call. Returns a magic-link URL the user (or a collaborator) can open without logging in to dial each contact one by one and record outcomes. Phone numbers must be E.164. Provide contactId when possible to enrich the UI with name/company. campaignId and organization scope come from the authenticated session.",
       "annotations": {
@@ -1805,6 +1837,13 @@
       "inputSchema": {
         "type": "object",
         "properties": {
+          "idempotencyKey": {
+            "description": "Reuse this key when retrying the same call. Scoped to your user and active workspace; a new call needs a new key.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[A-Za-z0-9._:@/+=~-]+$"
+          },
           "agentId": {
             "description": "UUID of the AI voice agent that should place the call.",
             "type": "string",

@@ -138,6 +138,7 @@ test("AI voice agents expose qualification configuration alongside existing exec
       "list_lead_qualifications",
       "list_ai_voice_agents",
       "start_ai_voice_agent_call",
+      "cancel_ai_voice_agent_call",
       "get_ai_voice_agent_call",
     ],
   );

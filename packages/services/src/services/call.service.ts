@@ -1697,6 +1697,7 @@ export class CallService implements OnModuleDestroy {
       limit?: number;
       includeMeetings?: boolean;
       includeTranscriptions?: boolean;
+      includePublicRecordings?: boolean;
       includeActivityContext?: boolean;
       orderBy?: "createdAt" | "startedAt" | "endedAt";
       sortDirection?: "asc" | "desc";

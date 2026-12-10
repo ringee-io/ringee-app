@@ -155,7 +155,8 @@ ringee voice-agents list
 ringee voice-agents create-qualification --name "Sales qualification" --template bant
 ringee voice-agents update-qualification <agentId> --config qualification.json
 ringee voice-agents qualifications --min-score 80 --status completed
-ringee voice-agents call <agentId> --to +E164 [--from <numberId>] [--var name=value] --yes
+ringee voice-agents call <agentId> --to +E164 [--from <numberId>] [--var name=value] [--idempotency-key <key>] --yes
+ringee voice-agents cancel-call <callId> --yes
 ringee voice-agents call-result <callId>
 
 ringee config show | check
@@ -186,3 +187,8 @@ spends credits, mints magic links, or deletes data by accident:
   callbacks go with it; the contact and its call history survive).
 - `dnc remove` needs `--yes` — it makes a suppressed number callable again.
 - `voice-agents call` needs `--yes` — it places a real, billed phone call.
+- Reuse `--idempotency-key` when retrying the same agent call. The server scopes
+  it to your user and active workspace; a new call needs a new key. The optional
+  flag and `cancel-call` are available from source and await the next CLI release.
+- `voice-agents cancel-call` requires `--yes` and only withdraws a queued call;
+  it cannot hang up a call that has already been dialed.

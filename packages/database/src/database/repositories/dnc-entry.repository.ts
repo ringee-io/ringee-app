@@ -68,7 +68,13 @@ export class DNCEntryRepository {
   }
 
   async createMany(entries: DNCCreateInput[]): Promise<number> {
-    const result = await this.prisma.dNCEntry.createMany({
+    return (await this.createManyAndReturn(entries)).length;
+  }
+
+  /** Returns only inserted rows; a duplicate or racing bulk add emits nothing twice. */
+  async createManyAndReturn(entries: DNCCreateInput[]): Promise<DNCEntry[]> {
+    if (entries.length === 0) return [];
+    return this.prisma.dNCEntry.createManyAndReturn({
       data: entries.map((e) => ({
         phoneNumber: e.phoneNumber,
         userId: e.userId,
@@ -79,7 +85,6 @@ export class DNCEntryRepository {
       })),
       skipDuplicates: true,
     });
-    return result.count;
   }
 
   async findByPhone(
