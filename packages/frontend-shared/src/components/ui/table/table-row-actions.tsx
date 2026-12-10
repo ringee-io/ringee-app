@@ -21,6 +21,8 @@ interface TableRowActionsProps {
   disabled?: boolean;
   className?: string;
   contentClassName?: string;
+  /** The menu's button, for a dialog an item opens to give the focus back to. */
+  triggerRef?: React.Ref<HTMLButtonElement>;
 }
 
 /**
@@ -37,11 +39,13 @@ export function TableRowActions({
   disabled = false,
   className,
   contentClassName,
+  triggerRef,
 }: TableRowActionsProps) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
+          ref={triggerRef}
           type="button"
           variant="ghost"
           className={cn(

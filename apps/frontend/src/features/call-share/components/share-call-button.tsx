@@ -9,16 +9,20 @@ import { useCallShare } from '../hooks/use-call-share';
 import { ShareCallDialog } from './share-call-dialog';
 
 /**
- * «Share» in the Activities detail header (CALL-017). While a link is live it
- * reads «Shared», with a green dot, and opens the same dialog to manage it.
+ * «Share» in a call's detail — the Activities drawer, the call detail screen
+ * (CALL-017). While a link is live it reads «Shared», with a green dot, and
+ * opens the same dialog to manage it.
  */
 export function ShareCallButton({
   callId,
-  kicker
+  kicker,
+  className
 }: {
   callId: string;
   /** Whose call this is, for the dialog's header. */
   kicker: string;
+  /** Sizes it to the toolbar it sits in; the drawer header's by default. */
+  className?: string;
 }) {
   const t = useTranslations('activities.share');
   const share = useCallShare(callId);
@@ -34,6 +38,7 @@ export function ShareCallButton({
         variant='outline'
         className={cn(
           'mr-[5px] h-[30px] gap-1.5 px-2.5 text-[13px] has-[>svg]:px-2.5',
+          className,
           live && 'border-emerald-400/45 dark:border-emerald-400/45'
         )}
         onClick={() => setOpen(true)}

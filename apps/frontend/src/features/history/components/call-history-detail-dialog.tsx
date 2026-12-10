@@ -26,7 +26,8 @@ export function HistoryCallRowActions({
   callFrom,
   callTo,
   startedAt,
-  phoneNumber
+  phoneNumber,
+  shareLabel
 }: {
   callId: string;
   recordingUrl?: string | null;
@@ -34,6 +35,8 @@ export function HistoryCallRowActions({
   callTo?: string;
   startedAt?: string | null;
   phoneNumber?: string;
+  /** Whose call it is, for the share dialog's header. */
+  shareLabel?: string;
 }) {
   const [, setCallId] = useQueryState('callId', callIdQuery);
 
@@ -45,6 +48,7 @@ export function HistoryCallRowActions({
       callTo={callTo}
       startedAt={startedAt}
       phoneNumber={phoneNumber}
+      shareLabel={shareLabel}
       onView={() => void setCallId(callId)}
     />
   );
@@ -62,9 +66,10 @@ export function CallHistoryDetailDialog() {
   const dateFrom = searchParams.get('dateFrom');
   const dateTo = searchParams.get('dateTo');
   const memberId = searchParams.get('memberId');
+  const agentId = searchParams.get('agentId');
   const filters = useMemo(
-    () => ({ dateFrom, dateTo, memberId }),
-    [dateFrom, dateTo, memberId]
+    () => ({ dateFrom, dateTo, memberId, agentId }),
+    [dateFrom, dateTo, memberId, agentId]
   );
 
   useEffect(() => {
@@ -126,6 +131,15 @@ export function CallHistoryDetailDialog() {
       const target = event.target as HTMLElement | null;
       if (
         target?.closest('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return;
+      }
+      // A dialog over the detail (sharing the call) keeps the arrows: moving
+      // to another call would swap the call under it.
+      if (
+        document.querySelectorAll(
+          '[data-slot="dialog-content"], [data-slot="alert-dialog-content"]'
+        ).length > 1
       ) {
         return;
       }

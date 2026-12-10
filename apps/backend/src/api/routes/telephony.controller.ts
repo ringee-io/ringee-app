@@ -51,6 +51,7 @@ import {
 } from "@ringee/database";
 import {
   historyViewer,
+  optionalAgentFilter,
   optionalChoice,
   optionalText,
   optionalUuid,
@@ -451,10 +452,10 @@ export class TelephonyController {
   }
 
   /**
-   * What the Activities filters offer: the people, numbers, campaigns,
-   * companies and outcomes in the calls the caller may see in the period,
-   * and the lists they may see. A member is offered only what is in their
-   * own calls, and no other people.
+   * What the Activities filters offer: the people, AI voice agents, numbers,
+   * campaigns, companies and outcomes in the calls the caller may see in the
+   * period, and the lists they may see. A member is offered only what is in
+   * their own calls, and no other people.
    */
   @Get("calls/filter-options")
   async getCallFilterOptions(
@@ -475,6 +476,24 @@ export class TelephonyController {
     );
   }
 
+  /**
+   * The AI voice agents in the calls the caller may see in the period: the
+   * call history's agent filter. A member is offered only the agents in their
+   * own calls. Declared before `calls/:id`, which would take "agents" for an id.
+   */
+  @Get("calls/agents")
+  async getCallAgents(
+    @CurrentUser() user: CurrentUserData,
+    @Query("dateFrom") dateFrom?: string,
+    @Query("dateTo") dateTo?: string,
+  ) {
+    return this.callService.historyAgentOptions(createOwnershipContext(user), {
+      userId: historyViewer(user).userId,
+      dateFrom: parseDateBoundQuery(dateFrom, "dateFrom"),
+      dateTo: parseDateBoundQuery(dateTo, "dateTo"),
+    });
+  }
+
   @Get("calls/by-session/:sessionId")
   async getCallBySession(
     @CurrentUser() user: CurrentUserData,
@@ -493,7 +512,12 @@ export class TelephonyController {
     @CurrentUser() user: CurrentUserData,
     @Param("id", ParseUUIDPipe) id: string,
     @Query()
-    query: { dateFrom?: string; dateTo?: string; userId?: string } = {},
+    query: {
+      dateFrom?: string;
+      dateTo?: string;
+      userId?: string;
+      agentId?: string;
+    } = {},
   ) {
     const ctx = createOwnershipContext(user);
     const requestedUserId = query.userId === "me" ? ctx.userId : query.userId;
@@ -504,6 +528,7 @@ export class TelephonyController {
       filterUserId: resolveMemberFilter(user, requestedUserId),
       dateFrom,
       dateTo,
+      aiAgent: optionalAgentFilter(query.agentId),
     });
   }
 
@@ -631,6 +656,8 @@ interface CallHistoryQuery {
   campaignId?: string;
   contactId?: string;
   userId?: string;
+  /** An AI voice agent's id, `any` or `none` (people's calls). */
+  agentId?: string;
   outcome?: string | string[];
   dateFrom?: string;
   dateTo?: string;
@@ -643,8 +670,9 @@ const CALL_OUTCOMES = Object.values(CallOutcome) as CallOutcome[];
 
 /**
  * The call history's filters, checked: whose calls (`historyViewer` — a
- * member is always narrowed to themselves), a search, a direction, a line,
- * a list, a company, a campaign, outcomes and a date range.
+ * member is always narrowed to themselves), who handled them (an AI voice
+ * agent, any, or people), a search, a direction, a line, a list, a company,
+ * a campaign, outcomes and a date range.
  */
 function callHistoryFilters(
   user: CurrentUserData,
@@ -672,6 +700,7 @@ function callHistoryFilters(
     callId: optionalUuid(query.callId, "callId"),
     campaignId: optionalUuid(query.campaignId, "campaignId"),
     contactId: optionalUuid(query.contactId, "contactId"),
+    aiAgent: optionalAgentFilter(query.agentId),
     outcome: outcomes,
     dateFrom: parseDateBoundQuery(query.dateFrom, "dateFrom"),
     dateTo: parseDateBoundQuery(query.dateTo, "dateTo"),

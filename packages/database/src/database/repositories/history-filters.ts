@@ -38,6 +38,68 @@ export function callLineWhere(line: string): Prisma.CallWhereInput {
   };
 }
 
+/** `Call.source` on a call an AI voice agent placed or answered. */
+const AI_VOICE_AGENT_CALL_SOURCE = "ai_voice_agent";
+
+/**
+ * Who handled the records a history screen lists. AI voice agents work the
+ * same calls and callbacks people do, so a workspace measures them the same
+ * way: one agent's records, every agent's, or only people's (CALL-016).
+ */
+export type HistoryAgentFilter =
+  | { kind: "agent"; agentId: string }
+  | { kind: "any" }
+  | { kind: "none" };
+
+/**
+ * A call an AI voice agent placed or answered, by either mark it carries: its
+ * source, or the agent call bound to it.
+ */
+const AGENT_CALL_WHERE: Prisma.CallWhereInput = {
+  OR: [
+    { source: AI_VOICE_AGENT_CALL_SOURCE },
+    { aiVoiceAgentCall: { isNot: null } },
+  ],
+};
+
+/**
+ * The calls an agent filter keeps. One agent's calls are the ones it placed or
+ * answered and the ones it took over from another agent (AGENT-021): a call
+ * two agents worked counts for both. Only people's calls carry neither mark —
+ * written without `NOT`, which would drop the rows whose source is null.
+ */
+export function callAgentWhere(
+  filter: HistoryAgentFilter,
+): Prisma.CallWhereInput {
+  switch (filter.kind) {
+    case "any":
+      return AGENT_CALL_WHERE;
+    case "none":
+      return {
+        AND: [
+          {
+            OR: [
+              { source: null },
+              { source: { not: AI_VOICE_AGENT_CALL_SOURCE } },
+            ],
+          },
+          { aiVoiceAgentCall: { is: null } },
+        ],
+      };
+    case "agent":
+      return {
+        aiVoiceAgentCall: {
+          is: {
+            OR: [
+              { agentId: filter.agentId },
+              { participants: { some: { agentId: filter.agentId } } },
+            ],
+          },
+        },
+      };
+  }
+}
+
 /**
  * The calls a viewer may open (CALL-016): every call of the workspace for
  * whoever runs it, only their own for an org member. `memberId` is that

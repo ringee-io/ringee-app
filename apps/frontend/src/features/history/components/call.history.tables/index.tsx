@@ -11,6 +11,7 @@ import { useTranslations } from 'next-intl';
 import { DateRangeFilter } from '@/components/date-range-filter';
 import { useMemberFilterColumn } from '@/components/use-member-filter-column';
 import { CallHistoryDetailDialog } from '../call-history-detail-dialog';
+import { useAgentFilterColumn } from './use-agent-filter-column';
 
 interface CallTableParams<TData, TValue> {
   data: TData[];
@@ -24,6 +25,7 @@ export function CallTable<TData, TValue>({
 }: CallTableParams<TData, TValue>) {
   const [pageSize] = useQueryState('perPage', parseAsInteger.withDefault(10));
   const t = useTranslations('common.memberFilter');
+  const tAgent = useTranslations('calls.history.agentFilter');
 
   const pageCount = Math.ceil(totalItems / pageSize);
 
@@ -31,12 +33,17 @@ export function CallTable<TData, TValue>({
   // freelancers don't get the column; the date filter below is for everyone.
   const { column: memberColumn, options: memberOptions } =
     useMemberFilterColumn<TData>();
+  // Who handled the call — an AI voice agent or people — for everyone who
+  // has agent calls to look at, not only admins.
+  const { column: agentColumn, options: agentOptions } =
+    useAgentFilterColumn<TData>();
   const tableColumns = React.useMemo(
-    () =>
-      memberColumn
-        ? [...columns, memberColumn as ColumnDef<TData, TValue>]
-        : columns,
-    [columns, memberColumn]
+    () => [
+      ...columns,
+      ...(memberColumn ? [memberColumn as ColumnDef<TData, TValue>] : []),
+      agentColumn as ColumnDef<TData, TValue>
+    ],
+    [agentColumn, columns, memberColumn]
   );
 
   const { table } = useDataTable({
@@ -46,7 +53,7 @@ export function CallTable<TData, TValue>({
     shallow: false,
     debounceMs: 500,
     initialState: {
-      columnVisibility: { memberId: false },
+      columnVisibility: { memberId: false, agentId: false },
       columnPinning: { right: ['actions'] }
     }
   });
@@ -54,6 +61,11 @@ export function CallTable<TData, TValue>({
   const memberTableColumn = memberColumn
     ? table.getColumn('memberId')
     : undefined;
+  const agentTableColumn = table.getColumn('agentId');
+  // Shown once there are agents to offer, or while a link's filter is on.
+  const showAgentFilter =
+    !!agentTableColumn &&
+    (agentOptions.length > 0 || agentTableColumn.getIsFiltered());
 
   return (
     <>
@@ -67,6 +79,13 @@ export function CallTable<TData, TValue>({
                 column={memberTableColumn}
                 title={t('member')}
                 options={memberOptions}
+              />
+            )}
+            {showAgentFilter && (
+              <DataTableFacetedFilter
+                column={agentTableColumn}
+                title={tAgent('label')}
+                options={agentOptions}
               />
             )}
           </div>

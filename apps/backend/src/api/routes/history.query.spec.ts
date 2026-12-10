@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BadRequestException } from "@nestjs/common";
-import { optionalInstant } from "./history.query";
+import { optionalAgentFilter, optionalInstant } from "./history.query";
 
 describe("optionalInstant", () => {
   it("reads an instant on a real day, whatever its offset", () => {
@@ -35,6 +35,28 @@ describe("optionalInstant", () => {
         (error: unknown) =>
           error instanceof BadRequestException &&
           error.message === "dayStart must be a valid date",
+        raw,
+      );
+  });
+});
+
+describe("optionalAgentFilter", () => {
+  it("reads one agent, every agent or only people", () => {
+    const agentId = "6f1c1f0e-8f7e-4c55-9d1e-2b9d1c0a4e11";
+    assert.deepEqual(optionalAgentFilter(agentId), { kind: "agent", agentId });
+    assert.deepEqual(optionalAgentFilter("any"), { kind: "any" });
+    assert.deepEqual(optionalAgentFilter("none"), { kind: "none" });
+    assert.equal(optionalAgentFilter(undefined), undefined);
+    assert.equal(optionalAgentFilter(""), undefined);
+  });
+
+  it("refuses anything else as a 400", () => {
+    for (const raw of ["all", "agent-1", "ANY", "1 OR 1=1"])
+      assert.throws(
+        () => optionalAgentFilter(raw),
+        (error: unknown) =>
+          error instanceof BadRequestException &&
+          error.message === "agentId must be a UUID, any or none",
         raw,
       );
   });

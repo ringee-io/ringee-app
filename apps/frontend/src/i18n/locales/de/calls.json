@@ -72,7 +72,14 @@
       "downloadRecording": "Aufzeichnung herunterladen",
       "source": "Quelle",
       "details": "Details",
-      "copyCallId": "Anruf-ID kopieren"
+      "copyCallId": "Anruf-ID kopieren",
+      "shareCall": "Anruf teilen"
+    },
+    "agentFilter": {
+      "label": "KI-Agent",
+      "all": "Personen und KI-Agenten",
+      "anyAgent": "Alle KI-Agenten",
+      "peopleOnly": "Nur Personen"
     },
     "rowActions": {
       "menu": "Aktionen",
@@ -189,6 +196,10 @@
         "title": "Rückrufe filtern",
         "user": "Benutzer",
         "allUsers": "Alle Benutzer",
+        "agent": "KI-Agent",
+        "allAgents": "Personen und KI-Agenten",
+        "anyAgent": "Alle KI-Agenten",
+        "peopleOnly": "Nur Personen",
         "line": "Ringee-Nummer",
         "myLine": "Meine Ringee-Nummer",
         "allLines": "Alle Nummern",

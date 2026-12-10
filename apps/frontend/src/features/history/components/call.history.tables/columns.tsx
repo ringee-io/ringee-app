@@ -40,7 +40,7 @@ type Call = {
   durationSeconds: number;
   startedAt: string | null;
   recordings?: RecordingData[];
-  contact?: { name?: string | null };
+  contact?: { name?: string | null; company?: string | null };
   /** Origin channel. Null on rows that predate the column (web dialer). */
   source?: CallSource;
   /** Present only on a call an AI voice agent placed. */
@@ -350,6 +350,11 @@ export const columns: ColumnDef<Call>[] = [
           callTo={row.original.toNumber}
           startedAt={row.original.startedAt}
           phoneNumber={phoneNumber}
+          shareLabel={
+            [row.original.contact?.name, row.original.contact?.company]
+              .filter(Boolean)
+              .join(' · ') || undefined
+          }
         />
       );
     }

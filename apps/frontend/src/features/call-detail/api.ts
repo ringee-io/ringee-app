@@ -15,6 +15,8 @@ export interface CallDetailNavigationFilters {
   dateFrom?: string | null;
   dateTo?: string | null;
   memberId?: string | null;
+  /** An AI voice agent's id, `any` or `none`, as the history filters it. */
+  agentId?: string | null;
 }
 
 /**
@@ -36,6 +38,7 @@ export function useCallDetailApi() {
         if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
         if (filters.dateTo) params.set('dateTo', filters.dateTo);
         if (filters.memberId) params.set('userId', filters.memberId);
+        if (filters.agentId) params.set('agentId', filters.agentId);
         const query = params.toString();
 
         return api.get<CallDetailNavigation>(

@@ -1735,6 +1735,18 @@ export class CallService implements OnModuleDestroy {
   }
 
   /**
+   * The AI voice agents in the calls the viewer may see in a period, for the
+   * call history's agent filter. A member's come from their own calls, because
+   * their `userId` is already forced.
+   */
+  async historyAgentOptions(
+    ctx: OwnershipContext,
+    filters: Pick<CallHistoryFilters, "userId" | "dateFrom" | "dateTo">,
+  ): Promise<{ id: string; name: string }[]> {
+    return this.callRepository.historyAgentOptions(ctx, filters);
+  }
+
+  /**
    * One call with everything the detail screen shows.
    *
    * `NotFoundException` is deliberately the only failure: a call in another
@@ -1759,6 +1771,7 @@ export class CallService implements OnModuleDestroy {
       filterUserId?: string;
       dateFrom?: string;
       dateTo?: string;
+      aiAgent?: CallHistoryFilters["aiAgent"];
     } = {},
   ) {
     const navigation = await this.callRepository.findNavigationForOwner(
