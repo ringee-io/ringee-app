@@ -1,0 +1,822 @@
+{
+  "$comment": "Every MCP tool call the published CLI ringee@0.3.0 can make, with the arguments its commands build. Read from dist/index.js of the npm tarball (integrity below) on 2026-12-10; the tarball was never executed. 0.3.0's client schemas have no defaults or transforms, so the wire arguments are the command's object without undefined fields. Enumerated options are swept: every value the CLI offers must still be accepted. An installed CLI breaks if any of these is refused (docs/developer-platform/COMPATIBILITY.md §4.3). Never edit a call to make it pass: change the server instead.",
+  "package": "ringee@0.3.0",
+  "integrity": "sha512-LbVRWs37x4WFooLifZw8i+UCzCWnkTG18KSRWMPugFUHqnejN/LzROFxw8YCrNVsrWCyxsMaiatmibizaAg/4Q==",
+  "clientInfoName": "ringee-cli",
+  "tools": [
+    "add_campaign_leads",
+    "add_to_dnc",
+    "create_call_session",
+    "create_callback",
+    "create_contact",
+    "delete_call_session",
+    "delete_campaign_lead",
+    "delete_contact",
+    "find_contacts_by_outcome",
+    "get_ai_pipeline_results",
+    "get_ai_voice_agent_call",
+    "get_call_analytics",
+    "get_call_session",
+    "get_campaign",
+    "get_campaign_analytics",
+    "get_contact",
+    "get_day_activity",
+    "import_leads_as_contacts",
+    "list_ai_pipelines",
+    "list_ai_voice_agents",
+    "list_callbacks",
+    "list_calls",
+    "list_campaign_leads",
+    "list_campaigns",
+    "list_dnc",
+    "list_workspaces",
+    "log_call_outcome",
+    "remove_from_dnc",
+    "reveal_lead",
+    "schedule_meeting",
+    "search_contacts",
+    "search_leads",
+    "start_ai_voice_agent_call",
+    "switch_workspace",
+    "update_call_session",
+    "update_campaign_status",
+    "update_contact"
+  ],
+  "calls": [
+    {
+      "command": "ringee workspace list",
+      "tool": "list_workspaces",
+      "arguments": {}
+    },
+    {
+      "command": "ringee workspace use personal",
+      "tool": "switch_workspace",
+      "arguments": { "workspaceId": "personal" }
+    },
+    {
+      "command": "ringee workspace use <organizationId>",
+      "tool": "switch_workspace",
+      "arguments": { "workspaceId": "55555555-0000-4000-8000-000000000001" }
+    },
+    {
+      "command": "ringee workspace use \"Acme Sales\"",
+      "tool": "switch_workspace",
+      "arguments": { "workspaceId": "Acme Sales" }
+    },
+    {
+      "command": "ringee contacts search ada",
+      "tool": "search_contacts",
+      "arguments": { "query": "ada" }
+    },
+    {
+      "command": "ringee contacts search \"*\" --page 2 --limit 50",
+      "tool": "search_contacts",
+      "arguments": { "query": "*", "page": 2, "limit": 50 }
+    },
+    {
+      "command": "ringee contacts get <contactId>",
+      "tool": "get_contact",
+      "arguments": { "contactId": "33333333-3333-4333-8333-333333333333" }
+    },
+    {
+      "command": "ringee contacts by-outcome sale",
+      "tool": "find_contacts_by_outcome",
+      "arguments": { "outcomes": ["sale"], "match": "any" }
+    },
+    {
+      "command": "ringee contacts by-outcome <every outcome> --match last --include-unreachable --page 2 --limit 50",
+      "tool": "find_contacts_by_outcome",
+      "arguments": {
+        "outcomes": [
+          "meeting_booked",
+          "sale",
+          "interested",
+          "follow_up",
+          "callback_scheduled",
+          "not_interested",
+          "no_answer",
+          "no_conversation",
+          "voicemail",
+          "wrong_number",
+          "gatekeeper"
+        ],
+        "match": "last",
+        "includeUnreachable": true,
+        "page": 2,
+        "limit": 50
+      }
+    },
+    {
+      "command": "ringee contacts create --phone +14155550100",
+      "tool": "create_contact",
+      "arguments": { "phoneNumber": "+14155550100" }
+    },
+    {
+      "command": "ringee contacts create --phone ... --name ... --first ... --last ... --email ... --title ... --company ... --note ...",
+      "tool": "create_contact",
+      "arguments": {
+        "phoneNumber": "+14155550100",
+        "name": "Ada Lovelace",
+        "firstName": "Ada",
+        "lastName": "Lovelace",
+        "email": "ada@example.com",
+        "jobTitle": "Founder",
+        "organization": "Analytical Engines",
+        "note": "Met at the conference"
+      }
+    },
+    {
+      "command": "ringee contacts update <contactId> --name ...",
+      "tool": "update_contact",
+      "arguments": {
+        "contactId": "33333333-3333-4333-8333-333333333333",
+        "name": "Ada King"
+      }
+    },
+    {
+      "command": "ringee contacts update <contactId> --phone ... --name ... --first ... --last ... --email ... --title ... --company ...",
+      "tool": "update_contact",
+      "arguments": {
+        "contactId": "33333333-3333-4333-8333-333333333333",
+        "phoneNumber": "+14155550101",
+        "name": "Ada King",
+        "firstName": "Ada",
+        "lastName": "King",
+        "email": "ada.king@example.com",
+        "jobTitle": "Countess",
+        "organization": "Analytical Engines"
+      }
+    },
+    {
+      "command": "ringee contacts delete <contactId> --confirm-phone +14155550100 --yes",
+      "tool": "delete_contact",
+      "arguments": {
+        "contactId": "33333333-3333-4333-8333-333333333333",
+        "confirm": true,
+        "confirmPhoneNumber": "+14155550100"
+      }
+    },
+    {
+      "command": "ringee leads search",
+      "tool": "search_leads",
+      "arguments": {}
+    },
+    {
+      "command": "ringee leads search --provider apollo --keywords ... --title ... --seniority ... --department ... --industry ... --country ... --city ... --company ... --domain ... --has-email --has-phone --page 2 --per-page 25",
+      "tool": "search_leads",
+      "arguments": {
+        "provider": "apollo",
+        "keywords": "fintech payments",
+        "jobTitles": ["CEO", "Head of Sales"],
+        "seniorities": ["c_suite"],
+        "departments": ["sales"],
+        "industries": ["Financial Services"],
+        "personCountries": ["United States"],
+        "personCities": ["New York"],
+        "companyNames": ["Example Payments"],
+        "companyDomains": ["example.com"],
+        "hasEmail": true,
+        "hasPhone": true,
+        "page": 2,
+        "perPage": 25
+      }
+    },
+    {
+      "command": "ringee leads search --provider prospeo",
+      "tool": "search_leads",
+      "arguments": { "provider": "prospeo" }
+    },
+    {
+      "command": "ringee leads reveal <jobId> <externalId> --yes",
+      "tool": "reveal_lead",
+      "arguments": {
+        "jobId": "88888888-8888-4888-8888-888888888888",
+        "externalId": "apollo-person-1",
+        "revealPhone": false
+      }
+    },
+    {
+      "command": "ringee leads reveal <jobId> <externalId> --phone --yes",
+      "tool": "reveal_lead",
+      "arguments": {
+        "jobId": "88888888-8888-4888-8888-888888888888",
+        "externalId": "apollo-person-1",
+        "revealPhone": true
+      }
+    },
+    {
+      "command": "ringee leads import <jobId> <externalId> <externalId>",
+      "tool": "import_leads_as_contacts",
+      "arguments": {
+        "jobId": "88888888-8888-4888-8888-888888888888",
+        "externalIds": ["apollo-person-1", "apollo-person-2"]
+      }
+    },
+    {
+      "command": "ringee sessions create --contact <contactId> --yes",
+      "tool": "create_call_session",
+      "arguments": {
+        "contacts": [{ "contactId": "33333333-3333-4333-8333-333333333333" }]
+      }
+    },
+    {
+      "command": "ringee sessions create --contact ... --phone ... --title ... --campaign ... --expires 120 --max-calls 10 --yes",
+      "tool": "create_call_session",
+      "arguments": {
+        "contacts": [
+          { "contactId": "33333333-3333-4333-8333-333333333333" },
+          { "phoneNumber": "+14155550102" }
+        ],
+        "title": "Monday follow-ups",
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "expiresInMinutes": 120,
+        "maxCalls": 10
+      }
+    },
+    {
+      "command": "ringee sessions get <callSessionId>",
+      "tool": "get_call_session",
+      "arguments": { "callSessionId": "77777777-7777-4777-8777-777777777777" }
+    },
+    {
+      "command": "ringee sessions update <callSessionId> --title ...",
+      "tool": "update_call_session",
+      "arguments": {
+        "callSessionId": "77777777-7777-4777-8777-777777777777",
+        "title": "Tuesday follow-ups"
+      }
+    },
+    {
+      "command": "ringee sessions update <callSessionId> --campaign null",
+      "tool": "update_call_session",
+      "arguments": {
+        "callSessionId": "77777777-7777-4777-8777-777777777777",
+        "campaignId": null
+      }
+    },
+    {
+      "command": "ringee sessions update <callSessionId> --campaign <campaignId> --expires 60",
+      "tool": "update_call_session",
+      "arguments": {
+        "callSessionId": "77777777-7777-4777-8777-777777777777",
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "expiresInMinutes": 60
+      }
+    },
+    {
+      "command": "ringee sessions revoke <callSessionId> --yes",
+      "tool": "delete_call_session",
+      "arguments": { "callSessionId": "77777777-7777-4777-8777-777777777777" }
+    },
+    {
+      "command": "ringee calls list",
+      "tool": "list_calls",
+      "arguments": {}
+    },
+    {
+      "command": "ringee calls list --campaign <campaignId>",
+      "tool": "list_calls",
+      "arguments": { "campaignId": "55555555-5555-4555-8555-555555555555" }
+    },
+    {
+      "command": "ringee calls list --contact ... --campaign none --outcome <every outcome> --status <every status> --from ... --to ... --page 2 --limit 50",
+      "tool": "list_calls",
+      "arguments": {
+        "contactId": "33333333-3333-4333-8333-333333333333",
+        "campaignId": "none",
+        "outcome": [
+          "meeting_booked",
+          "sale",
+          "interested",
+          "follow_up",
+          "callback_scheduled",
+          "not_interested",
+          "no_answer",
+          "no_conversation",
+          "voicemail",
+          "wrong_number",
+          "gatekeeper"
+        ],
+        "status": [
+          "pending",
+          "ringing",
+          "answered",
+          "recording",
+          "completed",
+          "failed"
+        ],
+        "dateFrom": "2026-12-01T00:00:00-05:00",
+        "dateTo": "2026-12-10T23:59:59-05:00",
+        "page": 2,
+        "limit": 50
+      }
+    },
+    {
+      "command": "ringee outcomes log <callId> meeting_booked",
+      "tool": "log_call_outcome",
+      "arguments": {
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "outcome": "meeting_booked"
+      }
+    },
+    {
+      "command": "ringee outcomes log <callId> sale --note ...",
+      "tool": "log_call_outcome",
+      "arguments": {
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "outcome": "sale",
+        "outcomeNote": "Signed the annual plan"
+      }
+    },
+    {
+      "command": "ringee outcomes log <callId> interested",
+      "tool": "log_call_outcome",
+      "arguments": {
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "outcome": "interested"
+      }
+    },
+    {
+      "command": "ringee outcomes log <callId> follow_up",
+      "tool": "log_call_outcome",
+      "arguments": {
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "outcome": "follow_up"
+      }
+    },
+    {
+      "command": "ringee outcomes log <callId> callback_scheduled",
+      "tool": "log_call_outcome",
+      "arguments": {
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "outcome": "callback_scheduled"
+      }
+    },
+    {
+      "command": "ringee outcomes log <callId> not_interested",
+      "tool": "log_call_outcome",
+      "arguments": {
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "outcome": "not_interested"
+      }
+    },
+    {
+      "command": "ringee outcomes log <callId> no_answer",
+      "tool": "log_call_outcome",
+      "arguments": {
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "outcome": "no_answer"
+      }
+    },
+    {
+      "command": "ringee outcomes log <callId> no_conversation",
+      "tool": "log_call_outcome",
+      "arguments": {
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "outcome": "no_conversation"
+      }
+    },
+    {
+      "command": "ringee outcomes log <callId> voicemail",
+      "tool": "log_call_outcome",
+      "arguments": {
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "outcome": "voicemail"
+      }
+    },
+    {
+      "command": "ringee outcomes log <callId> wrong_number",
+      "tool": "log_call_outcome",
+      "arguments": {
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "outcome": "wrong_number"
+      }
+    },
+    {
+      "command": "ringee outcomes log <callId> gatekeeper",
+      "tool": "log_call_outcome",
+      "arguments": {
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "outcome": "gatekeeper"
+      }
+    },
+    {
+      "command": "ringee callbacks list",
+      "tool": "list_callbacks",
+      "arguments": {}
+    },
+    {
+      "command": "ringee callbacks list --status scheduled --page 2 --limit 50",
+      "tool": "list_callbacks",
+      "arguments": { "status": "scheduled", "page": 2, "limit": 50 }
+    },
+    {
+      "command": "ringee callbacks list --status due",
+      "tool": "list_callbacks",
+      "arguments": { "status": "due" }
+    },
+    {
+      "command": "ringee callbacks list --status in_progress",
+      "tool": "list_callbacks",
+      "arguments": { "status": "in_progress" }
+    },
+    {
+      "command": "ringee callbacks list --status completed",
+      "tool": "list_callbacks",
+      "arguments": { "status": "completed" }
+    },
+    {
+      "command": "ringee callbacks list --status missed",
+      "tool": "list_callbacks",
+      "arguments": { "status": "missed" }
+    },
+    {
+      "command": "ringee callbacks list --status cancelled",
+      "tool": "list_callbacks",
+      "arguments": { "status": "cancelled" }
+    },
+    {
+      "command": "ringee callbacks create <contactId> <scheduledAt>",
+      "tool": "create_callback",
+      "arguments": {
+        "contactId": "33333333-3333-4333-8333-333333333333",
+        "scheduledAt": "2026-12-15T15:00:00-05:00"
+      }
+    },
+    {
+      "command": "ringee callbacks create <contactId> <scheduledAt> --call <callId> --note ...",
+      "tool": "create_callback",
+      "arguments": {
+        "contactId": "33333333-3333-4333-8333-333333333333",
+        "scheduledAt": "2026-12-15T15:00:00-05:00",
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "note": "Call back after the board meeting"
+      }
+    },
+    {
+      "command": "ringee meetings schedule <contactId> <scheduledAt>",
+      "tool": "schedule_meeting",
+      "arguments": {
+        "contactId": "33333333-3333-4333-8333-333333333333",
+        "scheduledAt": "2026-12-16T10:00:00-05:00"
+      }
+    },
+    {
+      "command": "ringee meetings schedule <contactId> <scheduledAt> --title ... --duration 45 --location ... --email ... --call ... --calendar ... --notes ...",
+      "tool": "schedule_meeting",
+      "arguments": {
+        "contactId": "33333333-3333-4333-8333-333333333333",
+        "scheduledAt": "2026-12-16T10:00:00-05:00",
+        "title": "Product demo",
+        "duration": 45,
+        "location": "https://meet.example.com/demo",
+        "attendeeEmail": "ada@example.com",
+        "callId": "44444444-4444-4444-8444-444444444444",
+        "calendarId": "99999999-9999-4999-8999-999999999999",
+        "notes": "Bring pricing"
+      }
+    },
+    {
+      "command": "ringee campaigns list",
+      "tool": "list_campaigns",
+      "arguments": {}
+    },
+    {
+      "command": "ringee campaigns list --search ... --status draft --page 2 --limit 50",
+      "tool": "list_campaigns",
+      "arguments": { "search": "q4", "status": "draft", "page": 2, "limit": 50 }
+    },
+    {
+      "command": "ringee campaigns list --status active",
+      "tool": "list_campaigns",
+      "arguments": { "status": "active" }
+    },
+    {
+      "command": "ringee campaigns list --status paused",
+      "tool": "list_campaigns",
+      "arguments": { "status": "paused" }
+    },
+    {
+      "command": "ringee campaigns list --status completed",
+      "tool": "list_campaigns",
+      "arguments": { "status": "completed" }
+    },
+    {
+      "command": "ringee campaigns get <campaignId>",
+      "tool": "get_campaign",
+      "arguments": { "campaignId": "55555555-5555-4555-8555-555555555555" }
+    },
+    {
+      "command": "ringee campaigns status <campaignId> draft",
+      "tool": "update_campaign_status",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "status": "draft"
+      }
+    },
+    {
+      "command": "ringee campaigns status <campaignId> active",
+      "tool": "update_campaign_status",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "status": "active"
+      }
+    },
+    {
+      "command": "ringee campaigns status <campaignId> paused",
+      "tool": "update_campaign_status",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "status": "paused"
+      }
+    },
+    {
+      "command": "ringee campaigns status <campaignId> completed",
+      "tool": "update_campaign_status",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "status": "completed"
+      }
+    },
+    {
+      "command": "ringee campaigns leads <campaignId>",
+      "tool": "list_campaign_leads",
+      "arguments": { "campaignId": "55555555-5555-4555-8555-555555555555" }
+    },
+    {
+      "command": "ringee campaigns leads <campaignId> --status <each lead status> --page 2 --limit 50",
+      "tool": "list_campaign_leads",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "status": "pending",
+        "page": 2,
+        "limit": 50
+      },
+      "sweep": {
+        "status": [
+          "pending",
+          "queued",
+          "locked",
+          "dialing",
+          "in_call",
+          "wrap_up",
+          "dispositioned",
+          "scheduled",
+          "completed",
+          "exhausted",
+          "dnc",
+          "called",
+          "dead"
+        ]
+      }
+    },
+    {
+      "command": "ringee campaigns add-lead <campaignId> --phone ... --name ...",
+      "tool": "add_campaign_leads",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "leads": [{ "name": "Ada Lovelace", "phone": "+14155550100" }]
+      }
+    },
+    {
+      "command": "ringee campaigns add-lead <campaignId> --phone ... --name ... --email ... --company ... --title ... --state ... --website ...",
+      "tool": "add_campaign_leads",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "leads": [
+          {
+            "name": "Ada Lovelace",
+            "phone": "+14155550100",
+            "email": "ada@example.com",
+            "company": "Analytical Engines",
+            "jobTitle": "Founder",
+            "state": "CA",
+            "website": "https://example.com"
+          }
+        ]
+      }
+    },
+    {
+      "command": "ringee campaigns import-leads <campaignId> leads.json",
+      "tool": "add_campaign_leads",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "leads": [
+          {
+            "name": "Ada Lovelace",
+            "phone": "+14155550100",
+            "email": "ada@example.com",
+            "company": "Analytical Engines",
+            "jobTitle": "Founder",
+            "state": "CA",
+            "website": "https://example.com",
+            "revenue": "$1M-$10M",
+            "companySize": "11-50"
+          },
+          { "name": "Charles Babbage", "phone": "+442079460123" }
+        ]
+      }
+    },
+    {
+      "command": "ringee campaigns delete-lead <campaignId> <leadId> --yes",
+      "tool": "delete_campaign_lead",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "leadId": "66666666-6666-4666-8666-666666666666",
+        "confirm": true
+      }
+    },
+    {
+      "command": "ringee campaigns analytics <campaignId>",
+      "tool": "get_campaign_analytics",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "includeAgents": true
+      }
+    },
+    {
+      "command": "ringee campaigns analytics <campaignId> --from ... --to ... --no-agents --hourly",
+      "tool": "get_campaign_analytics",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "startDate": "2026-12-01T00:00:00-05:00",
+        "endDate": "2026-12-10T23:59:59-05:00",
+        "includeAgents": false,
+        "includeHourly": true
+      }
+    },
+    {
+      "command": "ringee analytics calls",
+      "tool": "get_call_analytics",
+      "arguments": {}
+    },
+    {
+      "command": "ringee analytics calls --range <each range>",
+      "tool": "get_call_analytics",
+      "arguments": { "range": "today" },
+      "sweep": {
+        "range": ["today", "yesterday", "7d", "30d", "this_month", "last_month"]
+      }
+    },
+    {
+      "command": "ringee analytics calls --from ... --to ... --campaign none --outcome sale --scope organization --member <userId> --include <every block>",
+      "tool": "get_call_analytics",
+      "arguments": {
+        "from": "2026-12-01T00:00:00-05:00",
+        "to": "2026-12-10T23:59:59-05:00",
+        "campaignId": "none",
+        "outcome": "sale",
+        "scope": "organization",
+        "memberUserId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "include": [
+          "kpis",
+          "funnel",
+          "by-outcome",
+          "over-time",
+          "best-time-of-day",
+          "agents"
+        ]
+      }
+    },
+    {
+      "command": "ringee analytics calls --campaign <campaignId> --scope personal",
+      "tool": "get_call_analytics",
+      "arguments": {
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "scope": "personal"
+      }
+    },
+    {
+      "command": "ringee analytics day 2026-12-10",
+      "tool": "get_day_activity",
+      "arguments": {
+        "date": "2026-12-10",
+        "includeCallbacks": true,
+        "includeMeetings": true
+      }
+    },
+    {
+      "command": "ringee analytics day 2026-12-10 --offset -04:00 --campaign none --outcome sale interested --no-callbacks --no-meetings --limit 100",
+      "tool": "get_day_activity",
+      "arguments": {
+        "date": "2026-12-10",
+        "utcOffset": "-04:00",
+        "campaignId": "none",
+        "outcome": ["sale", "interested"],
+        "includeCallbacks": false,
+        "includeMeetings": false,
+        "limit": 100
+      }
+    },
+    {
+      "command": "ringee analytics day 2026-12-10 --offset +05:30 --campaign <campaignId>",
+      "tool": "get_day_activity",
+      "arguments": {
+        "date": "2026-12-10",
+        "utcOffset": "+05:30",
+        "campaignId": "55555555-5555-4555-8555-555555555555",
+        "includeCallbacks": true,
+        "includeMeetings": true
+      }
+    },
+    {
+      "command": "ringee dnc list",
+      "tool": "list_dnc",
+      "arguments": {}
+    },
+    {
+      "command": "ringee dnc list --search 415 --page 2 --limit 50",
+      "tool": "list_dnc",
+      "arguments": { "search": "415", "page": 2, "limit": 50 }
+    },
+    {
+      "command": "ringee dnc add +14155550100",
+      "tool": "add_to_dnc",
+      "arguments": { "phoneNumbers": ["+14155550100"] }
+    },
+    {
+      "command": "ringee dnc add +14155550100 +442079460123 --reason ...",
+      "tool": "add_to_dnc",
+      "arguments": {
+        "phoneNumbers": ["+14155550100", "+442079460123"],
+        "reason": "Asked not to be called again"
+      }
+    },
+    {
+      "command": "ringee dnc remove +14155550100 --yes",
+      "tool": "remove_from_dnc",
+      "arguments": { "phoneNumber": "+14155550100", "confirm": true }
+    },
+    {
+      "command": "ringee pipelines list",
+      "tool": "list_ai_pipelines",
+      "arguments": {}
+    },
+    {
+      "command": "ringee pipelines results <each pipeline>",
+      "tool": "get_ai_pipeline_results",
+      "arguments": {
+        "pipeline": "follow_up_recommendations",
+        "contextType": "organization_outside_campaign"
+      },
+      "sweep": {
+        "pipeline": [
+          "follow_up_recommendations",
+          "script_optimization",
+          "objection_intelligence"
+        ]
+      }
+    },
+    {
+      "command": "ringee pipelines results follow_up_recommendations --personal --status <each status>",
+      "tool": "get_ai_pipeline_results",
+      "arguments": {
+        "pipeline": "follow_up_recommendations",
+        "contextType": "personal",
+        "status": "pending"
+      },
+      "sweep": {
+        "status": ["pending", "completed", "dismissed", "snoozed"]
+      }
+    },
+    {
+      "command": "ringee pipelines results objection_intelligence --campaign <campaignId>",
+      "tool": "get_ai_pipeline_results",
+      "arguments": {
+        "pipeline": "objection_intelligence",
+        "contextType": "campaign",
+        "campaignId": "55555555-5555-4555-8555-555555555555"
+      }
+    },
+    {
+      "command": "ringee voice-agents list",
+      "tool": "list_ai_voice_agents",
+      "arguments": {}
+    },
+    {
+      "command": "ringee voice-agents call <agentId> --to +13055550123 --yes",
+      "tool": "start_ai_voice_agent_call",
+      "arguments": {
+        "agentId": "11111111-1111-4111-8111-111111111111",
+        "to": "+13055550123",
+        "variables": {}
+      }
+    },
+    {
+      "command": "ringee voice-agents call <agentId> --to ... --from <numberId> --var first_name=Ada --var company=Acme --external-id crm-42 --yes",
+      "tool": "start_ai_voice_agent_call",
+      "arguments": {
+        "agentId": "11111111-1111-4111-8111-111111111111",
+        "to": "+13055550123",
+        "fromNumberId": "22222222-2222-4222-8222-222222222222",
+        "variables": { "first_name": "Ada", "company": "Acme" },
+        "metadata": { "external_id": "crm-42" }
+      }
+    },
+    {
+      "command": "ringee voice-agents call-result <callId>",
+      "tool": "get_ai_voice_agent_call",
+      "arguments": { "callId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }
+    }
+  ]
+}

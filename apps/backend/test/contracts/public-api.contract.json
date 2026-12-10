@@ -1,0 +1,574 @@
+{
+  "$comment": "The public API (/api/v1, Custom Integration key) as its consumers rely on it: docs/developer-platform/COMPATIBILITY.md §3. Written from the published n8n-nodes-ringee@0.1.2 tarball (integrity below; read, never executed) and its twelve commercial templates. apps/backend/src/api/routes/public-api.contract.spec.ts exercises every route here. A response may gain fields; it may not lose one, change a type, change a status or rename an error code. Change this file only in a reviewed PR that says why, and never to make a breaking change pass.",
+  "consumers": {
+    "n8n-nodes-ringee@0.1.2": {
+      "integrity": "sha512-asQMWfvEXpU98HidngbG4uXX6CjlG6hFRmaBZnVjP4PPevFOVWuUx65dm3HGNFXmbCX2WDv7K+sPx90TJ8H+0A==",
+      "credentialTest": "GET /v1/capabilities",
+      "apiKeyHeader": "X-Ringee-Api-Key",
+      "maxPageSize": 100
+    },
+    "n8n-nodes-ringee@0.2.0-rc.1": {
+      "note": "Unreleased candidate. Not part of the baseline, but its qualification routes must stay stable so it can ship without a backend change (COMPATIBILITY §3.10)."
+    }
+  },
+  "capabilities": {
+    "apiVersion": 1,
+    "capabilities": {
+      "leadQualification": true,
+      "agentDetail": true,
+      "contacts": true,
+      "calls": true,
+      "idempotentCalls": true,
+      "queuedCalls": true
+    }
+  },
+  "idempotencyKeyPattern": "^[A-Za-z0-9._:@/+=~-]{1,255}$",
+  "enums": {
+    "aiCallStatus": [
+      "queued",
+      "created",
+      "initiating",
+      "ringing",
+      "in_progress",
+      "completed",
+      "no_answer",
+      "busy",
+      "voicemail",
+      "failed",
+      "cancelled",
+      "expired"
+    ],
+    "aiOutcome": [
+      "meeting_booked",
+      "callback_scheduled",
+      "not_interested",
+      "no_answer",
+      "no_conversation",
+      "wrong_number",
+      "confirmed",
+      "cannot_attend",
+      "callback_requested",
+      "appointment_booked",
+      "unknown"
+    ],
+    "callStatus": [
+      "pending",
+      "ringing",
+      "answered",
+      "recording",
+      "completed",
+      "failed"
+    ],
+    "callOutcome": [
+      "meeting_booked",
+      "sale",
+      "interested",
+      "follow_up",
+      "callback_scheduled",
+      "not_interested",
+      "no_answer",
+      "no_conversation",
+      "voicemail",
+      "wrong_number",
+      "gatekeeper"
+    ]
+  },
+  "errorCodes": {
+    "idempotencyReplayRefused": [
+      "idempotency_key_failed",
+      "idempotency_key_cancelled",
+      "idempotency_key_expired"
+    ],
+    "notCancellable": "call_not_cancellable",
+    "capacity": ["dispatch_queue_full", "dispatch_deferred"]
+  },
+  "shapes": {
+    "$comment": "Field types: string, number, boolean, object, array, null, joined with |; array<Shape> and a bare Shape name refer to another shape. A trailing ? means the field may be absent, but has that type when present.",
+    "Error": {
+      "statusCode": "number",
+      "message": "string|array",
+      "error": "string"
+    },
+    "Refusal": { "statusCode": "number", "message": "string|array" },
+    "ValidationError": {
+      "statusCode": "number",
+      "message": "array",
+      "error": "string",
+      "fields": "object"
+    },
+    "CodedError": {
+      "statusCode": "number",
+      "message": "string",
+      "error": "string",
+      "code": "string"
+    },
+    "Capabilities": { "apiVersion": "number", "capabilities": "object" },
+    "Variable": {
+      "key": "string",
+      "label": "string",
+      "required": "boolean",
+      "description": "string"
+    },
+    "CallerNumber": {
+      "id": "string",
+      "phoneNumber": "string",
+      "isoCountry": "string|null",
+      "kind": "string"
+    },
+    "Agent": {
+      "id": "string",
+      "name": "string",
+      "type": "string",
+      "status": "string",
+      "voice": "string|null",
+      "callCount": "number",
+      "callerNumberId": "string|null",
+      "callsFrom": "string|null",
+      "createdAt": "string",
+      "updatedAt": "string"
+    },
+    "AgentDetail": {
+      "id": "string",
+      "name": "string",
+      "type": "string",
+      "status": "string",
+      "voice": "string|null",
+      "callCount": "number",
+      "callerNumberId": "string|null",
+      "callsFrom": "string|null",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "variables": "array<Variable>"
+    },
+    "AgentList": {
+      "data": "array<Agent>",
+      "total": "number",
+      "page": "number",
+      "limit": "number",
+      "callerNumbers": "array<CallerNumber>",
+      "variablesByType": "object"
+    },
+    "StartedCall": {
+      "id": "string",
+      "status": "string",
+      "idempotent_replayed?": "boolean",
+      "queued_at?": "string",
+      "expires_at?": "string"
+    },
+    "AgentCallResult": {
+      "call_id": "string",
+      "status": "string",
+      "outcome": "string|null",
+      "summary": "string|null",
+      "sentiment": "string|null",
+      "extracted_data": "object",
+      "metadata": "object",
+      "queued_at?": "string",
+      "expires_at?": "string",
+      "qualification?": "object",
+      "qualification_configuration_version?": "number"
+    },
+    "AgentCallPage": {
+      "data": "array<AgentCallResult>",
+      "total": "number",
+      "page": "number",
+      "limit": "number"
+    },
+    "CancelledCall": { "id": "string", "status": "string" },
+    "Contact": {
+      "id": "string",
+      "name": "string|null",
+      "firstName": "string|null",
+      "lastName": "string|null",
+      "phoneNumber": "string",
+      "email": "string|null",
+      "company": "string|null",
+      "jobTitle": "string|null",
+      "state": "string|null",
+      "website": "string|null",
+      "revenue": "string|null",
+      "companySize": "string|null",
+      "source": "string|null",
+      "lastCallAt": "string|null",
+      "createdAt": "string",
+      "updatedAt": "string"
+    },
+    "UpsertedContact": {
+      "id": "string",
+      "phoneNumber": "string",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "created": "boolean"
+    },
+    "ContactPage": {
+      "data": "array<Contact>",
+      "total": "number",
+      "page": "number",
+      "limit": "number",
+      "totalPages": "number"
+    },
+    "DeletedContact": { "deleted": "boolean", "id": "string" },
+    "CallSummary": {
+      "id": "string",
+      "direction": "string",
+      "status": "string",
+      "source": "string|null",
+      "fromNumber": "string",
+      "toNumber": "string",
+      "contactId": "string|null",
+      "startedAt": "string|null",
+      "answeredAt": "string|null",
+      "endedAt": "string|null",
+      "createdAt": "string",
+      "durationSeconds": "number|null",
+      "outcome": "string|null",
+      "outcomeNote": "string|null",
+      "dispositionName": "string|null"
+    },
+    "CallPage": {
+      "data": "array<CallSummary>",
+      "total": "number",
+      "page": "number",
+      "limit": "number",
+      "totalPages": "number"
+    },
+    "CallDetail": {
+      "callId": "string",
+      "fromNumber": "string",
+      "toNumber": "string",
+      "status": "string",
+      "direction": "string",
+      "createdAt": "string",
+      "source?": "string",
+      "startedAt?": "string",
+      "answeredAt?": "string",
+      "endedAt?": "string",
+      "durationSeconds?": "number",
+      "outcome?": "string",
+      "outcomeNote?": "string",
+      "disposition?": "object",
+      "contact?": "object",
+      "recording?": "object",
+      "transcription?": "object",
+      "voiceAgentCall?": "object",
+      "meetings": "array",
+      "callbacks": "array",
+      "campaignAttempts": "array"
+    },
+    "DialerLink": {
+      "dialerUrl": "string",
+      "expiresAt": "string",
+      "toNumber": "string",
+      "fromNumber": "string",
+      "contactId": "string|null"
+    }
+  },
+  "routes": [
+    {
+      "id": "capabilities.get",
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "status": [200],
+      "response": "Capabilities",
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.1.2", "templates"]
+    },
+    {
+      "id": "agents.list",
+      "method": "GET",
+      "path": "/v1/ai-voice-agents",
+      "query": ["type", "page", "limit"],
+      "status": [200, 400],
+      "response": "AgentList",
+      "maxLimit": 100,
+      "paced": false,
+      "consumers": ["n8n-nodes-ringee@0.1.2"]
+    },
+    {
+      "id": "agents.phoneNumbers",
+      "method": "GET",
+      "path": "/v1/ai-voice-agents/phone-numbers",
+      "status": [200],
+      "response": "array<CallerNumber>",
+      "paced": false,
+      "consumers": ["n8n-nodes-ringee@0.1.2"]
+    },
+    {
+      "id": "agents.get",
+      "method": "GET",
+      "path": "/v1/ai-voice-agents/:agentId",
+      "status": [200, 400, 404],
+      "response": "AgentDetail",
+      "paced": false,
+      "consumers": ["n8n-nodes-ringee@0.1.2"]
+    },
+    {
+      "id": "agents.startCall",
+      "method": "POST",
+      "path": "/v1/ai-voice-agents/:agentId/calls",
+      "body": ["to", "from_number_id", "variables", "metadata"],
+      "headers": ["Idempotency-Key"],
+      "status": [200, 201, 202, 400, 409, 422, 429],
+      "response": "StartedCall",
+      "responseHeaders": { "Idempotent-Replayed": "true (on a replay)" },
+      "paced": false,
+      "consumers": ["n8n-nodes-ringee@0.1.2", "templates"]
+    },
+    {
+      "id": "agents.callResult",
+      "method": "GET",
+      "path": "/v1/ai-voice-agents/calls/:callId",
+      "status": [200, 400, 404],
+      "response": "AgentCallResult",
+      "paced": false,
+      "consumers": ["n8n-nodes-ringee@0.1.2", "templates"]
+    },
+    {
+      "id": "agents.cancelCall",
+      "method": "POST",
+      "path": "/v1/ai-voice-agents/calls/:callId/cancel",
+      "status": [201, 400, 404, 409],
+      "response": "CancelledCall",
+      "paced": false,
+      "consumers": ["n8n-nodes-ringee@0.1.2", "templates"]
+    },
+    {
+      "id": "agents.listCalls",
+      "method": "GET",
+      "path": "/v1/ai-voice-agents/:agentId/calls",
+      "query": ["page", "limit"],
+      "status": [200, 400],
+      "response": "AgentCallPage",
+      "maxLimit": 100,
+      "paced": false,
+      "consumers": ["n8n-nodes-ringee@0.1.2"]
+    },
+    {
+      "id": "qualification.create",
+      "method": "POST",
+      "path": "/v1/ai-voice-agents",
+      "status": [201, 400],
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.2.0-rc.1"]
+    },
+    {
+      "id": "qualification.update",
+      "method": "PATCH",
+      "path": "/v1/ai-voice-agents/:agentId/qualification",
+      "status": [200, 400],
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.2.0-rc.1"]
+    },
+    {
+      "id": "qualification.templates",
+      "method": "GET",
+      "path": "/v1/ai-voice-agents/qualification/templates",
+      "status": [200],
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.2.0-rc.1"]
+    },
+    {
+      "id": "qualification.results",
+      "method": "GET",
+      "path": "/v1/ai-voice-agents/qualification/results",
+      "status": [200],
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.2.0-rc.1"]
+    },
+    {
+      "id": "contacts.list",
+      "method": "GET",
+      "path": "/v1/contacts",
+      "query": ["query", "page", "limit"],
+      "status": [200, 400],
+      "response": "ContactPage",
+      "maxLimit": 100,
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.1.2", "templates"]
+    },
+    {
+      "id": "contacts.get",
+      "method": "GET",
+      "path": "/v1/contacts/:contactId",
+      "status": [200, 400, 404],
+      "response": "Contact",
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.1.2"]
+    },
+    {
+      "id": "contacts.create",
+      "method": "POST",
+      "path": "/v1/contacts",
+      "body": [
+        "phoneNumber",
+        "name",
+        "firstName",
+        "lastName",
+        "email",
+        "organization",
+        "jobTitle",
+        "state",
+        "website",
+        "revenue",
+        "companySize",
+        "source",
+        "note"
+      ],
+      "status": [201, 400],
+      "response": "Contact",
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.1.2"]
+    },
+    {
+      "id": "contacts.upsert",
+      "method": "PUT",
+      "path": "/v1/contacts",
+      "body": [
+        "phoneNumber",
+        "name",
+        "firstName",
+        "lastName",
+        "email",
+        "organization",
+        "jobTitle",
+        "state",
+        "website",
+        "revenue",
+        "companySize",
+        "source",
+        "note"
+      ],
+      "status": [200, 201, 400],
+      "response": "UpsertedContact",
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.1.2", "templates"]
+    },
+    {
+      "id": "contacts.update",
+      "method": "PATCH",
+      "path": "/v1/contacts/:contactId",
+      "body": [
+        "phoneNumber",
+        "name",
+        "firstName",
+        "lastName",
+        "email",
+        "organization",
+        "jobTitle",
+        "state",
+        "website",
+        "revenue",
+        "companySize",
+        "source"
+      ],
+      "status": [200, 400],
+      "response": "Contact",
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.1.2"]
+    },
+    {
+      "id": "contacts.delete",
+      "method": "DELETE",
+      "path": "/v1/contacts/:contactId",
+      "query": ["confirm_phone_number"],
+      "status": [200, 400],
+      "response": "DeletedContact",
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.1.2"]
+    },
+    {
+      "id": "calls.list",
+      "method": "GET",
+      "path": "/v1/calls",
+      "query": [
+        "contact_id",
+        "outcome",
+        "status",
+        "date_from",
+        "date_to",
+        "page",
+        "limit"
+      ],
+      "status": [200, 400],
+      "response": "CallPage",
+      "maxLimit": 100,
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.1.2", "templates"]
+    },
+    {
+      "id": "calls.get",
+      "method": "GET",
+      "path": "/v1/calls/:callId",
+      "status": [200, 400, 404],
+      "response": "CallDetail",
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.1.2", "templates"]
+    },
+    {
+      "id": "calls.recording",
+      "method": "GET",
+      "path": "/v1/calls/:callId/recording",
+      "status": [200, 404],
+      "responseHeaders": {
+        "Content-Type": "audio/mpeg",
+        "Content-Disposition": "attachment; filename=\"recording-<callId>.mp3\"",
+        "Cache-Control": "private, no-store"
+      },
+      "paced": true,
+      "consumers": ["n8n-nodes-ringee@0.1.2"]
+    },
+    {
+      "id": "clickToCall.create",
+      "method": "POST",
+      "path": "/integrations/custom/click-to-call",
+      "body": ["phoneNumber", "agentEmail", "fromNumber"],
+      "auth": "X-Ringee-Api-Key only",
+      "status": [201, 400, 422],
+      "response": "DialerLink",
+      "paced": false,
+      "consumers": ["n8n-nodes-ringee@0.1.2"]
+    }
+  ],
+  "n8nOperations": {
+    "$comment": "What each operation of the published node requests (dist/nodes/Ringee/resources/*): the routes a template using it depends on.",
+    "aiAgent.getMany": ["agents.list"],
+    "aiAgent.get": ["agents.get"],
+    "aiAgent.startCall": ["capabilities.get", "agents.startCall"],
+    "aiAgent.getCallStatus": ["agents.callResult"],
+    "aiAgent.getCallResult": ["agents.callResult"],
+    "aiAgent.cancelCall": ["capabilities.get", "agents.cancelCall"],
+    "aiAgent.getManyCalls": ["agents.listCalls"],
+    "call.get": ["calls.get"],
+    "call.getMany": ["calls.list"],
+    "call.createDialerLink": ["clickToCall.create"],
+    "contact.create": ["contacts.create"],
+    "contact.createOrUpdate": ["contacts.upsert"],
+    "contact.get": ["contacts.get"],
+    "contact.getMany": ["contacts.list"],
+    "contact.update": ["contacts.update"],
+    "contact.delete": ["contacts.delete"],
+    "phoneNumber.get": ["agents.phoneNumbers"],
+    "phoneNumber.getMany": ["agents.phoneNumbers"],
+    "recording.get": ["calls.get"],
+    "recording.download": ["calls.get", "calls.recording"],
+    "transcript.get": ["calls.get"],
+    "transcript.getSummary": ["calls.get"],
+    "transcript.getAnalysis": ["calls.get"],
+    "transcript.getExtractedInformation": ["calls.get"]
+  },
+  "templates": {
+    "$comment": "The twelve commercial templates distributed from ringee.io. Eight refuse to dial unless queuedCalls is false, which no deployment of main answers: a known, deliberate state until decision D-07 (COMPATIBILITY §5.1). Never flip queuedCalls to satisfy them.",
+    "directory": "apps/frontend/public/integrations/n8n/workflows/commercial",
+    "count": 12,
+    "unsatisfiedCapabilityChecks": {
+      "02-lead-qualification.json": "D-07",
+      "03-instant-inbound-leads.json": "D-07",
+      "04-missed-call-recovery.json": "D-07",
+      "05-ai-agent-phone-tool.json": "D-07",
+      "06-crm-sales-follow-up.json": "D-07",
+      "09-ai-appointment-booking.json": "D-07",
+      "10-authorized-payment-reminders.json": "D-07",
+      "11-controlled-sheet-calling.json": "D-07"
+    }
+  }
+}

@@ -139,6 +139,15 @@ Prisma enums, REST response shapes, MCP tool schemas, SDK exports and webhook
 event payloads are all public contracts. Additive changes are safe; renames and
 removals are not.
 
+Consumer contract suites run in `pnpm test` and fail on a breaking change: the
+public API (`apps/backend/test/contracts/public-api.contract.json`, from the
+published n8n node and its templates), the MCP tools as clients receive them
+(`mcp-tools.baseline.json`), every call the published CLI 0.3.0 makes, and the
+webhook envelope and signature. Never edit a fixture to make a breaking change
+pass. An additive MCP change is recorded with
+`UPDATE_CONTRACTS=1 pnpm --filter ./apps/backend run test:contracts`; see
+`docs/developer-platform/PROGRESS.md` (Gates).
+
 ## Definition of Done
 
 Run what your change actually touches (see `docs/engineering/ARCHITECTURE.md` for

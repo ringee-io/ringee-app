@@ -92,16 +92,20 @@ outright for a non-admin.
 Not every caller is a dashboard user. Each has its own boundary, and each must
 still resolve to an `OwnershipContext`:
 
-| Caller                  | Proves identity with                                         | Resolves to                              |
-| ----------------------- | ------------------------------------------------------------ | ---------------------------------------- |
-| Dialer SDK agent        | bearer SDK session + `Origin`, re-validated live per request | the agent's user + integration workspace |
-| Magic-link dialer       | opaque token, matched by SHA-256 hash                        | the session's workspace                  |
-| Custom Integration      | `cik_live_…` API key (hashed, constant-time)                 | the integration's workspace              |
-| MCP client              | the workspace UUID embedded in the connector URL             | that user or organization                |
-| Telnyx / Stripe / Clerk | request signature over the raw body                          | the owning workspace of the subject row  |
+| Caller                  | Proves identity with                                           | Resolves to                                 |
+| ----------------------- | -------------------------------------------------------------- | ------------------------------------------- |
+| Dialer SDK agent        | bearer SDK session + `Origin`, re-validated live per request   | the agent's user + integration workspace    |
+| Magic-link dialer       | opaque token, matched by SHA-256 hash                          | the session's workspace                     |
+| Custom Integration      | `cik_live_…` API key (hashed, constant-time)                   | the integration's workspace                 |
+| MCP client              | `ringee_sk_…` personal API key (header or keyed connector URL) | the key's user, in their active workspace   |
+| ChatGPT connector       | Clerk OAuth token                                              | the token's user, in their active workspace |
+| Telnyx / Stripe / Clerk | request signature over the raw body                            | the owning workspace of the subject row     |
 
-The MCP case is a capability-URL model: possession of the URL is the credential.
-See [SECURITY.md](SECURITY.md).
+An MCP key is bound to a user, never to a workspace: each request runs in the
+user's active MCP workspace, with membership re-checked (`MCP-006`). Connector
+URLs carry the key in the path (`/api/mcp/k/<key>/…`) for clients that cannot
+send headers. The old URLs with a user or organization UUID in the path answer
+410 and grant nothing (`DEBT-005`, [SECURITY.md](SECURITY.md)).
 
 ## Checklist for a new workspace-scoped endpoint
 

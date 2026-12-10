@@ -124,6 +124,13 @@ jobs:
       - name: Test
         run: pnpm test
 
+      # Report-only until DP-207 (docs/developer-platform/IMPLEMENTATION-PLAN.md):
+      # Public API / CLI / MCP coverage from docs/developer-platform/parity-manifest.json,
+      # and any tool, route or command it names that does not exist. It exits 0
+      # on findings; the contract gates themselves run inside `pnpm test`.
+      - name: Parity report (report-only)
+        run: node scripts/developer-platform/parity-report.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Build
         run: |
           pnpm build:database

@@ -1,0 +1,1627 @@
+{
+  "$comment": "DP-007 parity manifest v0: every programmable operation of docs/developer-platform/PARITY-MATRIX.md as data, one row per matrix row. `pnpm parity:report` prints the coverage tables and checks that each named MCP tool, public route and CLI command exists. Edit this file in the same pull request that changes an interface; DP-202 replaces it with the operation catalog.",
+  "legend": {
+    "ok": "✅ available and consistent",
+    "partial": "🟡 available, partial or inconsistent",
+    "missing": "❌ missing and eligible now",
+    "deferred": "⏸ eligible, waits for an owner decision",
+    "excluded": "⛔ intentionally excluded",
+    "n/a": "— not applicable (served by the protocol)"
+  },
+  "names": {
+    "public": "METHOD /path, as in apps/backend/test/contracts/public-api.contract.json (path parameters may be named differently)",
+    "cli": "command path, as declared in apps/agent-cli/src/commands",
+    "mcp": "tool name, as in apps/backend/test/contracts/mcp-tools.baseline.json"
+  },
+  "operations": [
+    {
+      "id": "WS-1",
+      "resource": "Workspaces",
+      "operation": "List workspaces",
+      "public": {
+        "mark": "excluded"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["workspace list"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["list_workspaces"]
+      },
+      "service": "OrganizationService (payload built in MCP adapter)",
+      "status": "Aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Move payload builder into the service (P2)"
+    },
+    {
+      "id": "WS-2",
+      "resource": "Workspaces",
+      "operation": "Switch active workspace",
+      "public": {
+        "mark": "excluded"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["workspace use"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["switch_workspace"]
+      },
+      "service": "OrganizationService.setActiveWorkspace",
+      "status": "Aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "None"
+    },
+    {
+      "id": "WS-3",
+      "resource": "Workspaces",
+      "operation": "Who am I / credential introspection",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "partial",
+        "names": ["whoami"],
+        "note": "REST /cli/auth/whoami"
+      },
+      "mcp": {
+        "mark": "partial",
+        "note": "server instructions only"
+      },
+      "service": "PersonalApiKeyService / CustomIntegrationAuthService",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Add read-only identity op to catalog; `GET /v1/me` candidate (P4-A)"
+    },
+    {
+      "id": "WS-4",
+      "resource": "Discovery",
+      "operation": "Capabilities",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/capabilities"]
+      },
+      "cli": {
+        "mark": "n/a",
+        "note": "config check / tools"
+      },
+      "mcp": {
+        "mark": "n/a",
+        "note": "tools/list"
+      },
+      "service": "public-capabilities.controller (constant)",
+      "status": "Aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Treat key set and values as contract (P0)"
+    },
+    {
+      "id": "CT-1",
+      "resource": "Contacts",
+      "operation": "Search / list",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/contacts"]
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["contacts search"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["search_contacts"]
+      },
+      "service": "ContactService.listContacts",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Shared projection; document defaults (20/100 vs 10/50) (P3 pilot)"
+    },
+    {
+      "id": "CT-2",
+      "resource": "Contacts",
+      "operation": "Get one",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/contacts/:id"]
+      },
+      "cli": {
+        "mark": "partial",
+        "names": ["contacts get"]
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["get_contact"]
+      },
+      "service": "getContactById (REST) vs getContactActivities (MCP)",
+      "status": "Inconsistent",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Declare `contacts.get` and `contacts.getActivity` separately; keep both shapes (P3)"
+    },
+    {
+      "id": "CT-3",
+      "resource": "Contacts",
+      "operation": "Create",
+      "public": {
+        "mark": "ok",
+        "names": ["POST /v1/contacts"]
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["contacts create"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["create_contact"]
+      },
+      "service": "ContactService.createContact",
+      "status": "Aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "None (source attribution differs by design)"
+    },
+    {
+      "id": "CT-4",
+      "resource": "Contacts",
+      "operation": "Create or update by phone",
+      "public": {
+        "mark": "ok",
+        "names": ["PUT /v1/contacts"]
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "ContactService.upsertContact",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add `upsert_contact` + `contacts upsert` (P3 pilot)"
+    },
+    {
+      "id": "CT-5",
+      "resource": "Contacts",
+      "operation": "Update",
+      "public": {
+        "mark": "ok",
+        "names": ["PATCH /v1/contacts/:id"]
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["contacts update"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["update_contact"]
+      },
+      "service": "ContactService.updateContact (+ adapter re-check)",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Drop duplicated adapter ownership check (P3)"
+    },
+    {
+      "id": "CT-6",
+      "resource": "Contacts",
+      "operation": "Delete (double-confirmed)",
+      "public": {
+        "mark": "ok",
+        "names": ["DELETE /v1/contacts/:id"]
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["contacts delete"],
+        "note": "--confirm-phone --yes"
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["delete_contact"]
+      },
+      "service": "deleteConfirmed (REST) vs adapter check + deleteContact (MCP)",
+      "status": "Partially aligned",
+      "sensitive": true,
+      "oneImplementation": false,
+      "action": "MCP calls `ContactService.deleteConfirmed` (P3)"
+    },
+    {
+      "id": "CT-7",
+      "resource": "Contacts",
+      "operation": "Find by call outcome",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["contacts by-outcome"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["find_contacts_by_outcome"]
+      },
+      "service": "ContactService.findContactsByCallOutcome",
+      "status": "Partially aligned",
+      "sensitive": true,
+      "oneImplementation": false,
+      "action": "Decide read semantics for members first (P1), then Public (P4-C)"
+    },
+    {
+      "id": "CT-8",
+      "resource": "Contacts",
+      "operation": "Add note",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "ContactService.addNote (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add to all three; emits `note.created` (P4-B)"
+    },
+    {
+      "id": "CT-9",
+      "resource": "Tags",
+      "operation": "List tags",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "TagService (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add read op: `tagIds` are accepted today but cannot be discovered (P4-A)"
+    },
+    {
+      "id": "CT-10",
+      "resource": "Tags",
+      "operation": "Create / rename / delete / assign tags",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "deferred"
+      },
+      "mcp": {
+        "mark": "deferred"
+      },
+      "service": "TagService (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Owner decision (low priority)"
+    },
+    {
+      "id": "CT-11",
+      "resource": "Contacts",
+      "operation": "CSV import",
+      "public": {
+        "mark": "excluded"
+      },
+      "cli": {
+        "mark": "excluded"
+      },
+      "mcp": {
+        "mark": "excluded"
+      },
+      "service": "ContactService.parseContactsCsv / importContacts",
+      "status": "Intentionally excluded",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "None (campaign CSV import exists client-side in CLI)"
+    },
+    {
+      "id": "LS-1",
+      "resource": "Contact lists",
+      "operation": "List / get / entries",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "ContactListService (LIST-001..006)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add reads to all three (P4-A)"
+    },
+    {
+      "id": "LS-2",
+      "resource": "Contact lists",
+      "operation": "Create list / add / remove entries",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "deferred"
+      },
+      "mcp": {
+        "mark": "deferred"
+      },
+      "service": "ContactListService",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Owner decision (LIST-002 admin rule must stay in service)"
+    },
+    {
+      "id": "CL-1",
+      "resource": "Calls",
+      "operation": "List call history",
+      "public": {
+        "mark": "partial",
+        "names": ["GET /v1/calls"]
+      },
+      "cli": {
+        "mark": "partial",
+        "names": ["calls list"]
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["list_calls"]
+      },
+      "service": "CallService.listByOwnerPaginated",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Additive filter parity: campaign / `none`, agentId (CALL-016), multi-value (P4-A)"
+    },
+    {
+      "id": "CL-2",
+      "resource": "Calls",
+      "operation": "Get one call (event-shaped detail)",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/calls/:id"]
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "CustomIntegrationOutboundService.getCallDetail",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add `get_call` + `calls get` (P4-A)"
+    },
+    {
+      "id": "CL-3",
+      "resource": "Calls",
+      "operation": "Recording",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/calls/:id/recording"]
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["list_calls"],
+        "note": "inside"
+      },
+      "service": "RecordingService.getPlaybackAudio (REST) vs raw row (MCP)",
+      "status": "Inconsistent",
+      "sensitive": true,
+      "oneImplementation": false,
+      "action": "Align MCP on the reference events use (P1)"
+    },
+    {
+      "id": "CL-4",
+      "resource": "Calls",
+      "operation": "Log outcome / disposition",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["outcomes log"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["log_call_outcome"]
+      },
+      "service": "MeetingService.updateCallOutcome",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Public only after loop/authority decision (P4-C)"
+    },
+    {
+      "id": "CL-5",
+      "resource": "Calls",
+      "operation": "List dispositions",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["dispositions list"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["list_dispositions"]
+      },
+      "service": "DispositionService.listActive",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add `GET /v1/dispositions` (P4-A)"
+    },
+    {
+      "id": "CL-6",
+      "resource": "Calls",
+      "operation": "Human call via dialer link",
+      "public": {
+        "mark": "ok",
+        "names": ["POST /integrations/custom/click-to-call"]
+      },
+      "cli": {
+        "mark": "deferred"
+      },
+      "mcp": {
+        "mark": "deferred"
+      },
+      "service": "click-to-call service",
+      "status": "Inconsistent",
+      "sensitive": true,
+      "oneImplementation": true,
+      "action": "Retire `start_call` references; decide MCP/CLI twin (P0, P4-C)"
+    },
+    {
+      "id": "CL-7",
+      "resource": "Calls",
+      "operation": "Share link (CALL-017)",
+      "public": {
+        "mark": "excluded"
+      },
+      "cli": {
+        "mark": "excluded"
+      },
+      "mcp": {
+        "mark": "excluded"
+      },
+      "service": "CallShareService",
+      "status": "Intentionally excluded",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Revisit only with an explicit decision"
+    },
+    {
+      "id": "CL-8",
+      "resource": "Calls",
+      "operation": "Hang up a live call",
+      "public": {
+        "mark": "excluded"
+      },
+      "cli": {
+        "mark": "excluded"
+      },
+      "mcp": {
+        "mark": "excluded"
+      },
+      "service": "—",
+      "status": "Intentionally excluded",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Future, needs telephony design"
+    },
+    {
+      "id": "CB-1",
+      "resource": "Callbacks",
+      "operation": "List",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "partial",
+        "names": ["callbacks list"]
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["list_callbacks"]
+      },
+      "service": "CallbackService.listForOwner",
+      "status": "Inconsistent",
+      "sensitive": true,
+      "oneImplementation": false,
+      "action": "Align read semantics with the dashboard route (P1); Public read (P4-B)"
+    },
+    {
+      "id": "CB-2",
+      "resource": "Callbacks",
+      "operation": "Create",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["callbacks create"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["create_callback"]
+      },
+      "service": "CallbackService.scheduleFromContact (+ `callback.created`)",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Move future-time rule into service; Public (P4-B)"
+    },
+    {
+      "id": "CB-3",
+      "resource": "Callbacks",
+      "operation": "Cancel",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "CallbackService.cancel (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add to all three (P4-B); requested by an existing CLI integrator"
+    },
+    {
+      "id": "CB-4",
+      "resource": "Callbacks",
+      "operation": "Reschedule",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "CallbackService.reschedule (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add to all three (P4-B); requested by an existing CLI integrator"
+    },
+    {
+      "id": "CB-5",
+      "resource": "Callbacks",
+      "operation": "Complete",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "CallbackService (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add to all three (P4-B)"
+    },
+    {
+      "id": "MT-1",
+      "resource": "Meetings",
+      "operation": "Schedule",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["meetings schedule"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["schedule_meeting"]
+      },
+      "service": "MeetingService.createMeeting",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Public route (P4-B)"
+    },
+    {
+      "id": "MT-2",
+      "resource": "Meetings",
+      "operation": "List / get",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["get_day_activity"],
+        "note": "inside"
+      },
+      "service": "MeetingService.listMeetings / getMeeting",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add reads to all three (P4-A)"
+    },
+    {
+      "id": "MT-3",
+      "resource": "Meetings",
+      "operation": "Update / cancel",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "MeetingService (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add to all three (P4-B)"
+    },
+    {
+      "id": "MT-4",
+      "resource": "Meetings",
+      "operation": "Bookable availability",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "deferred"
+      },
+      "mcp": {
+        "mark": "deferred"
+      },
+      "service": "CalendarService.getBookableSlots",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Owner decision"
+    },
+    {
+      "id": "SS-1",
+      "resource": "Call sessions",
+      "operation": "Create (magic link)",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["sessions create"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["create_call_session"]
+      },
+      "service": "CallSessionService.createSession",
+      "status": "Partially aligned",
+      "sensitive": true,
+      "oneImplementation": true,
+      "action": "Public only with explicit decision (bearer link)"
+    },
+    {
+      "id": "SS-2",
+      "resource": "Call sessions",
+      "operation": "Get",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["sessions get"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["get_call_session"]
+      },
+      "service": "CallSessionService.getOwnedSessionWithItems",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Follows SS-1"
+    },
+    {
+      "id": "SS-3",
+      "resource": "Call sessions",
+      "operation": "Update",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["sessions update"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["update_call_session"]
+      },
+      "service": "CallSessionService.updateSession",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Follows SS-1"
+    },
+    {
+      "id": "SS-4",
+      "resource": "Call sessions",
+      "operation": "Revoke",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["sessions revoke"],
+        "note": "--yes"
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["delete_call_session"]
+      },
+      "service": "CallSessionService.revokeSession",
+      "status": "Partially aligned",
+      "sensitive": true,
+      "oneImplementation": true,
+      "action": "Follows SS-1"
+    },
+    {
+      "id": "SS-5",
+      "resource": "Call sessions",
+      "operation": "List",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "CallSessionService (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add `list_call_sessions` + `sessions list` (P4-A)"
+    },
+    {
+      "id": "LD-1",
+      "resource": "Leads",
+      "operation": "Search",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["leads search"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["search_leads"]
+      },
+      "service": "LeadSearchService.searchLeads",
+      "status": "Partially aligned",
+      "sensitive": true,
+      "oneImplementation": true,
+      "action": "Public waits for BILL-017 decision"
+    },
+    {
+      "id": "LD-2",
+      "resource": "Leads",
+      "operation": "Reveal (spends provider credits)",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["leads reveal"],
+        "note": "--yes"
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["reveal_lead"]
+      },
+      "service": "LeadSearchService.revealCandidate",
+      "status": "Partially aligned",
+      "sensitive": true,
+      "oneImplementation": true,
+      "action": "Same"
+    },
+    {
+      "id": "LD-3",
+      "resource": "Leads",
+      "operation": "Import as contacts",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["leads import"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["import_leads_as_contacts"]
+      },
+      "service": "LeadSearchService.importLeads (snapshot filter in adapter)",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Move snapshot filtering into service (P2)"
+    },
+    {
+      "id": "CP-1",
+      "resource": "Campaigns",
+      "operation": "List",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["campaigns list"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["list_campaigns"]
+      },
+      "service": "CampaignService.listCampaigns",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Public read (P4-A)"
+    },
+    {
+      "id": "CP-2",
+      "resource": "Campaigns",
+      "operation": "Get",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["campaigns get"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["get_campaign"]
+      },
+      "service": "CampaignService.getCampaignById",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Public read (P4-A)"
+    },
+    {
+      "id": "CP-3",
+      "resource": "Campaigns",
+      "operation": "Change status",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["campaigns status"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["update_campaign_status"]
+      },
+      "service": "CampaignConfigService.transitionStatus (admin check only in adapters)",
+      "status": "Partially aligned",
+      "sensitive": true,
+      "oneImplementation": false,
+      "action": "Authority into service first (P1)"
+    },
+    {
+      "id": "CP-4",
+      "resource": "Campaigns",
+      "operation": "List leads",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["campaigns leads"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["list_campaign_leads"]
+      },
+      "service": "CampaignService.getLeads",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Public read (P4-A)"
+    },
+    {
+      "id": "CP-5",
+      "resource": "Campaigns",
+      "operation": "Add leads",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["campaigns add-lead", "campaigns import-leads"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["add_campaign_leads"]
+      },
+      "service": "CampaignService.addLeadsManually (admin check only in adapters)",
+      "status": "Partially aligned",
+      "sensitive": true,
+      "oneImplementation": false,
+      "action": "Authority into service (P1), then Public (P4-B)"
+    },
+    {
+      "id": "CP-6",
+      "resource": "Campaigns",
+      "operation": "Delete a lead",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["campaigns delete-lead"],
+        "note": "--yes"
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["delete_campaign_lead"]
+      },
+      "service": "CampaignService.deleteLead (admin check only in adapters)",
+      "status": "Partially aligned",
+      "sensitive": true,
+      "oneImplementation": false,
+      "action": "Authority into service (P1)"
+    },
+    {
+      "id": "CP-7",
+      "resource": "Campaigns",
+      "operation": "Analytics",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["campaigns analytics"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["get_campaign_analytics"]
+      },
+      "service": "OutboundAnalyticsService (ownership checked by caller)",
+      "status": "Partially aligned",
+      "sensitive": true,
+      "oneImplementation": false,
+      "action": "Ownership into service (P1), then Public (P4-A)"
+    },
+    {
+      "id": "CP-8",
+      "resource": "Campaigns",
+      "operation": "Create / configure / members / retry rules",
+      "public": {
+        "mark": "excluded"
+      },
+      "cli": {
+        "mark": "excluded"
+      },
+      "mcp": {
+        "mark": "excluded"
+      },
+      "service": "CampaignService / CampaignConfigService",
+      "status": "Intentionally excluded",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Revisit after waves A-B"
+    },
+    {
+      "id": "AN-1",
+      "resource": "Analytics",
+      "operation": "Call KPIs (dashboard overview)",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "partial",
+        "names": ["analytics calls"]
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["get_call_analytics"]
+      },
+      "service": "DashboardService",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Range presets in caller's zone; agentId filter (P4-A)"
+    },
+    {
+      "id": "AN-2",
+      "resource": "Analytics",
+      "operation": "One day's activity",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "partial",
+        "names": ["analytics day"]
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["get_day_activity"]
+      },
+      "service": "CallService + CallbackService + MeetingService (composed in adapter)",
+      "status": "Inconsistent",
+      "sensitive": true,
+      "oneImplementation": false,
+      "action": "Align read semantics with the dashboard routes (P1); composition into a service (P2)"
+    },
+    {
+      "id": "DN-1",
+      "resource": "DNC",
+      "operation": "List",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["dnc list"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["list_dnc"]
+      },
+      "service": "ComplianceService.listDNC",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Public read (P4-A)"
+    },
+    {
+      "id": "DN-2",
+      "resource": "DNC",
+      "operation": "Check one number",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "partial",
+        "names": ["dnc list"],
+        "note": "--search"
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["list_dnc"],
+        "note": "search"
+      },
+      "service": "ComplianceService.findOnDNC",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Explicit check op in all three (P4-A)"
+    },
+    {
+      "id": "DN-3",
+      "resource": "DNC",
+      "operation": "Add numbers",
+      "public": {
+        "mark": "missing"
+      },
+      "cli": {
+        "mark": "partial",
+        "names": ["dnc add"]
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["add_to_dnc"]
+      },
+      "service": "ComplianceService.addToDNC / bulkAddToDNC",
+      "status": "Inconsistent",
+      "sensitive": true,
+      "oneImplementation": false,
+      "action": "Bulk path emits no `dnc.created`; decide (P1); Public (P4-B)"
+    },
+    {
+      "id": "DN-4",
+      "resource": "DNC",
+      "operation": "Remove a number",
+      "public": {
+        "mark": "excluded"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["dnc remove"],
+        "note": "--yes"
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["remove_from_dnc"]
+      },
+      "service": "ComplianceService.removeFromDNCByPhone",
+      "status": "Aligned",
+      "sensitive": true,
+      "oneImplementation": false,
+      "action": "Keep out of Public unless decided"
+    },
+    {
+      "id": "AP-1",
+      "resource": "AI pipelines",
+      "operation": "List pipelines",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["pipelines list"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["list_ai_pipelines"]
+      },
+      "service": "PipelineActivationService",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Owner decision for Public"
+    },
+    {
+      "id": "AP-2",
+      "resource": "AI pipelines",
+      "operation": "Pipeline results",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["pipelines results"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["get_ai_pipeline_results"]
+      },
+      "service": "4 services composed in adapter",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Composition into a service (P2)"
+    },
+    {
+      "id": "AP-3",
+      "resource": "AI pipelines",
+      "operation": "Act on pending actions",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "deferred"
+      },
+      "mcp": {
+        "mark": "deferred"
+      },
+      "service": "PendingActionService (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Owner decision"
+    },
+    {
+      "id": "VA-1",
+      "resource": "AI voice agents",
+      "operation": "List agents",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/ai-voice-agents"]
+      },
+      "cli": {
+        "mark": "partial",
+        "names": ["voice-agents list"]
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["list_ai_voice_agents"]
+      },
+      "service": "VoiceAgentService.list",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Additive: page/type, callerNumberId (P4-A)"
+    },
+    {
+      "id": "VA-2",
+      "resource": "AI voice agents",
+      "operation": "Get one agent (+ variables)",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/ai-voice-agents/:id"]
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "VoiceAgentService.getWithCallCount",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add MCP/CLI read (P4-A)"
+    },
+    {
+      "id": "VA-3",
+      "resource": "AI voice agents",
+      "operation": "Caller numbers",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/ai-voice-agents/phone-numbers"]
+      },
+      "cli": {
+        "mark": "partial",
+        "names": ["voice-agents list"],
+        "note": "inside"
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["list_ai_voice_agents"],
+        "note": "inside"
+      },
+      "service": "VoiceAgentService.listCallerNumbers",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Acceptable; declare as embedded"
+    },
+    {
+      "id": "VA-4",
+      "resource": "AI voice agents",
+      "operation": "Start a call (paid)",
+      "public": {
+        "mark": "ok",
+        "names": ["POST /v1/ai-voice-agents/:id/calls"]
+      },
+      "cli": {
+        "mark": "partial",
+        "names": ["voice-agents call"],
+        "note": "--yes"
+      },
+      "mcp": {
+        "mark": "partial",
+        "names": ["start_ai_voice_agent_call"]
+      },
+      "service": "VoiceAgentCallService.startCall / startCallForClient",
+      "status": "Partially aligned",
+      "sensitive": true,
+      "oneImplementation": true,
+      "action": "Optional idempotency key for MCP/CLI (P1)"
+    },
+    {
+      "id": "VA-5",
+      "resource": "AI voice agents",
+      "operation": "Call status / result",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/ai-voice-agents/calls/:id"]
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["voice-agents call-result"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["get_ai_voice_agent_call"]
+      },
+      "service": "VoiceAgentResultService.toResult",
+      "status": "Aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "None"
+    },
+    {
+      "id": "VA-6",
+      "resource": "AI voice agents",
+      "operation": "Cancel a queued call",
+      "public": {
+        "mark": "ok",
+        "names": ["POST /v1/ai-voice-agents/calls/:id/cancel"]
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "VoiceAgentCallService.cancelQueued",
+      "status": "Missing",
+      "sensitive": true,
+      "oneImplementation": true,
+      "action": "Add MCP/CLI (P4-A); MCP already queues calls"
+    },
+    {
+      "id": "VA-7",
+      "resource": "AI voice agents",
+      "operation": "List an agent's calls",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/ai-voice-agents/:id/calls"]
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "VoiceAgentCallService.listCalls",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add MCP/CLI (P4-A)"
+    },
+    {
+      "id": "VA-8",
+      "resource": "Lead qualification",
+      "operation": "Create qualification agent",
+      "public": {
+        "mark": "ok",
+        "names": ["POST /v1/ai-voice-agents"]
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["voice-agents create-qualification"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["create_lead_qualification_agent"]
+      },
+      "service": "VoiceAgentService.create (admin re-checked in service)",
+      "status": "Partially aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "Accept both `templateId` and `qualificationTemplateId` names (P4-A)"
+    },
+    {
+      "id": "VA-9",
+      "resource": "Lead qualification",
+      "operation": "Replace qualification config",
+      "public": {
+        "mark": "ok",
+        "names": ["PATCH /v1/ai-voice-agents/:id/qualification"]
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["voice-agents update-qualification"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["update_lead_qualification_agent"]
+      },
+      "service": "VoiceAgentService.update",
+      "status": "Aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "None"
+    },
+    {
+      "id": "VA-10",
+      "resource": "Lead qualification",
+      "operation": "Templates",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/ai-voice-agents/qualification/templates"]
+      },
+      "cli": {
+        "mark": "missing"
+      },
+      "mcp": {
+        "mark": "missing"
+      },
+      "service": "LeadQualificationService.templates",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Add MCP/CLI read (P4-A)"
+    },
+    {
+      "id": "VA-11",
+      "resource": "Lead qualification",
+      "operation": "Results",
+      "public": {
+        "mark": "ok",
+        "names": ["GET /v1/ai-voice-agents/qualification/results"]
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["voice-agents qualifications"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["list_lead_qualifications"]
+      },
+      "service": "LeadQualificationService.list",
+      "status": "Aligned",
+      "sensitive": false,
+      "oneImplementation": false,
+      "action": "None (member narrowing by principal)"
+    },
+    {
+      "id": "VA-12",
+      "resource": "Lead qualification",
+      "operation": "Simulate",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "deferred"
+      },
+      "mcp": {
+        "mark": "deferred"
+      },
+      "service": "LeadQualificationService (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Owner decision; fix INTEGRATIONS.md claim (P0)"
+    },
+    {
+      "id": "VA-13",
+      "resource": "AI voice agents",
+      "operation": "Other agent types, knowledge, voices, cloning, tests",
+      "public": {
+        "mark": "excluded"
+      },
+      "cli": {
+        "mark": "excluded"
+      },
+      "mcp": {
+        "mark": "excluded"
+      },
+      "service": "VoiceAgentService and siblings",
+      "status": "Intentionally excluded",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "None"
+    },
+    {
+      "id": "EV-1",
+      "resource": "Events",
+      "operation": "Webhook subscriptions API",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "excluded"
+      },
+      "mcp": {
+        "mark": "excluded"
+      },
+      "service": "— (needs table + migration)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Owner decision; proposal exists in the n8n repository"
+    },
+    {
+      "id": "EV-2",
+      "resource": "Events",
+      "operation": "Delivery log read",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "excluded"
+      },
+      "mcp": {
+        "mark": "excluded"
+      },
+      "service": "CustomIntegrationService (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Owner decision"
+    },
+    {
+      "id": "AC-1",
+      "resource": "Account",
+      "operation": "Credit balance (read)",
+      "public": {
+        "mark": "deferred"
+      },
+      "cli": {
+        "mark": "deferred"
+      },
+      "mcp": {
+        "mark": "deferred"
+      },
+      "service": "CreditService.getBalance (dashboard only)",
+      "status": "Missing",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Owner decision"
+    },
+    {
+      "id": "AC-2",
+      "resource": "Account",
+      "operation": "Numbers, caller-ID verification, top-ups, auto-reload, plans",
+      "public": {
+        "mark": "excluded"
+      },
+      "cli": {
+        "mark": "excluded"
+      },
+      "mcp": {
+        "mark": "excluded"
+      },
+      "service": "Telephony / Stripe services",
+      "status": "Intentionally excluded",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "None"
+    },
+    {
+      "id": "AC-3",
+      "resource": "Account",
+      "operation": "Integration keys, personal keys, connectors",
+      "public": {
+        "mark": "excluded"
+      },
+      "cli": {
+        "mark": "excluded"
+      },
+      "mcp": {
+        "mark": "excluded"
+      },
+      "service": "CustomIntegrationService / PersonalApiKeyService",
+      "status": "Intentionally excluded",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "None"
+    },
+    {
+      "id": "MS-1",
+      "resource": "Messaging",
+      "operation": "Send SMS / WhatsApp",
+      "public": {
+        "mark": "excluded"
+      },
+      "cli": {
+        "mark": "excluded"
+      },
+      "mcp": {
+        "mark": "excluded"
+      },
+      "service": "Inbox / messaging services",
+      "status": "Intentionally excluded",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Revisit with an explicit decision"
+    }
+  ]
+}

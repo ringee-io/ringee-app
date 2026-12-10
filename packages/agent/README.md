@@ -38,7 +38,7 @@ Ringee backend / MCP   (source of truth — lives in apps/backend)
 ```ts
 import { RingeeClient } from "@ringee-io/agent";
 
-// Reads RINGEE_API_KEY (or the legacy RINGEE_MCP_URL / RINGEE_BACKEND_URL + RINGEE_USER_ID)
+// Reads RINGEE_MCP_URL, RINGEE_API_KEY or a saved `ringee login` (see Connection config)
 const ringee = RingeeClient.fromEnv();
 
 const { contacts } = await ringee.searchContacts({ query: "acme" });
@@ -118,18 +118,19 @@ The key identifies the user; requests run in the user's active workspace
 (`switch_workspace` changes it). On a developer machine `ringee login` saves a
 key for you instead.
 
-**Legacy — the connector URL** (no key, the URL is the credential). Still
-supported for clients that cannot send headers:
+**A connector URL**, for clients that cannot send headers. Create one in the
+dashboard under **Integrations → Connectors → Create connection URL**. It carries
+a personal API key in the path, is shown once and is revoked like any key:
 
 ```bash
-export RINGEE_MCP_URL="https://api.ringee.io/api/mcp/<userId>/sse"
-# Org-scoped: .../api/mcp/<userId>/<organizationId>/sse
-
-# Or let the layer build it:
-export RINGEE_BACKEND_URL="https://api.ringee.io"
-export RINGEE_USER_ID="<userId>"
-export RINGEE_ORG_ID="<organizationId>"   # optional
+export RINGEE_MCP_URL="https://api.ringee.io/api/mcp/k/<key>/sse"
 ```
+
+The old URLs with a user or organization id in the path
+(`/api/mcp/<userId>/sse`, `/api/mcp/<userId>/<organizationId>/sse`) answer
+`410 Gone`. `RINGEE_BACKEND_URL` + `RINGEE_USER_ID` (+ `RINGEE_ORG_ID`) still
+build one of them, and they win over `RINGEE_API_KEY` and a saved login, so
+unset them.
 
 `resolveConfig()` prefers, in order: `RINGEE_MCP_URL`, `RINGEE_BACKEND_URL` +
 `RINGEE_USER_ID`, `RINGEE_API_KEY`, then a saved `ringee login`.

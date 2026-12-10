@@ -68,13 +68,19 @@ The connection is resolved in this order — environment first, so CI and agent
 harnesses are never silently redirected by a saved login:
 
 1. `RINGEE_MCP_URL` — an explicit MCP URL (plus `RINGEE_API_KEY` if set)
-2. `RINGEE_BACKEND_URL` + `RINGEE_USER_ID` (+ `RINGEE_ORG_ID`) — legacy URL
+2. `RINGEE_BACKEND_URL` + `RINGEE_USER_ID` (+ `RINGEE_ORG_ID`) — a retired
+   URL, see below
 3. `RINGEE_API_KEY` (+ `RINGEE_BACKEND_URL`, default `https://api.ringee.io`)
 4. the credentials saved by `ringee login`
 
-The legacy connector URL (`https://api.ringee.io/api/mcp/<userId>/sse`, the URL
-itself is the credential) keeps working. `ringee config show` prints which
-source is in use; `ringee config check` connects and lists the tools.
+For `RINGEE_MCP_URL`, use a connector URL created in the dashboard under
+Integrations → Connectors (`https://api.ringee.io/api/mcp/k/<key>/sse`; it
+carries a personal API key), or the plain endpoint together with
+`RINGEE_API_KEY`. The old URLs with a user or organization id in the path
+(`/api/mcp/<userId>/sse`) answer `410 Gone`, and option 2 still builds one of
+them ahead of an API key or a saved login: unset `RINGEE_USER_ID` and
+`RINGEE_ORG_ID`. `ringee config show` prints which source is in use;
+`ringee config check` connects and lists the tools.
 
 ## Run
 

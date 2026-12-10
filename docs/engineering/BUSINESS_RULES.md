@@ -1756,9 +1756,20 @@ the stored number, after an explicit human "yes, delete".
 
 ### MCP-003 — Credit-spending actions require human confirmation first
 
-### MCP-004 — `start_call` does not place a call server-side
+### MCP-004 — No MCP tool places a human call
 
-It pushes to the user's active devices. With no active device, nothing happens.
+`start_call`, which pushed a call to the user's active devices instead of
+placing it server-side, is no longer registered (it stays commented out in
+`apps/backend/src/mcp/mcp.func.ts`). The only MCP tool that dials is
+`start_ai_voice_agent_call`, through `VoiceAgentCallService` like every other
+surface. The server instructions and the `search_contacts` description still
+name `start_call`; removing that is a change to text assistants read, planned as
+DP-505 in `docs/developer-platform`. Whether MCP and the CLI get a human-dial
+operation again (a dialer link, as the public API has) is an open decision
+(`CL-6` in `docs/developer-platform/PARITY-MATRIX.md`).
+
+- **Source of truth:** `apps/backend/src/mcp/mcp.func.ts`,
+  `apps/backend/test/contracts/mcp-tools.baseline.json`
 
 ### MCP-005 — Phone numbers are E.164; datetimes are ISO-8601 with an offset
 

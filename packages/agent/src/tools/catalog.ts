@@ -55,7 +55,7 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     summary:
       "List the Personal + organization workspaces and which one is active.",
     sensitivity: "read",
-    cli: "ringee workspaces list",
+    cli: "ringee workspace list",
     component: "WorkspaceCard",
     annotations: {
       readOnlyHint: true,
@@ -71,7 +71,7 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     summary:
       "Switch the active workspace (personal or an organization). No re-login.",
     sensitivity: "write",
-    cli: "ringee workspaces switch <personal|orgId>",
+    cli: "ringee workspace use <personal|orgId|name>",
     component: "WorkspaceCard",
     annotations: {
       readOnlyHint: false,
