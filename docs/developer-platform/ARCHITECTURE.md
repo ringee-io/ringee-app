@@ -1,8 +1,11 @@
 # Target architecture: one operation, one implementation, three interfaces
 
-This is a proposal. Nothing here is implemented. It builds on what
-[AUDIT.md](AUDIT.md) found and keeps every existing credential, route, tool,
-command and event working.
+A proposal that Phase 2 started to implement (2026-12-10, see
+[PROGRESS.md](PROGRESS.md#phase-2-results)): the execution context (§4.1), the
+operation catalog (§4.2) with one schema per MCP tool (§4.3), structured MCP
+results without output schemas yet (§4.5) and the generated documentation
+(§4.9). It builds on what [AUDIT.md](AUDIT.md) found and keeps every existing
+credential, route, tool, command and event working.
 
 ## 1. Goals and non-goals
 

@@ -128,13 +128,26 @@ jobs:
           MCP_CONTRACT_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: pnpm test
 
-      # Report-only until DP-207 (docs/developer-platform/IMPLEMENTATION-PLAN.md):
-      # Public API / CLI / MCP coverage from docs/developer-platform/parity-manifest.json,
-      # and any tool, route or command it names that does not exist. It exits 0
-      # on findings; the contract gates themselves run inside `pnpm test`.
-      - name: Parity report (report-only)
+      # Blocking since DP-207 (docs/developer-platform/IMPLEMENTATION-PLAN.md):
+      # the backend's copy of the agent contracts and the documentation generated
+      # from the operation catalog (parity manifest and matrix, MCP, CLI and
+      # OpenAPI references) must match their sources. `pnpm test` checks the
+      # same; these steps name the stale file and the command that fixes it.
+      - name: Generated contracts and documentation are fresh
+        run: |
+          pnpm --filter @ringee-io/agent run contracts:check
+          pnpm --filter @ringee-io/agent run docs:check
+          pnpm --filter ./apps/agent-cli run docs:check
+
+      # Blocking since DP-207: Public API / CLI / MCP coverage from the
+      # operation catalog (docs/developer-platform/parity-manifest.json, which
+      # the step above keeps current), failing when a tool, route or command it
+      # names does not exist or a registered MCP tool is in no row.
+      - name: Parity report
         shell: bash
-        run: node scripts/developer-platform/parity-report.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -o pipefail
+          node scripts/developer-platform/parity-report.mjs --strict | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Build
         run: |

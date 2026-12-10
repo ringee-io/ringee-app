@@ -5,6 +5,10 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import {
+  fromIntegrationKey,
+  type ExecutionContext as RequestExecutionContext,
+} from "@ringee/platform";
+import {
   CustomIntegrationAuthService,
   type ResolvedApiKey,
 } from "@ringee/services";
@@ -15,6 +19,12 @@ const BEARER_PREFIX = "bearer ";
 
 export interface CustomIntegrationApiRequest extends Request {
   customIntegrationAuth: ResolvedApiKey;
+  /**
+   * The same principal as an execution context (DP-201): the integration
+   * acting on its stored workspace. Handlers keep passing
+   * `customIntegrationAuth.ctx` to existing services.
+   */
+  executionContext: RequestExecutionContext;
 }
 
 /**
@@ -32,7 +42,13 @@ export class CustomIntegrationApiKeyGuard implements CanActivate {
       .getRequest<CustomIntegrationApiRequest>();
     const apiKey = this.readApiKey(request);
 
-    request.customIntegrationAuth = await this.auth.resolveApiKey(apiKey);
+    const resolved = await this.auth.resolveApiKey(apiKey);
+    request.customIntegrationAuth = resolved;
+    request.executionContext = fromIntegrationKey({
+      integrationId: resolved.integration.id,
+      userId: resolved.ctx.userId,
+      organizationId: resolved.ctx.organizationId ?? null,
+    });
     return true;
   }
 

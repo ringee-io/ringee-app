@@ -58,6 +58,14 @@ normalized event rather than adding another cast downstream.
 `resolveMemberFilter`, `createDashboardContext`. Do not write a second filter
 helper — fix this one.
 
+`auth/execution-context.ts` adds who is acting on top of it (DP-201): one
+factory per credential (`fromIntegrationKey`, `fromPersonalKey`,
+`fromOAuthUser`, `fromClerkUser`) encoding today's rules — principal,
+authority, member scope, source. It is additive: existing services keep taking
+`toOwnershipContext(ctx)`, a plain two-field copy, so nothing they spread into a
+query or persist carries the extra fields. `source` is attribution, never
+authorization.
+
 There is no JWT guard in this package. Authentication is Clerk
 (`ClerkAuthGuard`, in the backend); a previous unused `AuthGuard` with a
 hard-coded secret was removed. Do not reintroduce one without configuration.

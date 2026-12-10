@@ -17,7 +17,10 @@ export interface RingeeMcpClientOptions {
 }
 
 export interface McpToolResult {
-  /** Parsed JSON when the tool returned JSON text, else the raw string. */
+  /**
+   * The tool's structured result when the server sends one, else the parsed
+   * JSON text, else the raw string.
+   */
   data: unknown;
   /** Raw text content blocks the tool returned. */
   rawText: string;
@@ -130,6 +133,7 @@ export class RingeeMcpClient {
       arguments: args,
     })) as {
       content?: Array<{ type: string; text?: string }>;
+      structuredContent?: unknown;
       isError?: boolean;
     };
 
@@ -137,6 +141,16 @@ export class RingeeMcpClient {
       .filter((c) => c.type === "text" && typeof c.text === "string")
       .map((c) => c.text as string)
       .join("\n");
+
+    // Servers that send structured results (Ringee since DP-204) carry the
+    // same JSON the text block does; older ones only send the text.
+    if (res.structuredContent && typeof res.structuredContent === "object") {
+      return {
+        data: res.structuredContent,
+        rawText,
+        isError: Boolean(res.isError),
+      };
+    }
 
     let data: unknown = rawText;
     try {

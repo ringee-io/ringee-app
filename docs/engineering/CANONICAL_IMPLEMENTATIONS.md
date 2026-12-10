@@ -5,21 +5,23 @@ Adding a second implementation of one of these is a defect, not a refactor.
 
 ## Tenancy and identity
 
-| Responsibility                        | Owner                                                                        |
-| ------------------------------------- | ---------------------------------------------------------------------------- |
-| Ownership context from a request user | `createOwnershipContext` — `packages/platform/src/auth/ownership.types.ts`   |
-| Prisma filter for a workspace         | `buildOwnershipFilter` — same file                                           |
-| Ownership fields on create            | `buildOwnershipData` — same file                                             |
-| Is a loaded row in this workspace     | `isInWorkspace` / `isSameWorkspace` / `workspaceOf` — same file (WRK-002)    |
-| Workspace member / admin, either type | `OrganizationRepository.isWorkspaceMember` / `isWorkspaceAdmin`              |
-| Member narrowing on list endpoints    | `resolveMemberFilter` — same file                                            |
-| Analytics scoping                     | `createDashboardContext` — same file                                         |
-| Current user in a controller          | `@CurrentUser()` — `platform/src/auth/clerk/current.user.ts`                 |
-| Org-admin gate                        | `@OrgAdminOnly()` / `OrgAdminGuard` — `platform/src/auth/org-admin.guard.ts` |
-| Staff gate                            | `@SuperAdminOnly()` — `apps/backend/src/api/guards/super-admin.guard.ts`     |
-| Client-side role state                | `useOrgRole()` — `packages/frontend-shared/src/hooks/use-org-role.ts`        |
-| Creating a login (+ emailed password) | `AccountProvisioningService` — `services/accounts/` (LIFE-005)               |
-| Vetting a demo request                | `DemoRequestReviewService` — `services/demo-requests/` (LIFE-004)            |
+| Responsibility                            | Owner                                                                                                                                                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ownership context from a request user     | `createOwnershipContext` — `packages/platform/src/auth/ownership.types.ts`                                                                                                                                           |
+| Prisma filter for a workspace             | `buildOwnershipFilter` — same file                                                                                                                                                                                   |
+| Ownership fields on create                | `buildOwnershipData` — same file                                                                                                                                                                                     |
+| Is a loaded row in this workspace         | `isInWorkspace` / `isSameWorkspace` / `workspaceOf` — same file (WRK-002)                                                                                                                                            |
+| Workspace member / admin, either type     | `OrganizationRepository.isWorkspaceMember` / `isWorkspaceAdmin`                                                                                                                                                      |
+| Principal, authority, source of a request | `ExecutionContext` factories (`fromIntegrationKey`, `fromPersonalKey`, `fromOAuthUser`, `fromClerkUser`) — `platform/src/auth/execution-context.ts` (DP-201); existing services still take `toOwnershipContext(ctx)` |
+| Agent credential's workspace and role     | `OrganizationService.getActiveWorkspace` (one membership read; MCP-006)                                                                                                                                              |
+| Member narrowing on list endpoints        | `resolveMemberFilter` — same file                                                                                                                                                                                    |
+| Analytics scoping                         | `createDashboardContext` — same file                                                                                                                                                                                 |
+| Current user in a controller              | `@CurrentUser()` — `platform/src/auth/clerk/current.user.ts`                                                                                                                                                         |
+| Org-admin gate                            | `@OrgAdminOnly()` / `OrgAdminGuard` — `platform/src/auth/org-admin.guard.ts`                                                                                                                                         |
+| Staff gate                                | `@SuperAdminOnly()` — `apps/backend/src/api/guards/super-admin.guard.ts`                                                                                                                                             |
+| Client-side role state                    | `useOrgRole()` — `packages/frontend-shared/src/hooks/use-org-role.ts`                                                                                                                                                |
+| Creating a login (+ emailed password)     | `AccountProvisioningService` — `services/accounts/` (LIFE-005)                                                                                                                                                       |
+| Vetting a demo request                    | `DemoRequestReviewService` — `services/demo-requests/` (LIFE-004)                                                                                                                                                    |
 
 ## Money
 
@@ -304,6 +306,21 @@ pick the one matching your runtime.
 | `ringee login` device flow    | `CliAuthService` — `services/mcp-access/cli-auth.service.ts`                   |
 | MCP / CLI usage metrics       | `McpUsageService` — `services/mcp-access/mcp-usage.service.ts`                 |
 | Key / device-code generation  | `platform/src/api-keys/personal-api-key.util.ts`                               |
+
+## Programmable operations (Public API, MCP, CLI)
+
+| Responsibility                                   | Owner                                                                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Every programmable operation and its policy      | Operation catalog — `packages/agent/src/operations` (DP-202)                                                 |
+| MCP tool inputs (one schema set)                 | `packages/agent/src/schemas` (`…Shape`); the backend compiles `apps/backend/src/generated/agent-contracts`   |
+| Registering an MCP tool                          | `@McpTool(catalogTool(name))` — `apps/backend/src/mcp/mcp.tools.ts` (DP-203)                                 |
+| Structured MCP results                           | `McpSettings.build` (the text block's JSON as `structuredContent`, DP-204)                                   |
+| `TOOL_CATALOG` (CLI, ChatGPT app, prompts)       | Derived from the catalog — `packages/agent/src/tools/catalog.ts`                                             |
+| Parity matrix, MCP / CLI / OpenAPI references    | Generated: `pnpm docs:generate` → `docs/developer-platform/` (DP-206)                                        |
+| Agent workspace picker                           | `OrganizationService.listWorkspaces`                                                                         |
+| One day of activity (calls, callbacks, meetings) | `DashboardService.getDayActivity`; windows from `dayWindow` / `resolveDashboardRange` (`dashboard-range.ts`) |
+| An AI pipeline's results for one context         | `PipelineResultsService.getResults` — `services/ai-pipeline/`                                                |
+| Importing lead search results                    | `LeadSearchService.importFromJob` (picks from the job's own snapshot)                                        |
 
 ## Provider registries
 

@@ -138,6 +138,7 @@ export class McpController {
       `${GLOBAL_PREFIX}/mcp/k/${key}/messages`,
       res,
       keyMeta(auth),
+      auth.role,
     );
   }
 
@@ -161,6 +162,7 @@ export class McpController {
       res,
       body,
       keyMeta(auth),
+      auth.role,
     );
   }
 
@@ -211,7 +213,7 @@ export class McpController {
   @UseGuards(PersonalApiKeyGuard)
   @Get("sse")
   async apiKeySse(@Req() req: PersonalApiKeyRequest, @Res() res: Response) {
-    const { ctx, apiKey } = req.personalApiKeyAuth;
+    const { ctx, apiKey, role } = req.personalApiKeyAuth;
     await this.mcpService.openSseSession(
       ctx,
       `${GLOBAL_PREFIX}/mcp/messages`,
@@ -221,6 +223,7 @@ export class McpController {
         apiKeyId: apiKey.id,
         apiKeySource: apiKey.source,
       },
+      role,
     );
   }
 
@@ -236,12 +239,20 @@ export class McpController {
     if (!sessionId) {
       throw new HttpException("Missing sessionId", 400);
     }
-    const { ctx, apiKey } = req.personalApiKeyAuth;
-    await this.mcpService.handlePostMessage(ctx, sessionId, req, res, body, {
-      authMethod: "api_key",
-      apiKeyId: apiKey.id,
-      apiKeySource: apiKey.source,
-    });
+    const { ctx, apiKey, role } = req.personalApiKeyAuth;
+    await this.mcpService.handlePostMessage(
+      ctx,
+      sessionId,
+      req,
+      res,
+      body,
+      {
+        authMethod: "api_key",
+        apiKeyId: apiKey.id,
+        apiKeySource: apiKey.source,
+      },
+      role,
+    );
   }
 
   // ──────────────────────────────────────────────────────────────────────

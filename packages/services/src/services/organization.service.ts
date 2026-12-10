@@ -2,6 +2,24 @@ import { ForbiddenException, Injectable } from "@nestjs/common";
 import { Organization, OrganizationRepository } from "@ringee/database";
 import { ClerkOrganizationRepository, RedisService } from "@ringee/platform";
 
+/** One entry of the workspace picker agents show (list_workspaces). */
+export interface WorkspaceOption {
+  /** The organization id, or the literal "personal". */
+  id: string;
+  type: "personal" | "organization";
+  name: string;
+  role: string | null;
+  imageUrl: string | null;
+  active: boolean;
+}
+
+/** The user's workspaces for agent credentials, the active one flagged. */
+export interface WorkspacePicker {
+  /** The active organization id, or "personal". */
+  active: string;
+  workspaces: WorkspaceOption[];
+}
+
 /** One switchable workspace the user can scope their MCP session to. */
 export interface UserWorkspaceMembership {
   id: string;
@@ -136,6 +154,66 @@ export class OrganizationService {
       return null;
     }
     return orgId;
+  }
+
+  /**
+   * The workspaces an agent credential can act in — the personal scope plus
+   * every organization the user belongs to — with the active one flagged
+   * (MCP-006). What `list_workspaces` and `switch_workspace` return.
+   */
+  async listWorkspaces(userId: string): Promise<WorkspacePicker> {
+    const [memberships, activeOrgId] = await Promise.all([
+      this.listMembershipsForUser(userId),
+      this.getActiveWorkspaceOrgId(userId),
+    ]);
+
+    const workspaces: WorkspaceOption[] = [
+      {
+        id: "personal",
+        type: "personal",
+        name: "Personal",
+        role: null,
+        imageUrl: null,
+        active: activeOrgId === null,
+      },
+      ...memberships.map(
+        (m): WorkspaceOption => ({
+          id: m.id,
+          type: "organization",
+          name: m.name,
+          role: m.role,
+          imageUrl: m.imageUrl,
+          active: m.id === activeOrgId,
+        }),
+      ),
+    ];
+
+    return { active: activeOrgId ?? "personal", workspaces };
+  }
+
+  /**
+   * `getActiveWorkspaceOrgId` plus the user's role there, from the same
+   * single membership read: what an agent credential needs to build its
+   * execution context (DP-201). A revoked member falls back to personal and
+   * the stale key is cleared, exactly as there.
+   */
+  async getActiveWorkspace(
+    userId: string,
+  ): Promise<{ organizationId: string | null; role: string | null }> {
+    const key = OrganizationService.workspaceKey(userId);
+    const orgId = await this.redisService.get<string>(key);
+    if (!orgId) {
+      return { organizationId: null, role: null };
+    }
+    const role = await this.organizationRepository.findMemberRole(
+      userId,
+      orgId,
+    );
+    if (role === null) {
+      await this.redisService.del(key);
+      return { organizationId: null, role: null };
+    }
+    return { organizationId: orgId, role };
   }
 
   /**

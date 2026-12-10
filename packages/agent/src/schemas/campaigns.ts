@@ -1,46 +1,73 @@
 import { z } from "zod";
 import {
-  campaignLeadStatusEnum,
-  campaignStatusEnum,
-  isoDateTime,
+  CAMPAIGN_LEAD_STATUS_VALUES,
+  CAMPAIGN_STATUS_VALUES,
+  limitField,
+  pageField,
   phoneNumber,
-  uuid,
 } from "./common.js";
 
-export const ListCampaignsSchema = z.object({
+/**
+ * Campaign tool inputs (organization workspaces only).
+ *
+ * Each `…Shape` is the input the MCP server registers for one tool (DP-203):
+ * the backend compiles a generated copy of this file, so the JSON Schema MCP
+ * clients receive comes from here. The CLI and the ChatGPT app validate with
+ * the `…Schema` object built from the same shape. Changing a shape changes the
+ * published MCP contract: add, never rename or tighten
+ * (docs/developer-platform/COMPATIBILITY.md).
+ */
+
+export const ListCampaignsShape = {
   search: z
     .string()
     .min(1)
     .max(200)
     .optional()
-    .describe("Free-text filter over name and description."),
-  status: campaignStatusEnum.optional(),
-  page: z.number().int().min(1).optional(),
-  limit: z.number().int().min(1).max(50).optional(),
-});
+    .describe("Free-text filter over campaign name and description."),
+  status: z
+    .enum(CAMPAIGN_STATUS_VALUES)
+    .optional()
+    .describe("Only campaigns in this lifecycle state."),
+  page: pageField,
+  limit: limitField,
+};
 
-export const GetCampaignSchema = z.object({
-  campaignId: uuid,
-});
+export const GetCampaignShape = {
+  campaignId: z
+    .string()
+    .uuid()
+    .describe("UUID of the campaign. Resolve it with list_campaigns first."),
+};
 
-export const UpdateCampaignStatusSchema = z.object({
-  campaignId: uuid,
-  status: campaignStatusEnum.describe(
-    "Allowed transitions: draft→active, active→paused|completed, " +
-      "paused→active|completed. 'completed' is terminal.",
-  ),
-});
+export const UpdateCampaignStatusShape = {
+  campaignId: z.string().uuid(),
+  status: z
+    .enum(CAMPAIGN_STATUS_VALUES)
+    .describe(
+      "New lifecycle state. Only these transitions are allowed: draft→active, " +
+        "active→paused|completed, paused→active|completed. Activating requires " +
+        "at least one lead, one disposition and a usable outbound number.",
+    ),
+};
 
-export const ListCampaignLeadsSchema = z.object({
-  campaignId: uuid,
-  status: campaignLeadStatusEnum.optional(),
-  page: z.number().int().min(1).optional(),
-  limit: z.number().int().min(1).max(50).optional(),
-});
+export const ListCampaignLeadsShape = {
+  campaignId: z.string().uuid(),
+  status: z
+    .enum(CAMPAIGN_LEAD_STATUS_VALUES)
+    .optional()
+    .describe(
+      'Filter by lead status. "called" (any attempt, still alive) and "dead" ' +
+        "are aggregate aliases; the rest are real CampaignLeadStatus values.",
+    ),
+  page: pageField,
+  limit: limitField,
+};
 
+/** One lead of add_campaign_leads. */
 export const CampaignLeadInputSchema = z.object({
   name: z.string().min(1).max(100),
-  phone: phoneNumber,
+  phone: phoneNumber.describe("E.164 phone number."),
   email: z.string().email().max(255).optional(),
   company: z.string().max(100).optional(),
   jobTitle: z.string().max(100).optional(),
@@ -50,24 +77,65 @@ export const CampaignLeadInputSchema = z.object({
   companySize: z.string().max(100).optional(),
 });
 
-export const AddCampaignLeadsSchema = z.object({
-  campaignId: uuid,
-  leads: z.array(CampaignLeadInputSchema).min(1).max(200),
-});
+export const AddCampaignLeadsShape = {
+  campaignId: z.string().uuid(),
+  leads: z
+    .array(CampaignLeadInputSchema)
+    .min(1)
+    .max(200)
+    .describe(
+      "Leads to add. A Contact is created (or reused by phone number) for each " +
+        "one, then attached to the campaign. Duplicates within the campaign are " +
+        "skipped, never duplicated.",
+    ),
+};
 
-export const DeleteCampaignLeadSchema = z.object({
-  campaignId: uuid,
-  leadId: uuid.describe("The CampaignLead id, NOT the contact id."),
-  confirm: z.literal(true),
-});
+export const DeleteCampaignLeadShape = {
+  campaignId: z.string().uuid(),
+  leadId: z
+    .string()
+    .uuid()
+    .describe(
+      "UUID of the CampaignLead row (NOT the contact id). Get it from " +
+        "list_campaign_leads.",
+    ),
+  confirm: z
+    .boolean()
+    .describe(
+      "Must be the literal boolean true. Removing a lead also deletes its call " +
+        "attempts and callbacks for this campaign. The Contact itself is kept.",
+    ),
+};
 
-export const GetCampaignAnalyticsSchema = z.object({
-  campaignId: uuid,
-  startDate: isoDateTime.optional(),
-  endDate: isoDateTime.optional(),
-  includeAgents: z.boolean().optional(),
-  includeHourly: z.boolean().optional(),
-});
+export const GetCampaignAnalyticsShape = {
+  campaignId: z.string().uuid(),
+  startDate: z
+    .string()
+    .datetime({ offset: true })
+    .optional()
+    .describe("Start of the window (ISO-8601). Pair it with endDate."),
+  endDate: z
+    .string()
+    .datetime({ offset: true })
+    .optional()
+    .describe("End of the window (ISO-8601). Pair it with startDate."),
+  includeAgents: z
+    .boolean()
+    .optional()
+    .describe("Include the per-agent performance breakdown. Default true."),
+  includeHourly: z
+    .boolean()
+    .optional()
+    .describe("Include the hourly call-volume histogram. Default false."),
+};
+
+export const ListCampaignsSchema = z.object(ListCampaignsShape);
+export const GetCampaignSchema = z.object(GetCampaignShape);
+export const UpdateCampaignStatusSchema = z.object(UpdateCampaignStatusShape);
+export const ListCampaignLeadsSchema = z.object(ListCampaignLeadsShape);
+export const AddCampaignLeadsSchema = z.object(AddCampaignLeadsShape);
+export const DeleteCampaignLeadSchema = z.object(DeleteCampaignLeadShape);
+export const GetCampaignAnalyticsSchema = z.object(GetCampaignAnalyticsShape);
 
 export type ListCampaignsInput = z.infer<typeof ListCampaignsSchema>;
 export type GetCampaignInput = z.infer<typeof GetCampaignSchema>;

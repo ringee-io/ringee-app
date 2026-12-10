@@ -46,6 +46,13 @@ export interface ResolvedPersonalApiKey {
   apiKey: PersonalApiKey;
   user: User;
   ctx: OwnershipContext;
+  /**
+   * The user's membership role in `ctx.organizationId` (`org:admin`,
+   * `org:member`, …); null in the personal workspace. Read with the same
+   * membership check that resolves the workspace, for the execution context
+   * (DP-201). Authorization still happens in the services.
+   */
+  role: string | null;
 }
 
 export interface McpClientInfo {
@@ -70,7 +77,7 @@ const TOUCH_INTERVAL_MS = 60_000;
  * Personal API keys for the agent surfaces (MCP endpoint and `ringee` CLI).
  *
  * A key proves WHO is calling. It is not pinned to a workspace: requests run in
- * the user's active MCP workspace (`OrganizationService.getActiveWorkspaceOrgId`,
+ * the user's active MCP workspace (`OrganizationService.getActiveWorkspace`,
  * changed by `switch_workspace`), with membership re-validated on every
  * request — the same rule the ChatGPT OAuth connector follows.
  */
@@ -173,8 +180,8 @@ export class PersonalApiKeyService {
     }
     assertAccountUsable(apiKey.user);
 
-    const organizationId =
-      await this.organizationService.getActiveWorkspaceOrgId(apiKey.userId);
+    const { organizationId, role } =
+      await this.organizationService.getActiveWorkspace(apiKey.userId);
 
     if (
       !apiKey.lastUsedAt ||
@@ -187,6 +194,7 @@ export class PersonalApiKeyService {
       apiKey,
       user: apiKey.user,
       ctx: { userId: apiKey.userId, organizationId },
+      role,
     };
   }
 
