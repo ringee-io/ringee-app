@@ -209,7 +209,7 @@ Operation: `contacts.search` (CT-1, MCP `search_contacts`).
 
 Fetch full details for a contact
 
-Operation: `contacts.get` (CT-2, MCP `get_contact`).
+Operation: `contacts.getActivity` (CT-12, MCP `get_contact`).
 
 ### `ringee contacts by-outcome <outcomes...>`
 
@@ -240,6 +240,39 @@ Operation: `contacts.create` (CT-3, MCP `create_contact`).
 | `--title <jobTitle>`       | job title                            |
 | `--company <organization>` | company name                         |
 | `--note <note>`            | initial note                         |
+
+### `ringee contacts upsert`
+
+Create or update a contact by phone number
+
+Operation: `contacts.upsert` (CT-4, MCP `upsert_contact`).
+
+| Flag                       | Description                                                               |
+| -------------------------- | ------------------------------------------------------------------------- |
+| `--phone <e164>`           | phone number in E.164 (+14155552671)                                      |
+| `--name <name>`            | display name                                                              |
+| `--first <firstName>`      | first name                                                                |
+| `--last <lastName>`        | last name                                                                 |
+| `--email <email>`          | email                                                                     |
+| `--title <jobTitle>`       | job title                                                                 |
+| `--company <organization>` | company name                                                              |
+| `--note <note>`            | initial note                                                              |
+| `--state <region>`         | state or region                                                           |
+| `--website <url>`          | company website                                                           |
+| `--revenue <range>`        | company revenue or range                                                  |
+| `--company-size <range>`   | company size or range                                                     |
+| `--source <source>`        | contact source                                                            |
+| `--tags <ids>`             | replace with comma-separated workspace tag IDs (empty string clears tags) |
+
+### `ringee contacts note <contactId>`
+
+Append a note to a contact
+
+Operation: `contacts.addNote` (CT-8, MCP `add_contact_note`).
+
+| Flag               | Description |
+| ------------------ | ----------- |
+| `--content <text>` | note text   |
 
 ### `ringee contacts update <contactId>`
 

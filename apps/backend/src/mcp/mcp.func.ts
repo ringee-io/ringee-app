@@ -12,6 +12,7 @@ import {
   CampaignService,
   CampaignConfigService,
   ComplianceService,
+  ContactDeleteConfirmationError,
   ContactService,
   ContextDescriptor,
   DashboardService,
@@ -34,6 +35,7 @@ import {
 } from "@ringee/services";
 import {
   DashboardContext,
+  type ExecutionContext,
   LeadSearchFilters,
   NotificationService,
   OwnershipContext,
@@ -45,14 +47,16 @@ import {
   CallSessionSource,
   CallStatus,
   CallbackStatus,
-  Contact,
+  type Contact,
   EnrichmentProviderType,
   NO_CAMPAIGN,
   PendingActionStatus,
 } from "@ringee/database";
 import { McpTool, catalogTool } from "./mcp.tools";
+import { toContactNote, toContactSummary } from "../api/contact.views";
 import {
   AddCampaignLeadsInput,
+  AddContactNoteInput,
   AddToDncInput,
   CancelAiVoiceAgentCallInput,
   CreateCallbackInput,
@@ -91,6 +95,7 @@ import {
   UpdateCampaignStatusInput,
   UpdateContactInput,
   UpdateLeadQualificationAgentInput,
+  UpsertContactInput,
 } from "./mcp.zod";
 import { CallSessionActorSource } from "@ringee/database";
 
@@ -134,40 +139,6 @@ export class McpFunc {
   private buildJoinUrl(rawToken: string): string {
     const base = apiConfiguration.FRONTEND_URL.replace(/\/$/, "");
     return `${base}/dialer/session?token=${encodeURIComponent(rawToken)}`;
-  }
-
-  private assertContactOwnership(
-    ctx: OwnershipContext,
-    contact: Pick<Contact, "id" | "userId" | "organizationId">,
-  ): void {
-    if (ctx.organizationId) {
-      if (contact.organizationId !== ctx.organizationId) {
-        throw new ForbiddenException(
-          "Contact does not belong to this organization",
-        );
-      }
-      return;
-    }
-    if (contact.userId !== ctx.userId || contact.organizationId !== null) {
-      throw new ForbiddenException("Contact does not belong to this user");
-    }
-  }
-
-  private serializeContact(contact: Contact) {
-    return {
-      id: contact.id,
-      name: contact.name,
-      firstName: contact.firstName,
-      lastName: contact.lastName,
-      phoneNumber: contact.phoneNumber,
-      email: contact.email,
-      company: contact.company,
-      jobTitle: contact.jobTitle,
-      state: contact.locationRegion,
-      website: contact.websiteUrl,
-      revenue: contact.revenue,
-      companySize: contact.companySize,
-    };
   }
 
   /** Human-readable mm:ss / h:mm:ss from a second count. */
@@ -225,7 +196,7 @@ export class McpFunc {
       outcomeNote: call.outcomeNote,
       // The workspace's own label for it ("Demo booked"), when one was picked.
       dispositionName: call.dispositionName,
-      contact: call.contact ? this.serializeContact(call.contact) : null,
+      contact: call.contact ? toContactSummary(call.contact) : null,
       recordingUrl,
       hasRecording: !!recordingUrl,
       transcription,
@@ -378,20 +349,17 @@ export class McpFunc {
   }
 
   @McpTool(catalogTool("search_contacts"))
-  async searchContacts(ctx: OwnershipContext, input: SearchContactsInput) {
-    // "*" (or an empty query) means "list everything" — drop the text filter so
-    // the user can page through their whole directory.
-    const trimmed = input.query.trim();
-    const search = trimmed === "*" || trimmed === "" ? undefined : trimmed;
-
+  async searchContacts(
+    _ctx: OwnershipContext,
+    input: SearchContactsInput,
+    execution: ExecutionContext,
+  ) {
     const { data, meta } = await this.contactService.listContacts(
-      ctx,
-      search,
+      execution,
+      input.query,
       undefined,
       input.page ?? 1,
       input.limit ?? 10,
-      undefined,
-      await this.callHistoryUserId(ctx),
     );
 
     return text({
@@ -401,29 +369,21 @@ export class McpFunc {
       limit: meta.limit,
       query: input.query,
       contacts: data.map((c) => ({
-        id: c.id,
-        name: c.name,
-        firstName: c.firstName,
-        lastName: c.lastName,
-        phoneNumber: c.phoneNumber,
-        email: c.email,
-        company: c.company,
-        jobTitle: c.jobTitle,
-        state: c.locationRegion,
-        website: c.websiteUrl,
-        revenue: c.revenue,
-        companySize: c.companySize,
+        ...toContactSummary(c),
         lastCallAt: c.lastCallAt,
       })),
     });
   }
 
   @McpTool(catalogTool("get_contact"))
-  async getContact(ctx: OwnershipContext, input: GetContactInput) {
+  async getContact(
+    _ctx: OwnershipContext,
+    input: GetContactInput,
+    execution: ExecutionContext,
+  ) {
     const contact = await this.contactService.getContactActivities(
-      ctx,
+      execution,
       input.contactId,
-      await this.callHistoryUserId(ctx),
     );
     return text(contact);
   }
@@ -784,102 +744,98 @@ export class McpFunc {
   // ── Contact write tools ────────────────────────────────────
 
   @McpTool(catalogTool("create_contact"))
-  async createContact(ctx: OwnershipContext, input: CreateContactInput) {
-    const created = await this.contactService.createContact(ctx, {
-      name: input.name,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      phoneNumber: input.phoneNumber,
-      email: input.email,
-      jobTitle: input.jobTitle,
-      state: input.state,
-      website: input.website,
-      revenue: input.revenue,
-      companySize: input.companySize,
-      organization: input.organization,
-      source: input.source ?? "mcp",
-      note: input.note,
-      tagIds: input.tagIds,
-    });
+  async createContact(
+    _ctx: OwnershipContext,
+    input: CreateContactInput,
+    execution: ExecutionContext,
+  ) {
+    const created = await this.contactService.createContact(execution, input);
 
     return text({
       ok: true,
       created: true,
-      contact: this.serializeContact(created),
+      contact: toContactSummary(created),
     });
   }
 
-  @McpTool(catalogTool("update_contact"))
-  async updateContact(ctx: OwnershipContext, input: UpdateContactInput) {
-    const existing = await this.contactService.getContactById(
-      ctx,
-      input.contactId,
+  @McpTool(catalogTool("upsert_contact"))
+  async upsertContact(
+    _ctx: OwnershipContext,
+    input: UpsertContactInput,
+    execution: ExecutionContext,
+  ) {
+    const { contact, created } = await this.contactService.upsertContact(
+      execution,
+      input,
     );
-    this.assertContactOwnership(ctx, existing);
+    return text({ ok: true, created, contact: toContactSummary(contact) });
+  }
 
-    const updated = await this.contactService.updateContact(
-      ctx,
+  @McpTool(catalogTool("add_contact_note"))
+  async addContactNote(
+    _ctx: OwnershipContext,
+    input: AddContactNoteInput,
+    execution: ExecutionContext,
+  ) {
+    const note = await this.contactService.addNoteForOwner(
+      execution,
       input.contactId,
       {
-        name: input.name,
-        firstName: input.firstName,
-        lastName: input.lastName,
-        phoneNumber: input.phoneNumber as string,
-        email: input.email,
-        jobTitle: input.jobTitle,
-        state: input.state,
-        website: input.website,
-        revenue: input.revenue,
-        companySize: input.companySize,
-        organization: input.organization,
-        source: input.source,
-        tagIds: input.tagIds,
+        content: input.content,
       },
+    );
+    return text({ ok: true, note: toContactNote(note) });
+  }
+
+  @McpTool(catalogTool("update_contact"))
+  async updateContact(
+    _ctx: OwnershipContext,
+    { contactId, ...patch }: UpdateContactInput,
+    execution: ExecutionContext,
+  ) {
+    const updated = await this.contactService.updateContact(
+      execution,
+      contactId,
+      patch,
     );
 
     return text({
       ok: true,
       updated: true,
-      contact: this.serializeContact(updated),
+      contact: toContactSummary(updated),
     });
   }
 
   @McpTool(catalogTool("delete_contact"))
-  async deleteContact(ctx: OwnershipContext, input: DeleteContactInput) {
-    const existing = await this.contactService.getContactById(
-      ctx,
-      input.contactId,
-    );
-    this.assertContactOwnership(ctx, existing);
-
-    if (input.confirm !== true) {
+  async deleteContact(
+    _ctx: OwnershipContext,
+    input: DeleteContactInput,
+    execution: ExecutionContext,
+  ) {
+    try {
+      const deleted = await this.contactService.deleteConfirmed(
+        execution,
+        input.contactId,
+        input.confirmPhoneNumber,
+        input.confirm,
+      );
       return text({
-        ok: false,
-        deleted: false,
-        error: "confirm must be the literal boolean true to delete a contact.",
+        ok: true,
+        deleted: true,
+        contactId: deleted.id,
+        phoneNumber: deleted.phoneNumber,
       });
-    }
-
-    if (input.confirmPhoneNumber !== existing.phoneNumber) {
+    } catch (error) {
+      if (!(error instanceof ContactDeleteConfirmationError)) throw error;
       return text({
         ok: false,
         deleted: false,
         error:
-          "confirmPhoneNumber does not match the contact's stored phoneNumber. Re-fetch with get_contact and ask the user to confirm before retrying.",
+          error.reason === "phone"
+            ? "confirmPhoneNumber does not match the contact's stored phoneNumber. Re-fetch with get_contact and ask the user to confirm before retrying."
+            : error.message,
       });
     }
-
-    const deleted = await this.contactService.deleteContact(
-      ctx,
-      input.contactId,
-    );
-
-    return text({
-      ok: true,
-      deleted: true,
-      contactId: deleted.id,
-      phoneNumber: deleted.phoneNumber,
-    });
   }
 
   // ── Lead prospecting tools (Apollo / Prospeo) ─────────────

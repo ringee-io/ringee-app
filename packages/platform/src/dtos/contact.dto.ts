@@ -3,6 +3,7 @@ import {
   IsOptional,
   IsNotEmpty,
   IsEmail,
+  Matches,
   MaxLength,
 } from "class-validator";
 
@@ -151,5 +152,12 @@ export class PublicUpdateContactDto {
 export class AddNoteDto {
   @IsString()
   @IsNotEmpty()
+  content!: string;
+}
+
+export class PublicAddContactNoteDto {
+  @IsString()
+  @MaxLength(2000)
+  @Matches(/\S/, { message: "content must contain non-whitespace text" })
   content!: string;
 }

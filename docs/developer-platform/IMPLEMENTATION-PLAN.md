@@ -224,6 +224,11 @@ three references show the new operations.
 **Rollback.** New routes and tools are additive and not advertised in
 `capabilities` until verified on staging; revert per PR.
 
+**Outcome (2026-12-10).** The Contacts pilot covers CT-1 through CT-6, CT-8 and
+CT-12, the existing activity view now declared as its own operation. The two new
+MCP tools and CLI commands share the note and upsert methods with the Public
+API. [PROGRESS.md](PROGRESS.md#phase-3-results) records verification and rollout.
+
 ### Phase 4 — Expansion waves
 
 Each operation follows the workflow in §4. Waves run in parallel by resource.

@@ -9,11 +9,9 @@ import {
  * docs/developer-platform/ARCHITECTURE.md §4.1).
  *
  * An additive extension of `OwnershipContext`: the workspace is still
- * `userId` + `organizationId`, and every existing service keeps taking a plain
- * ownership context. Adapters build one of these with the factory for their
- * credential and hand existing services `toOwnershipContext(ctx)`; a service
- * that adopts it (Phase 3 onward) reads the principal, authority and member
- * scope from here instead of recomputing them.
+ * `userId` + `organizationId`. An adopting service reads the principal,
+ * authority and member scope here. Other services continue to receive
+ * `toOwnershipContext(ctx)`.
  *
  * The factories encode today's rules and change none of them.
  */
@@ -79,11 +77,18 @@ export function authorityOf(
   return role === "org:admin" || role === "admin" ? "admin" : "member";
 }
 
-function personScope(
-  userId: string,
-  authority: WorkspaceAuthority,
-): { memberScopeUserId?: string } {
-  return authority === "member" ? { memberScopeUserId: userId } : {};
+function personScope(input: {
+  userId: string;
+  organizationId: string | null;
+  role: string | null;
+}): { memberScopeUserId?: string } {
+  // Call history has always required the canonical Clerk administrator role.
+  const memberScopeUserId = resolveMemberFilter({
+    id: input.userId,
+    activeOrgId: input.organizationId,
+    activeOrgRole: input.role,
+  });
+  return memberScopeUserId ? { memberScopeUserId } : {};
 }
 
 /**
@@ -128,7 +133,7 @@ export function fromPersonalKey(input: {
     organizationId: input.organizationId ?? null,
     actor: { kind: "user", userId: input.userId },
     authority,
-    ...personScope(input.userId, authority),
+    ...personScope(input),
     source: input.clientName === RINGEE_CLI_CLIENT_NAME ? "cli" : "mcp",
     credential: { method: "personal_key", id: input.apiKeyId },
   };
@@ -146,7 +151,7 @@ export function fromOAuthUser(input: {
     organizationId: input.organizationId ?? null,
     actor: { kind: "user", userId: input.userId },
     authority,
-    ...personScope(input.userId, authority),
+    ...personScope(input),
     source: "chatgpt",
     credential: { method: "oauth" },
   };

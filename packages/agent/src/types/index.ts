@@ -112,6 +112,17 @@ export interface MutateContactResult {
   error?: string;
 }
 
+export interface AddContactNoteResult {
+  ok: boolean;
+  note?: {
+    id: string;
+    contactId: string;
+    content: string;
+    createdAt: string;
+  };
+  error?: string;
+}
+
 export interface DeleteContactResult {
   ok: boolean;
   deleted: boolean;

@@ -89,6 +89,39 @@
       }
     },
     {
+      "name": "add_contact_note",
+      "description": "Append a note to an existing contact in the current workspace. Resolve the contact with search_contacts or get_contact first. Returns the note's id, contactId, content and createdAt. Each successful call adds a note.",
+      "annotations": {
+        "title": "Add contact note",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "description": "UUID of the contact. Use search_contacts first if you only have a phone/name.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "content": {
+            "description": "Note text to append to the contact.",
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "contactId",
+          "content"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
       "name": "add_to_dnc",
       "description": "Suppress one or more phone numbers: every future dial to them from this workspace is blocked. Numbers must be E.164. Numbers already suppressed are reported as duplicates, not re-added. Use this whenever someone asks not to be contacted again.",
       "annotations": {
@@ -2176,6 +2209,114 @@
         "required": [
           "agentId",
           "qualificationConfig"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "upsert_contact",
+      "description": "Find or create a contact by E.164 phone number in the current workspace. On an existing contact, omitted fields and blank text keep their stored values. An initial note is saved only on creation. Returns the contact and whether it was created.",
+      "annotations": {
+        "title": "Create or update contact",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "description": "E.164 phone number, the key used to find or create this workspace's contact.",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 20,
+            "pattern": "^\\+[1-9]\\d{1,14}$"
+          },
+          "name": {
+            "description": "Display name.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "firstName": {
+            "description": "Given name.",
+            "type": "string",
+            "maxLength": 50
+          },
+          "lastName": {
+            "description": "Family name.",
+            "type": "string",
+            "maxLength": 50
+          },
+          "email": {
+            "description": "Primary email. Blank text leaves the email unchanged.",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "format": "email",
+                "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              },
+              {
+                "type": "string",
+                "maxLength": 100,
+                "pattern": "^\\s*$"
+              }
+            ]
+          },
+          "jobTitle": {
+            "description": "Role at the company.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "state": {
+            "description": "State or region.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "website": {
+            "description": "Company website.",
+            "type": "string",
+            "maxLength": 255
+          },
+          "revenue": {
+            "description": "Company revenue or range.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "companySize": {
+            "description": "Company size or range.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "organization": {
+            "description": "Company name (stored as contact.company).",
+            "type": "string",
+            "maxLength": 100
+          },
+          "source": {
+            "description": "Where this contact came from (e.g. 'mcp', 'event', 'referral'). Defaults to 'mcp' when omitted.",
+            "type": "string",
+            "maxLength": 50
+          },
+          "note": {
+            "description": "Initial note saved only when the contact is created.",
+            "type": "string",
+            "maxLength": 2000
+          },
+          "tagIds": {
+            "description": "Replace the contact's tags with these workspace tag UUIDs. Omit to keep existing tags.",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "phoneNumber"
         ],
         "$schema": "http://json-schema.org/draft-07/schema#"
       }

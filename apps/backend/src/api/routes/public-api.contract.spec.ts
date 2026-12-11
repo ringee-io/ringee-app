@@ -471,6 +471,21 @@ const clickToCall = new CustomIntegrationClickToCallService(
           contact: contactRow,
           created: state.upsertCreated,
         }),
+        addNoteForOwner: async (
+          ctx: OwnershipContext,
+          contactId: string,
+          dto: { content: string },
+        ) => {
+          if (contactId !== CONTACT || !isInWorkspace(ctx, contactRow))
+            throw new NotFoundException("Contact not found");
+          return {
+            id: OTHER,
+            contactId,
+            userId: ctx.userId,
+            content: dto.content,
+            createdAt: contactRow.createdAt,
+          };
+        },
         updateContact: async () => contactRow,
         deleteConfirmed: async (
           _ctx: unknown,
@@ -656,6 +671,10 @@ const sample: Record<string, { path: string; body?: unknown }> = {
   },
   "contacts.delete": {
     path: `/v1/contacts/${CONTACT}?confirm_phone_number=%2B14155550100`,
+  },
+  "contacts.addNote": {
+    path: `/v1/contacts/${CONTACT}/notes`,
+    body: { content: "Follow up Friday" },
   },
   "calls.list": { path: "/v1/calls" },
   "calls.get": { path: `/v1/calls/${CALL}` },
@@ -1240,6 +1259,41 @@ describe("public API contract: contacts (HOOK-009)", () => {
     const refused = await hit("contacts.delete", `/v1/contacts/${CONTACT}`);
     assert.equal(refused.status, 400);
     assertShape(refused.body, "Error");
+  });
+
+  it("contacts.addNote: returns the saved note and bounds the required content", async () => {
+    const id = "contacts.addNote";
+    const created = await send(id);
+    assert.equal(created.status, 201);
+    assertShape(created.body, "ContactNote");
+    assert.deepEqual(created.body, {
+      id: OTHER,
+      contactId: CONTACT,
+      content: "Follow up Friday",
+      createdAt: contactRow.createdAt.toISOString(),
+    });
+
+    for (const body of [
+      {},
+      { content: 4 },
+      { content: " \n " },
+      { content: "x".repeat(2001) },
+    ]) {
+      const refused = await send(id, { body: JSON.stringify(body) });
+      assert.equal(refused.status, 400);
+      assertShape(refused.body, "ValidationError");
+    }
+  });
+
+  it("contacts.addNote: a foreign contact and a missing contact both return 404", async () => {
+    const id = "contacts.addNote";
+    const foreign = await send(id, { key: PERSONAL_KEY });
+    const missing = await hit(id, `/v1/contacts/${OTHER}/notes`, {
+      body: JSON.stringify({ content: "Follow up Friday" }),
+    });
+    assert.equal(foreign.status, 404);
+    assert.equal(missing.status, 404);
+    assert.deepEqual(foreign.body, missing.body);
   });
 });
 

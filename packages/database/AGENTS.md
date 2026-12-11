@@ -26,7 +26,7 @@ else imports models, enums and `Prisma` types from `@ringee/database`.
   reads its `count` as "still matched". Always give it something to write
   (`updatedAt: new Date()` when nothing else): with empty or all-`undefined`
   `data`, Prisma sends no UPDATE and answers `count: 0` for a row that does
-  match (`ContactRepository.updateIfPhoneUnchanged`).
+  match (`ContactRepository.updateForOwner`).
 - Unannotated Prisma `DateTime` columns store UTC using the PostgreSQL
   `timestamp without time zone` type. In raw SQL, normalize bound JavaScript dates with
   `::timestamptz AT TIME ZONE 'UTC'` before comparing them to those columns;

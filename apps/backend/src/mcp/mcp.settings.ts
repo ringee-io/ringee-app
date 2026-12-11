@@ -202,8 +202,8 @@ export class McpSettings {
    * `switch_workspace`.
    *
    * `execution` gives each tool call its execution context (DP-201) as a third
-   * argument, `handler(ctx, input, execution)`. The first argument stays the
-   * plain ownership context every existing service takes.
+   * argument, `handler(ctx, input, execution)`. Contact handlers pass it to
+   * ContactService. Other handlers use the first argument for ownership.
    */
   static build(
     ctx: OwnershipContext | (() => OwnershipContext),

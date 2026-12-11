@@ -120,34 +120,32 @@
         "names": ["search_contacts"]
       },
       "service": "ContactService.listContacts",
-      "status": "Partially aligned",
+      "status": "Aligned",
       "sensitive": false,
-      "oneImplementation": false,
-      "action": "Shared projection; document defaults (20/100 vs 10/50) (P3 pilot)"
+      "oneImplementation": true,
+      "action": "Public defaults to 20 (max 100); MCP and CLI default to 10 (max 50)"
     },
     {
       "id": "CT-2",
       "resource": "Contacts",
-      "operation": "Get one",
+      "operation": "Get contact",
       "public": {
         "mark": "ok",
         "names": ["GET /v1/contacts/:contactId"]
       },
       "cli": {
-        "mark": "partial",
-        "names": ["contacts get"],
-        "note": "Follows get_contact: the contact with recent activity"
+        "mark": "excluded",
+        "note": "contacts get serves the existing activity view (CT-12)"
       },
       "mcp": {
-        "mark": "partial",
-        "names": ["get_contact"],
-        "note": "Returns the contact with recent activity; REST returns the flat contact (AUDIT B-03)"
+        "mark": "excluded",
+        "note": "get_contact serves the existing activity view (CT-12)"
       },
-      "service": "ContactService.getContactActivities (getContactById (REST) vs getContactActivities (MCP))",
-      "status": "Inconsistent",
+      "service": "ContactService.getContactById",
+      "status": "Aligned",
       "sensitive": false,
-      "oneImplementation": false,
-      "action": "Declare `contacts.get` and `contacts.getActivity` separately; keep both shapes (P3)"
+      "oneImplementation": true,
+      "action": "Preserve the flat public projection used by n8n"
     },
     {
       "id": "CT-3",
@@ -180,18 +178,18 @@
         "names": ["PUT /v1/contacts"]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P3 (Contacts pilot)"
+        "mark": "ok",
+        "names": ["contacts upsert"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P3 (Contacts pilot)"
+        "mark": "ok",
+        "names": ["upsert_contact"]
       },
       "service": "ContactService.upsertContact",
-      "status": "Missing",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add `upsert_contact` + `contacts upsert` (P3 pilot)"
+      "action": "None"
     },
     {
       "id": "CT-5",
@@ -209,11 +207,11 @@
         "mark": "ok",
         "names": ["update_contact"]
       },
-      "service": "ContactService.updateContact (ContactService.updateContact (+ adapter re-check))",
-      "status": "Partially aligned",
+      "service": "ContactService.updateContact",
+      "status": "Aligned",
       "sensitive": false,
-      "oneImplementation": false,
-      "action": "Drop duplicated adapter ownership check (P3)"
+      "oneImplementation": true,
+      "action": "None"
     },
     {
       "id": "CT-6",
@@ -231,11 +229,11 @@
         "mark": "ok",
         "names": ["delete_contact"]
       },
-      "service": "ContactService.deleteContact (deleteConfirmed (REST) vs adapter check + deleteContact (MCP))",
-      "status": "Partially aligned",
+      "service": "ContactService.deleteConfirmed",
+      "status": "Aligned",
       "sensitive": true,
-      "oneImplementation": false,
-      "action": "MCP calls `ContactService.deleteConfirmed` (P3)"
+      "oneImplementation": true,
+      "action": "None"
     },
     {
       "id": "CT-7",
@@ -264,22 +262,22 @@
       "resource": "Contacts",
       "operation": "Add note",
       "public": {
-        "mark": "missing",
-        "note": "P3 (Contacts pilot)"
+        "mark": "ok",
+        "names": ["POST /v1/contacts/:contactId/notes"]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P3 (Contacts pilot)"
+        "mark": "ok",
+        "names": ["contacts note"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P3 (Contacts pilot)"
+        "mark": "ok",
+        "names": ["add_contact_note"]
       },
-      "service": "ContactService.addNoteToContact",
-      "status": "Missing",
+      "service": "ContactService.addNoteForOwner",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add to all three; emits `note.created` (P4-B)"
+      "action": "None"
     },
     {
       "id": "CT-9",
@@ -346,6 +344,28 @@
       "sensitive": false,
       "oneImplementation": true,
       "action": "None (campaign CSV import exists client-side in CLI)"
+    },
+    {
+      "id": "CT-12",
+      "resource": "Contacts",
+      "operation": "Get contact activity",
+      "public": {
+        "mark": "excluded",
+        "note": "Public integrations use the flat contact projection (CT-2)"
+      },
+      "cli": {
+        "mark": "ok",
+        "names": ["contacts get"]
+      },
+      "mcp": {
+        "mark": "ok",
+        "names": ["get_contact"]
+      },
+      "service": "ContactService.getContactActivities",
+      "status": "Aligned",
+      "sensitive": false,
+      "oneImplementation": true,
+      "action": "Use the member's call history for organization member requests"
     },
     {
       "id": "LS-1",

@@ -430,6 +430,7 @@ interface ContractRoute {
   path: string;
   query?: string[];
   body?: string[];
+  request?: string;
   headers?: string[];
   status: number[];
   response?: string;
@@ -580,18 +581,20 @@ export function renderOpenApi(contract: PublicContract): JsonSchema {
         : {}),
       ...(route.auth ? { security: [{ apiKeyHeader: [] }] } : {}),
       ...(parameters.length ? { parameters } : {}),
-      ...(route.body
+      ...(route.request || route.body
         ? {
             requestBody: {
               required: true,
               content: {
                 "application/json": {
-                  schema: {
-                    type: "object",
-                    properties: Object.fromEntries(
-                      route.body.map((field) => [field, {}]),
-                    ),
-                  },
+                  schema: route.request
+                    ? fieldSchema(route.request)
+                    : {
+                        type: "object",
+                        properties: Object.fromEntries(
+                          route.body!.map((field) => [field, {}]),
+                        ),
+                      },
                 },
               },
             },
@@ -606,7 +609,7 @@ export function renderOpenApi(contract: PublicContract): JsonSchema {
     info: {
       title: "Ringee Public API",
       version: "1",
-      description: `The Public API (/api/v1) that Custom Integration keys call, as its consumers rely on it: every route, status, header and required response field of the consumer contract (apps/backend/test/contracts/public-api.contract.json), with each route's catalog operation and policy. Responses may gain fields. Request field types are validated by the routes' DTOs and not described here yet. ${GENERATED_NOTE}`,
+      description: `The Public API (/api/v1) for Custom Integration keys. Includes the routes, statuses, headers and response fields in the consumer contract (apps/backend/test/contracts/public-api.contract.json), with each route's catalog operation and policy. Responses may gain fields. Legacy request bodies document field names. ${GENERATED_NOTE}`,
     },
     servers: [{ url: "/api", description: "Your Ringee API origin" }],
     security: [{ apiKeyHeader: [] }, { bearer: [] }],

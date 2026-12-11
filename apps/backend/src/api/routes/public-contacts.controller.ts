@@ -19,19 +19,18 @@ import type { Contact } from "@ringee/database";
 import {
   CreateContactDto,
   Public,
+  PublicAddContactNoteDto,
   PublicUpdateContactDto,
 } from "@ringee/platform";
 import { ContactService } from "@ringee/services";
 import type { Response } from "express";
+import { toContactNote, toContactSummary } from "../contact.views";
 import {
   CustomIntegrationApiKeyGuard,
   type CustomIntegrationApiRequest,
 } from "../guards/custom-integration-api-key.guard";
 import { PublicApiRateLimitGuard } from "../guards/public-api-rate-limit.guard";
 import { parsePagination } from "./public-api.query";
-
-/** Where a contact written through the public API says it came from. */
-const PUBLIC_API_SOURCE = "api";
 
 /**
  * The server-to-server contact API (HOOK-009), for workflow tools and scripts.
@@ -55,11 +54,10 @@ export class PublicContactsController {
     @Query("page") page?: string,
     @Query("limit") limit?: string,
   ) {
-    const trimmed = query?.trim();
     const paging = parsePagination(page, limit, { maxLimit: 100 });
     const { data, meta } = await this.contacts.listContacts(
-      request.customIntegrationAuth.ctx,
-      trimmed && trimmed !== "*" ? trimmed : undefined,
+      request.executionContext,
+      query,
       undefined,
       paging.page ?? 1,
       paging.limit ?? 20,
@@ -79,10 +77,7 @@ export class PublicContactsController {
     @Param("contactId", ParseUUIDPipe) contactId: string,
   ) {
     return toPublicContact(
-      await this.contacts.getContactById(
-        request.customIntegrationAuth.ctx,
-        contactId,
-      ),
+      await this.contacts.getContactById(request.executionContext, contactId),
     );
   }
 
@@ -92,8 +87,11 @@ export class PublicContactsController {
     @Req() request: CustomIntegrationApiRequest,
     @Body() dto: CreateContactDto,
   ) {
-    const { ctx, integration } = request.customIntegrationAuth;
-    const contact = await this.contacts.createContact(ctx, withSource(dto));
+    const { integration } = request.customIntegrationAuth;
+    const contact = await this.contacts.createContact(
+      request.executionContext,
+      dto,
+    );
     this.logger.log(`contact.created integration=${integration.id}`);
     return toPublicContact(contact);
   }
@@ -110,10 +108,11 @@ export class PublicContactsController {
     @Body() dto: CreateContactDto,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const { ctx, integration } = request.customIntegrationAuth;
-    const { contact, created } = await this.contacts.upsertContact(ctx, dto, {
-      defaultSource: PUBLIC_API_SOURCE,
-    });
+    const { integration } = request.customIntegrationAuth;
+    const { contact, created } = await this.contacts.upsertContact(
+      request.executionContext,
+      dto,
+    );
     response.status(created ? HttpStatus.CREATED : HttpStatus.OK);
     this.logger.log(
       `contact.${created ? "created" : "updated"} integration=${integration.id}`,
@@ -127,14 +126,33 @@ export class PublicContactsController {
     @Param("contactId", ParseUUIDPipe) contactId: string,
     @Body() dto: PublicUpdateContactDto,
   ) {
-    const { ctx, integration } = request.customIntegrationAuth;
-    const contact = await this.contacts.updateContact(ctx, contactId, {
-      ...dto,
-      // The patch may omit the number, and `null` would clear a required column.
-      phoneNumber: dto.phoneNumber ?? undefined,
-    });
+    const { integration } = request.customIntegrationAuth;
+    const contact = await this.contacts.updateContact(
+      request.executionContext,
+      contactId,
+      {
+        ...dto,
+        // The patch may omit the number, and `null` would clear a required column.
+        phoneNumber: dto.phoneNumber ?? undefined,
+      },
+    );
     this.logger.log(`contact.updated integration=${integration.id}`);
     return toPublicContact(contact);
+  }
+
+  @Post(":contactId/notes")
+  async addNote(
+    @Req() request: CustomIntegrationApiRequest,
+    @Param("contactId", ParseUUIDPipe) contactId: string,
+    @Body() dto: PublicAddContactNoteDto,
+  ) {
+    return toContactNote(
+      await this.contacts.addNoteForOwner(
+        request.executionContext,
+        contactId,
+        dto,
+      ),
+    );
   }
 
   /**
@@ -147,9 +165,9 @@ export class PublicContactsController {
     @Param("contactId", ParseUUIDPipe) contactId: string,
     @Query("confirm_phone_number") confirmPhoneNumber?: string,
   ) {
-    const { ctx, integration } = request.customIntegrationAuth;
+    const { integration } = request.customIntegrationAuth;
     const deleted = await this.contacts.deleteConfirmed(
-      ctx,
+      request.executionContext,
       contactId,
       confirmPhoneNumber,
     );
@@ -158,25 +176,10 @@ export class PublicContactsController {
   }
 }
 
-function withSource(dto: CreateContactDto): CreateContactDto {
-  return { ...dto, source: dto.source ?? PUBLIC_API_SOURCE };
-}
-
 /** The contact as the public API shows it: no ownership or provider columns. */
 export function toPublicContact(contact: Contact) {
   return {
-    id: contact.id,
-    name: contact.name,
-    firstName: contact.firstName,
-    lastName: contact.lastName,
-    phoneNumber: contact.phoneNumber,
-    email: contact.email,
-    company: contact.company,
-    jobTitle: contact.jobTitle,
-    state: contact.locationRegion,
-    website: contact.websiteUrl,
-    revenue: contact.revenue,
-    companySize: contact.companySize,
+    ...toContactSummary(contact),
     source: contact.source,
     lastCallAt: contact.lastCallAt,
     createdAt: contact.createdAt,

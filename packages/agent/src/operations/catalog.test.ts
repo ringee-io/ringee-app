@@ -21,12 +21,12 @@ import {
 
 const INTERFACES: InterfaceName[] = ["public", "mcp", "cli"];
 
-test("covers the 78 inventoried operations, once each", () => {
-  assert.equal(OPERATIONS.length, 78);
-  assert.equal(new Set(OPERATIONS.map((o) => o.id)).size, 78, "duplicate id");
+test("covers the 79 inventoried operations, once each", () => {
+  assert.equal(OPERATIONS.length, 79);
+  assert.equal(new Set(OPERATIONS.map((o) => o.id)).size, 79, "duplicate id");
   assert.equal(
     new Set(OPERATIONS.map((o) => o.matrixId)).size,
-    78,
+    79,
     "duplicate matrix row",
   );
   for (const operation of OPERATIONS) {
@@ -45,6 +45,36 @@ test("covers the 78 inventoried operations, once each", () => {
   }
   assert.equal(operationsInMatrixOrder()[0]?.matrixId, "WS-1");
   assert.equal(operationsInMatrixOrder().at(-1)?.matrixId, "MS-1");
+});
+
+test("every eligible Contacts pilot binding is aligned", () => {
+  for (const id of [
+    "contacts.search",
+    "contacts.get",
+    "contacts.getActivity",
+    "contacts.create",
+    "contacts.upsert",
+    "contacts.update",
+    "contacts.delete",
+    "contacts.addNote",
+  ]) {
+    const operation = getOperation(id);
+    assert.ok(operation, id);
+    assert.equal(operation.parity.oneImplementation, true, id);
+    for (const [name, binding] of Object.entries(operation.interfaces)) {
+      if (
+        (id === "contacts.get" && name !== "public") ||
+        (id === "contacts.getActivity" && name === "public")
+      ) {
+        assert.equal(binding.status, "excluded", `${id} ${name}`);
+      } else {
+        assert.ok(
+          binding.status === "available" && binding.consistent,
+          `${id} ${name}`,
+        );
+      }
+    }
+  }
 });
 
 test("every interface is declared: available, missing, deferred, excluded or not applicable", () => {

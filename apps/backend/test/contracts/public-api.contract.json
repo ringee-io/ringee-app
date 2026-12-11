@@ -208,6 +208,13 @@
       "totalPages": "number"
     },
     "DeletedContact": { "deleted": "boolean", "id": "string" },
+    "AddContactNote": { "content": "string" },
+    "ContactNote": {
+      "id": "string",
+      "contactId": "string",
+      "content": "string",
+      "createdAt": "string"
+    },
     "CallSummary": {
       "id": "string",
       "direction": "string",
@@ -475,6 +482,15 @@
       "response": "DeletedContact",
       "paced": true,
       "consumers": ["n8n-nodes-ringee@0.1.2"]
+    },
+    {
+      "id": "contacts.addNote",
+      "method": "POST",
+      "path": "/v1/contacts/:contactId/notes",
+      "request": "AddContactNote",
+      "status": [201, 400, 404],
+      "response": "ContactNote",
+      "paced": true
     },
     {
       "id": "calls.list",
