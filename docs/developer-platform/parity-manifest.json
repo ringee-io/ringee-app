@@ -63,23 +63,22 @@
       "resource": "Workspaces",
       "operation": "Who am I / credential introspection",
       "public": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["GET /v1/me"]
       },
       "cli": {
-        "mark": "partial",
-        "names": ["whoami"],
-        "note": "Calls REST /cli/auth/whoami, not an MCP tool"
+        "mark": "ok",
+        "names": ["whoami"]
       },
       "mcp": {
-        "mark": "partial",
-        "note": "Only the server instructions name the user and workspace"
+        "mark": "ok",
+        "names": ["who_am_i"]
       },
-      "service": "PersonalApiKeyService.describeAccount (Personal keys; CustomIntegrationAuthService resolves integration keys)",
-      "status": "Partially aligned",
+      "service": "PersonalApiKeyService.describeCaller (CLI whoami uses the same account description and also returns key metadata.)",
+      "status": "Aligned",
       "sensitive": false,
-      "oneImplementation": false,
-      "action": "Add read-only identity op to catalog; `GET /v1/me` candidate (P4-A)"
+      "oneImplementation": true,
+      "action": "None"
     },
     {
       "id": "WS-4",
@@ -284,22 +283,22 @@
       "resource": "Tags",
       "operation": "List tags",
       "public": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["GET /v1/tags"]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["tags list"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["list_tags"]
       },
       "service": "TagService.listTags",
-      "status": "Missing",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add read op: `tagIds` are accepted today but cannot be discovered (P4-A)"
+      "action": "None"
     },
     {
       "id": "CT-10",
@@ -372,22 +371,30 @@
       "resource": "Contact lists",
       "operation": "List / get / entries",
       "public": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": [
+          "GET /v1/contact-lists",
+          "GET /v1/contact-lists/:listId",
+          "GET /v1/contact-lists/:listId/contacts"
+        ]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["lists list", "lists get", "lists contacts"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": [
+          "list_contact_lists",
+          "get_contact_list",
+          "list_contact_list_entries"
+        ]
       },
-      "service": "ContactListService.list (LIST-001..006; ContactListService.get reads one list)",
-      "status": "Missing",
+      "service": "ContactListService.list (ContactListService.get and listContacts use the same LIST-001 visibility checks.)",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add reads to all three (P4-A)"
+      "action": "None"
     },
     {
       "id": "LS-2",
@@ -416,25 +423,22 @@
       "resource": "Calls",
       "operation": "List call history",
       "public": {
-        "mark": "partial",
-        "names": ["GET /v1/calls"],
-        "note": "One outcome and one status per request; no campaign (or `none`) or agent filter (AUDIT B-04)"
+        "mark": "ok",
+        "names": ["GET /v1/calls"]
       },
       "cli": {
-        "mark": "partial",
-        "names": ["calls list"],
-        "note": "No agent filter (CALL-016); follows list_calls"
+        "mark": "ok",
+        "names": ["calls list"]
       },
       "mcp": {
-        "mark": "partial",
-        "names": ["list_calls"],
-        "note": "No agent filter (CALL-016) (AUDIT B-04)"
+        "mark": "ok",
+        "names": ["list_calls", "search_calls"]
       },
       "service": "CallService.listByOwnerPaginated",
-      "status": "Partially aligned",
+      "status": "Aligned",
       "sensitive": false,
-      "oneImplementation": false,
-      "action": "Additive filter parity: campaign / `none`, agentId (CALL-016), multi-value (P4-A)"
+      "oneImplementation": true,
+      "action": "Public list responses keep their existing summary shape. Use search_calls for the AI agent filter in MCP."
     },
     {
       "id": "CL-2",
@@ -445,18 +449,18 @@
         "names": ["GET /v1/calls/:callId"]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["calls get"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["get_call"]
       },
       "service": "CustomIntegrationOutboundService.getCallDetail",
-      "status": "Missing",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add `get_call` + `calls get` (P4-A)"
+      "action": "None"
     },
     {
       "id": "CL-3",
@@ -508,8 +512,8 @@
       "resource": "Calls",
       "operation": "List dispositions",
       "public": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["GET /v1/dispositions"]
       },
       "cli": {
         "mark": "ok",
@@ -520,10 +524,10 @@
         "names": ["list_dispositions"]
       },
       "service": "DispositionService.listActive",
-      "status": "Partially aligned",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add `GET /v1/dispositions` (P4-A)"
+      "action": "None"
     },
     {
       "id": "CL-6",
@@ -596,8 +600,8 @@
       "resource": "Callbacks",
       "operation": "List",
       "public": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["GET /v1/callbacks"]
       },
       "cli": {
         "mark": "ok",
@@ -608,18 +612,18 @@
         "names": ["list_callbacks"]
       },
       "service": "CallbackService.listForOwner",
-      "status": "Partially aligned",
+      "status": "Aligned",
       "sensitive": true,
-      "oneImplementation": false,
-      "action": "Member scope aligned (DP-101); Public read (P4-B)"
+      "oneImplementation": true,
+      "action": "None"
     },
     {
       "id": "CB-2",
       "resource": "Callbacks",
       "operation": "Create",
       "public": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["POST /v1/callbacks"]
       },
       "cli": {
         "mark": "ok",
@@ -630,84 +634,84 @@
         "names": ["create_callback"]
       },
       "service": "CallbackService.scheduleFromContact (CallbackService.scheduleFromContact (+ `callback.created`))",
-      "status": "Partially aligned",
+      "status": "Aligned",
       "sensitive": false,
-      "oneImplementation": false,
-      "action": "Move future-time rule into service; Public (P4-B)"
+      "oneImplementation": true,
+      "action": "None"
     },
     {
       "id": "CB-3",
       "resource": "Callbacks",
       "operation": "Cancel",
       "public": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["PATCH /v1/callbacks/:callbackId/cancel"]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["callbacks cancel"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["cancel_callback"]
       },
       "service": "CallbackService.cancel (Dashboard only; the controller checks ownership before calling it)",
-      "status": "Missing",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add to all three (P4-B); requested by an existing CLI integrator"
+      "action": "None"
     },
     {
       "id": "CB-4",
       "resource": "Callbacks",
       "operation": "Reschedule",
       "public": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["PATCH /v1/callbacks/:callbackId/reschedule"]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["callbacks reschedule"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["reschedule_callback"]
       },
       "service": "CallbackService.reschedule (Dashboard only; \"must be in the future\" is checked in the controller)",
-      "status": "Missing",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add to all three (P4-B); requested by an existing CLI integrator"
+      "action": "None"
     },
     {
       "id": "CB-5",
       "resource": "Callbacks",
       "operation": "Complete",
       "public": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["PATCH /v1/callbacks/:callbackId/complete"]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["callbacks complete"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["complete_callback"]
       },
-      "service": "CallbackService.markCompleted (Dashboard only)",
-      "status": "Missing",
+      "service": "CallbackService.markCompleted",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add to all three (P4-B)"
+      "action": "None"
     },
     {
       "id": "MT-1",
       "resource": "Meetings",
       "operation": "Schedule",
       "public": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["POST /v1/meetings"]
       },
       "cli": {
         "mark": "ok",
@@ -718,55 +722,57 @@
         "names": ["schedule_meeting"]
       },
       "service": "MeetingService.createMeeting",
-      "status": "Partially aligned",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Public route (P4-B)"
+      "action": "None"
     },
     {
       "id": "MT-2",
       "resource": "Meetings",
       "operation": "List / get",
       "public": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["GET /v1/meetings", "GET /v1/meetings/:meetingId"]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["meetings list", "meetings get"]
       },
       "mcp": {
-        "mark": "partial",
-        "names": ["get_day_activity"],
-        "note": "Meetings only inside get_day_activity"
+        "mark": "ok",
+        "names": ["list_meetings", "get_meeting"]
       },
       "service": "MeetingService.listMeetings (MeetingService.getMeetingById reads one)",
-      "status": "Missing",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add reads to all three (P4-A)"
+      "action": "None"
     },
     {
       "id": "MT-3",
       "resource": "Meetings",
       "operation": "Update / cancel",
       "public": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": [
+          "PATCH /v1/meetings/:meetingId",
+          "PATCH /v1/meetings/:meetingId/cancel"
+        ]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["meetings update", "meetings cancel"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["update_meeting", "cancel_meeting"]
       },
       "service": "MeetingService.updateMeeting (MeetingService.cancelMeeting cancels)",
-      "status": "Missing",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add to all three (P4-B)"
+      "action": "None"
     },
     {
       "id": "MT-4",
@@ -887,18 +893,18 @@
         "note": "D-10"
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["sessions list"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["list_call_sessions"]
       },
       "service": "CallSessionService.listForOwner",
-      "status": "Missing",
+      "status": "Partially aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add `list_call_sessions` + `sessions list` (P4-A)"
+      "action": "The Public API remains pending D-10."
     },
     {
       "id": "LD-1",
@@ -971,8 +977,8 @@
       "resource": "Campaigns",
       "operation": "List",
       "public": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["GET /v1/campaigns"]
       },
       "cli": {
         "mark": "ok",
@@ -982,19 +988,19 @@
         "mark": "ok",
         "names": ["list_campaigns"]
       },
-      "service": "CampaignService.listCampaigns",
-      "status": "Partially aligned",
+      "service": "CampaignService.listForClient",
+      "status": "Aligned",
       "sensitive": false,
-      "oneImplementation": false,
-      "action": "Public read (P4-A)"
+      "oneImplementation": true,
+      "action": "None"
     },
     {
       "id": "CP-2",
       "resource": "Campaigns",
       "operation": "Get",
       "public": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["GET /v1/campaigns/:campaignId"]
       },
       "cli": {
         "mark": "ok",
@@ -1004,11 +1010,11 @@
         "mark": "ok",
         "names": ["get_campaign"]
       },
-      "service": "CampaignService.getCampaignById",
-      "status": "Partially aligned",
+      "service": "CampaignService.getForClient",
+      "status": "Aligned",
       "sensitive": false,
-      "oneImplementation": false,
-      "action": "Public read (P4-A)"
+      "oneImplementation": true,
+      "action": "None"
     },
     {
       "id": "CP-3",
@@ -1037,8 +1043,8 @@
       "resource": "Campaigns",
       "operation": "List leads",
       "public": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["GET /v1/campaigns/:campaignId/leads"]
       },
       "cli": {
         "mark": "ok",
@@ -1048,19 +1054,19 @@
         "mark": "ok",
         "names": ["list_campaign_leads"]
       },
-      "service": "CampaignService.getLeads",
-      "status": "Partially aligned",
+      "service": "CampaignService.getLeadsForClient",
+      "status": "Aligned",
       "sensitive": false,
-      "oneImplementation": false,
-      "action": "Public read (P4-A)"
+      "oneImplementation": true,
+      "action": "None"
     },
     {
       "id": "CP-5",
       "resource": "Campaigns",
       "operation": "Add leads",
       "public": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["POST /v1/campaigns/:campaignId/leads"]
       },
       "cli": {
         "mark": "ok",
@@ -1071,10 +1077,10 @@
         "names": ["add_campaign_leads"]
       },
       "service": "CampaignService.addLeadsManually",
-      "status": "Partially aligned",
+      "status": "Aligned",
       "sensitive": true,
       "oneImplementation": true,
-      "action": "Service authority enforced (DP-102); Public (P4-B)"
+      "action": "None"
     },
     {
       "id": "CP-6",
@@ -1103,8 +1109,8 @@
       "resource": "Campaigns",
       "operation": "Analytics",
       "public": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["GET /v1/campaigns/:campaignId/analytics"]
       },
       "cli": {
         "mark": "ok",
@@ -1114,11 +1120,11 @@
         "mark": "ok",
         "names": ["get_campaign_analytics"]
       },
-      "service": "OutboundAnalyticsService.getCampaignSummary",
-      "status": "Partially aligned",
+      "service": "OutboundAnalyticsService.getCampaignReport",
+      "status": "Aligned",
       "sensitive": true,
       "oneImplementation": true,
-      "action": "Service ownership and membership enforced (DP-102); Public (P4-A)"
+      "action": "None"
     },
     {
       "id": "CP-8",
@@ -1151,20 +1157,18 @@
         "note": "D-10"
       },
       "cli": {
-        "mark": "partial",
-        "names": ["analytics calls"],
-        "note": "Follows get_call_analytics: presets in the server's clock"
+        "mark": "ok",
+        "names": ["analytics calls"]
       },
       "mcp": {
-        "mark": "partial",
-        "names": ["get_call_analytics"],
-        "note": "Range presets use the server's clock (AUDIT B-10); no agent filter"
+        "mark": "ok",
+        "names": ["get_call_analytics", "query_call_analytics"]
       },
-      "service": "DashboardService.kpis",
+      "service": "DashboardService.getCallAnalytics",
       "status": "Partially aligned",
       "sensitive": false,
-      "oneImplementation": false,
-      "action": "Presets resolved in the service (DP-205); exposing utcOffset and an agent filter on MCP waits for the decision on new optional parameters; agentId filter (P4-A)"
+      "oneImplementation": true,
+      "action": "Public analytics wait for D-10. query_call_analytics adds an offset and agent filter."
     },
     {
       "id": "AN-2",
@@ -1193,8 +1197,8 @@
       "resource": "DNC",
       "operation": "List",
       "public": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["GET /v1/dnc"]
       },
       "cli": {
         "mark": "ok",
@@ -1205,42 +1209,40 @@
         "names": ["list_dnc"]
       },
       "service": "ComplianceService.listDNC",
-      "status": "Partially aligned",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Public read (P4-A)"
+      "action": "None"
     },
     {
       "id": "DN-2",
       "resource": "DNC",
       "operation": "Check one number",
       "public": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["GET /v1/dnc/check"]
       },
       "cli": {
-        "mark": "partial",
-        "names": ["dnc list"],
-        "note": "Through `dnc list --search`"
+        "mark": "ok",
+        "names": ["dnc check"]
       },
       "mcp": {
-        "mark": "partial",
-        "names": ["list_dnc"],
-        "note": "Through the search filter of list_dnc"
+        "mark": "ok",
+        "names": ["check_dnc"]
       },
       "service": "ComplianceService.findOnDNC",
-      "status": "Partially aligned",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Explicit check op in all three (P4-A)"
+      "action": "None"
     },
     {
       "id": "DN-3",
       "resource": "DNC",
       "operation": "Add numbers",
       "public": {
-        "mark": "missing",
-        "note": "P4-B"
+        "mark": "ok",
+        "names": ["POST /v1/dnc"]
       },
       "cli": {
         "mark": "ok",
@@ -1250,11 +1252,11 @@
         "mark": "ok",
         "names": ["add_to_dnc"]
       },
-      "service": "ComplianceService.bulkAddToDNC",
-      "status": "Partially aligned",
+      "service": "ComplianceService.addNumbersToDNC",
+      "status": "Aligned",
       "sensitive": true,
       "oneImplementation": true,
-      "action": "Bulk dnc.created per inserted number (DP-106); Public (P4-B)"
+      "action": "None"
     },
     {
       "id": "DN-4",
@@ -1353,20 +1355,18 @@
         "names": ["GET /v1/ai-voice-agents"]
       },
       "cli": {
-        "mark": "partial",
-        "names": ["voice-agents list"],
-        "note": "Follows list_ai_voice_agents: `limit` only"
+        "mark": "ok",
+        "names": ["voice-agents list"]
       },
       "mcp": {
-        "mark": "partial",
-        "names": ["list_ai_voice_agents"],
-        "note": "Takes only `limit` (no page or type filter, AUDIT B-09); also returns caller numbers and agent types"
+        "mark": "ok",
+        "names": ["list_ai_voice_agents", "search_ai_voice_agents"]
       },
       "service": "VoiceAgentService.list",
-      "status": "Partially aligned",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Additive: page/type, callerNumberId (P4-A)"
+      "action": "Published list_ai_voice_agents keeps its original parameters and response."
     },
     {
       "id": "VA-2",
@@ -1377,18 +1377,18 @@
         "names": ["GET /v1/ai-voice-agents/:agentId"]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["voice-agents get"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["get_ai_voice_agent"]
       },
       "service": "VoiceAgentService.getWithCallCount",
-      "status": "Missing",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add MCP/CLI read (P4-A)"
+      "action": "None"
     },
     {
       "id": "VA-3",
@@ -1489,18 +1489,18 @@
         "names": ["GET /v1/ai-voice-agents/:agentId/calls"]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["voice-agents calls"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["list_ai_voice_agent_calls"]
       },
       "service": "VoiceAgentCallService.listCalls",
-      "status": "Missing",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add MCP/CLI (P4-A)"
+      "action": "None"
     },
     {
       "id": "VA-8",
@@ -1521,8 +1521,8 @@
       "service": "VoiceAgentService.create (VoiceAgentService.create (admin re-checked in service))",
       "status": "Partially aligned",
       "sensitive": false,
-      "oneImplementation": false,
-      "action": "Accept both `templateId` and `qualificationTemplateId` names (P4-A)"
+      "oneImplementation": true,
+      "action": "Existing MCP templateId and Public qualificationTemplateId map to the same service input."
     },
     {
       "id": "VA-9",
@@ -1555,18 +1555,18 @@
         "names": ["GET /v1/ai-voice-agents/qualification/templates"]
       },
       "cli": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["voice-agents templates"]
       },
       "mcp": {
-        "mark": "missing",
-        "note": "P4-A"
+        "mark": "ok",
+        "names": ["list_qualification_templates"]
       },
       "service": "LeadQualificationService.templates",
-      "status": "Missing",
+      "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
-      "action": "Add MCP/CLI read (P4-A)"
+      "action": "None"
     },
     {
       "id": "VA-11",

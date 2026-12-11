@@ -12,6 +12,7 @@ import {
   CurrentUser,
   CurrentUserData,
   createOwnershipContext,
+  fromClerkUser,
 } from "@ringee/platform";
 import { CallbackService } from "@ringee/services";
 import {
@@ -209,14 +210,7 @@ export class CallbackController {
     }
 
     const scheduledAt = new Date(body.scheduledAt);
-    if (Number.isNaN(scheduledAt.getTime())) {
-      throw new BadRequestException("scheduledAt must be a valid ISO date");
-    }
-    if (scheduledAt.getTime() <= Date.now()) {
-      throw new BadRequestException("scheduledAt must be in the future");
-    }
-
-    const ctx = createOwnershipContext(user);
+    const ctx = fromClerkUser(user);
     return this.callbackService.scheduleFromContact({
       userId: ctx.userId,
       organizationId: ctx.organizationId ?? null,
@@ -224,13 +218,13 @@ export class CallbackController {
       callId: body.callId ?? null,
       scheduledAt,
       note: body.note,
+      memberScopeUserId: ctx.memberScopeUserId,
     });
   }
 
   @Patch(":id/cancel")
   async cancel(@CurrentUser() user: CurrentUserData, @Param("id") id: string) {
-    await this.callbackService.findOwnedById(id, createOwnershipContext(user));
-    return this.callbackService.cancel(id);
+    return this.callbackService.cancel(fromClerkUser(user), id);
   }
 
   @Patch(":id/complete")
@@ -238,8 +232,7 @@ export class CallbackController {
     @CurrentUser() user: CurrentUserData,
     @Param("id") id: string,
   ) {
-    await this.callbackService.findOwnedById(id, createOwnershipContext(user));
-    return this.callbackService.markCompleted(id);
+    return this.callbackService.markCompleted(fromClerkUser(user), id);
   }
 
   @Patch(":id/reschedule")
@@ -248,16 +241,10 @@ export class CallbackController {
     @Param("id") id: string,
     @Body() body: { scheduledAt: string },
   ) {
-    await this.callbackService.findOwnedById(id, createOwnershipContext(user));
-
-    const scheduledAt = new Date(body.scheduledAt);
-    if (Number.isNaN(scheduledAt.getTime())) {
-      throw new BadRequestException("scheduledAt must be a valid ISO date");
-    }
-    if (scheduledAt.getTime() <= Date.now()) {
-      throw new BadRequestException("scheduledAt must be in the future");
-    }
-
-    return this.callbackService.reschedule(id, scheduledAt);
+    return this.callbackService.reschedule(
+      fromClerkUser(user),
+      id,
+      new Date(body.scheduledAt),
+    );
   }
 }

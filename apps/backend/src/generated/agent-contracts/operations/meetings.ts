@@ -2,6 +2,12 @@
 // Source: packages/agent/src/operations/meetings.ts. Change it there and run `pnpm contracts:sync`;
 // packages/agent/src/contracts/backend-copy.test.ts fails while this copy
 // is stale (docs/developer-platform/PROGRESS.md, DP-203).
+import {
+  ListMeetingsShape,
+  MeetingIdShape,
+  UpdateMeetingShape,
+  CancelMeetingShape,
+} from "../schemas/index";
 import { ScheduleMeetingShape } from "../schemas/index";
 import { defineOperation } from "./types";
 
@@ -28,7 +34,11 @@ export const scheduleMeeting = defineOperation({
   emits: ["meeting.created"],
   ui: { component: "MeetingCard" },
   interfaces: {
-    public: { status: "missing", plan: "P4-B" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "POST", path: "/v1/meetings" }],
+    },
     mcp: {
       status: "available",
       consistent: true,
@@ -59,10 +69,10 @@ export const scheduleMeeting = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Public route (P4-B)",
+    action: "None",
   },
 });
 
@@ -85,20 +95,58 @@ export const listMeetings = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-A" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [
+        { method: "GET", path: "/v1/meetings" },
+        { method: "GET", path: "/v1/meetings/:meetingId" },
+      ],
+    },
     mcp: {
       status: "available",
-      consistent: false,
-      gap: "Meetings only inside get_day_activity",
-      embeddedIn: "get_day_activity",
+      consistent: true,
+      tool: {
+        name: "list_meetings",
+        description:
+          "List meetings visible to the current workspace principal with optional date filters.",
+        input: ListMeetingsShape,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+      additionalTools: [
+        {
+          name: "get_meeting",
+          action: "meetings.get",
+          cliExample: "ringee meetings get <meetingId>",
+          description:
+            "Get the details of a Ringee meeting that is visible to the caller.",
+          input: MeetingIdShape,
+          annotations: {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+        },
+      ],
     },
-    cli: { status: "missing", plan: "P4-A" },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["meetings list", "meetings get"],
+      example: "ringee meetings list",
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add reads to all three (P4-A)",
+    action: "None",
   },
 });
 
@@ -114,22 +162,65 @@ export const updateMeeting = defineOperation({
   policy: {
     workspace: "any",
     authority: "member",
-    memberScoped: false,
+    memberScoped: true,
     sensitivity: "write",
     confirmation: "none",
     idempotency: "natural",
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-B" },
-    mcp: { status: "missing", plan: "P4-B" },
-    cli: { status: "missing", plan: "P4-B" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [
+        { method: "PATCH", path: "/v1/meetings/:meetingId" },
+        { method: "PATCH", path: "/v1/meetings/:meetingId/cancel" },
+      ],
+    },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "update_meeting",
+        description:
+          "Update a meeting's time, duration, title, location or notes.",
+        input: UpdateMeetingShape,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: true,
+        },
+      },
+      additionalTools: [
+        {
+          name: "cancel_meeting",
+          action: "meetings.cancel",
+          cliExample: "ringee meetings cancel <meetingId> --yes",
+          description:
+            "Cancel a meeting and withdraw its external calendar event when present.",
+          input: CancelMeetingShape,
+          annotations: {
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: true,
+          },
+        },
+      ],
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["meetings update", "meetings cancel"],
+      example: 'ringee meetings update <meetingId> --title "New title"',
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add to all three (P4-B)",
+    action: "None",
   },
 });
 

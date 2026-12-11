@@ -32,6 +32,7 @@ import {
   type CallbackHistoryFilterOptions,
   type CallbackHistoryFilters,
   type CallbackHistorySummary,
+  type CallbackOwnerFilter,
 } from "@ringee/database";
 import { ReminderService } from "../reminders/reminder.service";
 import { ContactRepository } from "@ringee/database";
@@ -71,6 +72,17 @@ const PLACEMENT_CONFIRMATION_WINDOW_MS = 60 * 60_000;
 /** How often such a try is looked at again while it waits. */
 const PLACEMENT_RECHECK_MS = 5 * 60_000;
 const CALLBACK_NOTE_MAX = 2000;
+
+export class CallbackScheduleError extends BadRequestException {}
+
+function assertFutureCallbackTime(scheduledAt: Date): void {
+  if (!Number.isFinite(scheduledAt.getTime())) {
+    throw new CallbackScheduleError("scheduledAt must be a valid ISO date");
+  }
+  if (scheduledAt.getTime() <= Date.now()) {
+    throw new CallbackScheduleError("scheduledAt must be in the future");
+  }
+}
 
 @Injectable()
 export class CallbackService {
@@ -205,7 +217,9 @@ export class CallbackService {
     callId?: string | null;
     scheduledAt: Date;
     note?: string;
+    memberScopeUserId?: string;
   }) {
+    assertFutureCallbackTime(data.scheduledAt);
     // The callback is shown with its contact and call, so both must be the
     // workspace's own — and the call, when there is one, that contact's.
     const owner: OwnershipContext = {
@@ -218,7 +232,9 @@ export class CallbackService {
     );
     if (!contact) throw new NotFoundException("Contact not found");
     if (data.callId) {
-      const call = await this.callRepo.findByIdForOwner(owner, data.callId);
+      const call = await this.callRepo.findByIdForOwner(owner, data.callId, {
+        filterUserId: data.memberScopeUserId,
+      });
       if (!call || (call.contactId && call.contactId !== contact.id)) {
         throw new NotFoundException("Call not found");
       }
@@ -673,7 +689,7 @@ export class CallbackService {
   }
 
   async listForOwner(
-    owner: { userId: string; organizationId?: string | null },
+    owner: CallbackOwnerFilter,
     options?: CallbackHistoryFilters & {
       page?: number;
       limit?: number;
@@ -682,7 +698,16 @@ export class CallbackService {
     },
   ) {
     return this.byWhoPlacesThem(() =>
-      this.callbackRepo.listForOwner(owner, options),
+      this.callbackRepo.listForOwner(
+        owner,
+        owner.memberScopeUserId
+          ? {
+              ...options,
+              userId: owner.memberScopeUserId,
+              viewerMemberId: owner.memberScopeUserId,
+            }
+          : options,
+      ),
     );
   }
 
@@ -731,32 +756,22 @@ export class CallbackService {
 
   /**
    * Find a callback by id but only if it's visible to the given owner.
-   * Throws NotFoundException otherwise (used by controllers for authz).
+   * Throws NotFoundException when the workspace or member scope excludes it.
    */
-  async findOwnedById(
-    id: string,
-    owner: { userId: string; organizationId?: string | null },
-  ) {
-    const callback = await this.callbackRepo.findById(id);
+  async findOwnedById(id: string, owner: CallbackOwnerFilter) {
+    const callback = await this.callbackRepo.findByIdForOwner(owner, id);
     if (!callback) throw new NotFoundException("Callback not found");
-
-    const visible = owner.organizationId
-      ? callback.organizationId === owner.organizationId
-      : callback.organizationId === null && callback.userId === owner.userId;
-
-    if (!visible) throw new NotFoundException("Callback not found");
     return callback;
   }
 
-  async cancel(id: string) {
-    const callback = await this.callbackRepo.findById(id);
-    if (!callback) throw new NotFoundException("Callback not found");
+  async cancel(owner: CallbackOwnerFilter, id: string) {
+    const callback = await this.findOwnedById(id, owner);
     this.assertNotBeingPlaced(callback);
 
     // Conditional in the write itself: a worker may have claimed the row
     // since the read above, and overwriting its claim would let a second
     // call follow the one already ringing.
-    const updated = await this.callbackRepo.cancelUnlessBeingPlaced(id);
+    const updated = await this.callbackRepo.cancelUnlessBeingPlaced(id, owner);
     if (!updated) throw beingPlaced();
     await this.silentlyCancelReminders(id);
     return updated;
@@ -794,10 +809,10 @@ export class CallbackService {
     return moved;
   }
 
-  async reschedule(id: string, scheduledAt: Date) {
-    const callback = await this.callbackRepo.findById(id);
-    if (!callback) throw new NotFoundException("Callback not found");
+  async reschedule(owner: CallbackOwnerFilter, id: string, scheduledAt: Date) {
+    const callback = await this.findOwnedById(id, owner);
     this.assertNotBeingPlaced(callback);
+    assertFutureCallbackTime(scheduledAt);
 
     // The contact agreed this time on a call and was sent a receipt for it.
     // Only a call can record a new receipt, so a person cannot move it here.
@@ -811,6 +826,11 @@ export class CallbackService {
       );
 
     if (callback.agentCallbackKind) {
+      if (
+        callback.status === CallbackStatus.scheduled &&
+        callback.scheduledAt.getTime() === scheduledAt.getTime()
+      )
+        return callback;
       // Conditional in the write: the row may have been claimed or cancelled
       // since the read above. A new time is a new dial with keys of its own,
       // and there is no reminder for a person to act on.
@@ -818,17 +838,23 @@ export class CallbackService {
         id,
         scheduledAt,
         callback.status,
+        false,
+        owner,
       );
       if (!moved) throw beingPlaced();
       return moved;
     }
 
-    const updated = await this.callbackRepo.update(id, {
+    const updated = await this.callbackRepo.rescheduleHumanCallback(
+      id,
+      owner,
       scheduledAt,
-      status: CallbackStatus.scheduled,
-      completedAt: null,
-      attemptCount: 0,
-    });
+      callback.status,
+    );
+    if (!updated)
+      throw new ConflictException(
+        "Callback changed. Reload it before rescheduling.",
+      );
 
     try {
       await this.reminderService.rescheduleForSubject({
@@ -1373,10 +1399,7 @@ export class CallbackService {
       throw new ConflictException(
         "Use the follow-up objective controls for this automatic step.",
       );
-    if (
-      callback.agentCallbackKind &&
-      callback.status === CallbackStatus.in_progress
-    ) {
+    if (callback.status === CallbackStatus.in_progress) {
       throw beingPlaced();
     }
   }
@@ -1396,10 +1419,13 @@ export class CallbackService {
       : {};
   }
 
-  async markCompleted(id: string) {
-    const callback = await this.callbackRepo.findById(id);
-    if (callback) this.assertNotBeingPlaced(callback);
-    const updated = await this.callbackRepo.completeUnlessBeingPlaced(id);
+  async markCompleted(owner: CallbackOwnerFilter, id: string) {
+    const callback = await this.findOwnedById(id, owner);
+    this.assertNotBeingPlaced(callback);
+    const updated = await this.callbackRepo.completeUnlessBeingPlaced(
+      id,
+      owner,
+    );
     if (!updated) throw beingPlaced();
     await this.silentlyCancelReminders(id);
     return updated;

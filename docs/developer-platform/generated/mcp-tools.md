@@ -4,52 +4,73 @@ Generated from `packages/agent/src/operations` by `pnpm docs:generate`; do not e
 The server registers exactly these definitions (DP-203); what clients receive
 is recorded in `apps/backend/test/contracts/mcp-tools.baseline.json`.
 
-| Tool                                                                  | Operation                              | Kind        | Confirmation                                         | Spends                                    |
-| --------------------------------------------------------------------- | -------------------------------------- | ----------- | ---------------------------------------------------- | ----------------------------------------- |
-| [`list_workspaces`](#list_workspaces)                                 | workspaces.list (WS-1)                 | read        | none                                                 | none                                      |
-| [`switch_workspace`](#switch_workspace)                               | workspaces.switch (WS-2)               | write       | none                                                 | none                                      |
-| [`search_contacts`](#search_contacts)                                 | contacts.search (CT-1)                 | read        | none                                                 | none                                      |
-| [`get_contact`](#get_contact)                                         | contacts.getActivity (CT-12)           | read        | none                                                 | none                                      |
-| [`find_contacts_by_outcome`](#find_contacts_by_outcome)               | contacts.byOutcome (CT-7)              | read        | none                                                 | none                                      |
-| [`create_contact`](#create_contact)                                   | contacts.create (CT-3)                 | write       | none                                                 | none                                      |
-| [`update_contact`](#update_contact)                                   | contacts.update (CT-5)                 | write       | none                                                 | none                                      |
-| [`delete_contact`](#delete_contact)                                   | contacts.delete (CT-6)                 | destructive | `confirm: true` plus a value read back to the person | none                                      |
-| [`list_calls`](#list_calls)                                           | calls.list (CL-1)                      | read        | none                                                 | none                                      |
-| [`list_dispositions`](#list_dispositions)                             | dispositions.list (CL-5)               | read        | none                                                 | none                                      |
-| [`log_call_outcome`](#log_call_outcome)                               | outcomes.log (CL-4)                    | write       | none                                                 | none                                      |
-| [`create_callback`](#create_callback)                                 | callbacks.create (CB-2)                | write       | none                                                 | none                                      |
-| [`schedule_meeting`](#schedule_meeting)                               | meetings.schedule (MT-1)               | write       | none                                                 | none                                      |
-| [`create_call_session`](#create_call_session)                         | sessions.create (SS-1)                 | sensitive   | a person confirms first                              | none                                      |
-| [`get_call_session`](#get_call_session)                               | sessions.get (SS-2)                    | read        | none                                                 | none                                      |
-| [`update_call_session`](#update_call_session)                         | sessions.update (SS-3)                 | sensitive   | a person confirms first                              | none                                      |
-| [`delete_call_session`](#delete_call_session)                         | sessions.revoke (SS-4)                 | destructive | a person confirms first                              | none                                      |
-| [`search_leads`](#search_leads)                                       | leads.search (LD-1)                    | read        | none                                                 | may use the customer's provider allowance |
-| [`reveal_lead`](#reveal_lead)                                         | leads.reveal (LD-2)                    | sensitive   | a person confirms first                              | the customer's enrichment credits         |
-| [`import_leads_as_contacts`](#import_leads_as_contacts)               | leads.import (LD-3)                    | write       | a person confirms first                              | none                                      |
-| [`list_campaigns`](#list_campaigns)                                   | campaigns.list (CP-1)                  | read        | none                                                 | none                                      |
-| [`get_campaign`](#get_campaign)                                       | campaigns.get (CP-2)                   | read        | none                                                 | none                                      |
-| [`update_campaign_status`](#update_campaign_status)                   | campaigns.status (CP-3)                | write       | none                                                 | none                                      |
-| [`list_campaign_leads`](#list_campaign_leads)                         | campaigns.leads.list (CP-4)            | read        | none                                                 | none                                      |
-| [`add_campaign_leads`](#add_campaign_leads)                           | campaigns.leads.add (CP-5)             | write       | none                                                 | none                                      |
-| [`delete_campaign_lead`](#delete_campaign_lead)                       | campaigns.leads.delete (CP-6)          | destructive | `confirm: true`                                      | none                                      |
-| [`get_campaign_analytics`](#get_campaign_analytics)                   | campaigns.analytics (CP-7)             | read        | none                                                 | none                                      |
-| [`get_call_analytics`](#get_call_analytics)                           | analytics.calls (AN-1)                 | read        | none                                                 | none                                      |
-| [`get_day_activity`](#get_day_activity)                               | analytics.day (AN-2)                   | read        | none                                                 | none                                      |
-| [`list_callbacks`](#list_callbacks)                                   | callbacks.list (CB-1)                  | read        | none                                                 | none                                      |
-| [`list_dnc`](#list_dnc)                                               | dnc.list (DN-1)                        | read        | none                                                 | none                                      |
-| [`add_to_dnc`](#add_to_dnc)                                           | dnc.add (DN-3)                         | write       | none                                                 | none                                      |
-| [`remove_from_dnc`](#remove_from_dnc)                                 | dnc.remove (DN-4)                      | destructive | `confirm: true`                                      | none                                      |
-| [`list_ai_pipelines`](#list_ai_pipelines)                             | pipelines.list (AP-1)                  | read        | none                                                 | none                                      |
-| [`get_ai_pipeline_results`](#get_ai_pipeline_results)                 | pipelines.results (AP-2)               | read        | none                                                 | none                                      |
-| [`create_lead_qualification_agent`](#create_lead_qualification_agent) | voiceAgents.createQualification (VA-8) | write       | none                                                 | none                                      |
-| [`update_lead_qualification_agent`](#update_lead_qualification_agent) | voiceAgents.updateQualification (VA-9) | write       | none                                                 | none                                      |
-| [`list_lead_qualifications`](#list_lead_qualifications)               | voiceAgents.qualifications (VA-11)     | read        | none                                                 | none                                      |
-| [`list_ai_voice_agents`](#list_ai_voice_agents)                       | voiceAgents.list (VA-1)                | read        | none                                                 | none                                      |
-| [`start_ai_voice_agent_call`](#start_ai_voice_agent_call)             | voiceAgents.call (VA-4)                | sensitive   | a person confirms first                              | Ringee credits                            |
-| [`cancel_ai_voice_agent_call`](#cancel_ai_voice_agent_call)           | voiceAgents.cancelCall (VA-6)          | destructive | `confirm: true`                                      | none                                      |
-| [`get_ai_voice_agent_call`](#get_ai_voice_agent_call)                 | voiceAgents.callResult (VA-5)          | read        | none                                                 | none                                      |
-| [`upsert_contact`](#upsert_contact)                                   | contacts.upsert (CT-4)                 | write       | none                                                 | none                                      |
-| [`add_contact_note`](#add_contact_note)                               | contacts.addNote (CT-8)                | write       | none                                                 | none                                      |
+| Tool                                                                  | Operation                                  | Kind        | Confirmation                                         | Spends                                    |
+| --------------------------------------------------------------------- | ------------------------------------------ | ----------- | ---------------------------------------------------- | ----------------------------------------- |
+| [`list_workspaces`](#list_workspaces)                                 | workspaces.list (WS-1)                     | read        | none                                                 | none                                      |
+| [`switch_workspace`](#switch_workspace)                               | workspaces.switch (WS-2)                   | write       | none                                                 | none                                      |
+| [`search_contacts`](#search_contacts)                                 | contacts.search (CT-1)                     | read        | none                                                 | none                                      |
+| [`get_contact`](#get_contact)                                         | contacts.getActivity (CT-12)               | read        | none                                                 | none                                      |
+| [`find_contacts_by_outcome`](#find_contacts_by_outcome)               | contacts.byOutcome (CT-7)                  | read        | none                                                 | none                                      |
+| [`create_contact`](#create_contact)                                   | contacts.create (CT-3)                     | write       | none                                                 | none                                      |
+| [`update_contact`](#update_contact)                                   | contacts.update (CT-5)                     | write       | none                                                 | none                                      |
+| [`delete_contact`](#delete_contact)                                   | contacts.delete (CT-6)                     | destructive | `confirm: true` plus a value read back to the person | none                                      |
+| [`list_calls`](#list_calls)                                           | calls.list (CL-1)                          | read        | none                                                 | none                                      |
+| [`list_dispositions`](#list_dispositions)                             | dispositions.list (CL-5)                   | read        | none                                                 | none                                      |
+| [`log_call_outcome`](#log_call_outcome)                               | outcomes.log (CL-4)                        | write       | none                                                 | none                                      |
+| [`create_callback`](#create_callback)                                 | callbacks.create (CB-2)                    | write       | none                                                 | none                                      |
+| [`schedule_meeting`](#schedule_meeting)                               | meetings.schedule (MT-1)                   | write       | none                                                 | none                                      |
+| [`create_call_session`](#create_call_session)                         | sessions.create (SS-1)                     | sensitive   | a person confirms first                              | none                                      |
+| [`get_call_session`](#get_call_session)                               | sessions.get (SS-2)                        | read        | none                                                 | none                                      |
+| [`update_call_session`](#update_call_session)                         | sessions.update (SS-3)                     | sensitive   | a person confirms first                              | none                                      |
+| [`delete_call_session`](#delete_call_session)                         | sessions.revoke (SS-4)                     | destructive | a person confirms first                              | none                                      |
+| [`search_leads`](#search_leads)                                       | leads.search (LD-1)                        | read        | none                                                 | may use the customer's provider allowance |
+| [`reveal_lead`](#reveal_lead)                                         | leads.reveal (LD-2)                        | sensitive   | a person confirms first                              | the customer's enrichment credits         |
+| [`import_leads_as_contacts`](#import_leads_as_contacts)               | leads.import (LD-3)                        | write       | a person confirms first                              | none                                      |
+| [`list_campaigns`](#list_campaigns)                                   | campaigns.list (CP-1)                      | read        | none                                                 | none                                      |
+| [`get_campaign`](#get_campaign)                                       | campaigns.get (CP-2)                       | read        | none                                                 | none                                      |
+| [`update_campaign_status`](#update_campaign_status)                   | campaigns.status (CP-3)                    | write       | none                                                 | none                                      |
+| [`list_campaign_leads`](#list_campaign_leads)                         | campaigns.leads.list (CP-4)                | read        | none                                                 | none                                      |
+| [`add_campaign_leads`](#add_campaign_leads)                           | campaigns.leads.add (CP-5)                 | write       | none                                                 | none                                      |
+| [`delete_campaign_lead`](#delete_campaign_lead)                       | campaigns.leads.delete (CP-6)              | destructive | `confirm: true`                                      | none                                      |
+| [`get_campaign_analytics`](#get_campaign_analytics)                   | campaigns.analytics (CP-7)                 | read        | none                                                 | none                                      |
+| [`get_call_analytics`](#get_call_analytics)                           | analytics.calls (AN-1)                     | read        | none                                                 | none                                      |
+| [`get_day_activity`](#get_day_activity)                               | analytics.day (AN-2)                       | read        | none                                                 | none                                      |
+| [`list_callbacks`](#list_callbacks)                                   | callbacks.list (CB-1)                      | read        | none                                                 | none                                      |
+| [`list_dnc`](#list_dnc)                                               | dnc.list (DN-1)                            | read        | none                                                 | none                                      |
+| [`add_to_dnc`](#add_to_dnc)                                           | dnc.add (DN-3)                             | write       | none                                                 | none                                      |
+| [`remove_from_dnc`](#remove_from_dnc)                                 | dnc.remove (DN-4)                          | destructive | `confirm: true`                                      | none                                      |
+| [`list_ai_pipelines`](#list_ai_pipelines)                             | pipelines.list (AP-1)                      | read        | none                                                 | none                                      |
+| [`get_ai_pipeline_results`](#get_ai_pipeline_results)                 | pipelines.results (AP-2)                   | read        | none                                                 | none                                      |
+| [`create_lead_qualification_agent`](#create_lead_qualification_agent) | voiceAgents.createQualification (VA-8)     | write       | none                                                 | none                                      |
+| [`update_lead_qualification_agent`](#update_lead_qualification_agent) | voiceAgents.updateQualification (VA-9)     | write       | none                                                 | none                                      |
+| [`list_lead_qualifications`](#list_lead_qualifications)               | voiceAgents.qualifications (VA-11)         | read        | none                                                 | none                                      |
+| [`list_ai_voice_agents`](#list_ai_voice_agents)                       | voiceAgents.list (VA-1)                    | read        | none                                                 | none                                      |
+| [`start_ai_voice_agent_call`](#start_ai_voice_agent_call)             | voiceAgents.call (VA-4)                    | sensitive   | a person confirms first                              | Ringee credits                            |
+| [`cancel_ai_voice_agent_call`](#cancel_ai_voice_agent_call)           | voiceAgents.cancelCall (VA-6)              | destructive | `confirm: true`                                      | none                                      |
+| [`get_ai_voice_agent_call`](#get_ai_voice_agent_call)                 | voiceAgents.callResult (VA-5)              | read        | none                                                 | none                                      |
+| [`upsert_contact`](#upsert_contact)                                   | contacts.upsert (CT-4)                     | write       | none                                                 | none                                      |
+| [`add_contact_note`](#add_contact_note)                               | contacts.addNote (CT-8)                    | write       | none                                                 | none                                      |
+| [`who_am_i`](#who_am_i)                                               | workspaces.whoami (WS-3)                   | read        | none                                                 | none                                      |
+| [`list_tags`](#list_tags)                                             | tags.list (CT-9)                           | read        | none                                                 | none                                      |
+| [`list_contact_lists`](#list_contact_lists)                           | lists.read (LS-1)                          | read        | none                                                 | none                                      |
+| [`get_call`](#get_call)                                               | calls.get (CL-2)                           | read        | none                                                 | none                                      |
+| [`cancel_callback`](#cancel_callback)                                 | callbacks.cancel (CB-3)                    | write       | none                                                 | none                                      |
+| [`reschedule_callback`](#reschedule_callback)                         | callbacks.reschedule (CB-4)                | write       | none                                                 | none                                      |
+| [`complete_callback`](#complete_callback)                             | callbacks.complete (CB-5)                  | write       | none                                                 | none                                      |
+| [`list_meetings`](#list_meetings)                                     | meetings.list (MT-2)                       | read        | none                                                 | none                                      |
+| [`update_meeting`](#update_meeting)                                   | meetings.update (MT-3)                     | write       | none                                                 | none                                      |
+| [`list_call_sessions`](#list_call_sessions)                           | sessions.list (SS-5)                       | read        | none                                                 | none                                      |
+| [`check_dnc`](#check_dnc)                                             | dnc.check (DN-2)                           | read        | none                                                 | none                                      |
+| [`get_ai_voice_agent`](#get_ai_voice_agent)                           | voiceAgents.get (VA-2)                     | read        | none                                                 | none                                      |
+| [`list_ai_voice_agent_calls`](#list_ai_voice_agent_calls)             | voiceAgents.calls (VA-7)                   | read        | none                                                 | none                                      |
+| [`list_qualification_templates`](#list_qualification_templates)       | voiceAgents.qualificationTemplates (VA-10) | read        | none                                                 | none                                      |
+| [`search_calls`](#search_calls)                                       | calls.list (CL-1)                          | read        | none                                                 | none                                      |
+| [`query_call_analytics`](#query_call_analytics)                       | analytics.calls (AN-1)                     | read        | none                                                 | none                                      |
+| [`search_ai_voice_agents`](#search_ai_voice_agents)                   | voiceAgents.list (VA-1)                    | read        | none                                                 | none                                      |
+| [`get_contact_list`](#get_contact_list)                               | lists.read (LS-1)                          | read        | none                                                 | none                                      |
+| [`list_contact_list_entries`](#list_contact_list_entries)             | lists.read (LS-1)                          | read        | none                                                 | none                                      |
+| [`get_meeting`](#get_meeting)                                         | meetings.list (MT-2)                       | read        | none                                                 | none                                      |
+| [`cancel_meeting`](#cancel_meeting)                                   | meetings.update (MT-3)                     | destructive | `confirm: true`                                      | none                                      |
 
 ## list_workspaces
 
@@ -820,3 +841,332 @@ Append a note to an existing contact in the current workspace. Resolve the conta
 | ----------- | ------------- | -------- | ------------------------------ | ----------------------------------------------------------------------------- |
 | `contactId` | string (uuid) | yes      |                                | UUID of the contact. Use search_contacts first if you only have a phone/name. |
 | `content`   | string        | yes      | max length 2000; pattern `\\S` | Note text to append to the contact.                                           |
+
+## who_am_i
+
+**Who am I** — operation `workspaces.whoami`, matrix row WS-3.
+
+Return the identity and workspace currently associated with the caller's credential.
+
+- Workspace: personal or organization; least authority: member.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+No parameters.
+
+## list_tags
+
+**List tags** — operation `tags.list`, matrix row CT-9.
+
+List the workspace tags and their ids for filtering and contact updates.
+
+- Workspace: personal or organization; least authority: member.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+No parameters.
+
+## list_contact_lists
+
+**Contact lists** — operation `lists.read`, matrix row LS-1.
+
+List contact lists visible to the current workspace principal.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter | Type    | Required | Constraints         | Description                        |
+| --------- | ------- | -------- | ------------------- | ---------------------------------- |
+| `search`  | string  | no       | max length 100      |                                    |
+| `page`    | integer | no       | min 1; max 21474837 |                                    |
+| `limit`   | integer | no       | min 1; max 50       | Page size. Defaults to 10, max 50. |
+
+## get_call
+
+**Get call** — operation `calls.get`, matrix row CL-2.
+
+Read one call by id, including its outcome, recording and transcript when available.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter | Type          | Required | Constraints | Description |
+| --------- | ------------- | -------- | ----------- | ----------- |
+| `callId`  | string (uuid) | yes      |             |             |
+
+## cancel_callback
+
+**Cancel callback** — operation `callbacks.cancel`, matrix row CB-3.
+
+Cancel a callback and withdraw its pending reminders.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: natural. Spends: none.
+- Hints: readOnly false, destructive false, idempotent true, openWorld false.
+
+| Parameter    | Type          | Required | Constraints | Description |
+| ------------ | ------------- | -------- | ----------- | ----------- |
+| `callbackId` | string (uuid) | yes      |             |             |
+
+## reschedule_callback
+
+**Reschedule callback** — operation `callbacks.reschedule`, matrix row CB-4.
+
+Move a callback to a different future time using its id.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: natural. Spends: none.
+- Hints: readOnly false, destructive false, idempotent true, openWorld false.
+
+| Parameter     | Type               | Required | Constraints                                                                                                                                                                                                                                                                                                                                        | Description                       |
+| ------------- | ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `callbackId`  | string (uuid)      | yes      |                                                                                                                                                                                                                                                                                                                                                    |                                   |
+| `scheduledAt` | string (date-time) | yes      | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` | New future time for the callback. |
+
+## complete_callback
+
+**Complete callback** — operation `callbacks.complete`, matrix row CB-5.
+
+Mark a callback as completed and clear its pending reminders.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: natural. Spends: none.
+- Hints: readOnly false, destructive false, idempotent true, openWorld false.
+
+| Parameter    | Type          | Required | Constraints | Description |
+| ------------ | ------------- | -------- | ----------- | ----------- |
+| `callbackId` | string (uuid) | yes      |             |             |
+
+## list_meetings
+
+**Meetings** — operation `meetings.list`, matrix row MT-2.
+
+List meetings visible to the current workspace principal with optional date filters.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter    | Type                                                 | Required | Constraints                                                                                                                                                                                                                                                                                                                                        | Description                        |
+| ------------ | ---------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `status`     | "scheduled", "completed", "cancelled", "rescheduled" | no       |                                                                                                                                                                                                                                                                                                                                                    |                                    |
+| `calendarId` | string (uuid)                                        | no       |                                                                                                                                                                                                                                                                                                                                                    |                                    |
+| `from`       | string (date-time)                                   | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` |                                    |
+| `to`         | string (date-time)                                   | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` |                                    |
+| `search`     | string                                               | no       | max length 100                                                                                                                                                                                                                                                                                                                                     |                                    |
+| `page`       | integer                                              | no       | min 1; max 21474837                                                                                                                                                                                                                                                                                                                                |                                    |
+| `limit`      | integer                                              | no       | min 1; max 50                                                                                                                                                                                                                                                                                                                                      | Page size. Defaults to 10, max 50. |
+
+## update_meeting
+
+**Update or cancel meeting** — operation `meetings.update`, matrix row MT-3.
+
+Update a meeting's time, duration, title, location or notes.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: natural. Spends: none.
+- Hints: readOnly false, destructive false, idempotent true, openWorld true.
+
+| Parameter     | Type               | Required | Constraints                                                                                                                                                                                                                                                                                                                                        | Description                                                |
+| ------------- | ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `meetingId`   | string (uuid)      | yes      |                                                                                                                                                                                                                                                                                                                                                    |                                                            |
+| `scheduledAt` | string (date-time) | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` | ISO-8601 datetime (with timezone) when the meeting starts. |
+| `duration`    | integer            | no       | min 5; max 480                                                                                                                                                                                                                                                                                                                                     | Meeting duration in minutes. Defaults to 30.               |
+| `title`       | string             | no       | max length 200                                                                                                                                                                                                                                                                                                                                     | Meeting title shown in calendars and reminders.            |
+| `location`    | string             | no       | max length 500                                                                                                                                                                                                                                                                                                                                     | Physical address or video-call URL.                        |
+| `notes`       | string             | no       | max length 2000                                                                                                                                                                                                                                                                                                                                    | Optional agenda / preparation notes.                       |
+
+## list_call_sessions
+
+**List call sessions** — operation `sessions.list`, matrix row SS-5.
+
+List visible call sessions with their statuses and expiry times.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter | Type                                                                    | Required | Constraints         | Description                        |
+| --------- | ----------------------------------------------------------------------- | -------- | ------------------- | ---------------------------------- |
+| `status`  | "draft", "ready", "active", "paused", "completed", "expired", "revoked" | no       |                     |                                    |
+| `page`    | integer                                                                 | no       | min 1; max 21474837 |                                    |
+| `limit`   | integer                                                                 | no       | min 1; max 50       | Page size. Defaults to 10, max 50. |
+
+## check_dnc
+
+**Check DNC** — operation `dnc.check`, matrix row DN-2.
+
+Check if a single E.164 phone number is suppressed in this workspace.
+
+- Workspace: personal or organization; least authority: member.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter     | Type   | Required | Constraints                                                | Description |
+| ------------- | ------ | -------- | ---------------------------------------------------------- | ----------- |
+| `phoneNumber` | string | yes      | min length 3; max length 20; pattern `^\\+[1-9]\\d{1,14}$` |             |
+
+## get_ai_voice_agent
+
+**Get voice agent** — operation `voiceAgents.get`, matrix row VA-2.
+
+Get a workspace AI voice agent's configuration summary and variable definitions.
+
+- Workspace: personal or organization; least authority: member.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter | Type          | Required | Constraints | Description |
+| --------- | ------------- | -------- | ----------- | ----------- |
+| `agentId` | string (uuid) | yes      |             |             |
+
+## list_ai_voice_agent_calls
+
+**Agent calls** — operation `voiceAgents.calls`, matrix row VA-7.
+
+List the visible calls made by a specific AI voice agent in this workspace.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter | Type          | Required | Constraints         | Description |
+| --------- | ------------- | -------- | ------------------- | ----------- |
+| `agentId` | string (uuid) | yes      |                     |             |
+| `page`    | integer       | no       | min 1; max 21474837 |             |
+| `limit`   | integer       | no       | min 1; max 100      |             |
+
+## list_qualification_templates
+
+**Qualification templates** — operation `voiceAgents.qualificationTemplates`, matrix row VA-10.
+
+List the templates available for creating a lead qualification agent.
+
+- Workspace: personal or organization; least authority: member.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+No parameters.
+
+## search_calls
+
+**List calls** — operation `calls.list`, matrix row CL-1.
+
+List calls with status, outcome, campaign, date, contact and AI voice agent filters.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter    | Type                                                                                                                                                                            | Required | Constraints                                                                                                                                                                                                                                                                                                                                        | Description                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `contactId`  | string (uuid)                                                                                                                                                                   | no       |                                                                                                                                                                                                                                                                                                                                                    | Filter to a single contact's calls. Resolve the contactId with search_contacts first when the user names a person. |
+| `outcome`    | array of "meeting_booked", "sale", "interested", "follow_up", "callback_scheduled", "not_interested", "no_answer", "no_conversation", "voicemail", "wrong_number", "gatekeeper" | no       | min items 1; max items 11                                                                                                                                                                                                                                                                                                                          |                                                                                                                    |
+| `status`     | array of "pending", "ringing", "answered", "recording", "completed", "failed"                                                                                                   | no       | min items 1; max items 6                                                                                                                                                                                                                                                                                                                           |                                                                                                                    |
+| `dateFrom`   | string (date-time)                                                                                                                                                              | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` | ISO-8601 datetime (with timezone). Only calls created at or after this.                                            |
+| `dateTo`     | string (date-time)                                                                                                                                                              | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` | ISO-8601 datetime (with timezone). Only calls created at or before this.                                           |
+| `campaignId` | string (uuid) or "none"                                                                                                                                                         | no       |                                                                                                                                                                                                                                                                                                                                                    |                                                                                                                    |
+| `page`       | integer                                                                                                                                                                         | no       | min 1; max 21474837                                                                                                                                                                                                                                                                                                                                |                                                                                                                    |
+| `limit`      | integer                                                                                                                                                                         | no       | min 1; max 50                                                                                                                                                                                                                                                                                                                                      | Page size. Defaults to 10, max 50.                                                                                 |
+| `agentId`    | string (uuid) or "any", "none"                                                                                                                                                  | no       |                                                                                                                                                                                                                                                                                                                                                    | AI voice agent id, any AI voice agent, or none for people's calls.                                                 |
+
+## query_call_analytics
+
+**Call analytics** — operation `analytics.calls`, matrix row AN-1.
+
+Read call KPIs with an optional UTC offset and AI voice agent filter.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter      | Type                                                                                                                                                                   | Required | Constraints                                                                                                                                                                                                                                                                                                                                        | Description                                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `range`        | "today", "yesterday", "7d", "30d", "this_month", "last_month"                                                                                                          | no       |                                                                                                                                                                                                                                                                                                                                                    | Preset window. Ignored when from/to are given. Defaults to the backend's own default (last 30 days).                              |
+| `from`         | string (date-time)                                                                                                                                                     | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` | Custom window start (ISO-8601). Must be paired with `to`.                                                                         |
+| `to`           | string (date-time)                                                                                                                                                     | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` | Custom window end (ISO-8601). Must be paired with `from`.                                                                         |
+| `campaignId`   | string (uuid) or "none"                                                                                                                                                | no       |                                                                                                                                                                                                                                                                                                                                                    |                                                                                                                                   |
+| `outcome`      | "meeting_booked", "sale", "interested", "follow_up", "callback_scheduled", "not_interested", "no_answer", "no_conversation", "voicemail", "wrong_number", "gatekeeper" | no       |                                                                                                                                                                                                                                                                                                                                                    | Restrict every metric to calls with this outcome.                                                                                 |
+| `scope`        | "personal", "organization"                                                                                                                                             | no       |                                                                                                                                                                                                                                                                                                                                                    | 'personal' counts only your own calls; 'organization' covers the whole workspace. Defaults to organization when an org is active. |
+| `memberUserId` | string (uuid)                                                                                                                                                          | no       |                                                                                                                                                                                                                                                                                                                                                    | Narrow org-wide numbers to one member (organization admins only).                                                                 |
+| `include`      | array of "kpis", "funnel", "by-outcome", "over-time", "best-time-of-day", "agents"                                                                                     | no       | min items 1                                                                                                                                                                                                                                                                                                                                        | Which blocks to compute. Defaults to ["kpis","funnel","by-outcome"].                                                              |
+| `utcOffset`    | string                                                                                                                                                                 | no       | pattern `^[+-](?:(?:0\\d\|1[0-3]):[0-5]\\d\|14:00)$`                                                                                                                                                                                                                                                                                               | UTC offset for presets, such as -04:00.                                                                                           |
+| `agentId`      | string (uuid) or "any", "none"                                                                                                                                         | no       |                                                                                                                                                                                                                                                                                                                                                    | AI voice agent id, any AI voice agent, or none for people's calls.                                                                |
+
+## search_ai_voice_agents
+
+**AI voice agents** — operation `voiceAgents.list`, matrix row VA-1.
+
+List AI voice agents with pagination and an optional agent type filter.
+
+- Workspace: personal or organization; least authority: member.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter | Type                                                                                   | Required | Constraints         | Description |
+| --------- | -------------------------------------------------------------------------------------- | -------- | ------------------- | ----------- |
+| `page`    | integer                                                                                | no       | min 1; max 21474837 |             |
+| `limit`   | integer                                                                                | no       | min 1; max 100      |             |
+| `type`    | "lead_qualification", "appointment_booking", "reminders_notifications", "receptionist" | no       |                     |             |
+
+## get_contact_list
+
+**Contact lists** — operation `lists.read`, matrix row LS-1.
+
+Read the metadata of one contact list using its id.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter | Type          | Required | Constraints | Description |
+| --------- | ------------- | -------- | ----------- | ----------- |
+| `listId`  | string (uuid) | yes      |             |             |
+
+## list_contact_list_entries
+
+**Contact lists** — operation `lists.read`, matrix row LS-1.
+
+List the contacts and their dispositions in an accessible contact list.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter | Type          | Required | Constraints         | Description                        |
+| --------- | ------------- | -------- | ------------------- | ---------------------------------- |
+| `listId`  | string (uuid) | yes      |                     |                                    |
+| `search`  | string        | no       | max length 100      |                                    |
+| `page`    | integer       | no       | min 1; max 21474837 |                                    |
+| `limit`   | integer       | no       | min 1; max 50       | Page size. Defaults to 10, max 50. |
+
+## get_meeting
+
+**Meetings** — operation `meetings.list`, matrix row MT-2.
+
+Get the details of a Ringee meeting that is visible to the caller.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: none. Repeat: safe. Spends: none.
+- Hints: readOnly true, destructive false, idempotent true, openWorld false.
+
+| Parameter   | Type          | Required | Constraints | Description |
+| ----------- | ------------- | -------- | ----------- | ----------- |
+| `meetingId` | string (uuid) | yes      |             |             |
+
+## cancel_meeting
+
+**Update or cancel meeting** — operation `meetings.update`, matrix row MT-3.
+
+Cancel a meeting and withdraw its external calendar event when present.
+
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
+- Confirmation: `confirm: true`. Repeat: natural. Spends: none.
+- Hints: readOnly false, destructive true, idempotent true, openWorld true.
+
+| Parameter   | Type          | Required | Constraints | Description |
+| ----------- | ------------- | -------- | ----------- | ----------- |
+| `meetingId` | string (uuid) | yes      |             |             |
+| `confirm`   | true          | yes      |             |             |

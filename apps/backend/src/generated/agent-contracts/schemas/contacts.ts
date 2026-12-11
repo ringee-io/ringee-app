@@ -3,7 +3,25 @@
 // packages/agent/src/contracts/backend-copy.test.ts fails while this copy
 // is stale (docs/developer-platform/PROGRESS.md, DP-203).
 import { z } from "zod";
-import { CALL_OUTCOME_VALUES, phoneNumber } from "./common";
+import {
+  CALL_OUTCOME_VALUES,
+  limitField,
+  boundedPageField,
+  phoneNumber,
+} from "./common";
+
+export const ListContactListsShape = {
+  search: z.string().trim().max(100).optional(),
+  page: boundedPageField,
+  limit: limitField,
+};
+
+export const ContactListIdShape = { listId: z.uuid() };
+
+export const ListContactListEntriesShape = {
+  ...ContactListIdShape,
+  ...ListContactListsShape,
+};
 
 /**
  * Contact tool inputs: search, get, find by outcome, create, update, delete.
@@ -239,3 +257,9 @@ export type UpsertContactInput = z.infer<typeof UpsertContactSchema>;
 export type AddContactNoteInput = z.infer<typeof AddContactNoteSchema>;
 export type UpdateContactInput = z.infer<typeof UpdateContactSchema>;
 export type DeleteContactInput = z.infer<typeof DeleteContactSchema>;
+
+export const ListContactListsSchema = z.object(ListContactListsShape);
+export const ListContactListEntriesSchema = z.object(
+  ListContactListEntriesShape,
+);
+export const ContactListIdSchema = z.object(ContactListIdShape);

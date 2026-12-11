@@ -1,3 +1,4 @@
+import { CallbackIdShape, RescheduleCallbackShape } from "../schemas/index.js";
 import { CreateCallbackShape, ListCallbacksShape } from "../schemas/index.js";
 import { defineOperation } from "./types.js";
 
@@ -24,7 +25,11 @@ export const createCallback = defineOperation({
   emits: ["callback.created"],
   ui: { component: "CallbackCard" },
   interfaces: {
-    public: { status: "missing", plan: "P4-B" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "POST", path: "/v1/callbacks" }],
+    },
     mcp: {
       status: "available",
       consistent: true,
@@ -52,10 +57,10 @@ export const createCallback = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
-    oneImplementation: false,
+    status: "Aligned",
+    oneImplementation: true,
     sensitive: false,
-    action: "Move future-time rule into service; Public (P4-B)",
+    action: "None",
   },
 });
 
@@ -79,7 +84,11 @@ export const listCallbacks = defineOperation({
   },
   ui: { component: "CallbackCard" },
   interfaces: {
-    public: { status: "missing", plan: "P4-B" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "GET", path: "/v1/callbacks" }],
+    },
     mcp: {
       status: "available",
       consistent: true,
@@ -108,10 +117,10 @@ export const listCallbacks = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
-    oneImplementation: false,
+    status: "Aligned",
+    oneImplementation: true,
     sensitive: true,
-    action: "Member scope aligned (DP-101); Public read (P4-B)",
+    action: "None",
   },
 });
 
@@ -135,15 +144,38 @@ export const cancelCallback = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-B" },
-    mcp: { status: "missing", plan: "P4-B" },
-    cli: { status: "missing", plan: "P4-B" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "PATCH", path: "/v1/callbacks/:callbackId/cancel" }],
+    },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "cancel_callback",
+        description: "Cancel a callback and withdraw its pending reminders.",
+        input: CallbackIdShape,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["callbacks cancel"],
+      example: "ringee callbacks cancel <callbackId>",
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add to all three (P4-B); requested by an existing CLI integrator",
+    action: "None",
   },
 });
 
@@ -167,15 +199,41 @@ export const rescheduleCallback = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-B" },
-    mcp: { status: "missing", plan: "P4-B" },
-    cli: { status: "missing", plan: "P4-B" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [
+        { method: "PATCH", path: "/v1/callbacks/:callbackId/reschedule" },
+      ],
+    },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "reschedule_callback",
+        description: "Move a callback to a different future time using its id.",
+        input: RescheduleCallbackShape,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["callbacks reschedule"],
+      example:
+        "ringee callbacks reschedule <callbackId> 2027-06-02T15:00:00-04:00",
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add to all three (P4-B); requested by an existing CLI integrator",
+    action: "None",
   },
 });
 
@@ -187,7 +245,7 @@ export const completeCallback = defineOperation({
   title: "Complete callback",
   summary: "Mark a callback as done.",
   service: "CallbackService.markCompleted",
-  serviceNote: "Dashboard only",
+
   policy: {
     workspace: "any",
     authority: "member",
@@ -198,14 +256,38 @@ export const completeCallback = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-B" },
-    mcp: { status: "missing", plan: "P4-B" },
-    cli: { status: "missing", plan: "P4-B" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "PATCH", path: "/v1/callbacks/:callbackId/complete" }],
+    },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "complete_callback",
+        description:
+          "Mark a callback as completed and clear its pending reminders.",
+        input: CallbackIdShape,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["callbacks complete"],
+      example: "ringee callbacks complete <callbackId>",
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add to all three (P4-B)",
+    action: "None",
   },
 });

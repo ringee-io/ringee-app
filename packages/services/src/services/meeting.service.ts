@@ -262,7 +262,7 @@ export class MeetingService {
   }
 
   async createMeeting(
-    ctx: OwnershipContext,
+    ctx: OwnershipContext & { memberScopeUserId?: string },
     dto: {
       contactId: string;
       callId?: string;
@@ -334,7 +334,9 @@ export class MeetingService {
     const contact = await this.contactRepo.findByIdForOwner(ctx, dto.contactId);
     if (!contact) throw new NotFoundException("Contact not found");
     const linkedCall = dto.callId
-      ? await this.callRepo.findByIdForOwner(ctx, dto.callId)
+      ? await this.callRepo.findByIdForOwner(ctx, dto.callId, {
+          filterUserId: ctx.memberScopeUserId,
+        })
       : null;
     if (dto.callId && !linkedCall) {
       throw new NotFoundException("Call not found");
@@ -539,7 +541,22 @@ export class MeetingService {
       : { ...meeting, ...sync.cancelled, externalSyncStatus: sync.status };
   }
 
-  async getMeetingById(ctx: OwnershipContext, id: string): Promise<Meeting> {
+  async getMeetingById(
+    ctx: OwnershipContext & {
+      memberScopeUserId?: string;
+      credential?: unknown;
+    },
+    id: string,
+  ): Promise<Meeting> {
+    if (ctx.credential || ctx.memberScopeUserId) {
+      const meeting = await this.meetingRepo.findByIdForOwner(
+        ctx,
+        id,
+        ctx.memberScopeUserId,
+      );
+      if (!meeting) throw new NotFoundException("Meeting not found");
+      return meeting;
+    }
     const meeting = await this.meetingRepo.findById(id);
     if (!meeting) throw new NotFoundException("Meeting not found");
 
@@ -557,7 +574,7 @@ export class MeetingService {
   }
 
   async listMeetings(
-    ctx: OwnershipContext,
+    ctx: OwnershipContext & { memberScopeUserId?: string },
     options?: {
       status?: MeetingStatus;
       upcoming?: boolean;
@@ -570,7 +587,12 @@ export class MeetingService {
       calendarId?: string;
     },
   ) {
-    return this.meetingRepo.listByOwner(ctx, options);
+    return this.meetingRepo.listByOwner(
+      ctx,
+      ctx.memberScopeUserId
+        ? { ...options, userId: ctx.memberScopeUserId }
+        : options,
+    );
   }
 
   /**
@@ -1013,6 +1035,18 @@ export class MeetingService {
     }
 
     return updated;
+  }
+
+  async cancelConfirmed(
+    ctx: OwnershipContext,
+    id: string,
+    confirm: boolean,
+  ): Promise<Meeting> {
+    if (confirm !== true)
+      throw new BadRequestException(
+        "Confirm that the meeting should be cancelled.",
+      );
+    return this.cancelMeeting(ctx, id);
   }
 
   /**

@@ -102,6 +102,7 @@ function harness(
         finishes.push(args);
       },
       findById: async () => callback,
+      findByIdForOwner: async () => callback,
     } as never,
     {} as never,
     {} as never,
@@ -373,7 +374,11 @@ describe("qualification follow-up authorization", () => {
     const h = harness();
     h.callback.agentCallbackKind = "agreed";
     await assert.rejects(
-      h.service.reschedule(h.callback.id, new Date(Date.now() + 3600_000)),
+      h.service.reschedule(
+        { userId: "user", organizationId: "org" },
+        h.callback.id,
+        new Date(Date.now() + 3600_000),
+      ),
       /contact agreed/,
     );
   });

@@ -89,7 +89,10 @@
       "message": "string|array",
       "error": "string"
     },
-    "Refusal": { "statusCode": "number", "message": "string|array" },
+    "Refusal": {
+      "statusCode": "number",
+      "message": "string|array"
+    },
     "ValidationError": {
       "statusCode": "number",
       "message": "array",
@@ -102,7 +105,10 @@
       "error": "string",
       "code": "string"
     },
-    "Capabilities": { "apiVersion": "number", "capabilities": "object" },
+    "Capabilities": {
+      "apiVersion": "number",
+      "capabilities": "object"
+    },
     "Variable": {
       "key": "string",
       "label": "string",
@@ -174,7 +180,10 @@
       "page": "number",
       "limit": "number"
     },
-    "CancelledCall": { "id": "string", "status": "string" },
+    "CancelledCall": {
+      "id": "string",
+      "status": "string"
+    },
     "Contact": {
       "id": "string",
       "name": "string|null",
@@ -207,8 +216,13 @@
       "limit": "number",
       "totalPages": "number"
     },
-    "DeletedContact": { "deleted": "boolean", "id": "string" },
-    "AddContactNote": { "content": "string" },
+    "DeletedContact": {
+      "deleted": "boolean",
+      "id": "string"
+    },
+    "AddContactNote": {
+      "content": "string"
+    },
     "ContactNote": {
       "id": "string",
       "contactId": "string",
@@ -268,6 +282,303 @@
       "toNumber": "string",
       "fromNumber": "string",
       "contactId": "string|null"
+    },
+    "ProgrammableActor": {
+      "kind": "string",
+      "integrationId": "string"
+    },
+    "ProgrammableWorkspace": {
+      "type": "string",
+      "id": "string"
+    },
+    "IntegrationIdentity": {
+      "actor": "ProgrammableActor",
+      "workspace": "ProgrammableWorkspace"
+    },
+    "TagSummary": {
+      "id": "string",
+      "name": "string",
+      "color": "string|null"
+    },
+    "TagList": {
+      "tags": "array<TagSummary>"
+    },
+    "DispositionSummary": {
+      "id": "string",
+      "name": "string",
+      "description": "string|null",
+      "canonicalOutcome": "string",
+      "color": "string|null",
+      "isDefault": "boolean"
+    },
+    "DispositionList": {
+      "dispositions": "array<DispositionSummary>"
+    },
+    "ContactListSummary": {
+      "id": "string",
+      "name": "string",
+      "description": "string|null",
+      "contactCount": "number",
+      "createdAt": "string",
+      "updatedAt": "string"
+    },
+    "ContactListPage": {
+      "total": "number",
+      "page": "number",
+      "limit": "number",
+      "totalPages": "number",
+      "lists": "array<ContactListSummary>"
+    },
+    "ContactListDisposition": {
+      "key": "string",
+      "kind": "string",
+      "label": "string|null",
+      "color": "string|null",
+      "outcome": "string|null"
+    },
+    "ContactListEntry": {
+      "id": "string",
+      "name": "string|null",
+      "phoneNumber": "string",
+      "email": "string|null",
+      "company": "string|null",
+      "jobTitle": "string|null",
+      "lastCallAt": "string|null",
+      "doNotCall": "boolean",
+      "addedAt": "string",
+      "source": "string",
+      "disposition": "ContactListDisposition"
+    },
+    "ContactListEntryPage": {
+      "total": "number",
+      "page": "number",
+      "limit": "number",
+      "totalPages": "number",
+      "listId": "string",
+      "contacts": "array<ContactListEntry>"
+    },
+    "DncCheck": {
+      "phoneNumber": "string",
+      "isOnDNC": "boolean",
+      "reason": "string|null",
+      "source": "string|null",
+      "addedAt": "string|null"
+    },
+    "DncEntry": {
+      "id": "string",
+      "phoneNumber": "string",
+      "reason": "string|null",
+      "source": "string",
+      "addedAt": "string"
+    },
+    "DncPage": {
+      "total": "number",
+      "page": "number",
+      "limit": "number",
+      "totalPages": "number",
+      "entries": "array<DncEntry>"
+    },
+    "AddDncNumbers": {
+      "phoneNumbers": "array",
+      "reason?": "string"
+    },
+    "AddDncResult": {
+      "ok": "boolean",
+      "added": "number",
+      "duplicates": "number",
+      "entryId?": "string",
+      "alreadyListed?": "boolean",
+      "phoneNumbers": "array"
+    },
+    "CallbackState": {
+      "callbackId": "string",
+      "scheduledAt": "string",
+      "status": "string"
+    },
+    "CallbackContact": {
+      "id": "string",
+      "name": "string|null",
+      "phoneNumber": "string",
+      "company": "string|null"
+    },
+    "NamedCampaign": {
+      "id": "string",
+      "name": "string"
+    },
+    "CallbackSummary": {
+      "callbackId": "string",
+      "scheduledAt": "string",
+      "status": "string",
+      "note": "string|null",
+      "completedAt": "string|null",
+      "callId": "string|null",
+      "contact": "CallbackContact|null",
+      "campaign": "NamedCampaign|null"
+    },
+    "CallbackPage": {
+      "total": "number",
+      "page": "number",
+      "limit": "number",
+      "totalPages": "number",
+      "status": "string|null",
+      "callbacks": "array<CallbackSummary>"
+    },
+    "CreateCallback": {
+      "contactId": "string",
+      "callId?": "string",
+      "scheduledAt": "string",
+      "note?": "string"
+    },
+    "RescheduleCallback": {
+      "scheduledAt": "string"
+    },
+    "MeetingState": {
+      "meetingId": "string",
+      "scheduledAt": "string",
+      "duration": "number",
+      "status": "string",
+      "calendarId": "string|null",
+      "externalSyncStatus": "string"
+    },
+    "MeetingSummary": {
+      "meetingId": "string",
+      "scheduledAt": "string",
+      "duration": "number",
+      "status": "string",
+      "calendarId": "string|null",
+      "externalSyncStatus": "string",
+      "title": "string|null",
+      "contactId": "string",
+      "location": "string|null",
+      "notes": "string|null",
+      "createdAt": "string"
+    },
+    "MeetingPage": {
+      "total": "number",
+      "page": "number",
+      "limit": "number",
+      "totalPages": "number",
+      "meetings": "array<MeetingSummary>"
+    },
+    "ScheduleMeeting": {
+      "contactId": "string",
+      "scheduledAt": "string",
+      "duration?": "number",
+      "title?": "string",
+      "location?": "string",
+      "notes?": "string",
+      "attendeeEmail?": "string",
+      "calendarProvider?": "string",
+      "calendarId?": "string",
+      "callId?": "string"
+    },
+    "UpdateMeeting": {
+      "scheduledAt?": "string",
+      "duration?": "number",
+      "title?": "string",
+      "location?": "string",
+      "notes?": "string"
+    },
+    "ConfirmCancellation": {
+      "confirm": "boolean"
+    },
+    "CampaignSummary": {
+      "id": "string",
+      "name": "string",
+      "description": "string|null",
+      "status": "string",
+      "leadsCount": "number|null",
+      "createdAt": "string",
+      "updatedAt": "string"
+    },
+    "CampaignWorkingHours": {
+      "timezone": "string|null",
+      "respectLeadTimezone": "boolean",
+      "start": "string|null",
+      "end": "string|null",
+      "days": "array|null"
+    },
+    "CampaignDetail": {
+      "id": "string",
+      "name": "string",
+      "description": "string|null",
+      "status": "string",
+      "leadsCount": "number|null",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "dialerMode": "string|null",
+      "maxAttempts": "number|null",
+      "retryDelayMin": "number|null",
+      "wrapUpTimeSec": "number|null",
+      "workingHours": "CampaignWorkingHours"
+    },
+    "CampaignPage": {
+      "total": "number",
+      "page": "number",
+      "limit": "number",
+      "totalPages": "number",
+      "campaigns": "array<CampaignSummary>"
+    },
+    "CampaignLeadContact": {
+      "id": "string",
+      "name": "string|null",
+      "phoneNumber": "string",
+      "email": "string|null",
+      "company": "string|null",
+      "jobTitle": "string|null"
+    },
+    "CampaignLeadSummary": {
+      "leadId": "string",
+      "status": "string",
+      "priority": "number",
+      "attempts": "number",
+      "lastCallAt": "string|null",
+      "nextCallAt": "string|null",
+      "deadAt": "string|null",
+      "assignedUserId": "string|null",
+      "contact": "CampaignLeadContact|null",
+      "callingSchedule?": "object|null"
+    },
+    "CampaignLeadPage": {
+      "total": "number",
+      "page": "number",
+      "limit": "number",
+      "totalPages": "number",
+      "campaignId": "string",
+      "status": "string|null",
+      "leads": "array<CampaignLeadSummary>"
+    },
+    "NewCampaignLead": {
+      "name": "string",
+      "phone": "string",
+      "email?": "string",
+      "company?": "string",
+      "jobTitle?": "string",
+      "state?": "string",
+      "website?": "string",
+      "revenue?": "string",
+      "companySize?": "string"
+    },
+    "AddCampaignLeads": {
+      "leads": "array<NewCampaignLead>"
+    },
+    "CampaignImportResult": {
+      "ok": "boolean",
+      "campaignId": "string",
+      "totalRows": "number",
+      "contactsCreated": "number",
+      "leadsAdded": "number",
+      "duplicatesSkipped": "number",
+      "invalidRows": "number",
+      "errors": "array"
+    },
+    "CampaignReport": {
+      "campaign": "NamedCampaign",
+      "window": "object",
+      "summary": "object",
+      "dispositions": "array",
+      "agents?": "array",
+      "hourly?": "array"
     }
   },
   "routes": [
@@ -317,7 +628,9 @@
       "headers": ["Idempotency-Key"],
       "status": [200, 201, 202, 400, 409, 422, 429],
       "response": "StartedCall",
-      "responseHeaders": { "Idempotent-Replayed": "true (on a replay)" },
+      "responseHeaders": {
+        "Idempotent-Replayed": "true (on a replay)"
+      },
       "paced": false,
       "consumers": ["n8n-nodes-ringee@0.1.2", "templates"]
     },
@@ -503,7 +816,9 @@
         "date_from",
         "date_to",
         "page",
-        "limit"
+        "limit",
+        "campaign_id",
+        "agent_id"
       ],
       "status": [200, 400],
       "response": "CallPage",
@@ -543,6 +858,230 @@
       "response": "DialerLink",
       "paced": false,
       "consumers": ["n8n-nodes-ringee@0.1.2"]
+    },
+    {
+      "id": "workspaces.whoami",
+      "method": "GET",
+      "path": "/v1/me",
+      "status": [200],
+      "response": "IntegrationIdentity",
+      "paced": true
+    },
+    {
+      "id": "tags.list",
+      "method": "GET",
+      "path": "/v1/tags",
+      "status": [200],
+      "response": "TagList",
+      "paced": true
+    },
+    {
+      "id": "dispositions.list",
+      "method": "GET",
+      "path": "/v1/dispositions",
+      "status": [200],
+      "response": "DispositionList",
+      "paced": true
+    },
+    {
+      "id": "lists.read",
+      "method": "GET",
+      "path": "/v1/contact-lists",
+      "status": [200, 400],
+      "response": "ContactListPage",
+      "paced": true,
+      "query": ["search", "page", "limit"],
+      "maxLimit": 50
+    },
+    {
+      "id": "lists.get",
+      "method": "GET",
+      "path": "/v1/contact-lists/:listId",
+      "status": [200, 400, 404],
+      "response": "ContactListSummary",
+      "paced": true
+    },
+    {
+      "id": "lists.entries",
+      "method": "GET",
+      "path": "/v1/contact-lists/:listId/contacts",
+      "status": [200, 400, 404],
+      "response": "ContactListEntryPage",
+      "paced": true,
+      "query": ["search", "page", "limit"],
+      "maxLimit": 50
+    },
+    {
+      "id": "dnc.list",
+      "method": "GET",
+      "path": "/v1/dnc",
+      "status": [200, 400],
+      "response": "DncPage",
+      "paced": true,
+      "query": ["search", "page", "limit"],
+      "maxLimit": 50
+    },
+    {
+      "id": "dnc.check",
+      "method": "GET",
+      "path": "/v1/dnc/check",
+      "status": [200, 400],
+      "response": "DncCheck",
+      "paced": true,
+      "query": ["phone_number"],
+      "requiredQuery": ["phone_number"]
+    },
+    {
+      "id": "dnc.add",
+      "method": "POST",
+      "path": "/v1/dnc",
+      "status": [201, 400],
+      "response": "AddDncResult",
+      "paced": true,
+      "request": "AddDncNumbers"
+    },
+    {
+      "id": "callbacks.list",
+      "method": "GET",
+      "path": "/v1/callbacks",
+      "status": [200, 400],
+      "response": "CallbackPage",
+      "paced": true,
+      "query": ["status", "page", "limit"],
+      "maxLimit": 50
+    },
+    {
+      "id": "callbacks.create",
+      "method": "POST",
+      "path": "/v1/callbacks",
+      "status": [201, 400, 404],
+      "response": "CallbackState",
+      "paced": true,
+      "request": "CreateCallback"
+    },
+    {
+      "id": "callbacks.cancel",
+      "method": "PATCH",
+      "path": "/v1/callbacks/:callbackId/cancel",
+      "status": [200, 400, 404, 409],
+      "response": "CallbackState",
+      "paced": true
+    },
+    {
+      "id": "callbacks.reschedule",
+      "method": "PATCH",
+      "path": "/v1/callbacks/:callbackId/reschedule",
+      "status": [200, 400, 404, 409],
+      "response": "CallbackState",
+      "paced": true,
+      "request": "RescheduleCallback"
+    },
+    {
+      "id": "callbacks.complete",
+      "method": "PATCH",
+      "path": "/v1/callbacks/:callbackId/complete",
+      "status": [200, 400, 404, 409],
+      "response": "CallbackState",
+      "paced": true
+    },
+    {
+      "id": "meetings.list",
+      "method": "GET",
+      "path": "/v1/meetings",
+      "status": [200, 400],
+      "response": "MeetingPage",
+      "paced": true,
+      "query": [
+        "status",
+        "calendar_id",
+        "search",
+        "date_from",
+        "date_to",
+        "page",
+        "limit"
+      ],
+      "maxLimit": 50
+    },
+    {
+      "id": "meetings.get",
+      "method": "GET",
+      "path": "/v1/meetings/:meetingId",
+      "status": [200, 400, 404],
+      "response": "MeetingSummary",
+      "paced": true
+    },
+    {
+      "id": "meetings.schedule",
+      "method": "POST",
+      "path": "/v1/meetings",
+      "status": [201, 400, 404],
+      "response": "MeetingState",
+      "paced": true,
+      "request": "ScheduleMeeting"
+    },
+    {
+      "id": "meetings.update",
+      "method": "PATCH",
+      "path": "/v1/meetings/:meetingId",
+      "status": [200, 400, 404],
+      "response": "MeetingSummary",
+      "paced": true,
+      "request": "UpdateMeeting"
+    },
+    {
+      "id": "meetings.cancel",
+      "method": "PATCH",
+      "path": "/v1/meetings/:meetingId/cancel",
+      "status": [200, 400, 404],
+      "response": "MeetingSummary",
+      "paced": true,
+      "request": "ConfirmCancellation"
+    },
+    {
+      "id": "campaigns.list",
+      "method": "GET",
+      "path": "/v1/campaigns",
+      "status": [200, 400, 403],
+      "response": "CampaignPage",
+      "paced": true,
+      "query": ["search", "status", "page", "limit"],
+      "maxLimit": 50
+    },
+    {
+      "id": "campaigns.get",
+      "method": "GET",
+      "path": "/v1/campaigns/:campaignId",
+      "status": [200, 400, 403, 404],
+      "response": "CampaignDetail",
+      "paced": true
+    },
+    {
+      "id": "campaigns.leads",
+      "method": "GET",
+      "path": "/v1/campaigns/:campaignId/leads",
+      "status": [200, 400, 403, 404],
+      "response": "CampaignLeadPage",
+      "paced": true,
+      "query": ["status", "page", "limit"],
+      "maxLimit": 50
+    },
+    {
+      "id": "campaigns.leads.add",
+      "method": "POST",
+      "path": "/v1/campaigns/:campaignId/leads",
+      "status": [201, 400, 403, 404],
+      "response": "CampaignImportResult",
+      "paced": true,
+      "request": "AddCampaignLeads"
+    },
+    {
+      "id": "campaigns.analytics",
+      "method": "GET",
+      "path": "/v1/campaigns/:campaignId/analytics",
+      "status": [200, 400, 403, 404],
+      "response": "CampaignReport",
+      "paced": true,
+      "query": ["start_date", "end_date", "include_agents", "include_hourly"]
     }
   ],
   "n8nOperations": {

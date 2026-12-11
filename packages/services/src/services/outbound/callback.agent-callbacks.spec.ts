@@ -97,22 +97,30 @@ function build(
 
   // Exercise the repository's actual write predicates against the current
   // state, including a worker or cancellation changing it after the read.
+  const findMatching = (where: Row) => {
+    const row = store.get(where.id);
+    if (!row) return null;
+    return Object.entries(where).every(([key, value]) => {
+      if (value && typeof value === "object" && "not" in value)
+        return row[key] !== value.not;
+      if (value && typeof value === "object" && "notIn" in value)
+        return !value.notIn.includes(row[key]);
+      return row[key] === value;
+    })
+      ? row
+      : null;
+  };
   const conditionalClient = {
     pendingActionFollowUp: { findUnique: async () => null },
     callbackTask: {
-      findUnique: async ({ where }: Row) => store.get(where.id) ?? null,
+      findUnique: async ({ where }: Row) => findMatching(where),
+      findFirst: async ({ where }: Row) => {
+        const row = findMatching(where);
+        return row && { ...row };
+      },
       updateManyAndReturn: async ({ where, data }: Row) => {
-        const row = store.get(where.id);
-        if (
-          !row ||
-          !Object.entries(where).every(([key, value]) =>
-            value && typeof value === "object" && "not" in value
-              ? row[key] !== value.not
-              : row[key] === value,
-          )
-        ) {
-          return [];
-        }
+        const row = findMatching(where);
+        if (!row) return [];
         Object.assign(row, data);
         return [{ ...row }];
       },
@@ -126,6 +134,9 @@ function build(
 
   const repo = {
     findDue: async () => [],
+    findByIdForOwner: conditionalRepo.findByIdForOwner.bind(conditionalRepo),
+    rescheduleHumanCallback:
+      conditionalRepo.rescheduleHumanCallback.bind(conditionalRepo),
     findById: async (id: string) =>
       store.get(id) ? { ...store.get(id)! } : null,
     claimDueAgentCallbacks: async (now: Date, leaseUntil: Date) => {
@@ -239,12 +250,8 @@ function build(
       return { ...store.get(id)! };
     },
     // Compare-and-set on the status, like the Prisma `updateManyAndReturn`.
-    cancelUnlessBeingPlaced: async (id: string) => {
-      const row = store.get(id);
-      if (!row || row.status === "in_progress") return null;
-      row.status = CallbackStatus.cancelled;
-      return { ...row };
-    },
+    cancelUnlessBeingPlaced:
+      conditionalRepo.cancelUnlessBeingPlaced.bind(conditionalRepo),
     rescheduleAgentCallback:
       conditionalRepo.rescheduleAgentCallback.bind(conditionalRepo),
     completeUnlessBeingPlaced:
@@ -592,15 +599,19 @@ describe("CallbackService — agent callbacks for a handoff request (AGENT-021)"
       callbacks: [agentCallback({ status: "in_progress", claimToken: "t" })],
     });
     await assert.rejects(
-      h.service.reschedule("cb-1", new Date(Date.now() + 86_400_000)),
+      h.service.reschedule(
+        DIAL_DECISION.ctx,
+        "cb-1",
+        new Date(Date.now() + 86_400_000),
+      ),
       /placing this callback right now/,
     );
     await assert.rejects(
-      h.service.cancel("cb-1"),
+      h.service.cancel(DIAL_DECISION.ctx, "cb-1"),
       /placing this callback right now/,
     );
     await assert.rejects(
-      h.service.markCompleted("cb-1"),
+      h.service.markCompleted(DIAL_DECISION.ctx, "cb-1"),
       /placing this callback right now/,
     );
 
@@ -615,7 +626,7 @@ describe("CallbackService — agent callbacks for a handoff request (AGENT-021)"
       ],
     });
     const at = new Date(Date.now() + 86_400_000);
-    await scheduled.service.reschedule("cb-1", at);
+    await scheduled.service.reschedule(DIAL_DECISION.ctx, "cb-1", at);
     const row = scheduled.store.get("cb-1")!;
     assert.equal(row.scheduledAt, at);
     assert.equal(row.dialTries, 0);
@@ -630,20 +641,24 @@ describe("CallbackService — agent callbacks for a handoff request (AGENT-021)"
           agentCallback({ agentCallbackKind: CallbackAgentKind.recovery }),
         ],
       });
-      const read = h.repo.findById;
+      const read = h.repo.findByIdForOwner;
       // The worker claims the row between the read and the write.
-      h.repo.findById = async (id: string) => {
-        const row = await read(id);
+      h.repo.findByIdForOwner = async (owner, id: string) => {
+        const row = await read(owner, id);
         h.store.get(id)!.status = "in_progress";
         h.store.get(id)!.claimToken = "worker";
         return row;
       };
       await assert.rejects(
         change === "cancel"
-          ? h.service.cancel("cb-1")
+          ? h.service.cancel(DIAL_DECISION.ctx, "cb-1")
           : change === "complete"
-            ? h.service.markCompleted("cb-1")
-            : h.service.reschedule("cb-1", new Date(Date.now() + 86_400_000)),
+            ? h.service.markCompleted(DIAL_DECISION.ctx, "cb-1")
+            : h.service.reschedule(
+                DIAL_DECISION.ctx,
+                "cb-1",
+                new Date(Date.now() + 86_400_000),
+              ),
         /placing this callback right now/,
       );
       const row = h.store.get("cb-1")!;
@@ -653,20 +668,41 @@ describe("CallbackService — agent callbacks for a handoff request (AGENT-021)"
     }
   });
 
+  it("protects the active claim of a callback created before kinds were stored", async () => {
+    const h = build({
+      callbacks: [
+        agentCallback({ status: "in_progress", agentCallbackKind: null }),
+      ],
+    });
+    await assert.rejects(
+      h.service.reschedule(
+        DIAL_DECISION.ctx,
+        "cb-1",
+        new Date(Date.now() + 86_400_000),
+      ),
+      /placing this callback right now/,
+    );
+    assert.equal(h.store.get("cb-1")!.scheduledAt, SCHEDULED_AT);
+  });
+
   it("does not revive an agent callback cancelled after the reschedule read", async () => {
     const h = build({
       callbacks: [
         agentCallback({ agentCallbackKind: CallbackAgentKind.recovery }),
       ],
     });
-    const read = h.repo.findById;
-    h.repo.findById = async (id: string) => {
-      const row = await read(id);
+    const read = h.repo.findByIdForOwner;
+    h.repo.findByIdForOwner = async (owner, id: string) => {
+      const row = await read(owner, id);
       h.store.get(id)!.status = CallbackStatus.cancelled;
       return row;
     };
     await assert.rejects(
-      h.service.reschedule("cb-1", new Date(Date.now() + 86_400_000)),
+      h.service.reschedule(
+        DIAL_DECISION.ctx,
+        "cb-1",
+        new Date(Date.now() + 86_400_000),
+      ),
       /placing this callback right now/,
     );
     assert.equal(h.store.get("cb-1")!.status, CallbackStatus.cancelled);
@@ -677,7 +713,11 @@ describe("CallbackService — agent callbacks for a handoff request (AGENT-021)"
     // Its receipt names the agreed time; only a call can record a new one.
     const h = build();
     await assert.rejects(
-      h.service.reschedule("cb-1", new Date(Date.now() + 86_400_000)),
+      h.service.reschedule(
+        DIAL_DECISION.ctx,
+        "cb-1",
+        new Date(Date.now() + 86_400_000),
+      ),
       /contact agreed to this callback time/,
     );
     assert.equal(h.store.get("cb-1")!.scheduledAt, SCHEDULED_AT);
@@ -695,8 +735,37 @@ describe("CallbackService — agent callbacks for a handoff request (AGENT-021)"
 
   it("completes a callback that is not being placed", async () => {
     const h = build();
-    const completed = await h.service.markCompleted("cb-1");
+    const completed = await h.service.markCompleted(DIAL_DECISION.ctx, "cb-1");
     assert.equal(completed.status, CallbackStatus.completed);
     assert.ok(completed.completedAt instanceof Date);
+  });
+  it("scopes callback lifecycle writes to the workspace and the current member", async () => {
+    const h = build();
+    const date = new Date(Date.now() + 86_400_000);
+    for (const owner of [
+      { userId: "admin-1", organizationId: null },
+      { userId: "admin-1", organizationId: "other-org" },
+      {
+        userId: "member-1",
+        organizationId: "org-1",
+        memberScopeUserId: "member-1",
+      },
+    ]) {
+      await assert.rejects(
+        h.service.cancel(owner, "cb-1"),
+        /Callback not found/,
+      );
+      await assert.rejects(
+        h.service.reschedule(owner, "cb-1", date),
+        /Callback not found/,
+      );
+      await assert.rejects(
+        h.service.markCompleted(owner, "cb-1"),
+        /Callback not found/,
+      );
+    }
+    const first = await h.service.markCompleted(DIAL_DECISION.ctx, "cb-1");
+    const replay = await h.service.markCompleted(DIAL_DECISION.ctx, "cb-1");
+    assert.equal(replay.completedAt?.getTime(), first.completedAt?.getTime());
   });
 });

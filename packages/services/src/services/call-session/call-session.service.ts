@@ -1263,10 +1263,13 @@ export class CallSessionService {
   // ── Reads ──────────────────────────────────────────────────
 
   async listForOwner(
-    ctx: OwnershipContext,
+    ctx: OwnershipContext & { memberScopeUserId?: string },
     options?: { page?: number; limit?: number; status?: CallSessionStatus },
   ) {
-    return this.repo.listForOwner(ctx, options);
+    return this.repo.listForOwner(ctx, {
+      ...options,
+      memberUserId: ctx.memberScopeUserId,
+    });
   }
 
   async getOwnedSessionWithItems(ctx: OwnershipContext, id: string) {

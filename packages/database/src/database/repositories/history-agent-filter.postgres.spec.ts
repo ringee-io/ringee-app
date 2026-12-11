@@ -5,6 +5,7 @@ import { after, before, describe, it } from "node:test";
 import { CallbackAgentKind, PrismaClient } from "@prisma/client";
 import { CallRepository } from "./call.repository";
 import { CallbackTaskRepository } from "./callback-task.repository";
+import { DashboardRepository } from "./dashboard.repository";
 
 /**
  * The history screens' AI voice agent filter on a real PostgreSQL (CALL-016):
@@ -24,6 +25,7 @@ describe(
     const prisma = new PrismaClient({ datasourceUrl: url });
     const calls = new CallRepository(prisma as never);
     const callbacks = new CallbackTaskRepository(prisma as never);
+    const dashboard = new DashboardRepository(prisma as never);
     const adminId = randomUUID();
     const memberId = randomUUID();
     const outsiderId = randomUUID();
@@ -286,6 +288,7 @@ describe(
     after(async () => {
       if (accepted) {
         const people = { userId: { in: [adminId, memberId, outsiderId] } };
+        await prisma.meeting.deleteMany({ where: people });
         await prisma.callbackTask.deleteMany({ where: people });
         await prisma.aiVoiceAgentCall.deleteMany({ where: people });
         await prisma.call.deleteMany({ where: people });
@@ -552,6 +555,98 @@ describe(
         ).agents.map((agent) => agent.name),
         ["Pía"],
       );
+    });
+
+    it("applies the same AI agent filter to KPI, trend and hour queries", async () => {
+      await prisma.call.updateMany({
+        where: { organizationId },
+        data: {
+          startedAt: new Date("2026-12-08T12:00:00Z"),
+          answeredAt: new Date("2026-12-08T12:00:01Z"),
+          outcome: "sale",
+        },
+      });
+      const analytics = {
+        ...ctx,
+        scope: "organization" as const,
+        isOrgAdmin: true,
+        dateRange: {
+          start: new Date("2026-12-08T00:00:00Z"),
+          end: new Date("2026-12-09T00:00:00Z"),
+        },
+      };
+      for (const [agent, count] of [
+        ["any", 2],
+        ["none", 2],
+        [pedro, 1],
+        [foreign.other.agent, 0],
+      ] as const) {
+        const filter = { ...analytics, aiAgent: agentFilter(agent) };
+        const [kpis, trend, hours] = await Promise.all([
+          dashboard.getKpis(filter),
+          dashboard.getOutcomesOverTime(filter),
+          dashboard.getBestTimeOfDay(filter),
+        ]);
+        assert.equal(kpis.totalCalls, count);
+        assert.equal(kpis.answeredCalls, count);
+        assert.equal(kpis.answerRate, count ? 100 : 0);
+        assert.equal(
+          trend.data.reduce((total, bucket) => total + bucket.sales, 0),
+          count,
+        );
+        assert.equal(
+          hours.reduce((total, hour) => total + hour.total, 0),
+          count,
+        );
+      }
+      const memberFilter = {
+        ...analytics,
+        userId: memberId,
+        isOrgAdmin: false,
+        aiAgent: agentFilter("any"),
+      };
+      assert.equal((await dashboard.getKpis(memberFilter)).totalCalls, 0);
+      assert.deepEqual(
+        (await dashboard.getOutcomesOverTime(memberFilter)).data,
+        [],
+      );
+    });
+
+    it("limits linked meetings and callbacks in a member's call detail", async () => {
+      const linked = {
+        organizationId,
+        contactId,
+        callId: ids.personCall,
+        scheduledAt: new Date("2026-12-10T15:00:00Z"),
+      };
+      const myMeetingId = randomUUID();
+      await prisma.callbackTask.create({
+        data: { ...linked, userId: adminId },
+      });
+      await prisma.meeting.createMany({
+        data: [
+          { ...linked, id: myMeetingId, userId: memberId, duration: 30 },
+          { ...linked, userId: adminId, duration: 30 },
+        ],
+      });
+
+      const mine = await calls.findEventDetailForOwner(
+        { userId: memberId, organizationId },
+        linked.callId,
+        memberId,
+      );
+      assert.deepEqual(
+        mine?.callbacks.map(({ id }) => id),
+        [ids.personCallback],
+      );
+      assert.deepEqual(
+        mine?.meetings.map(({ id }) => id),
+        [myMeetingId],
+      );
+
+      const workspace = await calls.findEventDetailForOwner(ctx, linked.callId);
+      assert.equal(workspace?.callbacks.length, 2);
+      assert.equal(workspace?.meetings.length, 2);
     });
   },
 );

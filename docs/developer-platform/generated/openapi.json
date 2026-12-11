@@ -25,6 +25,7 @@
         "operationId": "capabilities.get",
         "summary": "Capabilities",
         "description": "What the Public API supports, as integrations discover it. Catalog operation `capabilities.get` (WS-4).",
+        "x-ringee-operation": "capabilities.get",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -53,6 +54,7 @@
         "operationId": "voiceAgents.list",
         "summary": "AI voice agents",
         "description": "The workspace's AI voice agents, and the variables each type accepts. Catalog operation `voiceAgents.list` (VA-1).",
+        "x-ringee-operation": "voiceAgents.list",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -120,6 +122,7 @@
         "operationId": "voiceAgents.createQualification",
         "summary": "Create a qualification agent",
         "description": "Create an editable Lead Qualification voice agent from a template. Catalog operation `voiceAgents.createQualification` (VA-8).",
+        "x-ringee-operation": "voiceAgents.createQualification",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "admin",
@@ -158,6 +161,7 @@
         "operationId": "voiceAgents.callerNumbers",
         "summary": "Caller numbers",
         "description": "The numbers the workspace may call from. Catalog operation `voiceAgents.callerNumbers` (VA-3).",
+        "x-ringee-operation": "voiceAgents.callerNumbers",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -189,6 +193,7 @@
         "operationId": "voiceAgents.get",
         "summary": "Get voice agent",
         "description": "One AI voice agent and the variables it accepts. Catalog operation `voiceAgents.get` (VA-2).",
+        "x-ringee-operation": "voiceAgents.get",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -255,6 +260,7 @@
         "operationId": "voiceAgents.call",
         "summary": "Start an AI voice agent call",
         "description": "Have an agent call someone and hold the conversation. A real, billed call. Catalog operation `voiceAgents.call` (VA-4).",
+        "x-ringee-operation": "voiceAgents.call",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -407,6 +413,7 @@
         "operationId": "voiceAgents.calls",
         "summary": "Agent calls",
         "description": "One agent's calls. Catalog operation `voiceAgents.calls` (VA-7).",
+        "x-ringee-operation": "voiceAgents.calls",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -479,6 +486,7 @@
         "operationId": "voiceAgents.callResult",
         "summary": "AI voice agent call result",
         "description": "Outcome, summary and extracted data for one agent call, once it has ended. Catalog operation `voiceAgents.callResult` (VA-5).",
+        "x-ringee-operation": "voiceAgents.callResult",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -545,6 +553,7 @@
         "operationId": "voiceAgents.cancelCall",
         "summary": "Cancel a queued AI voice agent call",
         "description": "Withdraw an agent call before it is dialed. Requires human confirmation. Catalog operation `voiceAgents.cancelCall` (VA-6).",
+        "x-ringee-operation": "voiceAgents.cancelCall",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -621,6 +630,7 @@
         "operationId": "voiceAgents.updateQualification",
         "summary": "Update qualification settings",
         "description": "Replace validated qualification questions, scoring and actions. Catalog operation `voiceAgents.updateQualification` (VA-9).",
+        "x-ringee-operation": "voiceAgents.updateQualification",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "admin",
@@ -670,6 +680,7 @@
         "operationId": "voiceAgents.qualificationTemplates",
         "summary": "Qualification templates",
         "description": "The lead qualification templates an agent can start from. Catalog operation `voiceAgents.qualificationTemplates` (VA-10).",
+        "x-ringee-operation": "voiceAgents.qualificationTemplates",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -691,6 +702,7 @@
         "operationId": "voiceAgents.qualifications",
         "summary": "Lead qualifications",
         "description": "Filter qualification results by score, status and classification. Catalog operation `voiceAgents.qualifications` (VA-11).",
+        "x-ringee-operation": "voiceAgents.qualifications",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -712,6 +724,7 @@
         "operationId": "contacts.search",
         "summary": "Search contacts",
         "description": "Find existing contacts by name, phone, email or company. Use \"*\" to list all. Catalog operation `contacts.search` (CT-1).",
+        "x-ringee-operation": "contacts.search",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -779,6 +792,7 @@
         "operationId": "contacts.create",
         "summary": "Create contact",
         "description": "Add a new contact (phone must be unique, E.164). Catalog operation `contacts.create` (CT-3).",
+        "x-ringee-operation": "contacts.create",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -847,6 +861,7 @@
         "operationId": "contacts.upsert",
         "summary": "Create or update contact",
         "description": "Create a contact, or update the one with the same phone number. Catalog operation `contacts.upsert` (CT-4).",
+        "x-ringee-operation": "contacts.upsert",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -927,6 +942,7 @@
         "operationId": "contacts.get",
         "summary": "Get contact",
         "description": "Read the public contact fields for one workspace contact. Catalog operation `contacts.get` (CT-2).",
+        "x-ringee-operation": "contacts.get",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -991,6 +1007,7 @@
         "operationId": "contacts.update",
         "summary": "Update contact",
         "description": "Patch fields on an existing contact you own. Catalog operation `contacts.update` (CT-5).",
+        "x-ringee-operation": "contacts.update",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -1069,6 +1086,7 @@
         "operationId": "contacts.delete",
         "summary": "Delete contact",
         "description": "Soft-delete a contact after confirming its stored phone number. MCP and CLI also require explicit user confirmation. Catalog operation `contacts.delete` (CT-6).",
+        "x-ringee-operation": "contacts.delete",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -1131,6 +1149,7 @@
         "operationId": "contacts.addNote",
         "summary": "Add note",
         "description": "Append a note to a workspace contact and emit `note.created`. Catalog operation `contacts.addNote` (CT-8).",
+        "x-ringee-operation": "contacts.addNote",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -1207,6 +1226,7 @@
         "operationId": "calls.list",
         "summary": "List calls",
         "description": "List calls with full detail — outcome, transcription and recording URL. Filter by contact, outcome, status or date. Catalog operation `calls.list` (CL-1).",
+        "x-ringee-operation": "calls.list",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -1262,6 +1282,18 @@
               "minimum": 1,
               "maximum": 100
             }
+          },
+          {
+            "name": "campaign_id",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "agent_id",
+            "in": "query",
+            "required": false,
+            "schema": {}
           }
         ],
         "responses": {
@@ -1300,6 +1332,7 @@
         "operationId": "calls.get",
         "summary": "Get call",
         "description": "One call, shaped like the call events. Catalog operation `calls.get` (CL-2).",
+        "x-ringee-operation": "calls.get",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -1366,6 +1399,7 @@
         "operationId": "calls.recording",
         "summary": "Call recording",
         "description": "The recording of one call. Catalog operation `calls.recording` (CL-3).",
+        "x-ringee-operation": "calls.recording",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -1431,6 +1465,7 @@
         "operationId": "calls.dialerLink",
         "summary": "Dialer link",
         "description": "Hand a call to a person's device through a dialer link; never dialed server-side. Catalog operation `calls.dialerLink` (CL-6).",
+        "x-ringee-operation": "calls.dialerLink",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -1489,6 +1524,1697 @@
             }
           },
           "422": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "workspaces.whoami",
+        "summary": "Who am I",
+        "description": "The person and workspace a credential acts as. Catalog operation `workspaces.whoami` (WS-3).",
+        "x-ringee-operation": "workspaces.whoami",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationIdentity"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tags": {
+      "get": {
+        "operationId": "tags.list",
+        "summary": "List tags",
+        "description": "The workspace's tags, so tag ids can be discovered before they are sent. Catalog operation `tags.list` (CT-9).",
+        "x-ringee-operation": "tags.list",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dispositions": {
+      "get": {
+        "operationId": "dispositions.list",
+        "summary": "List dispositions",
+        "description": "List the workspace's own dispositions (e.g. 'Demo booked') and the canonical outcome each maps to. Catalog operation `dispositions.list` (CL-5).",
+        "x-ringee-operation": "dispositions.list",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispositionList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/contact-lists": {
+      "get": {
+        "operationId": "lists.read",
+        "summary": "Contact lists",
+        "description": "List contact lists, one list and its entries. Catalog operation `lists.read` (LS-1).",
+        "x-ringee-operation": "lists.read",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactListPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/contact-lists/{listId}": {
+      "get": {
+        "operationId": "lists.get",
+        "summary": "Contact lists",
+        "description": "List contact lists, one list and its entries. Catalog operation `lists.read` (LS-1).",
+        "x-ringee-operation": "lists.read",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactListSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/contact-lists/{listId}/contacts": {
+      "get": {
+        "operationId": "lists.entries",
+        "summary": "Contact lists",
+        "description": "List contact lists, one list and its entries. Catalog operation `lists.read` (LS-1).",
+        "x-ringee-operation": "lists.read",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "listId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactListEntryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dnc": {
+      "get": {
+        "operationId": "dnc.list",
+        "summary": "List DNC",
+        "description": "Numbers suppressed for this workspace, with reason and source. Catalog operation `dnc.list` (DN-1).",
+        "x-ringee-operation": "dnc.list",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DncPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "dnc.add",
+        "summary": "Add to DNC",
+        "description": "Suppress one or more numbers — every future dial to them is blocked. Catalog operation `dnc.add` (DN-3).",
+        "x-ringee-operation": "dnc.add",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "natural",
+          "billing": "none"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDncNumbers"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddDncResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dnc/check": {
+      "get": {
+        "operationId": "dnc.check",
+        "summary": "Check DNC",
+        "description": "Whether one number is suppressed. Catalog operation `dnc.check` (DN-2).",
+        "x-ringee-operation": "dnc.check",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "phone_number",
+            "in": "query",
+            "required": true,
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DncCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/callbacks": {
+      "get": {
+        "operationId": "callbacks.list",
+        "summary": "List callbacks",
+        "description": "Scheduled callbacks soonest first, with contact and originating campaign. Catalog operation `callbacks.list` (CB-1).",
+        "x-ringee-operation": "callbacks.list",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallbackPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "callbacks.create",
+        "summary": "Create callback",
+        "description": "Schedule a reminder to call a contact back. Catalog operation `callbacks.create` (CB-2).",
+        "x-ringee-operation": "callbacks.create",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "none",
+          "billing": "none"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCallback"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallbackState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/callbacks/{callbackId}/cancel": {
+      "patch": {
+        "operationId": "callbacks.cancel",
+        "summary": "Cancel callback",
+        "description": "Cancel a scheduled callback. Catalog operation `callbacks.cancel` (CB-3).",
+        "x-ringee-operation": "callbacks.cancel",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "natural",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "callbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallbackState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/callbacks/{callbackId}/reschedule": {
+      "patch": {
+        "operationId": "callbacks.reschedule",
+        "summary": "Reschedule callback",
+        "description": "Move a scheduled callback to another time. Catalog operation `callbacks.reschedule` (CB-4).",
+        "x-ringee-operation": "callbacks.reschedule",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "natural",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "callbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleCallback"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallbackState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/callbacks/{callbackId}/complete": {
+      "patch": {
+        "operationId": "callbacks.complete",
+        "summary": "Complete callback",
+        "description": "Mark a callback as done. Catalog operation `callbacks.complete` (CB-5).",
+        "x-ringee-operation": "callbacks.complete",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "natural",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "callbackId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallbackState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/meetings": {
+      "get": {
+        "operationId": "meetings.list",
+        "summary": "Meetings",
+        "description": "List meetings and read one. Catalog operation `meetings.list` (MT-2).",
+        "x-ringee-operation": "meetings.list",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "calendar_id",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "meetings.schedule",
+        "summary": "Schedule meeting",
+        "description": "Book a meeting on a Ringee calendar; syncs to that calendar's connected account when it has one. Catalog operation `meetings.schedule` (MT-1).",
+        "x-ringee-operation": "meetings.schedule",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "none",
+          "billing": "none"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleMeeting"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/meetings/{meetingId}": {
+      "get": {
+        "operationId": "meetings.get",
+        "summary": "Meetings",
+        "description": "List meetings and read one. Catalog operation `meetings.list` (MT-2).",
+        "x-ringee-operation": "meetings.list",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "meetingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "meetings.update",
+        "summary": "Update or cancel meeting",
+        "description": "Change or cancel a booked meeting. Catalog operation `meetings.update` (MT-3).",
+        "x-ringee-operation": "meetings.update",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "natural",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "meetingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeeting"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/meetings/{meetingId}/cancel": {
+      "patch": {
+        "operationId": "meetings.cancel",
+        "summary": "Update or cancel meeting",
+        "description": "Change or cancel a booked meeting. Catalog operation `meetings.update` (MT-3).",
+        "x-ringee-operation": "meetings.update",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "natural",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "meetingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmCancellation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/campaigns": {
+      "get": {
+        "operationId": "campaigns.list",
+        "summary": "List campaigns",
+        "description": "List the organization's campaigns with status and lead count. Members see only theirs. Catalog operation `campaigns.list` (CP-1).",
+        "x-ringee-operation": "campaigns.list",
+        "x-ringee-policy": {
+          "workspace": "organization",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/campaigns/{campaignId}": {
+      "get": {
+        "operationId": "campaigns.get",
+        "summary": "Get campaign",
+        "description": "One campaign's configuration: status, dialer mode, working hours, retry limits. Catalog operation `campaigns.get` (CP-2).",
+        "x-ringee-operation": "campaigns.get",
+        "x-ringee-policy": {
+          "workspace": "organization",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/campaigns/{campaignId}/leads": {
+      "get": {
+        "operationId": "campaigns.leads.list",
+        "summary": "List campaign leads",
+        "description": "Leads queued in a campaign with dialing state — status, attempts, next call. Catalog operation `campaigns.leads.list` (CP-4).",
+        "x-ringee-operation": "campaigns.leads.list",
+        "x-ringee-policy": {
+          "workspace": "organization",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignLeadPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "campaigns.leads.add",
+        "summary": "Add campaign leads",
+        "description": "Add leads to a campaign (contacts reused by phone; duplicates skipped). Org admins only. Catalog operation `campaigns.leads.add` (CP-5).",
+        "x-ringee-operation": "campaigns.leads.add",
+        "x-ringee-policy": {
+          "workspace": "organization",
+          "authority": "admin",
+          "memberScoped": false,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "natural",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCampaignLeads"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/campaigns/{campaignId}/analytics": {
+      "get": {
+        "operationId": "campaigns.analytics",
+        "summary": "Campaign analytics",
+        "description": "Attempts, connects, conversions, rates, leads by status, dispositions, agents. Catalog operation `campaigns.analytics` (CP-7).",
+        "x-ringee-operation": "campaigns.analytics",
+        "x-ringee-policy": {
+          "workspace": "organization",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "include_agents",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "include_hourly",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Refused",
             "content": {
               "application/json": {
@@ -2240,6 +3966,1111 @@
           "fromNumber",
           "contactId"
         ],
+        "additionalProperties": true
+      },
+      "ProgrammableActor": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "integrationId": {
+            "type": "string"
+          }
+        },
+        "required": ["kind", "integrationId"],
+        "additionalProperties": true
+      },
+      "ProgrammableWorkspace": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["type", "id"],
+        "additionalProperties": true
+      },
+      "IntegrationIdentity": {
+        "type": "object",
+        "properties": {
+          "actor": {
+            "$ref": "#/components/schemas/ProgrammableActor"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/ProgrammableWorkspace"
+          }
+        },
+        "required": ["actor", "workspace"],
+        "additionalProperties": true
+      },
+      "TagSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "name", "color"],
+        "additionalProperties": true
+      },
+      "TagList": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagSummary"
+            }
+          }
+        },
+        "required": ["tags"],
+        "additionalProperties": true
+      },
+      "DispositionSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "canonicalOutcome": {
+            "type": "string"
+          },
+          "color": {
+            "type": ["string", "null"]
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "canonicalOutcome",
+          "color",
+          "isDefault"
+        ],
+        "additionalProperties": true
+      },
+      "DispositionList": {
+        "type": "object",
+        "properties": {
+          "dispositions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DispositionSummary"
+            }
+          }
+        },
+        "required": ["dispositions"],
+        "additionalProperties": true
+      },
+      "ContactListSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "contactCount": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "contactCount",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": true
+      },
+      "ContactListPage": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "lists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactListSummary"
+            }
+          }
+        },
+        "required": ["total", "page", "limit", "totalPages", "lists"],
+        "additionalProperties": true
+      },
+      "ContactListDisposition": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": ["string", "null"]
+          },
+          "color": {
+            "type": ["string", "null"]
+          },
+          "outcome": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["key", "kind", "label", "color", "outcome"],
+        "additionalProperties": true
+      },
+      "ContactListEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "email": {
+            "type": ["string", "null"]
+          },
+          "company": {
+            "type": ["string", "null"]
+          },
+          "jobTitle": {
+            "type": ["string", "null"]
+          },
+          "lastCallAt": {
+            "type": ["string", "null"]
+          },
+          "doNotCall": {
+            "type": "boolean"
+          },
+          "addedAt": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "disposition": {
+            "$ref": "#/components/schemas/ContactListDisposition"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phoneNumber",
+          "email",
+          "company",
+          "jobTitle",
+          "lastCallAt",
+          "doNotCall",
+          "addedAt",
+          "source",
+          "disposition"
+        ],
+        "additionalProperties": true
+      },
+      "ContactListEntryPage": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "listId": {
+            "type": "string"
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactListEntry"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages",
+          "listId",
+          "contacts"
+        ],
+        "additionalProperties": true
+      },
+      "DncCheck": {
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string"
+          },
+          "isOnDNC": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": ["string", "null"]
+          },
+          "source": {
+            "type": ["string", "null"]
+          },
+          "addedAt": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["phoneNumber", "isOnDNC", "reason", "source", "addedAt"],
+        "additionalProperties": true
+      },
+      "DncEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "reason": {
+            "type": ["string", "null"]
+          },
+          "source": {
+            "type": "string"
+          },
+          "addedAt": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "phoneNumber", "reason", "source", "addedAt"],
+        "additionalProperties": true
+      },
+      "DncPage": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DncEntry"
+            }
+          }
+        },
+        "required": ["total", "page", "limit", "totalPages", "entries"],
+        "additionalProperties": true
+      },
+      "AddDncNumbers": {
+        "type": "object",
+        "properties": {
+          "phoneNumbers": {
+            "type": "array"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": ["phoneNumbers"],
+        "additionalProperties": true
+      },
+      "AddDncResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "added": {
+            "type": "number"
+          },
+          "duplicates": {
+            "type": "number"
+          },
+          "entryId": {
+            "type": "string"
+          },
+          "alreadyListed": {
+            "type": "boolean"
+          },
+          "phoneNumbers": {
+            "type": "array"
+          }
+        },
+        "required": ["ok", "added", "duplicates", "phoneNumbers"],
+        "additionalProperties": true
+      },
+      "CallbackState": {
+        "type": "object",
+        "properties": {
+          "callbackId": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": ["callbackId", "scheduledAt", "status"],
+        "additionalProperties": true
+      },
+      "CallbackContact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "company": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "name", "phoneNumber", "company"],
+        "additionalProperties": true
+      },
+      "NamedCampaign": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "name"],
+        "additionalProperties": true
+      },
+      "CallbackSummary": {
+        "type": "object",
+        "properties": {
+          "callbackId": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "note": {
+            "type": ["string", "null"]
+          },
+          "completedAt": {
+            "type": ["string", "null"]
+          },
+          "callId": {
+            "type": ["string", "null"]
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallbackContact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedCampaign"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "callbackId",
+          "scheduledAt",
+          "status",
+          "note",
+          "completedAt",
+          "callId",
+          "contact",
+          "campaign"
+        ],
+        "additionalProperties": true
+      },
+      "CallbackPage": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "status": {
+            "type": ["string", "null"]
+          },
+          "callbacks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallbackSummary"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages",
+          "status",
+          "callbacks"
+        ],
+        "additionalProperties": true
+      },
+      "CreateCallback": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string"
+          },
+          "callId": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["contactId", "scheduledAt"],
+        "additionalProperties": true
+      },
+      "RescheduleCallback": {
+        "type": "object",
+        "properties": {
+          "scheduledAt": {
+            "type": "string"
+          }
+        },
+        "required": ["scheduledAt"],
+        "additionalProperties": true
+      },
+      "MeetingState": {
+        "type": "object",
+        "properties": {
+          "meetingId": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "calendarId": {
+            "type": ["string", "null"]
+          },
+          "externalSyncStatus": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "meetingId",
+          "scheduledAt",
+          "duration",
+          "status",
+          "calendarId",
+          "externalSyncStatus"
+        ],
+        "additionalProperties": true
+      },
+      "MeetingSummary": {
+        "type": "object",
+        "properties": {
+          "meetingId": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "calendarId": {
+            "type": ["string", "null"]
+          },
+          "externalSyncStatus": {
+            "type": "string"
+          },
+          "title": {
+            "type": ["string", "null"]
+          },
+          "contactId": {
+            "type": "string"
+          },
+          "location": {
+            "type": ["string", "null"]
+          },
+          "notes": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "meetingId",
+          "scheduledAt",
+          "duration",
+          "status",
+          "calendarId",
+          "externalSyncStatus",
+          "title",
+          "contactId",
+          "location",
+          "notes",
+          "createdAt"
+        ],
+        "additionalProperties": true
+      },
+      "MeetingPage": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "meetings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeetingSummary"
+            }
+          }
+        },
+        "required": ["total", "page", "limit", "totalPages", "meetings"],
+        "additionalProperties": true
+      },
+      "ScheduleMeeting": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "attendeeEmail": {
+            "type": "string"
+          },
+          "calendarProvider": {
+            "type": "string"
+          },
+          "calendarId": {
+            "type": "string"
+          },
+          "callId": {
+            "type": "string"
+          }
+        },
+        "required": ["contactId", "scheduledAt"],
+        "additionalProperties": true
+      },
+      "UpdateMeeting": {
+        "type": "object",
+        "properties": {
+          "scheduledAt": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ConfirmCancellation": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "required": ["confirm"],
+        "additionalProperties": true
+      },
+      "CampaignSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "status": {
+            "type": "string"
+          },
+          "leadsCount": {
+            "type": ["number", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "status",
+          "leadsCount",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": true
+      },
+      "CampaignWorkingHours": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": ["string", "null"]
+          },
+          "respectLeadTimezone": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": ["string", "null"]
+          },
+          "end": {
+            "type": ["string", "null"]
+          },
+          "days": {
+            "type": ["array", "null"]
+          }
+        },
+        "required": ["timezone", "respectLeadTimezone", "start", "end", "days"],
+        "additionalProperties": true
+      },
+      "CampaignDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "status": {
+            "type": "string"
+          },
+          "leadsCount": {
+            "type": ["number", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "dialerMode": {
+            "type": ["string", "null"]
+          },
+          "maxAttempts": {
+            "type": ["number", "null"]
+          },
+          "retryDelayMin": {
+            "type": ["number", "null"]
+          },
+          "wrapUpTimeSec": {
+            "type": ["number", "null"]
+          },
+          "workingHours": {
+            "$ref": "#/components/schemas/CampaignWorkingHours"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "status",
+          "leadsCount",
+          "createdAt",
+          "updatedAt",
+          "dialerMode",
+          "maxAttempts",
+          "retryDelayMin",
+          "wrapUpTimeSec",
+          "workingHours"
+        ],
+        "additionalProperties": true
+      },
+      "CampaignPage": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "campaigns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignSummary"
+            }
+          }
+        },
+        "required": ["total", "page", "limit", "totalPages", "campaigns"],
+        "additionalProperties": true
+      },
+      "CampaignLeadContact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "email": {
+            "type": ["string", "null"]
+          },
+          "company": {
+            "type": ["string", "null"]
+          },
+          "jobTitle": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phoneNumber",
+          "email",
+          "company",
+          "jobTitle"
+        ],
+        "additionalProperties": true
+      },
+      "CampaignLeadSummary": {
+        "type": "object",
+        "properties": {
+          "leadId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "number"
+          },
+          "attempts": {
+            "type": "number"
+          },
+          "lastCallAt": {
+            "type": ["string", "null"]
+          },
+          "nextCallAt": {
+            "type": ["string", "null"]
+          },
+          "deadAt": {
+            "type": ["string", "null"]
+          },
+          "assignedUserId": {
+            "type": ["string", "null"]
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignLeadContact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "callingSchedule": {
+            "type": ["object", "null"]
+          }
+        },
+        "required": [
+          "leadId",
+          "status",
+          "priority",
+          "attempts",
+          "lastCallAt",
+          "nextCallAt",
+          "deadAt",
+          "assignedUserId",
+          "contact"
+        ],
+        "additionalProperties": true
+      },
+      "CampaignLeadPage": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          },
+          "campaignId": {
+            "type": "string"
+          },
+          "status": {
+            "type": ["string", "null"]
+          },
+          "leads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignLeadSummary"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages",
+          "campaignId",
+          "status",
+          "leads"
+        ],
+        "additionalProperties": true
+      },
+      "NewCampaignLead": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "jobTitle": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "website": {
+            "type": "string"
+          },
+          "revenue": {
+            "type": "string"
+          },
+          "companySize": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "phone"],
+        "additionalProperties": true
+      },
+      "AddCampaignLeads": {
+        "type": "object",
+        "properties": {
+          "leads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewCampaignLead"
+            }
+          }
+        },
+        "required": ["leads"],
+        "additionalProperties": true
+      },
+      "CampaignImportResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "campaignId": {
+            "type": "string"
+          },
+          "totalRows": {
+            "type": "number"
+          },
+          "contactsCreated": {
+            "type": "number"
+          },
+          "leadsAdded": {
+            "type": "number"
+          },
+          "duplicatesSkipped": {
+            "type": "number"
+          },
+          "invalidRows": {
+            "type": "number"
+          },
+          "errors": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "campaignId",
+          "totalRows",
+          "contactsCreated",
+          "leadsAdded",
+          "duplicatesSkipped",
+          "invalidRows",
+          "errors"
+        ],
+        "additionalProperties": true
+      },
+      "CampaignReport": {
+        "type": "object",
+        "properties": {
+          "campaign": {
+            "$ref": "#/components/schemas/NamedCampaign"
+          },
+          "window": {
+            "type": "object"
+          },
+          "summary": {
+            "type": "object"
+          },
+          "dispositions": {
+            "type": "array"
+          },
+          "agents": {
+            "type": "array"
+          },
+          "hourly": {
+            "type": "array"
+          }
+        },
+        "required": ["campaign", "window", "summary", "dispositions"],
         "additionalProperties": true
       }
     }

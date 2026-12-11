@@ -86,6 +86,15 @@ export interface CallbackTaskWithContext extends CallbackTask {
 export interface CallbackOwnerFilter {
   userId: string;
   organizationId?: string | null;
+  memberScopeUserId?: string;
+}
+
+function callbackOwnerWhere(owner: CallbackOwnerFilter) {
+  return {
+    ...buildOwnershipFilter(owner),
+    ...(owner.organizationId &&
+      owner.memberScopeUserId && { userId: owner.memberScopeUserId }),
+  };
 }
 
 /** A callback still to call: nobody has completed, missed or cancelled it. */
@@ -722,6 +731,12 @@ export class CallbackTaskRepository {
 
   async findById(id: string): Promise<CallbackTask | null> {
     return this.prisma.callbackTask.findUnique({ where: { id } });
+  }
+
+  async findByIdForOwner(owner: CallbackOwnerFilter, id: string) {
+    return this.prisma.callbackTask.findFirst({
+      where: { id, ...callbackOwnerWhere(owner) },
+    });
   }
 
   /**
@@ -1843,9 +1858,17 @@ export class CallbackTaskRepository {
    * is never overwritten, so a call already ringing cannot be followed by a
    * second one. Null when the row was being placed.
    */
-  async cancelUnlessBeingPlaced(id: string): Promise<CallbackTask | null> {
+  async cancelUnlessBeingPlaced(
+    id: string,
+    owner: CallbackOwnerFilter,
+  ): Promise<CallbackTask | null> {
     const [cancelled] = await this.prisma.callbackTask.updateManyAndReturn({
-      where: { id, status: { not: CallbackStatus.in_progress } },
+      where: {
+        id,
+        ...callbackOwnerWhere(owner),
+        followUpId: null,
+        status: { not: CallbackStatus.in_progress },
+      },
       data: { status: CallbackStatus.cancelled },
     });
     return cancelled ?? null;
@@ -1862,9 +1885,13 @@ export class CallbackTaskRepository {
     scheduledAt: Date,
     expectedStatus: CallbackStatus,
     recordAgreedReceipt = false,
+    owner?: CallbackOwnerFilter,
   ): Promise<CallbackTask | null> {
     return this.prisma.$transaction(async (tx) => {
-      const seed = await tx.callbackTask.findUnique({ where: { id } });
+      const seed = await tx.callbackTask.findUnique({
+        where: { id, ...(owner && callbackOwnerWhere(owner)) },
+      });
+      if (!seed) return null;
       // An agreed time has a receipt; moving it must record the new one.
       if (
         !recordAgreedReceipt &&
@@ -1893,6 +1920,7 @@ export class CallbackTaskRepository {
       const [moved] = await tx.callbackTask.updateManyAndReturn({
         where: {
           id,
+          ...(owner && { ...callbackOwnerWhere(owner), followUpId: null }),
           agentCallbackKind: { not: null },
           dispatchCommittedAt: null,
           status: expectedStatus,
@@ -1927,12 +1955,56 @@ export class CallbackTaskRepository {
     });
   }
 
-  async completeUnlessBeingPlaced(id: string): Promise<CallbackTask | null> {
+  async completeUnlessBeingPlaced(
+    id: string,
+    owner: CallbackOwnerFilter,
+  ): Promise<CallbackTask | null> {
     const [completed] = await this.prisma.callbackTask.updateManyAndReturn({
-      where: { id, status: { not: CallbackStatus.in_progress } },
+      where: {
+        id,
+        ...callbackOwnerWhere(owner),
+        followUpId: null,
+        status: {
+          notIn: [CallbackStatus.in_progress, CallbackStatus.completed],
+        },
+      },
       data: { status: CallbackStatus.completed, completedAt: new Date() },
     });
-    return completed ?? null;
+    return (
+      completed ??
+      this.prisma.callbackTask.findFirst({
+        where: {
+          id,
+          ...callbackOwnerWhere(owner),
+          followUpId: null,
+          status: CallbackStatus.completed,
+        },
+      })
+    );
+  }
+
+  async rescheduleHumanCallback(
+    id: string,
+    owner: CallbackOwnerFilter,
+    scheduledAt: Date,
+    expectedStatus: CallbackStatus,
+  ): Promise<CallbackTask | null> {
+    const [moved] = await this.prisma.callbackTask.updateManyAndReturn({
+      where: {
+        id,
+        ...callbackOwnerWhere(owner),
+        agentCallbackKind: null,
+        followUpId: null,
+        status: expectedStatus,
+      },
+      data: {
+        scheduledAt,
+        status: CallbackStatus.scheduled,
+        completedAt: null,
+        attemptCount: 0,
+      },
+    });
+    return moved ?? null;
   }
 
   async updateStatus(

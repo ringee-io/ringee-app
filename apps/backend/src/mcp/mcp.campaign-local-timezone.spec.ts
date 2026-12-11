@@ -18,7 +18,7 @@ describe("MCP campaign local schedule visibility", () => {
     };
     const service = Object.assign(Object.create(McpFunc.prototype), {
       isOrgAdmin: async () => true,
-      campaignService: { getCampaignById: async () => campaign },
+      campaignService: { getForClient: async () => campaign },
     }) as McpFunc;
     const result = JSON.parse(
       (await service.getCampaign(ctx, { campaignId: campaign.id }))[0].text,
@@ -48,7 +48,7 @@ describe("MCP campaign local schedule visibility", () => {
     const service = Object.assign(Object.create(McpFunc.prototype), {
       isOrgAdmin: async () => true,
       campaignService: {
-        getLeads: async () => ({
+        getLeadsForClient: async () => ({
           data: [
             { id: "lead", status: "queued", attempts: 0, callingSchedule },
           ],

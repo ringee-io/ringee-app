@@ -19,7 +19,7 @@ export const listCampaigns = defineOperation({
   title: "List campaigns",
   summary:
     "List the organization's campaigns with status and lead count. Members see only theirs.",
-  service: "CampaignService.listCampaigns",
+  service: "CampaignService.listForClient",
   policy: {
     workspace: "organization",
     authority: "member",
@@ -30,7 +30,11 @@ export const listCampaigns = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-A" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "GET", path: "/v1/campaigns" }],
+    },
     mcp: {
       status: "available",
       consistent: true,
@@ -60,10 +64,10 @@ export const listCampaigns = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
-    oneImplementation: false,
+    status: "Aligned",
+    oneImplementation: true,
     sensitive: false,
-    action: "Public read (P4-A)",
+    action: "None",
   },
 });
 
@@ -75,7 +79,7 @@ export const getCampaign = defineOperation({
   title: "Get campaign",
   summary:
     "One campaign's configuration: status, dialer mode, working hours, retry limits.",
-  service: "CampaignService.getCampaignById",
+  service: "CampaignService.getForClient",
   policy: {
     workspace: "organization",
     authority: "member",
@@ -86,7 +90,11 @@ export const getCampaign = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-A" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "GET", path: "/v1/campaigns/:campaignId" }],
+    },
     mcp: {
       status: "available",
       consistent: true,
@@ -113,10 +121,10 @@ export const getCampaign = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
-    oneImplementation: false,
+    status: "Aligned",
+    oneImplementation: true,
     sensitive: false,
-    action: "Public read (P4-A)",
+    action: "None",
   },
 });
 
@@ -190,7 +198,7 @@ export const listCampaignLeads = defineOperation({
   title: "List campaign leads",
   summary:
     "Leads queued in a campaign with dialing state — status, attempts, next call.",
-  service: "CampaignService.getLeads",
+  service: "CampaignService.getLeadsForClient",
   policy: {
     workspace: "organization",
     authority: "member",
@@ -201,7 +209,11 @@ export const listCampaignLeads = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-A" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "GET", path: "/v1/campaigns/:campaignId/leads" }],
+    },
     mcp: {
       status: "available",
       consistent: true,
@@ -230,10 +242,10 @@ export const listCampaignLeads = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
-    oneImplementation: false,
+    status: "Aligned",
+    oneImplementation: true,
     sensitive: false,
-    action: "Public read (P4-A)",
+    action: "None",
   },
 });
 
@@ -256,7 +268,11 @@ export const addCampaignLeads = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-B" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "POST", path: "/v1/campaigns/:campaignId/leads" }],
+    },
     mcp: {
       status: "available",
       consistent: true,
@@ -288,10 +304,10 @@ export const addCampaignLeads = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: true,
-    action: "Service authority enforced (DP-102); Public (P4-B)",
+    action: "None",
   },
 });
 
@@ -365,7 +381,7 @@ export const getCampaignAnalytics = defineOperation({
   title: "Campaign analytics",
   summary:
     "Attempts, connects, conversions, rates, leads by status, dispositions, agents.",
-  service: "OutboundAnalyticsService.getCampaignSummary",
+  service: "OutboundAnalyticsService.getCampaignReport",
   policy: {
     workspace: "organization",
     authority: "member",
@@ -376,7 +392,11 @@ export const getCampaignAnalytics = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-A" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "GET", path: "/v1/campaigns/:campaignId/analytics" }],
+    },
     mcp: {
       status: "available",
       consistent: true,
@@ -406,10 +426,10 @@ export const getCampaignAnalytics = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: true,
-    action: "Service ownership and membership enforced (DP-102); Public (P4-A)",
+    action: "None",
   },
 });
 

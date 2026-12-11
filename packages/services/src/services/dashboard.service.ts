@@ -2,11 +2,13 @@ import { Injectable } from "@nestjs/common";
 import {
   CallOutcome,
   DashboardRepository,
+  type DashboardAnalyticsContext,
+  type HistoryAgentFilter,
   NO_CAMPAIGN,
 } from "@ringee/database";
 import { DashboardContext, OwnershipContext } from "@ringee/platform";
 import { CallService } from "./call.service";
-import { dayWindow } from "./dashboard-range";
+import { dayWindow, resolveDashboardRange } from "./dashboard-range";
 import { MeetingService } from "./meeting.service";
 import { CallbackService } from "./outbound/callback.service";
 
@@ -106,6 +108,64 @@ export class DashboardService {
 
   kpis(ctx: DashboardContext) {
     return this.repo.getKpis(ctx);
+  }
+
+  async getCallAnalytics(
+    owner: OwnershipContext,
+    isOrgAdmin: boolean,
+    input: {
+      scope?: "personal" | "organization";
+      memberUserId?: string;
+      campaignId?: string;
+      outcome?: string;
+      range?: string;
+      from?: string;
+      to?: string;
+      utcOffset?: string;
+      aiAgent?: HistoryAgentFilter;
+      include?: string[];
+    },
+  ) {
+    const ctx: DashboardAnalyticsContext = {
+      userId: owner.userId,
+      organizationId: owner.organizationId ?? null,
+      isOrgAdmin,
+      scope:
+        input.scope ?? (owner.organizationId ? "organization" : "personal"),
+      filterMemberId: isOrgAdmin ? (input.memberUserId ?? null) : null,
+      dateRange: resolveDashboardRange(input),
+      campaignId: input.campaignId ?? null,
+      outcome: input.outcome ?? null,
+      aiAgent: input.aiAgent,
+    };
+    const include = input.include ?? ["kpis", "funnel", "by-outcome"];
+    const [kpis, funnel, byOutcome, overTime, bestTimeOfDay, agents] =
+      await Promise.all([
+        include.includes("kpis") ? this.repo.getKpis(ctx) : null,
+        include.includes("funnel") ? this.repo.getOutcomeFunnel(ctx) : null,
+        include.includes("by-outcome")
+          ? this.repo.getCallsByOutcome(ctx)
+          : null,
+        include.includes("over-time")
+          ? this.repo.getOutcomesOverTime(ctx)
+          : null,
+        include.includes("best-time-of-day")
+          ? this.repo.getBestTimeOfDay(ctx)
+          : null,
+        include.includes("agents") ? this.repo.getAgentPerformance(ctx) : null,
+      ]);
+    return {
+      scope: ctx.scope,
+      campaignId: ctx.campaignId,
+      outcome: ctx.outcome,
+      memberUserId: ctx.filterMemberId,
+      ...(kpis && { kpis }),
+      ...(funnel && { funnel }),
+      ...(byOutcome && { callsByOutcome: byOutcome }),
+      ...(overTime && { outcomesOverTime: overTime }),
+      ...(bestTimeOfDay && { bestTimeOfDay }),
+      ...(agents && { agents }),
+    };
   }
 
   outcomeFunnel(ctx: DashboardContext) {

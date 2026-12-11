@@ -1,4 +1,9 @@
 import {
+  ListContactListsShape,
+  ContactListIdShape,
+  ListContactListEntriesShape,
+} from "../schemas/index.js";
+import {
   AddContactNoteShape,
   CreateContactShape,
   DeleteContactShape,
@@ -555,16 +560,39 @@ export const listTags = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-A" },
-    mcp: { status: "missing", plan: "P4-A" },
-    cli: { status: "missing", plan: "P4-A" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "GET", path: "/v1/tags" }],
+    },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "list_tags",
+        description:
+          "List the workspace tags and their ids for filtering and contact updates.",
+        input: {},
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["tags list"],
+      example: "ringee tags list",
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action:
-      "Add read op: `tagIds` are accepted today but cannot be discovered (P4-A)",
+    action: "None",
   },
 });
 
@@ -660,26 +688,85 @@ export const readContactLists = defineOperation({
   title: "Contact lists",
   summary: "List contact lists, one list and its entries.",
   service: "ContactListService.list",
-  serviceNote: "LIST-001..006; ContactListService.get reads one list",
+
+  serviceNote:
+    "ContactListService.get and listContacts use the same LIST-001 visibility checks.",
   policy: {
     workspace: "any",
     authority: "member",
-    memberScoped: false,
+    memberScoped: true,
     sensitivity: "read",
     confirmation: "none",
     idempotency: "safe",
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-A" },
-    mcp: { status: "missing", plan: "P4-A" },
-    cli: { status: "missing", plan: "P4-A" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [
+        { method: "GET", path: "/v1/contact-lists" },
+        { method: "GET", path: "/v1/contact-lists/:listId" },
+        { method: "GET", path: "/v1/contact-lists/:listId/contacts" },
+      ],
+    },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "list_contact_lists",
+        description:
+          "List contact lists visible to the current workspace principal.",
+        input: ListContactListsShape,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+      additionalTools: [
+        {
+          name: "get_contact_list",
+          action: "lists.get",
+          cliExample: "ringee lists get <listId>",
+          description: "Read the metadata of one contact list using its id.",
+          input: ContactListIdShape,
+          annotations: {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+        },
+        {
+          name: "list_contact_list_entries",
+          action: "lists.entries",
+          cliExample: "ringee lists contacts <listId>",
+          description:
+            "List the contacts and their dispositions in an accessible contact list.",
+          input: ListContactListEntriesShape,
+          annotations: {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+        },
+      ],
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["lists list", "lists get", "lists contacts"],
+      example: "ringee lists list",
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add reads to all three (P4-A)",
+    action: "None",
   },
 });
 
