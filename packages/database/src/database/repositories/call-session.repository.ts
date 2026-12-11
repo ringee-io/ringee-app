@@ -13,7 +13,7 @@ import {
   CallSessionSource,
 } from "@prisma/client";
 import { PrismaService } from "../prisma.service";
-import { OwnershipContext } from "@ringee/platform";
+import { buildOwnershipFilter, OwnershipContext } from "@ringee/platform";
 
 export interface CallSessionWithItems extends CallSession {
   items: CallSessionItem[];
@@ -59,7 +59,12 @@ export class CallSessionRepository {
 
   async listForOwner(
     ctx: OwnershipContext,
-    options?: { page?: number; limit?: number; status?: CallSessionStatus },
+    options?: {
+      page?: number;
+      limit?: number;
+      status?: CallSessionStatus;
+      memberUserId?: string;
+    },
   ): Promise<{
     data: CallSession[];
     total: number;
@@ -70,16 +75,16 @@ export class CallSessionRepository {
     const limit = options?.limit ?? 20;
     const where: Prisma.CallSessionWhereInput = {
       deletedAt: null,
-      ...(ctx.organizationId
-        ? { organizationId: ctx.organizationId }
-        : { userId: ctx.userId, organizationId: null }),
+      ...buildOwnershipFilter(ctx),
+      ...(ctx.organizationId &&
+        options?.memberUserId && { userId: options.memberUserId }),
       ...(options?.status ? { status: options.status } : {}),
     };
     const [total, data] = await Promise.all([
       this.prisma.callSession.count({ where }),
       this.prisma.callSession.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: (page - 1) * limit,
         take: limit,
       }),

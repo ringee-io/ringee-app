@@ -43,6 +43,8 @@ export const AddToDncShape = {
     .describe("Why they were suppressed (e.g. 'requested removal')."),
 };
 
+export const CheckDncShape = { phoneNumber };
+
 export const RemoveFromDncShape = {
   phoneNumber: phoneNumber.describe(
     "The suppressed number to release, E.164. Use list_dnc to confirm it first.",
@@ -62,3 +64,5 @@ export const RemoveFromDncSchema = z.object(RemoveFromDncShape);
 export type ListDncInput = z.infer<typeof ListDncSchema>;
 export type AddToDncInput = z.infer<typeof AddToDncSchema>;
 export type RemoveFromDncInput = z.infer<typeof RemoveFromDncSchema>;
+
+export const CheckDncSchema = z.object(CheckDncShape);

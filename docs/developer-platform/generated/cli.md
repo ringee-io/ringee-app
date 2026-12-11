@@ -22,6 +22,8 @@ Operation: `analytics.calls` (AN-1, MCP `get_call_analytics`).
 | `--to <iso>`                    | custom window end (ISO-8601 with offset)                                                                          |
 | `--campaign <campaignId\|none>` | restrict to a campaign, or 'none' for calls outside any campaign                                                  |
 | `--outcome <outcome>`           | restrict every metric to this outcome                                                                             |
+| `--agent <id\|any\|none>`       | filter by AI voice agent                                                                                          |
+| `--utc-offset <offset>`         | UTC offset for preset date ranges                                                                                 |
 | `--scope <scope>`               | 'personal' or 'organization'                                                                                      |
 | `--member <userId>`             | narrow to one member (org admins only)                                                                            |
 | `--include <blocks...>`         | blocks to compute (kpis, funnel, by-outcome, over-time, best-time-of-day, agents); default kpis funnel by-outcome |
@@ -43,7 +45,7 @@ Operation: `analytics.day` (AN-2, MCP `get_day_activity`).
 
 ## callbacks
 
-List and schedule callbacks
+Manage scheduled callbacks
 
 ### `ringee callbacks list`
 
@@ -68,9 +70,33 @@ Operation: `callbacks.create` (CB-2, MCP `create_callback`).
 | `--call <callId>` | source call id |
 | `--note <note>`   |                |
 
+### `ringee callbacks cancel <callbackId>`
+
+Cancel a callback and its reminders
+
+Operation: `callbacks.cancel` (CB-3, MCP `cancel_callback`).
+
+### `ringee callbacks reschedule <callbackId> <scheduledAt>`
+
+Move a callback to a future time (ISO-8601 with offset)
+
+Operation: `callbacks.reschedule` (CB-4, MCP `reschedule_callback`).
+
+### `ringee callbacks complete <callbackId>`
+
+Mark a callback as completed
+
+Operation: `callbacks.complete` (CB-5, MCP `complete_callback`).
+
 ## calls
 
 Browse call history
+
+### `ringee calls get <callId>`
+
+Show one call with its recording, transcript and outcomes
+
+Operation: `calls.get` (CL-2, MCP `get_call`).
 
 ### `ringee calls list`
 
@@ -81,6 +107,7 @@ Operation: `calls.list` (CL-1, MCP `list_calls`).
 | Flag                            | Description                                                                                                                                                                          |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `--contact <contactId>`         | filter to one contact's calls                                                                                                                                                        |
+| `--agent <id\|any\|none>`       | filter by AI voice agent                                                                                                                                                             |
 | `--campaign <campaignId\|none>` | only this campaign's calls, or 'none' for calls outside any campaign                                                                                                                 |
 | `--outcome <outcomes...>`       | filter by outcome (one or more of: meeting_booked, sale, interested, follow_up, callback_scheduled, not_interested, no_answer, no_conversation, voicemail, wrong_number, gatekeeper) |
 | `--status <statuses...>`        | filter by status (e.g. completed)                                                                                                                                                    |
@@ -321,13 +348,19 @@ Manage the do-not-call suppression list
 
 List suppressed numbers, newest first
 
-Operation: `dnc.list` (DN-1, MCP `list_dnc`); `dnc.check` (DN-2).
+Operation: `dnc.list` (DN-1, MCP `list_dnc`).
 
 | Flag                      | Description                     |
 | ------------------------- | ------------------------------- |
 | `-s, --search <fragment>` | filter by phone-number fragment |
 | `-p, --page <n>`          | page number                     |
 | `-l, --limit <n>`         | page size (max 50)              |
+
+### `ringee dnc check <phoneNumber>`
+
+Check if this E.164 number is on the workspace's DNC list
+
+Operation: `dnc.check` (DN-2, MCP `check_dnc`).
 
 ### `ringee dnc add <phoneNumbers...>`
 
@@ -407,6 +440,40 @@ Operation: `leads.import` (LD-3, MCP `import_leads_as_contacts`).
 
 A person confirms first: an assistant asks before running it, since the command itself does not ask.
 
+## lists
+
+Browse contact lists
+
+### `ringee lists list`
+
+List accessible contact lists
+
+Operation: `lists.read` (LS-1, MCP `list_contact_lists`).
+
+| Flag              | Description        |
+| ----------------- | ------------------ |
+| `--search <text>` |                    |
+| `--page <n>`      | page number        |
+| `--limit <n>`     | page size (max 50) |
+
+### `ringee lists get <listId>`
+
+Show one contact list
+
+Operation: `lists.read` (LS-1, MCP `list_contact_lists`).
+
+### `ringee lists contacts <listId>`
+
+List contacts in a contact list
+
+Operation: `lists.read` (LS-1, MCP `list_contact_lists`).
+
+| Flag              | Description        |
+| ----------------- | ------------------ |
+| `--search <text>` |                    |
+| `--page <n>`      | page number        |
+| `--limit <n>`     | page size (max 50) |
+
 ## login
 
 Authorize this terminal in your browser and save an API key
@@ -431,7 +498,53 @@ Revoke this terminal's API key and delete the saved login
 
 ## meetings
 
-Schedule meetings
+Manage Ringee calendar meetings
+
+### `ringee meetings list`
+
+List meetings visible in the current workspace
+
+Operation: `meetings.list` (MT-2, MCP `list_meetings`).
+
+| Flag                      | Description                         |
+| ------------------------- | ----------------------------------- |
+| `--status <status>`       |                                     |
+| `--calendar <calendarId>` |                                     |
+| `--from <iso>`            | window start (ISO-8601 with offset) |
+| `--to <iso>`              | window end (ISO-8601 with offset)   |
+| `--search <text>`         |                                     |
+| `--page <n>`              | page number                         |
+| `--limit <n>`             | page size (max 50)                  |
+
+### `ringee meetings get <meetingId>`
+
+Show details of one meeting
+
+Operation: `meetings.list` (MT-2, MCP `list_meetings`).
+
+### `ringee meetings update <meetingId>`
+
+Update a meeting
+
+Operation: `meetings.update` (MT-3, MCP `update_meeting`).
+
+| Flag                    | Description                      |
+| ----------------------- | -------------------------------- |
+| `--at <iso>`            | new start (ISO-8601 with offset) |
+| `--title <title>`       |                                  |
+| `--duration <minutes>`  | duration in minutes              |
+| `--location <location>` |                                  |
+| `--notes <notes>`       |                                  |
+
+### `ringee meetings cancel <meetingId>`
+
+Cancel a meeting and withdraw its calendar event
+
+Operation: `meetings.update` (MT-3, MCP `update_meeting`).
+
+| Flag        | Description          |
+| ----------- | -------------------- |
+| `-y, --yes` | confirm cancellation |
 
 ### `ringee meetings schedule <contactId> <scheduledAt>`
 
@@ -499,6 +612,18 @@ Print the shared agent system prompt
 
 Call sessions — magic-link dialing queues
 
+### `ringee sessions list`
+
+List visible call sessions
+
+Operation: `sessions.list` (SS-5, MCP `list_call_sessions`).
+
+| Flag                | Description        |
+| ------------------- | ------------------ |
+| `--status <status>` |                    |
+| `--page <n>`        | page number        |
+| `--limit <n>`       | page size (max 50) |
+
 ### `ringee sessions create`
 
 [sensitive] Create a session and magic link
@@ -548,6 +673,16 @@ A person confirms first: the command refuses to run without `--yes`, which an as
 | Flag        | Description                                    |
 | ----------- | ---------------------------------------------- |
 | `-y, --yes` | confirm the link will stop working immediately |
+
+## tags
+
+Browse workspace tags
+
+### `ringee tags list`
+
+List tags and their ids
+
+Operation: `tags.list` (CT-9, MCP `list_tags`).
 
 ## tools
 
@@ -603,6 +738,35 @@ List the workspace's AI voice agents
 
 Operation: `voiceAgents.list` (VA-1, MCP `list_ai_voice_agents`); `voiceAgents.callerNumbers` (VA-3).
 
+| Flag            | Description                   |
+| --------------- | ----------------------------- |
+| `--type <type>` | filter by AI voice agent type |
+| `--page <n>`    | page number                   |
+| `--limit <n>`   | page size (max 100)           |
+
+### `ringee voice-agents get <agentId>`
+
+Show an AI voice agent's configuration summary and variables
+
+Operation: `voiceAgents.get` (VA-2, MCP `get_ai_voice_agent`).
+
+### `ringee voice-agents calls <agentId>`
+
+List visible calls for an AI voice agent
+
+Operation: `voiceAgents.calls` (VA-7, MCP `list_ai_voice_agent_calls`).
+
+| Flag          | Description         |
+| ------------- | ------------------- |
+| `--page <n>`  | page number         |
+| `--limit <n>` | page size (max 100) |
+
+### `ringee voice-agents templates`
+
+List lead qualification templates
+
+Operation: `voiceAgents.qualificationTemplates` (VA-10, MCP `list_qualification_templates`).
+
 ### `ringee voice-agents call <agentId>`
 
 [sensitive] Have an agent call someone (real, billed call)
@@ -646,7 +810,7 @@ Show the account, workspace and credential this terminal uses
 
 Show the account, workspace and credential this terminal uses
 
-Operation: `workspaces.whoami` (WS-3).
+Operation: `workspaces.whoami` (WS-3, MCP `who_am_i`).
 
 ## workspace
 

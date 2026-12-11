@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   CreateLeadQualificationAgentSchema,
   UpdateLeadQualificationAgentSchema,
@@ -14,6 +15,23 @@ import {
 } from "./mcp-client.js";
 import {
   AddContactNoteSchema,
+  CallbackIdSchema,
+  RescheduleCallbackSchema,
+  SearchCallsSchema,
+  GetCallSchema,
+  ListMeetingsSchema,
+  MeetingIdSchema,
+  UpdateMeetingSchema,
+  CancelMeetingSchema,
+  ListCallSessionsSchema,
+  CheckDncSchema,
+  ListContactListsSchema,
+  ListContactListEntriesSchema,
+  ContactListIdSchema,
+  SearchAiVoiceAgentsSchema,
+  GetAiVoiceAgentSchema,
+  ListAiVoiceAgentCallsSchema,
+  QueryCallAnalyticsSchema,
   CreateCallSessionSchema,
   CreateCallbackSchema,
   CreateContactSchema,
@@ -94,6 +112,13 @@ import {
 } from "../schemas/index.js";
 import type {
   AddCampaignLeadsResult,
+  ContactListSummary,
+  ContactListEntry,
+  MeetingSummary,
+  DncCheckResult,
+  Pagination,
+  AiVoiceAgentDetail,
+  AiVoiceAgentSummary,
   AddContactNoteResult,
   AddToDncResult,
   AiPipelineResults,
@@ -279,7 +304,80 @@ export class RingeeClient {
     return this.call("schedule_meeting", ScheduleMeetingSchema.parse(input));
   }
 
+  searchCalls(
+    input: z.input<typeof SearchCallsSchema> = {},
+  ): Promise<ListCallsResult> {
+    return this.call("search_calls", SearchCallsSchema.parse(input));
+  }
+
+  getCall(
+    input: z.input<typeof GetCallSchema>,
+  ): Promise<Record<string, unknown>> {
+    return this.call("get_call", GetCallSchema.parse(input));
+  }
+
+  cancelCallback(
+    input: z.input<typeof CallbackIdSchema>,
+  ): Promise<CreateCallbackResult> {
+    return this.call("cancel_callback", CallbackIdSchema.parse(input));
+  }
+
+  rescheduleCallback(
+    input: z.input<typeof RescheduleCallbackSchema>,
+  ): Promise<CreateCallbackResult> {
+    return this.call(
+      "reschedule_callback",
+      RescheduleCallbackSchema.parse(input),
+    );
+  }
+
+  completeCallback(
+    input: z.input<typeof CallbackIdSchema>,
+  ): Promise<CreateCallbackResult> {
+    return this.call("complete_callback", CallbackIdSchema.parse(input));
+  }
+
+  listMeetings(
+    input: z.input<typeof ListMeetingsSchema> = {},
+  ): Promise<Pagination & { meetings: MeetingSummary[] }> {
+    return this.call("list_meetings", ListMeetingsSchema.parse(input));
+  }
+
+  getMeeting(input: z.input<typeof MeetingIdSchema>): Promise<MeetingSummary> {
+    return this.call("get_meeting", MeetingIdSchema.parse(input));
+  }
+
+  updateMeeting(
+    input: z.input<typeof UpdateMeetingSchema>,
+  ): Promise<MeetingSummary> {
+    return this.call("update_meeting", UpdateMeetingSchema.parse(input));
+  }
+
+  cancelMeeting(
+    input: z.input<typeof CancelMeetingSchema>,
+  ): Promise<MeetingSummary> {
+    return this.call("cancel_meeting", CancelMeetingSchema.parse(input));
+  }
+
   // ── Call sessions (magic-link dialing) ──────────────────────────────
+
+  listCallSessions(input: z.input<typeof ListCallSessionsSchema> = {}): Promise<
+    Pagination & {
+      sessions: Array<
+        Pick<
+          CallSessionInfo,
+          | "callSessionId"
+          | "title"
+          | "status"
+          | "campaignId"
+          | "callsCompleted"
+          | "expiresAt"
+        > & { createdAt: string }
+      >;
+    }
+  > {
+    return this.call("list_call_sessions", ListCallSessionsSchema.parse(input));
+  }
 
   /** SENSITIVE. Mints a shareable magic link. Confirm intent first. */
   createCallSession(
@@ -404,6 +502,19 @@ export class RingeeClient {
     return this.call("list_callbacks", ListCallbacksSchema.parse(input));
   }
 
+  checkDnc(input: z.input<typeof CheckDncSchema>): Promise<DncCheckResult> {
+    return this.call("check_dnc", CheckDncSchema.parse(input));
+  }
+
+  queryCallAnalytics(
+    input: z.input<typeof QueryCallAnalyticsSchema> = {},
+  ): Promise<CallAnalyticsResult> {
+    return this.call(
+      "query_call_analytics",
+      QueryCallAnalyticsSchema.parse(input),
+    );
+  }
+
   // ── DNC (do-not-call suppression) ───────────────────────────────────
 
   listDnc(input: ListDncInput = {}): Promise<ListDncResult> {
@@ -494,6 +605,75 @@ export class RingeeClient {
     return this.call(
       "get_ai_voice_agent_call",
       GetAiVoiceAgentCallSchema.parse(input),
+    );
+  }
+  whoAmI(): Promise<{
+    user: { email: string | null; name: string | null };
+    workspace: { id: string; type: "personal" | "organization"; name: string };
+  }> {
+    return this.call("who_am_i", {});
+  }
+
+  listTags(): Promise<{
+    tags: Array<{ id: string; name: string; color: string | null }>;
+  }> {
+    return this.call("list_tags", {});
+  }
+
+  listQualificationTemplates(): Promise<unknown[]> {
+    return this.call("list_qualification_templates", {});
+  }
+
+  listContactLists(
+    input: z.input<typeof ListContactListsSchema> = {},
+  ): Promise<Pagination & { lists: ContactListSummary[] }> {
+    return this.call("list_contact_lists", ListContactListsSchema.parse(input));
+  }
+
+  getContactList(
+    input: z.input<typeof ContactListIdSchema>,
+  ): Promise<ContactListSummary> {
+    return this.call("get_contact_list", ContactListIdSchema.parse(input));
+  }
+
+  listContactListEntries(
+    input: z.input<typeof ListContactListEntriesSchema>,
+  ): Promise<Pagination & { listId: string; contacts: ContactListEntry[] }> {
+    return this.call(
+      "list_contact_list_entries",
+      ListContactListEntriesSchema.parse(input),
+    );
+  }
+
+  searchAiVoiceAgents(
+    input: z.input<typeof SearchAiVoiceAgentsSchema> = {},
+  ): Promise<
+    Omit<Pagination, "totalPages"> & {
+      data: Array<AiVoiceAgentSummary & { callerNumberId: string | null }>;
+      callerNumbers: Array<{ id: string; phoneNumber: string }>;
+      variablesByType: ListAiVoiceAgentsResult["variablesByType"];
+    }
+  > {
+    return this.call(
+      "search_ai_voice_agents",
+      SearchAiVoiceAgentsSchema.parse(input),
+    );
+  }
+
+  getAiVoiceAgent(
+    input: z.input<typeof GetAiVoiceAgentSchema>,
+  ): Promise<AiVoiceAgentDetail> {
+    return this.call("get_ai_voice_agent", GetAiVoiceAgentSchema.parse(input));
+  }
+
+  listAiVoiceAgentCalls(
+    input: z.input<typeof ListAiVoiceAgentCallsSchema>,
+  ): Promise<
+    Omit<Pagination, "totalPages"> & { data: AiVoiceAgentCallResult[] }
+  > {
+    return this.call(
+      "list_ai_voice_agent_calls",
+      ListAiVoiceAgentCallsSchema.parse(input),
     );
   }
 }

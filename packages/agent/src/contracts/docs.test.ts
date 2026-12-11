@@ -118,7 +118,9 @@ test("every public route of the catalog is in the generated document", () => {
     for (const route of binding.routes) {
       const path = route.path.replace(/:(\w+)/g, "{$1}");
       assert.equal(
-        generated.paths[path]?.[route.method.toLowerCase()]?.operationId,
+        generated.paths[path]?.[route.method.toLowerCase()]?.[
+          "x-ringee-operation"
+        ],
         operation.id,
         `${route.method} ${route.path}`,
       );

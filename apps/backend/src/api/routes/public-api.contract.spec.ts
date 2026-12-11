@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Module,
@@ -26,6 +27,15 @@ import {
 } from "@ringee/platform";
 import {
   CallService,
+  CallbackService,
+  CampaignService,
+  ComplianceService,
+  ContactListService,
+  DispositionService,
+  MeetingService,
+  PersonalApiKeyService,
+  OutboundAnalyticsService,
+  TagService,
   ContactService,
   CustomIntegrationAuthService,
   CustomIntegrationClickToCallService,
@@ -47,6 +57,12 @@ import { SdkCallController } from "../sdk/sdk-call.controller";
 import { SdkSessionController } from "../sdk/sdk-session.controller";
 import { CustomIntegrationsWebhookController } from "./custom-integrations.webhook.controller";
 import { PublicAiVoiceAgentController } from "./public-api.controller";
+import { PublicCallbacksController } from "./public-callbacks.controller";
+import { PublicCampaignsController } from "./public-campaigns.controller";
+import { PublicContactListsController } from "./public-contact-lists.controller";
+import { PublicDncController } from "./public-dnc.controller";
+import { PublicMeetingsController } from "./public-meetings.controller";
+import { PublicWorkspaceController } from "./public-workspace.controller";
 import { PublicCallsController } from "./public-calls.controller";
 import { PublicCapabilitiesController } from "./public-capabilities.controller";
 import { PublicContactsController } from "./public-contacts.controller";
@@ -171,6 +187,7 @@ function assertShape(value: unknown, type: string) {
 
 const KEY = `cik_live_${"a".repeat(64)}`;
 const PERSONAL_KEY = `cik_live_${"b".repeat(64)}`;
+const OTHER_ORG_KEY = `cik_live_${"c".repeat(64)}`;
 const AGENT = "11111111-1111-4111-8111-111111111111";
 const NUMBER = "22222222-2222-4222-8222-222222222222";
 const CONTACT = "33333333-3333-4333-8333-333333333333";
@@ -181,6 +198,7 @@ const AGENT_CALL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const OTHER = "99999999-9999-4999-8999-999999999999";
 const ORG_CTX = { userId: "user-1", organizationId: "org-1" };
 const PERSONAL_CTX = { userId: "user-9", organizationId: null };
+const OTHER_ORG_CTX = { userId: "user-2", organizationId: "org-2" };
 const at = new Date("2026-12-01T14:00:00.000Z");
 
 const state = {
@@ -348,8 +366,280 @@ const clickToCall = new CustomIntegrationClickToCallService(
   { encrypt: () => "sealed-session" } as never,
 );
 
+const expansionControllers = [
+  PublicCallbacksController,
+  PublicCampaignsController,
+  PublicContactListsController,
+  PublicDncController,
+  PublicMeetingsController,
+  PublicWorkspaceController,
+];
+
+const meta = { total: 1, page: 1, limit: 10, totalPages: 1 };
+const contactListRow = {
+  id: CONTACT,
+  name: "Follow-ups",
+  description: null,
+  contactCount: 1,
+  createdAt: at,
+  updatedAt: at,
+};
+const callbackRow = {
+  id: CALL,
+  scheduledAt: at,
+  status: "scheduled",
+  note: null,
+  completedAt: null,
+  callId: CALL,
+  contact: contactRow,
+  claimToken: "internal-claim",
+};
+const meetingRow = {
+  id: CALL,
+  title: "Intro",
+  status: "scheduled",
+  scheduledAt: at,
+  duration: 30,
+  calendarId: OTHER,
+  externalSyncStatus: "not_required",
+  contactId: CONTACT,
+  notes: null,
+  location: null,
+  createdAt: at,
+  externalCalendarIntegrationId: "internal-account",
+};
+const dncRow = {
+  id: CONTACT,
+  phoneNumber: "+14155550100",
+  reason: "Requested",
+  source: "api",
+  createdAt: at,
+};
+const campaignRow = {
+  id: AGENT,
+  name: "Outbound",
+  description: null,
+  createdAt: at,
+  updatedAt: at,
+  status: "draft",
+  _count: { leads: 1 },
+};
+
+function ownedExpansionRow<T>(
+  ctx: OwnershipContext,
+  id: string,
+  expectedId: string,
+  row: T,
+): T {
+  if (ctx.organizationId !== ORG_CTX.organizationId || id !== expectedId) {
+    throw new NotFoundException("Resource not found");
+  }
+  return row;
+}
+
+function expansionCampaign(ctx: OwnershipContext, id: string) {
+  if (!ctx.organizationId)
+    throw new ForbiddenException("Campaigns require an organization");
+  return ownedExpansionRow(ctx, id, AGENT, campaignRow);
+}
+
+function callbackMutation(
+  ctx: OwnershipContext,
+  id: string,
+  status: string,
+  scheduledAt = at,
+) {
+  if (id === ANALYZED_CALL)
+    throw new ConflictException(
+      "The AI voice agent is placing this callback right now.",
+    );
+  return ownedExpansionRow(ctx, id, CALL, {
+    ...callbackRow,
+    status,
+    scheduledAt,
+  });
+}
+
+const expansionProviders = [
+  {
+    provide: PersonalApiKeyService,
+    useValue: Object.create(
+      PersonalApiKeyService.prototype,
+    ) as PersonalApiKeyService,
+  },
+  {
+    provide: TagService,
+    useValue: {
+      listTags: async () => [{ id: CONTACT, name: "VIP", color: null }],
+    },
+  },
+  {
+    provide: DispositionService,
+    useValue: {
+      listActive: async () => [
+        {
+          id: CONTACT,
+          label: "Interested",
+          description: null,
+          canonicalOutcome: "interested",
+          color: null,
+          isDefault: true,
+        },
+      ],
+    },
+  },
+  {
+    provide: ContactListService,
+    useValue: {
+      list: async () => ({ data: [contactListRow], meta }),
+      get: async (ctx: OwnershipContext, id: string) =>
+        ownedExpansionRow(ctx, id, CONTACT, contactListRow),
+      listContacts: async (ctx: OwnershipContext, id: string) =>
+        ownedExpansionRow(ctx, id, CONTACT, {
+          data: [
+            {
+              id: CONTACT,
+              name: "Jane",
+              email: null,
+              phoneNumber: "+14155550100",
+              company: null,
+              jobTitle: null,
+              lastCallAt: null,
+              addedAt: at,
+              doNotCall: false,
+              source: "manual",
+              disposition: {
+                key: "not_called",
+                kind: "not_called",
+                label: null,
+                color: null,
+                outcome: null,
+              },
+            },
+          ],
+          meta,
+        }),
+    },
+  },
+  {
+    provide: ComplianceService,
+    useValue: {
+      listDNC: async () => ({ data: [dncRow], meta }),
+      findOnDNC: async (_ctx: OwnershipContext, number: string) =>
+        number === dncRow.phoneNumber ? dncRow : null,
+      addNumbersToDNC: async (
+        _ctx: OwnershipContext,
+        input: { phoneNumbers: string[] },
+      ) => ({
+        ok: true,
+        added: 1,
+        duplicates: 0,
+        entryId: CONTACT,
+        phoneNumbers: input.phoneNumbers,
+      }),
+    },
+  },
+  {
+    provide: CallbackService,
+    useValue: {
+      listForOwner: async () => ({ data: [callbackRow], meta }),
+      scheduleFromContact: async (
+        input: OwnershipContext & { contactId: string; scheduledAt: Date },
+      ) =>
+        ownedExpansionRow(input, input.contactId, CONTACT, {
+          ...callbackRow,
+          scheduledAt: input.scheduledAt,
+        }),
+      cancel: async (ctx: OwnershipContext, id: string) =>
+        callbackMutation(ctx, id, "cancelled"),
+      reschedule: async (ctx: OwnershipContext, id: string, time: Date) =>
+        callbackMutation(ctx, id, "scheduled", time),
+      markCompleted: async (ctx: OwnershipContext, id: string) =>
+        callbackMutation(ctx, id, "completed"),
+    },
+  },
+  {
+    provide: MeetingService,
+    useValue: {
+      listMeetings: async () => ({ data: [meetingRow], meta }),
+      getMeetingById: async (ctx: OwnershipContext, id: string) =>
+        ownedExpansionRow(ctx, id, CALL, meetingRow),
+      createMeeting: async (
+        ctx: OwnershipContext,
+        input: { contactId: string },
+      ) => ownedExpansionRow(ctx, input.contactId, CONTACT, meetingRow),
+      updateMeeting: async (
+        ctx: OwnershipContext,
+        id: string,
+        input: { title?: string },
+      ) => ownedExpansionRow(ctx, id, CALL, { ...meetingRow, ...input }),
+      cancelConfirmed: async (ctx: OwnershipContext, id: string) =>
+        ownedExpansionRow(ctx, id, CALL, {
+          ...meetingRow,
+          status: "cancelled",
+        }),
+    },
+  },
+  {
+    provide: CampaignService,
+    useValue: {
+      listForClient: async (ctx: OwnershipContext) => ({
+        data: [expansionCampaign(ctx, AGENT)],
+        meta,
+      }),
+      getForClient: async (ctx: OwnershipContext, id: string) =>
+        expansionCampaign(ctx, id),
+      getLeadsForClient: async (ctx: OwnershipContext, id: string) => {
+        expansionCampaign(ctx, id);
+        return {
+          data: [
+            {
+              id: CONTACT,
+              status: "pending",
+              priority: 0,
+              attempts: 0,
+              userId: null,
+              lastCallAt: null,
+              nextCallAt: null,
+              deadAt: null,
+              contact: { ...contactRow, jobTitle: null },
+            },
+          ],
+          meta,
+        };
+      },
+      addLeadsManually: async (ctx: OwnershipContext, id: string) => {
+        expansionCampaign(ctx, id);
+        return {
+          success: true,
+          summary: {
+            totalRows: 1,
+            contactsCreated: 0,
+            leadsAdded: 1,
+            duplicatesSkipped: 0,
+            invalidRows: 0,
+            errors: [],
+          },
+        };
+      },
+    },
+  },
+  {
+    provide: OutboundAnalyticsService,
+    useValue: {
+      getCampaignReport: async (ctx: OwnershipContext, id: string) => ({
+        campaign: expansionCampaign(ctx, id),
+        window: { startDate: null, endDate: null },
+        summary: {},
+        dispositions: [],
+      }),
+    },
+  },
+];
+
 @Module({
   controllers: [
+    ...expansionControllers,
     PublicAiVoiceAgentController,
     PublicContactsController,
     PublicCallsController,
@@ -357,6 +647,7 @@ const clickToCall = new CustomIntegrationClickToCallService(
     CustomIntegrationsWebhookController,
   ],
   providers: [
+    ...expansionProviders,
     CustomIntegrationApiKeyGuard,
     PublicApiRateLimitGuard,
     {
@@ -373,6 +664,12 @@ const clickToCall = new CustomIntegrationClickToCallService(
             return {
               integration: { id: "integration-9", ...PERSONAL_CTX },
               ctx: PERSONAL_CTX,
+            };
+          }
+          if (key === OTHER_ORG_KEY) {
+            return {
+              integration: { id: "integration-2", ...OTHER_ORG_CTX },
+              ctx: OTHER_ORG_CTX,
             };
           }
           throw new UnauthorizedException("Invalid API key");
@@ -626,8 +923,55 @@ async function hit(
   return { status: response.status, headers: response.headers, body, text };
 }
 
+const future = "2099-01-02T10:00:00-04:00";
+const expansionSamples = {
+  "workspaces.whoami": { path: "/v1/me" },
+  "tags.list": { path: "/v1/tags" },
+  "dispositions.list": { path: "/v1/dispositions" },
+  "lists.read": { path: "/v1/contact-lists" },
+  "lists.get": { path: `/v1/contact-lists/${CONTACT}` },
+  "lists.entries": { path: `/v1/contact-lists/${CONTACT}/contacts` },
+  "dnc.list": { path: "/v1/dnc" },
+  "dnc.check": { path: "/v1/dnc/check?phone_number=%2B14155550100" },
+  "dnc.add": { path: "/v1/dnc", body: { phoneNumbers: ["+14155550100"] } },
+  "callbacks.list": { path: "/v1/callbacks" },
+  "callbacks.create": {
+    path: "/v1/callbacks",
+    body: { contactId: CONTACT, scheduledAt: future },
+  },
+  "callbacks.cancel": { path: `/v1/callbacks/${CALL}/cancel` },
+  "callbacks.reschedule": {
+    path: `/v1/callbacks/${CALL}/reschedule`,
+    body: { scheduledAt: future },
+  },
+  "callbacks.complete": { path: `/v1/callbacks/${CALL}/complete` },
+  "meetings.list": { path: "/v1/meetings" },
+  "meetings.get": { path: `/v1/meetings/${CALL}` },
+  "meetings.schedule": {
+    path: "/v1/meetings",
+    body: { contactId: CONTACT, scheduledAt: future },
+  },
+  "meetings.update": {
+    path: `/v1/meetings/${CALL}`,
+    body: { title: "Updated" },
+  },
+  "meetings.cancel": {
+    path: `/v1/meetings/${CALL}/cancel`,
+    body: { confirm: true },
+  },
+  "campaigns.list": { path: "/v1/campaigns" },
+  "campaigns.get": { path: `/v1/campaigns/${AGENT}` },
+  "campaigns.leads": { path: `/v1/campaigns/${AGENT}/leads` },
+  "campaigns.leads.add": {
+    path: `/v1/campaigns/${AGENT}/leads`,
+    body: { leads: [{ name: "Jane", phone: "+14155550100" }] },
+  },
+  "campaigns.analytics": { path: `/v1/campaigns/${AGENT}/analytics` },
+} satisfies Record<string, { path: string; body?: unknown }>;
+
 /** A concrete request for each route, used by the authentication and pacing checks. */
 const sample: Record<string, { path: string; body?: unknown }> = {
+  ...expansionSamples,
   "capabilities.get": { path: "/v1/capabilities" },
   "agents.list": { path: "/v1/ai-voice-agents" },
   "agents.phoneNumbers": { path: "/v1/ai-voice-agents/phone-numbers" },
@@ -1559,6 +1903,7 @@ describe("the public API's guards stay off the Dialer SDK routes (COMPATIBILITY 
 
   it("are on every public controller and on no SDK controller", () => {
     for (const controller of [
+      ...expansionControllers,
       PublicAiVoiceAgentController,
       PublicContactsController,
       PublicCallsController,
@@ -1666,6 +2011,93 @@ describe("the response checker refuses what would break a consumer (negative che
     );
   });
 });
+
+describe("public API contract: expansion waves", () => {
+  for (const [id, request] of Object.entries(expansionSamples)) {
+    const published = route(id);
+    const init =
+      "body" in request ? { body: JSON.stringify(request.body) } : undefined;
+    it(`${id} returns its declared response`, async () => {
+      const result = await send(id);
+      assert.equal(result.status, published.status[0], result.text);
+      assertShape(result.body, published.response!);
+      assert.doesNotMatch(result.text, /internal-claim|internal-account/);
+    });
+    if (published.status.includes(400)) {
+      it(`${id} rejects malformed input`, async () => {
+        const path = request.path.replace(/\?.*$/, "");
+        const malformed = init
+          ? await hit(id, path, {
+              body:
+                "{}" === init.body
+                  ? '{"invalid":true}'
+                  : invalidExpansionBody(id),
+            })
+          : await hit(
+              id,
+              /:\w+/.test(published.path)
+                ? replaceExpansionId(path, "bad-id")
+                : `${path}?limit=51`,
+            );
+        assert.equal(malformed.status, 400, malformed.text);
+        assertShape(malformed.body, "Error");
+      });
+    }
+    if (published.status.includes(403)) {
+      it(`${id} requires an organization for campaigns`, async () => {
+        assert.equal((await send(id, { key: PERSONAL_KEY })).status, 403);
+      });
+    }
+    if (published.status.includes(404)) {
+      it(`${id} answers 404 for an existing resource in another workspace`, async () => {
+        const foreign = await send(id, { key: OTHER_ORG_KEY });
+        assert.equal(foreign.status, 404, foreign.text);
+        assertShape(foreign.body, "Error");
+        if (/:\w+/.test(published.path)) {
+          const missing = await hit(
+            id,
+            replaceExpansionId(request.path, OTHER),
+            init,
+          );
+          assert.equal(missing.status, 404, missing.text);
+          assert.deepEqual(missing.body, foreign.body);
+        }
+      });
+    }
+    if (published.status.includes(409)) {
+      it(`${id} refuses to mutate an actively claimed callback`, async () => {
+        const result = await hit(
+          id,
+          replaceExpansionId(request.path, ANALYZED_CALL),
+          init,
+        );
+        assert.equal(result.status, 409);
+        assertShape(result.body, "Error");
+      });
+    }
+  }
+
+  it("reports the authenticated integration and personal workspace from the key", async () => {
+    const result = await send("workspaces.whoami", { key: PERSONAL_KEY });
+    assert.deepEqual(result.body, {
+      actor: { kind: "integration", integrationId: "integration-9" },
+      workspace: { type: "personal", id: "personal" },
+    });
+  });
+});
+
+function replaceExpansionId(path: string, replacement: string) {
+  return path.replace(
+    /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/,
+    replacement,
+  );
+}
+
+function invalidExpansionBody(id: string) {
+  if (id === "meetings.update") return JSON.stringify({ duration: -1 });
+  if (id === "meetings.cancel") return JSON.stringify({ confirm: false });
+  return "{}";
+}
 
 describe("public API contract: coverage", () => {
   it("exercises every route and every status the contract lists", () => {

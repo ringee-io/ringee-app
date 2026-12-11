@@ -1,3 +1,4 @@
+import { ListCallSessionsShape } from "../schemas/index.js";
 import {
   CreateCallSessionShape,
   DeleteCallSessionShape,
@@ -260,7 +261,7 @@ export const listCallSessions = defineOperation({
   policy: {
     workspace: "any",
     authority: "member",
-    memberScoped: false,
+    memberScoped: true,
     sensitivity: "read",
     confirmation: "none",
     idempotency: "safe",
@@ -273,13 +274,33 @@ export const listCallSessions = defineOperation({
       reason:
         "Whether an integration key may mint magic-link dialing sessions (bearer links that spend workspace credit)",
     },
-    mcp: { status: "missing", plan: "P4-A" },
-    cli: { status: "missing", plan: "P4-A" },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "list_call_sessions",
+        description:
+          "List visible call sessions with their statuses and expiry times.",
+        input: ListCallSessionsShape,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["sessions list"],
+      example: "ringee sessions list --status ready",
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Partially aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add `list_call_sessions` + `sessions list` (P4-A)",
+    action: "The Public API remains pending D-10.",
   },
 });

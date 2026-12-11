@@ -31,6 +31,14 @@ export const pageField = z
   .optional()
   .describe("1-based page number. Defaults to 1.");
 
+/** The offset of a new list tool fits PostgreSQL even at 100 rows per page. */
+export const boundedPageField = z
+  .number()
+  .int()
+  .min(1)
+  .max(21_474_837)
+  .optional();
+
 /** A page size of at most 50, as the paginated tools take it. */
 export const limitField = z
   .number()

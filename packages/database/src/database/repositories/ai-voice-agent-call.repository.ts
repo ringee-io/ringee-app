@@ -308,6 +308,7 @@ export class AiVoiceAgentCallRepository {
       status?: AiVoiceAgentCallStatus;
       outcome?: AiVoiceAgentOutcome;
       qualificationMemberUserId?: string;
+      memberUserId?: string;
     },
   ): Promise<{
     data: AiVoiceAgentCall[];
@@ -320,6 +321,8 @@ export class AiVoiceAgentCallRepository {
     const where: Prisma.AiVoiceAgentCallWhereInput = {
       agentId,
       ...buildOwnershipFilter(ctx),
+      ...(ctx.organizationId &&
+        options?.memberUserId && { userId: options.memberUserId }),
       ...(options?.status ? { status: options.status } : {}),
       ...(options?.outcome ? { outcome: options.outcome } : {}),
       ...(options?.qualificationMemberUserId

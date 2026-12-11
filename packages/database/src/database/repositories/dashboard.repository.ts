@@ -8,10 +8,19 @@ import {
 } from "@prisma/client";
 import { DashboardContext } from "@ringee/platform";
 import {
+  callAgentSql,
+  callAgentWhere,
+  type HistoryAgentFilter,
+} from "./history-filters";
+import {
   UNANSWERED_OUTCOMES,
   answeredCallWhere,
   isAnsweredCallSql,
 } from "./answered-call.sql";
+
+export type DashboardAnalyticsContext = DashboardContext & {
+  aiAgent?: HistoryAgentFilter;
+};
 
 /**
  * Build ownership filter for dashboard queries.
@@ -197,7 +206,7 @@ export class DashboardRepository {
   /**
    * Returns outcome-based KPI counts for the requested period.
    */
-  async getKpis(ctx: DashboardContext) {
+  async getKpis(ctx: DashboardAnalyticsContext) {
     const owner = buildDashboardFilter(ctx);
     const meetingOwner = buildMeetingFilter(ctx);
     const callbackOwner = buildCallbackFilter(ctx);
@@ -208,11 +217,16 @@ export class DashboardRepository {
     // campaign filter applied to the call-level counts.
     const meetingCampaign = meetingCampaignWhere(ctx);
     const callbackCampaign = callbackCampaignWhere(ctx);
+    const agentCalls = ctx.aiAgent ? callAgentWhere(ctx.aiAgent) : undefined;
+    const linkedAgentCalls = agentCalls
+      ? { call: { is: { ...owner, ...agentCalls } } }
+      : undefined;
 
     const callBaseWhere: Prisma.CallWhereInput = {
       ...owner,
       startedAt: { gte: start, lte: end },
       ...callCampaignWhere(ctx),
+      ...agentCalls,
       ...(ctx.outcome ? { outcome: ctx.outcome as CallOutcome } : {}),
     };
 
@@ -240,12 +254,7 @@ export class DashboardRepository {
     ] = await Promise.all([
       this.prisma.call.count({ where: callBaseWhere }),
       this.prisma.call.count({
-        where: {
-          ...callBaseWhere,
-          // Under AND so it composes with (instead of replacing) the
-          // ctx.outcome filter already spread in via callBaseWhere.
-          AND: answeredCallWhere(),
-        },
+        where: { AND: [callBaseWhere, ...answeredCallWhere()] },
       }),
       countByOutcome(CallOutcome.meeting_booked),
       countByOutcome(CallOutcome.sale),
@@ -261,6 +270,7 @@ export class DashboardRepository {
         where: {
           ...meetingOwner,
           ...meetingCampaign,
+          ...(linkedAgentCalls && { AND: linkedAgentCalls }),
           scheduledAt: { gte: start, lte: end },
         },
       }),
@@ -268,6 +278,7 @@ export class DashboardRepository {
         where: {
           ...callbackOwner,
           ...callbackCampaign,
+          ...(linkedAgentCalls && { AND: linkedAgentCalls }),
           scheduledAt: { gte: start, lte: end },
           status: { not: CallbackStatus.cancelled },
         },
@@ -319,7 +330,7 @@ export class DashboardRepository {
   /**
    * Outcome funnel: Total → Answered → Interested → Meetings → Sales.
    */
-  async getOutcomeFunnel(ctx: DashboardContext) {
+  async getOutcomeFunnel(ctx: DashboardAnalyticsContext) {
     const kpis = await this.getKpis(ctx);
     return [
       { label: "Total Calls", value: kpis.totalCalls },
@@ -333,7 +344,7 @@ export class DashboardRepository {
   /**
    * Outcomes over time grouped by day/week/month based on range length.
    */
-  async getOutcomesOverTime(ctx: DashboardContext) {
+  async getOutcomesOverTime(ctx: DashboardAnalyticsContext) {
     const owner = buildDashboardFilter(ctx);
     const { start, end } = dateRange(ctx);
 
@@ -380,6 +391,7 @@ export class DashboardRepository {
         ${userFilter}
         ${orgFilter}
         ${campaignFilter}
+        ${callAgentSql(ctx.aiAgent, Prisma.sql`"Call".id`, Prisma.sql`"Call".source`)}
       GROUP BY bucket
       ORDER BY bucket ASC
     `;
@@ -401,7 +413,7 @@ export class DashboardRepository {
   /**
    * Best time of day — sales / meetings / interested per hour bucket (0-23).
    */
-  async getBestTimeOfDay(ctx: DashboardContext) {
+  async getBestTimeOfDay(ctx: DashboardAnalyticsContext) {
     const owner = buildDashboardFilter(ctx);
     const { start, end } = dateRange(ctx);
 
@@ -434,6 +446,7 @@ export class DashboardRepository {
         ${userFilter}
         ${orgFilter}
         ${campaignFilter}
+        ${callAgentSql(ctx.aiAgent, Prisma.sql`"Call".id`, Prisma.sql`"Call".source`)}
       GROUP BY hour
       ORDER BY hour ASC
     `;
@@ -454,7 +467,7 @@ export class DashboardRepository {
   /**
    * Distribution of calls by outcome (for donut/horizontal bar chart).
    */
-  async getCallsByOutcome(ctx: DashboardContext) {
+  async getCallsByOutcome(ctx: DashboardAnalyticsContext) {
     const owner = buildDashboardFilter(ctx);
     const { start, end } = dateRange(ctx);
 
@@ -465,6 +478,7 @@ export class DashboardRepository {
         startedAt: { gte: start, lte: end },
         outcome: { not: null },
         ...callCampaignWhere(ctx),
+        ...(ctx.aiAgent && callAgentWhere(ctx.aiAgent)),
       },
       _count: { _all: true },
     });
@@ -641,7 +655,7 @@ export class DashboardRepository {
   /**
    * Per-agent performance for organization dashboards.
    */
-  async getAgentPerformance(ctx: DashboardContext) {
+  async getAgentPerformance(ctx: DashboardAnalyticsContext) {
     if (!ctx.organizationId || !ctx.isOrgAdmin) return [];
 
     const { start, end } = dateRange(ctx);
@@ -680,6 +694,7 @@ export class DashboardRepository {
         AND c."userId" IS NOT NULL
         ${memberFilter}
         ${campaignFilter}
+        ${callAgentSql(ctx.aiAgent, Prisma.sql`c.id`, Prisma.sql`c.source`)}
       GROUP BY c."userId", u."firstName", u."lastName"
       ORDER BY sales DESC, meetings DESC, total DESC
     `;

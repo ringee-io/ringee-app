@@ -100,6 +100,29 @@ export function callAgentWhere(
   }
 }
 
+/** SQL equivalent of callAgentWhere for aggregate queries with a Call alias. */
+export function callAgentSql(
+  filter: HistoryAgentFilter | undefined,
+  callId: Prisma.Sql,
+  source: Prisma.Sql,
+): Prisma.Sql {
+  if (!filter) return Prisma.empty;
+  const relation = (agent: Prisma.Sql) => Prisma.sql`EXISTS (
+    SELECT 1 FROM "AiVoiceAgentCall" ac
+    WHERE ac."callId" = ${callId} ${agent}
+  )`;
+  if (filter.kind === "any")
+    return Prisma.sql`AND (${source} = ${AI_VOICE_AGENT_CALL_SOURCE} OR ${relation(Prisma.empty)})`;
+  if (filter.kind === "none")
+    return Prisma.sql`AND ${source} IS DISTINCT FROM ${AI_VOICE_AGENT_CALL_SOURCE} AND NOT ${relation(Prisma.empty)}`;
+  return Prisma.sql`AND ${relation(Prisma.sql`AND (
+    ac."agentId" = ${filter.agentId}::uuid OR EXISTS (
+      SELECT 1 FROM "AiVoiceAgentCallParticipant" p
+      WHERE p."agentCallId" = ac.id AND p."agentId" = ${filter.agentId}::uuid
+    )
+  )`)}`;
+}
+
 /**
  * The calls a viewer may open (CALL-016): every call of the workspace for
  * whoever runs it, only their own for an org member. `memberId` is that

@@ -12,7 +12,7 @@ import {
   StreamableFile,
   UseGuards,
 } from "@nestjs/common";
-import { CallOutcome, CallStatus } from "@ringee/database";
+import { CallOutcome, CallStatus, NO_CAMPAIGN } from "@ringee/database";
 import type { Call } from "@ringee/database";
 import { Public } from "@ringee/platform";
 import {
@@ -28,6 +28,7 @@ import {
 } from "../guards/custom-integration-api-key.guard";
 import { PublicApiRateLimitGuard } from "../guards/public-api-rate-limit.guard";
 import { parsePagination } from "./public-api.query";
+import { optionalAgentFilter } from "./history.query";
 
 /**
  * The server-to-server call history API (HOOK-010).
@@ -54,10 +55,12 @@ export class PublicCallsController {
     @Query("page") page?: string,
     @Query("limit") limit?: string,
     @Query("contact_id") contactId?: string,
-    @Query("outcome") outcome?: string,
-    @Query("status") status?: string,
+    @Query("outcome") outcome?: string | string[],
+    @Query("status") status?: string | string[],
     @Query("date_from") dateFrom?: string,
     @Query("date_to") dateTo?: string,
+    @Query("campaign_id") campaignId?: string,
+    @Query("agent_id") agentId?: string,
   ) {
     const paging = parsePagination(page, limit, { maxLimit: 100 });
     const pageSize = paging.limit ?? 20;
@@ -69,6 +72,12 @@ export class PublicCallsController {
         contactId: parseUuid(contactId, "contact_id"),
         outcome: parseEnum(outcome, CallOutcome, "outcome"),
         status: parseEnum(status, CallStatus, "status"),
+        ...(campaignId === NO_CAMPAIGN
+          ? { excludeCampaignCalls: true }
+          : campaignId
+            ? { campaignId: parseUuid(campaignId, "campaign_id") }
+            : {}),
+        ...(agentId ? { aiAgent: optionalAgentFilter(agentId) } : {}),
         dateFrom: parseIsoDateBound(dateFrom, "date_from")?.toISOString(),
         dateTo: parseIsoDateBound(dateTo, "date_to")?.toISOString(),
         includeTranscriptions: false,
@@ -156,18 +165,26 @@ function parseUuid(raw: string | undefined, field: string): string | undefined {
   return raw;
 }
 
-/** One enum value, as the repository takes it (an array of one). */
+/** Enum filters accept repeated or comma-separated values. */
 function parseEnum<T extends string>(
-  raw: string | undefined,
+  raw: string | string[] | undefined,
   values: Record<string, T>,
   field: string,
 ): T[] | undefined {
   if (raw === undefined || raw === "") return undefined;
   const allowed = Object.values(values);
-  if (!allowed.includes(raw as T)) {
+  const requested = [raw].flat();
+  if (
+    requested.length > allowed.length ||
+    requested.some((value) => typeof value !== "string" || value.length > 512)
+  ) {
+    throw new BadRequestException(`${field} has too many values`);
+  }
+  const selected = [...new Set(requested.flatMap((value) => value.split(",")))];
+  if (selected.some((value) => !allowed.includes(value as T))) {
     throw new BadRequestException(
       `${field} must be one of: ${allowed.join(", ")}`,
     );
   }
-  return [raw as T];
+  return selected as T[];
 }

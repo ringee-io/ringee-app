@@ -96,6 +96,12 @@ import { UserAccessEnforcementService } from "./user-access-enforcement.service"
 import { PublicAiVoiceAgentController } from "./public-api.controller";
 import { PublicContactsController } from "./public-contacts.controller";
 import { PublicCallsController } from "./public-calls.controller";
+import { PublicCallbacksController } from "./public-callbacks.controller";
+import { PublicCampaignsController } from "./public-campaigns.controller";
+import { PublicContactListsController } from "./public-contact-lists.controller";
+import { PublicDncController } from "./public-dnc.controller";
+import { PublicMeetingsController } from "./public-meetings.controller";
+import { PublicWorkspaceController } from "./public-workspace.controller";
 import { PublicCapabilitiesController } from "./public-capabilities.controller";
 import { CustomIntegrationApiKeyGuard } from "../guards/custom-integration-api-key.guard";
 import { PublicApiRateLimitGuard } from "../guards/public-api-rate-limit.guard";
@@ -185,6 +191,12 @@ import { PersonalApiKeyGuard } from "../guards/personal-api-key.guard";
     PublicAiVoiceAgentController,
     PublicContactsController,
     PublicCallsController,
+    PublicCallbacksController,
+    PublicCampaignsController,
+    PublicContactListsController,
+    PublicDncController,
+    PublicMeetingsController,
+    PublicWorkspaceController,
     PublicCapabilitiesController,
   ],
   // TranscriptionMediaGateway lives here (not in the shared ServicesModule) so

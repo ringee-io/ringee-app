@@ -24,6 +24,30 @@ export function registerSessions(program: Command): void {
     .description("Call sessions — magic-link dialing queues");
 
   sessions
+    .command("list")
+    .description("List visible call sessions")
+    .option("--status <status>")
+    .option("--page <n>", "page number", Number)
+    .option("--limit <n>", "page size (max 50)", Number)
+    .action((opts) =>
+      run(async () => {
+        const result = await getClient().listCallSessions(opts);
+        if (wantsJson()) return json(result);
+        heading(
+          `${result.total} session(s) — page ${result.page}/${result.totalPages}`,
+        );
+        for (const session of result.sessions) {
+          line(
+            `${c.bold(session.title ?? session.callSessionId)}  ${c.gray(session.callSessionId)}`,
+          );
+          kv("status", session.status);
+          kv("completed", session.callsCompleted);
+          kv("expires", session.expiresAt);
+        }
+      }),
+    );
+
+  sessions
     .command("create")
     .description(
       `${sensitivityTag("sensitive")} Create a session and magic link`,

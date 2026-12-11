@@ -145,10 +145,22 @@ test("AI voice agents expose qualification configuration alongside existing exec
       "start_ai_voice_agent_call",
       "cancel_ai_voice_agent_call",
       "get_ai_voice_agent_call",
+      "get_ai_voice_agent",
+      "list_ai_voice_agent_calls",
+      "list_qualification_templates",
+      "search_ai_voice_agents",
     ],
   );
   const trigger = TOOL_BY_NAME["start_ai_voice_agent_call"];
   assert.equal(trigger?.consumesCredits, true);
   assert.equal(trigger?.requiresConfirmation, true);
   assert.match(trigger?.cli ?? "", /--yes$/);
+});
+
+test("additional tools preserve the published action and declare their own confirmation", () => {
+  assert.equal(TOOL_BY_ACTION["calls.list"]?.tool, "list_calls");
+  assert.equal(TOOL_BY_ACTION["calls.search"]?.tool, "search_calls");
+  const cancel = TOOL_BY_ACTION["meetings.cancel"];
+  assert.equal(cancel?.requiresConfirmation, true);
+  assert.match(cancel?.cli ?? "", /--yes$/);
 });

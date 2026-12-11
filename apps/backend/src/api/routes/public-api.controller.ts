@@ -33,23 +33,11 @@ import {
   type CustomIntegrationApiRequest,
 } from "../guards/custom-integration-api-key.guard";
 import { PublicApiRateLimitGuard } from "../guards/public-api-rate-limit.guard";
+import { toPublicAgent, toPublicAgentDetail } from "../voice-agent.views";
 import { parsePagination } from "./public-api.query";
 
 /** A client's idempotency key: printable, no spaces, short enough to log. */
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:@/+=~-]{1,255}$/;
-
-/** Shape of one agent as the public API returns it. */
-interface PublicAgentSource {
-  id: string;
-  name: string;
-  type: AiVoiceAgentType;
-  status: string;
-  voiceLabel: string | null;
-  callCount: number;
-  callerNumberId: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
 
 /**
  * Resource-oriented public API for the execution side of AI Voice Agents.
@@ -151,9 +139,7 @@ export class PublicAiVoiceAgentController {
       ...result,
       // Public responses deliberately omit provider ids, credential references
       // and callback hashes from the underlying database row.
-      data: result.data.map((agent) =>
-        toPublicAgent(agent as PublicAgentSource, callerNumbersById),
-      ),
+      data: result.data.map((agent) => toPublicAgent(agent, callerNumbersById)),
       callerNumbers,
       variablesByType: Object.fromEntries(
         this.agents
@@ -190,21 +176,7 @@ export class PublicAiVoiceAgentController {
       this.agents.getWithCallCount(ctx, agentId),
       this.agents.listCallerNumbers(ctx),
     ]);
-    return {
-      ...toPublicAgent(
-        agent as PublicAgentSource,
-        new Map(callerNumbers.map((number) => [number.id, number])),
-      ),
-      ...(agent.type === "lead_qualification"
-        ? {
-            qualificationConfig: agent.qualificationConfig,
-            qualificationVersion: agent.qualificationVersion,
-          }
-        : {}),
-      variables:
-        this.agents.listTypes().find((type) => type.type === agent.type)
-          ?.variables ?? [],
-    };
+    return toPublicAgentDetail(agent, callerNumbers, this.agents.listTypes());
   }
 
   /**
@@ -295,26 +267,6 @@ export class PublicAiVoiceAgentController {
       data: result.data.map((call) => this.results.toResult(call)),
     };
   }
-}
-
-function toPublicAgent(
-  agent: PublicAgentSource,
-  callerNumbersById: Map<string, { phoneNumber: string }>,
-) {
-  return {
-    id: agent.id,
-    name: agent.name,
-    type: agent.type,
-    status: agent.status,
-    voice: agent.voiceLabel,
-    callCount: agent.callCount,
-    callerNumberId: agent.callerNumberId,
-    callsFrom: agent.callerNumberId
-      ? (callerNumbersById.get(agent.callerNumberId)?.phoneNumber ?? null)
-      : null,
-    createdAt: agent.createdAt,
-    updatedAt: agent.updatedAt,
-  };
 }
 
 function parseIdempotencyKey(

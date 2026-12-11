@@ -1,4 +1,25 @@
 import { BadRequestException } from "@nestjs/common";
+import type { z } from "zod";
+
+export function parsePublicInput<T>(
+  schema: z.ZodType<T>,
+  input: unknown,
+  location: "body" | "query" = "body",
+): T {
+  const result = schema.safeParse(input);
+  if (result.success) return result.data;
+  throw new BadRequestException({
+    statusCode: 400,
+    error: "Bad Request",
+    message: result.error.issues.map((issue) => issue.message),
+    fields: Object.fromEntries(
+      result.error.issues.map(({ path, message }) => [
+        path.length ? path.join(".") : location,
+        message,
+      ]),
+    ),
+  });
+}
 
 /**
  * The most rows a page may skip: PostgreSQL's integer range, which the

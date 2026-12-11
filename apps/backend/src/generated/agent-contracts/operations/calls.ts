@@ -2,6 +2,7 @@
 // Source: packages/agent/src/operations/calls.ts. Change it there and run `pnpm contracts:sync`;
 // packages/agent/src/contracts/backend-copy.test.ts fails while this copy
 // is stale (docs/developer-platform/PROGRESS.md, DP-203).
+import { GetCallShape, SearchCallsShape } from "../schemas/index";
 import {
   ListCallsShape,
   ListDispositionsShape,
@@ -33,14 +34,28 @@ export const listCalls = defineOperation({
   interfaces: {
     public: {
       status: "available",
-      consistent: false,
-      gap: "One outcome and one status per request; no campaign (or `none`) or agent filter (AUDIT B-04)",
+      consistent: true,
       routes: [{ method: "GET", path: "/v1/calls" }],
     },
     mcp: {
       status: "available",
-      consistent: false,
-      gap: "No agent filter (CALL-016) (AUDIT B-04)",
+      consistent: true,
+      additionalTools: [
+        {
+          name: "search_calls",
+          action: "calls.search",
+          cliExample: "ringee calls list --agent any",
+          description:
+            "List calls with status, outcome, campaign, date, contact and AI voice agent filters.",
+          input: SearchCallsShape,
+          annotations: {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+        },
+      ],
       tool: {
         name: "list_calls",
         title: "List calls",
@@ -65,18 +80,17 @@ export const listCalls = defineOperation({
     },
     cli: {
       status: "available",
-      consistent: false,
-      gap: "No agent filter (CALL-016); follows list_calls",
+      consistent: true,
       commands: ["calls list"],
-      example: "ringee calls list --contact <contactId> --outcome sale",
+      example: "ringee calls list --agent any",
     },
   },
   parity: {
-    status: "Partially aligned",
-    oneImplementation: false,
+    status: "Aligned",
+    oneImplementation: true,
     sensitive: false,
     action:
-      "Additive filter parity: campaign / `none`, agentId (CALL-016), multi-value (P4-A)",
+      "Public list responses keep their existing summary shape. Use search_calls for the AI agent filter in MCP.",
   },
 });
 
@@ -99,7 +113,11 @@ export const listDispositions = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-A" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "GET", path: "/v1/dispositions" }],
+    },
     mcp: {
       status: "available",
       consistent: true,
@@ -129,10 +147,10 @@ export const listDispositions = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add `GET /v1/dispositions` (P4-A)",
+    action: "None",
   },
 });
 
@@ -224,14 +242,34 @@ export const getCall = defineOperation({
       consistent: true,
       routes: [{ method: "GET", path: "/v1/calls/:callId" }],
     },
-    mcp: { status: "missing", plan: "P4-A" },
-    cli: { status: "missing", plan: "P4-A" },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "get_call",
+        description:
+          "Read one call by id, including its outcome, recording and transcript when available.",
+        input: GetCallShape,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["calls get"],
+      example: "ringee calls get <callId>",
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add `get_call` + `calls get` (P4-A)",
+    action: "None",
   },
 });
 
