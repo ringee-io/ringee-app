@@ -5,15 +5,15 @@ as the work it records.
 
 ## Status
 
-| Phase                   | Status                                                                   | Notes                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| Audit and plan          | Done 2026-12-10                                                          | This folder                                                                                  |
-| 0 — Baselines and gates | Done 2026-12-10, on branch `feat/developer-platform-phase-0`             | In PR #198, not merged. Docker image part of DP-006 not verified (Docker daemon unavailable) |
-| 1 — Integrity alignment | Implemented 2026-12-10, in PR #198                                       | DP-101…DP-107; four recommendations prepared; rollout approval pending                       |
-| 2 — Foundation          | Implemented locally 2026-12-10, branch `feat/developer-platform-phase-2` | DP-201…DP-207, not committed; `outputSchema` per tool and DP-208 open (see Phase 2 results)  |
-| 3 — Contacts pilot      | Not started                                                              | Needs D-02                                                                                   |
-| 4 — Expansion waves     | Not started                                                              | Wave C needs D-10 / D-11                                                                     |
-| 5 — Enforcement and DX  | Not started                                                              | Release work needs D-12                                                                      |
+| Phase                   | Status                                                           | Notes                                                                                        |
+| ----------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Audit and plan          | Done 2026-12-10                                                  | This folder                                                                                  |
+| 0 — Baselines and gates | Done 2026-12-10, on branch `feat/developer-platform-phase-0`     | In PR #198, not merged. Docker image part of DP-006 not verified (Docker daemon unavailable) |
+| 1 — Integrity alignment | Implemented 2026-12-10, in PR #198                               | DP-101…DP-107; four recommendations prepared; rollout approval pending                       |
+| 2 — Foundation          | Implemented 2026-12-10, branch `feat/developer-platform-phase-2` | DP-201…DP-207 in commit `32b69949`. Per-tool MCP output schemas and DP-208 remain open.      |
+| 3 — Contacts pilot      | Implemented locally 2026-12-10                                   | [Phase 3 results](#phase-3-results). Staging verification awaits deployment approval.        |
+| 4 — Expansion waves     | Not started                                                      | Wave C needs D-10 / D-11                                                                     |
+| 5 — Enforcement and DX  | Not started                                                      | Release work needs D-12                                                                      |
 
 ## Milestones
 
@@ -22,7 +22,7 @@ as the work it records.
 | M0 Gates live           | Five contract suites in CI, negative checks proven, drift report and spike verdict recorded                 | Met locally 2026-12-10; live in CI once the branch lands                 |
 | M1 Integrity aligned    | No MCP/dashboard read deviations; replay-safe MCP start; MCP cancel; campaign writes authorized in services | Met locally 2026-12-10; staging verification pending deployment approval |
 | M2 Foundation           | Catalog of 78 operations; one schema source; structured MCP results; OpenAPI; blocking gates                | Met locally 2026-12-10, except an `outputSchema` per tool (open)         |
-| M3 Pilot                | Contact cells ✅; n8n contract suite unchanged                                                              | Not started                                                              |
+| M3 Pilot                | Eligible pilot cells ✅ and n8n contracts compatible                                                        | Met locally 2026-12-10. Staging verification awaits deployment approval. |
 | M4 Wave A               | MCP/CLI ≥ 90%, Public API ≥ 70% availability                                                                | Not started                                                              |
 | M5 Wave B + enforcement | Public ≥ 85%, MCP/CLI ≥ 95%, one implementation ≥ 90%, consistent on all three ≥ 60%                        | Not started                                                              |
 
@@ -33,7 +33,9 @@ since 2026-12-10 (the first row was computed by hand from
 [PARITY-MATRIX.md](PARITY-MATRIX.md); the script reproduces it exactly). Since
 DP-206 the manifest is generated from the operation catalog.
 Availability is over operations eligible now; "consistent on all three" is over
-the 41 operations eligible on every interface.
+the operations eligible on every interface. The denominator is 41 through
+Catalog v1 and 40 after the Contact record and activity view received distinct
+catalog entries.
 
 | Date       | Source         | Public API | CLI   | MCP   | Pairs available | Available on all three | Consistent on all three | One implementation |
 | ---------- | -------------- | ---------- | ----- | ----- | --------------- | ---------------------- | ----------------------- | ------------------ |
@@ -41,6 +43,7 @@ the 41 operations eligible on every interface.
 | 2026-12-10 | Manifest v0    | 51.2%      | 73.3% | 76.7% | 68.7%           | 31.7%                  | 19.5%                   | 50.0%              |
 | 2026-12-10 | Phase 1 source | 51.2%      | 75.0% | 78.3% | 69.9%           | 34.1%                  | 24.4%                   | 59.3%              |
 | 2026-12-10 | Catalog v1     | 51.2%      | 75.0% | 78.3% | 69.9%           | 34.1%                  | 24.4%                   | 64.8%              |
+| 2026-12-10 | Phase 3 source | 53.5%      | 78.3% | 81.7% | 73.0%           | 37.5%                  | 30.0%                   | 73.2%              |
 
 ## Phase 0 results
 
@@ -222,8 +225,8 @@ and output-schema comparison remain explicitly deferred in TESTING-PLAN.md.
 
 ## Phase 2 results
 
-Implemented locally on branch `feat/developer-platform-phase-2`, on top of PR
-#198, and not committed. The request to work Phase 2 was taken as the go-ahead
+Implemented in commit `32b69949` on branch `feat/developer-platform-phase-2`,
+on top of PR #198. The request to work Phase 2 was taken as the go-ahead
 for option C (D-01) with the fallback the DP-006 spike recommended: a generated
 CommonJS copy of the schemas, not a second package. Nothing an existing client
 receives changed: the MCP baseline, the Public API contract and the published
@@ -343,6 +346,55 @@ database; providers stubbed.
   publication. The ChatGPT app and the MCP server change only at their next
   deploy.
 
+## Phase 3 results
+
+The request to work on Phase 3 selects Contacts for D-02. The changes are on
+`feat/developer-platform-phase-2`, on top of the foundation commit.
+
+- `ContactService` uses the authenticated execution context for contact search,
+  call history, source attribution and confirmed deletion. Integration keys
+  read at workspace level. MCP and CLI member reads show workspace contacts
+  with the member's own call history. The catalog records the flat Public API
+  response as `contacts.get` (CT-2) and the existing MCP/CLI activity response
+  as `contacts.getActivity` (CT-12).
+- Public `PUT /api/v1/contacts`, MCP `upsert_contact` and CLI
+  `contacts upsert --phone +14155552671 --name "Jane Doe"` share the
+  phone-keyed upsert. A repeated request reuses the contact and saves an
+  initial note only on creation.
+- Public `POST /api/v1/contacts/{contactId}/notes` accepts a body such as
+  `{"content":"Follow up Friday"}` with a Custom Integration key. It accepts
+  non-blank content up to 2,000 characters and returns `201` with `id`,
+  `contactId`, `content` and `createdAt`.
+  The same append is available through MCP `add_contact_note` and CLI
+  `contacts note <contactId> --content "Follow up Friday"`. Each successful
+  request adds a note. The `note.created` outbox entry is deduplicated by the
+  stored note ID per subscriber.
+- The [OpenAPI reference](generated/openapi.json), [MCP tool reference](generated/mcp-tools.md),
+  [CLI reference](generated/cli.md) and [parity matrix](PARITY-MATRIX.md)
+  reflect the pilot. The MCP baseline records two added tools. The Public API
+  fixture adds the note route and retains the existing n8n entries.
+
+### Validation
+
+- 404 backend tests passed with the production HTTP and in-memory MCP test
+  harnesses. Coverage includes n8n's public contract, the twelve template
+  replays, additive MCP comparison and the 116 published CLI 0.3.0 calls. The
+  follow-up tests cover output-schema regressions, revoked organization
+  membership in ChatGPT MCP and blank upsert emails.
+- 29 tests passed against disposable PostgreSQL 17 databases. They cover
+  personal and organization isolation, admin and member call history,
+  confirmed deletion, note event attribution, and concurrent upserts.
+- The agent, source CLI, platform, services, database and orchestrator suites
+  passed. The backend, database, orchestrator, agent and targeted CLI builds
+  passed. The aggregate build stopped in the frontend's Google Fonts fetch.
+- Type checks and formatting passed. Repository lint reported zero errors
+  and 142 existing warnings. `pnpm parity:report --strict` passes and the
+  drift report records zero schema differences.
+
+Staging verification requires an approved deployment. The CLI commands are in
+source pending a release decision (D-12). The phase ships without a new
+capability flag or database migration.
+
 ## Tasks
 
 | ID     | Task                                               | Phase | Status                                       | PR  |
@@ -370,7 +422,7 @@ database; providers stubbed.
 | DP-206 | Documentation generators                           | 2     | Implemented and tested locally               |     |
 | DP-207 | Gates blocking                                     | 2     | Implemented locally (CI steps)               |     |
 | DP-208 | Split `McpFunc` per resource (optional)            | 2     | Not started                                  |     |
-| DP-3xx | Contacts pilot                                     | 3     | Not started                                  |     |
+| DP-3xx | Contacts pilot                                     | 3     | Implemented locally                          |     |
 | DP-4Ax | Wave A operations                                  | 4     | Not started                                  |     |
 | DP-4Bx | Wave B operations (callbacks first)                | 4     | Not started                                  |     |
 | DP-501 | `AGENTS.md` rule and PR checklist                  | 5     | Not started                                  |     |
@@ -385,7 +437,7 @@ database; providers stubbed.
 | ID   | Decision                                                     | Status                             | Date       | Outcome                                                        |
 | ---- | ------------------------------------------------------------ | ---------------------------------- | ---------- | -------------------------------------------------------------- |
 | D-01 | Architecture option C, catalog in `packages/agent`           | Implemented on request; confirm    | 2026-12-10 | Option C; backend compiles a generated CommonJS copy (DP-006)  |
-| D-02 | Pilot resource (Contacts recommended)                        | Pending                            |            |                                                                |
+| D-02 | Pilot resource                                               | Implemented on request             | 2026-12-10 | Contacts                                                       |
 | D-03 | Naming for new public routes                                 | Pending                            |            |                                                                |
 | D-04 | MCP refusals as `isError`, CLI exit code 1                   | Prepared; rollout approval pending | 2026-12-10 | isError with existing ok/error; CLI exit 1                     |
 | D-05 | Member read semantics for contacts-by-outcome and aggregates | Prepared; rollout approval pending | 2026-12-10 | Outcome matching and latest call narrowed to member            |
@@ -425,3 +477,4 @@ database; providers stubbed.
 | 2026-12-10 | Phase 1 implemented locally: member reads, service authority, recording references, keyed starts, queued cancellation, DNC bulk events and MCP errors; four recommendations prepared for rollout review                                                               |
 | 2026-12-10 | Phase 2 implemented locally: operation catalog, one schema source compiled by the backend from a generated copy, execution context, composition into services, structured MCP results, generated references and OpenAPI, blocking gates; output schemas and D-15 open |
 | 2026-12-10 | PR #199 review: CLI reference names `--yes` only where declared; OpenAPI 400/422 error shapes and the `audio/mpeg` recording; AP-3 service and member scope                                                                                                           |
+| 2026-12-10 | Phase 3 Contacts pilot: shared execution context, confirmed deletion, upsert and notes on all eligible interfaces, and generated references                                                                                                                           |

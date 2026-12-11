@@ -2,14 +2,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BadRequestException } from "@nestjs/common";
+import { fromIntegrationKey } from "@ringee/platform";
 import type { CustomIntegrationApiRequest } from "../guards/custom-integration-api-key.guard";
 import { PublicContactsController } from "./public-contacts.controller";
 
 const CTX = { userId: "user-1", organizationId: "org-1" };
 const CONTACT_ID = "33333333-3333-4333-8333-333333333333";
+const EXECUTION = fromIntegrationKey({
+  ...CTX,
+  integrationId: "integration-1",
+});
 
 const request = {
   customIntegrationAuth: { integration: { id: "integration-1" }, ctx: CTX },
+  executionContext: EXECUTION,
 } as unknown as CustomIntegrationApiRequest;
 
 /** A contact row as the database holds it, ownership columns included. */
@@ -84,7 +90,7 @@ describe("public API: contacts (HOOK-009)", () => {
 
     const page = await controller.list(request, "ada", "2", "20");
 
-    assert.deepEqual(calls[0]!.args, [CTX, "ada", undefined, 2, 20]);
+    assert.deepEqual(calls[0]!.args, [EXECUTION, "ada", undefined, 2, 20]);
     assert.equal(page.total, 41);
     assert.equal(page.totalPages, 3);
     assert.equal(page.data.length, 1);
@@ -96,12 +102,10 @@ describe("public API: contacts (HOOK-009)", () => {
     }
   });
 
-  it("treats a blank or wildcard query as list-everything, like the MCP search", async () => {
-    for (const query of [undefined, "", "  ", "*"]) {
-      const { controller, calls } = build();
-      await controller.list(request, query);
-      assert.equal(calls[0]!.args[1], undefined);
-    }
+  it("passes the query to the service with the public pagination defaults", async () => {
+    const { controller, calls } = build();
+    await controller.list(request, " * ");
+    assert.deepEqual(calls[0]!.args, [EXECUTION, " * ", undefined, 1, 20]);
   });
 
   it("caps the page size and rejects nonsense", async () => {
@@ -145,15 +149,15 @@ describe("public API: contacts (HOOK-009)", () => {
     assert.deepEqual(
       calls.map((call) => [call.method, call.args[0]]),
       [
-        ["getContactById", CTX],
-        ["createContact", CTX],
-        ["updateContact", CTX],
-        ["deleteConfirmed", CTX],
+        ["getContactById", EXECUTION],
+        ["createContact", EXECUTION],
+        ["updateContact", EXECUTION],
+        ["deleteConfirmed", EXECUTION],
       ],
     );
   });
 
-  it("marks contacts written through the API with their source", async () => {
+  it("passes through an explicit source and lets the service default it", async () => {
     const { controller, calls } = build();
 
     await controller.create(request, { phoneNumber: "+14155550100" });
@@ -162,7 +166,7 @@ describe("public API: contacts (HOOK-009)", () => {
       source: "n8n",
     });
 
-    assert.equal((calls[0]!.args[1] as { source: string }).source, "api");
+    assert.equal((calls[0]!.args[1] as { source?: string }).source, undefined);
     assert.equal((calls[1]!.args[1] as { source: string }).source, "n8n");
   });
 
@@ -173,14 +177,10 @@ describe("public API: contacts (HOOK-009)", () => {
       { phoneNumber: "+14155550100" },
       response() as never,
     );
-    const [, dto, options] = calls[0]!.args as [
-      unknown,
-      { source?: string },
-      { defaultSource?: string },
-    ];
-    // An existing contact keeps the source it has when PUT names none.
-    assert.equal(dto.source, undefined);
-    assert.deepEqual(options, { defaultSource: "api" });
+    assert.deepEqual(calls[0]!.args, [
+      EXECUTION,
+      { phoneNumber: "+14155550100" },
+    ]);
   });
 
   it("answers an upsert 201 when it created and 200 when it found", async () => {
@@ -225,6 +225,6 @@ describe("public API: contacts (HOOK-009)", () => {
     const result = await controller.remove(request, CONTACT_ID, "+14155550100");
 
     assert.deepEqual(result, { deleted: true, id: CONTACT_ID });
-    assert.deepEqual(calls[0]!.args, [CTX, CONTACT_ID, "+14155550100"]);
+    assert.deepEqual(calls[0]!.args, [EXECUTION, CONTACT_ID, "+14155550100"]);
   });
 });

@@ -9,7 +9,7 @@ is recorded in `apps/backend/test/contracts/mcp-tools.baseline.json`.
 | [`list_workspaces`](#list_workspaces)                                 | workspaces.list (WS-1)                 | read        | none                                                 | none                                      |
 | [`switch_workspace`](#switch_workspace)                               | workspaces.switch (WS-2)               | write       | none                                                 | none                                      |
 | [`search_contacts`](#search_contacts)                                 | contacts.search (CT-1)                 | read        | none                                                 | none                                      |
-| [`get_contact`](#get_contact)                                         | contacts.get (CT-2)                    | read        | none                                                 | none                                      |
+| [`get_contact`](#get_contact)                                         | contacts.getActivity (CT-12)           | read        | none                                                 | none                                      |
 | [`find_contacts_by_outcome`](#find_contacts_by_outcome)               | contacts.byOutcome (CT-7)              | read        | none                                                 | none                                      |
 | [`create_contact`](#create_contact)                                   | contacts.create (CT-3)                 | write       | none                                                 | none                                      |
 | [`update_contact`](#update_contact)                                   | contacts.update (CT-5)                 | write       | none                                                 | none                                      |
@@ -48,6 +48,8 @@ is recorded in `apps/backend/test/contracts/mcp-tools.baseline.json`.
 | [`start_ai_voice_agent_call`](#start_ai_voice_agent_call)             | voiceAgents.call (VA-4)                | sensitive   | a person confirms first                              | Ringee credits                            |
 | [`cancel_ai_voice_agent_call`](#cancel_ai_voice_agent_call)           | voiceAgents.cancelCall (VA-6)          | destructive | `confirm: true`                                      | none                                      |
 | [`get_ai_voice_agent_call`](#get_ai_voice_agent_call)                 | voiceAgents.callResult (VA-5)          | read        | none                                                 | none                                      |
+| [`upsert_contact`](#upsert_contact)                                   | contacts.upsert (CT-4)                 | write       | none                                                 | none                                      |
+| [`add_contact_note`](#add_contact_note)                               | contacts.addNote (CT-8)                | write       | none                                                 | none                                      |
 
 ## list_workspaces
 
@@ -93,7 +95,7 @@ Search the user's (or organization's) Ringee contact directory by name, phone, e
 
 ## get_contact
 
-**Get contact** — operation `contacts.get`, matrix row CT-2.
+**Get contact** — operation `contacts.getActivity`, matrix row CT-12.
 
 Fetch the full record for a single contact, including recent calls, notes, meetings and tags. Call this when the user asks for details or when you need history before placing a follow-up call.
 
@@ -775,3 +777,46 @@ Read the result of an AI voice agent call: its telephony status, the outcome the
 | Parameter | Type          | Required | Constraints | Description                                 |
 | --------- | ------------- | -------- | ----------- | ------------------------------------------- |
 | `callId`  | string (uuid) | yes      |             | UUID returned by start_ai_voice_agent_call. |
+
+## upsert_contact
+
+**Create or update contact** — operation `contacts.upsert`, matrix row CT-4.
+
+Find or create a contact by E.164 phone number in the current workspace. On an existing contact, omitted fields and blank text keep their stored values. An initial note is saved only on creation. Returns the contact and whether it was created.
+
+- Workspace: personal or organization; least authority: member.
+- Confirmation: none. Repeat: natural. Spends: none.
+- Hints: readOnly false, destructive false, idempotent true, openWorld false.
+
+| Parameter      | Type                     | Required | Constraints                                                | Description                                                                                     |
+| -------------- | ------------------------ | -------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `phoneNumber`  | string                   | yes      | min length 3; max length 20; pattern `^\\+[1-9]\\d{1,14}$` | E.164 phone number, the key used to find or create this workspace's contact.                    |
+| `name`         | string                   | no       | max length 100                                             | Display name.                                                                                   |
+| `firstName`    | string                   | no       | max length 50                                              | Given name.                                                                                     |
+| `lastName`     | string                   | no       | max length 50                                              | Family name.                                                                                    |
+| `email`        | string (email) or string | no       |                                                            | Primary email. Blank text leaves the email unchanged.                                           |
+| `jobTitle`     | string                   | no       | max length 100                                             | Role at the company.                                                                            |
+| `state`        | string                   | no       | max length 100                                             | State or region.                                                                                |
+| `website`      | string                   | no       | max length 255                                             | Company website.                                                                                |
+| `revenue`      | string                   | no       | max length 100                                             | Company revenue or range.                                                                       |
+| `companySize`  | string                   | no       | max length 100                                             | Company size or range.                                                                          |
+| `organization` | string                   | no       | max length 100                                             | Company name (stored as contact.company).                                                       |
+| `source`       | string                   | no       | max length 50                                              | Where this contact came from (e.g. 'mcp', 'event', 'referral'). Defaults to 'mcp' when omitted. |
+| `note`         | string                   | no       | max length 2000                                            | Initial note saved only when the contact is created.                                            |
+| `tagIds`       | array of string (uuid)   | no       | max items 20                                               | Replace the contact's tags with these workspace tag UUIDs. Omit to keep existing tags.          |
+
+## add_contact_note
+
+**Add contact note** — operation `contacts.addNote`, matrix row CT-8.
+
+Append a note to an existing contact in the current workspace. Resolve the contact with search_contacts or get_contact first. Returns the note's id, contactId, content and createdAt. Each successful call adds a note.
+
+- Workspace: personal or organization; least authority: member.
+- Confirmation: none. Repeat: none. Spends: none.
+- Hints: readOnly false, destructive false, idempotent false, openWorld false.
+- Webhook events: `note.created`.
+
+| Parameter   | Type          | Required | Constraints                    | Description                                                                   |
+| ----------- | ------------- | -------- | ------------------------------ | ----------------------------------------------------------------------------- |
+| `contactId` | string (uuid) | yes      |                                | UUID of the contact. Use search_contacts first if you only have a phone/name. |
+| `content`   | string        | yes      | max length 2000; pattern `\\S` | Note text to append to the contact.                                           |

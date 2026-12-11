@@ -88,12 +88,15 @@ function toDescriptor(
   };
 }
 
-export const TOOL_BY_ACTION: Record<string, ToolDescriptor> =
-  Object.fromEntries(TOOL_CATALOG.map((t) => [t.action, t]));
-
 export const TOOL_BY_NAME: Record<string, ToolDescriptor> = Object.fromEntries(
   TOOL_CATALOG.map((t) => [t.tool, t]),
 );
+
+export const TOOL_BY_ACTION: Record<string, ToolDescriptor> = {
+  ...Object.fromEntries(TOOL_CATALOG.map((t) => [t.action, t])),
+  // Legacy agent action for the same get_contact tool.
+  "contacts.get": TOOL_BY_NAME.get_contact!,
+};
 
 export function getTool(actionOrTool: string): ToolDescriptor | undefined {
   return TOOL_BY_ACTION[actionOrTool] ?? TOOL_BY_NAME[actionOrTool];

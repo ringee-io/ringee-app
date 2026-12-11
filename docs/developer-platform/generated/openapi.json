@@ -3,7 +3,7 @@
   "info": {
     "title": "Ringee Public API",
     "version": "1",
-    "description": "The Public API (/api/v1) that Custom Integration keys call, as its consumers rely on it: every route, status, header and required response field of the consumer contract (apps/backend/test/contracts/public-api.contract.json), with each route's catalog operation and policy. Responses may gain fields. Request field types are validated by the routes' DTOs and not described here yet. Generated from `packages/agent/src/operations` by `pnpm docs:generate`; do not edit by hand."
+    "description": "The Public API (/api/v1) for Custom Integration keys. Includes the routes, statuses, headers and response fields in the consumer contract (apps/backend/test/contracts/public-api.contract.json), with each route's catalog operation and policy. Responses may gain fields. Legacy request bodies document field names. Generated from `packages/agent/src/operations` by `pnpm docs:generate`; do not edit by hand."
   },
   "servers": [
     {
@@ -926,11 +926,11 @@
       "get": {
         "operationId": "contacts.get",
         "summary": "Get contact",
-        "description": "Full record for one contact, including recent activity. Catalog operation `contacts.get` (CT-2).",
+        "description": "Read the public contact fields for one workspace contact. Catalog operation `contacts.get` (CT-2).",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
-          "memberScoped": true,
+          "memberScoped": false,
           "sensitivity": "read",
           "confirmation": "none",
           "idempotency": "safe",
@@ -1068,7 +1068,7 @@
       "delete": {
         "operationId": "contacts.delete",
         "summary": "Delete contact",
-        "description": "Soft-delete a contact. Double-confirmation required. Catalog operation `contacts.delete` (CT-6).",
+        "description": "Soft-delete a contact after confirming its stored phone number. MCP and CLI also require explicit user confirmation. Catalog operation `contacts.delete` (CT-6).",
         "x-ringee-policy": {
           "workspace": "any",
           "authority": "member",
@@ -1119,6 +1119,82 @@
                       "$ref": "#/components/schemas/ValidationError"
                     }
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/contacts/{contactId}/notes": {
+      "post": {
+        "operationId": "contacts.addNote",
+        "summary": "Add note",
+        "description": "Append a note to a workspace contact and emit `note.created`. Catalog operation `contacts.addNote` (CT-8).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "none",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddContactNote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactNote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1934,6 +2010,35 @@
           }
         },
         "required": ["deleted", "id"],
+        "additionalProperties": true
+      },
+      "AddContactNote": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": ["content"],
+        "additionalProperties": true
+      },
+      "ContactNote": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "contactId", "content", "createdAt"],
         "additionalProperties": true
       },
       "CallSummary": {

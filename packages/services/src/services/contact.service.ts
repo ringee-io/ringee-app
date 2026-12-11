@@ -19,6 +19,7 @@ import {
 import {
   AddNoteDto,
   CreateContactDto,
+  type ExecutionContext,
   UpdateContactDto,
   OwnershipContext,
   CSV_IMPORT_CONFIG,
@@ -53,6 +54,29 @@ const EMAIL_MAX = 100;
  * well within this; a contact that keeps moving is answered with a conflict.
  */
 const UPSERT_RESOLVE_ATTEMPTS = 3;
+
+type ContactContext = OwnershipContext &
+  Partial<Pick<ExecutionContext, "credential" | "memberScopeUserId">>;
+
+/** The default attribution for a new contact created by a programmable client. */
+function programmableContactSource(ctx: ContactContext) {
+  switch (ctx.credential?.method) {
+    case "integration_key":
+      return "api";
+    case "personal_key":
+    case "oauth":
+      return "mcp";
+  }
+}
+
+export class ContactDeleteConfirmationError extends BadRequestException {
+  constructor(
+    readonly reason: "flag" | "phone",
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
 /**
  * What a calling surface already knows about the person it is about to dial.
@@ -106,7 +130,7 @@ export class ContactService {
   ) {}
 
   async createContact(
-    ctx: OwnershipContext,
+    ctx: ContactContext,
     dto: CreateContactDto,
   ): Promise<Contact> {
     const exists = await this.repo.findByPhone(ctx, dto.phoneNumber);
@@ -132,7 +156,7 @@ export class ContactService {
 
   /** The columns, first note and tags a new contact is written with. */
   private contactCreateInput(
-    ctx: OwnershipContext,
+    ctx: ContactContext,
     dto: CreateContactDto,
     tagIds: string[],
   ) {
@@ -148,7 +172,7 @@ export class ContactService {
       websiteUrl: dto.website,
       revenue: dto.revenue,
       companySize: dto.companySize,
-      source: dto.source,
+      source: dto.source ?? programmableContactSource(ctx),
       notes: dto.note
         ? {
             create: {
@@ -170,11 +194,15 @@ export class ContactService {
 
   /** The contact with its history, when it belongs to the workspace. */
   async getContactById(
-    ctx: OwnershipContext,
+    ctx: ContactContext,
     id: string,
     memberUserId?: string,
   ): Promise<Contact> {
-    const contact = await this.repo.findDetailForOwner(ctx, id, memberUserId);
+    const contact = await this.repo.findDetailForOwner(
+      ctx,
+      id,
+      ctx.memberScopeUserId ?? memberUserId,
+    );
     if (!contact) throw new NotFoundException("Contact not found");
     return contact;
   }
@@ -187,7 +215,7 @@ export class ContactService {
   }
 
   async listContacts(
-    ctx: OwnershipContext,
+    ctx: ContactContext,
     search?: string,
     sort?: string,
     page = 1,
@@ -195,13 +223,15 @@ export class ContactService {
     tagIds?: string[],
     memberUserId?: string,
   ) {
+    const programmable = programmableContactSource(ctx) !== undefined;
+    const query = programmable ? search?.trim() : search;
     return this.repo.listByOwner(ctx, {
-      search,
+      search: programmable && (!query || query === "*") ? undefined : query,
       sort,
       page,
       limit,
       tagIds,
-      memberUserId,
+      memberUserId: ctx.memberScopeUserId ?? memberUserId,
     });
   }
 
@@ -256,13 +286,14 @@ export class ContactService {
       return saved;
     }
 
-    if (tagIds) await this.tagRepo.setContactTags(id, tagIds);
-
-    // No number sent: a number is only ever written under its lock, above.
-    return this.repo.update(id, {
-      ...this.contactUpdateData(dto),
-      phoneNumber: undefined,
-    });
+    const saved = await this.repo.updateForOwner(
+      ctx,
+      id,
+      { ...this.contactUpdateData(dto), phoneNumber: undefined },
+      tagIds,
+    );
+    if (!saved) throw new NotFoundException("Contact not found");
+    return saved;
   }
 
   /** A configured qualification action changes only the contact's CRM status. */
@@ -305,21 +336,16 @@ export class ContactService {
    * Only what the caller actually supplied is written: a blank, `null` or
    * absent value never erases what is stored, and `note` is recorded when the
    * contact is created and never again, so a retry does not stack the same
-   * note. `defaultSource` is the attribution of a contact this creates; an
-   * existing contact keeps its own unless the caller names another.
+   * note. A new contact's source defaults to its credential's attribution;
+   * an existing contact keeps its source unless the caller names another.
    */
   async upsertContact(
-    ctx: OwnershipContext,
+    ctx: ContactContext,
     dto: CreateContactDto,
-    options: { defaultSource?: string } = {},
   ): Promise<{ contact: Contact; created: boolean }> {
     // Validated before the write takes its lock, so a bad tag never holds one.
     const tagIds = await this.validateOwnedTagIds(ctx, dto.tagIds);
-    const createInput = this.contactCreateInput(
-      ctx,
-      { ...dto, source: dto.source ?? options.defaultSource },
-      tagIds,
-    );
+    const createInput = this.contactCreateInput(ctx, dto, tagIds);
     // The number is the key. The contact found for it is updated only while
     // it still has that number: one whose number was changed in between is no
     // longer this request's contact, so the number is resolved again.
@@ -366,29 +392,39 @@ export class ContactService {
           (typeof value !== "string" || value.trim() !== ""),
       ),
     ) as Partial<CreateContactDto>;
-    return this.repo.updateIfPhoneUnchanged(
+    return this.repo.updateForOwner(
       ctx,
       existing.id,
-      existing.phoneNumber,
       // The number is the key: it is matched, never written here.
       { ...this.contactUpdateData(supplied), phoneNumber: undefined },
       dto.tagIds ? tagIds : undefined,
+      existing.phoneNumber,
     );
   }
 
   /**
-   * Deletes a contact once the caller has sent its phone number back
-   * (HOOK-009) — the REST twin of the MCP's double confirmation. A client that
-   * has not just read the contact cannot delete it by guessing an id.
+   * Deletes a contact after matching its phone number (HOOK-009). Personal
+   * key and OAuth callers also send an explicit confirmation (MCP-002).
    */
   async deleteConfirmed(
-    ctx: OwnershipContext,
+    ctx: ContactContext,
     contactId: string,
     confirmPhoneNumber: string | undefined,
+    confirm?: boolean,
   ): Promise<Contact> {
     const contact = await this.ensureOwned(ctx, contactId);
+    const requiresFlag =
+      ctx.credential?.method === "personal_key" ||
+      ctx.credential?.method === "oauth";
+    if (requiresFlag && confirm !== true) {
+      throw new ContactDeleteConfirmationError(
+        "flag",
+        "confirm must be the literal boolean true to delete a contact.",
+      );
+    }
     if (!confirmPhoneNumber || confirmPhoneNumber !== contact.phoneNumber) {
-      throw new BadRequestException(
+      throw new ContactDeleteConfirmationError(
+        "phone",
         "confirm_phone_number must be the contact's phone number. Read the contact first and send its phoneNumber to delete it.",
       );
     }
@@ -410,17 +446,27 @@ export class ContactService {
   async addNoteToContact(userId: string, contactId: string, dto: AddNoteDto) {
     const contact = await this.ensureExists(contactId);
     const note = await this.repo.addNote(contactId, userId, dto.content);
+    this.publishNoteCreated(note, contact);
+    return note;
+  }
+
+  private publishNoteCreated(
+    note: ContactNote,
+    contact: Pick<
+      Contact,
+      "id" | "userId" | "organizationId" | "phoneNumber" | "fullName" | "email"
+    >,
+  ) {
     void this.customIntegrationOutbound.enqueue({
       // The contact's workspace receives it; in an organization the event
       // names the member who wrote the note, not whoever created the contact.
       ctx: contact.organizationId
-        ? { userId, organizationId: contact.organizationId }
+        ? { userId: note.userId, organizationId: contact.organizationId }
         : { userId: contact.userId, organizationId: null },
       eventEnum: "note_created",
       subjectId: note.id,
       data: buildNoteEventData(note, contact),
     });
-    return note;
   }
 
   /** A note the caller writes on one of their workspace's contacts. */
@@ -429,8 +475,10 @@ export class ContactService {
     contactId: string,
     dto: AddNoteDto,
   ) {
-    await this.ensureOwned(ctx, contactId);
-    return this.addNoteToContact(ctx.userId, contactId, dto);
+    const saved = await this.repo.addNoteForOwner(ctx, contactId, dto.content);
+    if (!saved) throw new NotFoundException("Contact not found");
+    this.publishNoteCreated(saved.note, saved.contact);
+    return saved.note;
   }
 
   /**
@@ -489,7 +537,7 @@ export class ContactService {
    * Get a contact's recent activities: calls, notes, meetings, and tags.
    */
   async getContactActivities(
-    ctx: OwnershipContext,
+    ctx: ContactContext,
     contactId: string,
     memberUserId?: string,
   ): Promise<Contact> {

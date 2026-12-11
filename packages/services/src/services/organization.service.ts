@@ -118,6 +118,13 @@ export class OrganizationService {
     return this.organizationRepository.isMember(userId, organizationId);
   }
 
+  getMemberRole(
+    userId: string,
+    organizationId: string,
+  ): Promise<string | null> {
+    return this.organizationRepository.findMemberRole(userId, organizationId);
+  }
+
   /** Organizations the user can switch into (resolved memberships only). */
   async listMembershipsForUser(
     userId: string,
@@ -205,10 +212,7 @@ export class OrganizationService {
     if (!orgId) {
       return { organizationId: null, role: null };
     }
-    const role = await this.organizationRepository.findMemberRole(
-      userId,
-      orgId,
-    );
+    const role = await this.getMemberRole(userId, orgId);
     if (role === null) {
       await this.redisService.del(key);
       return { organizationId: null, role: null };

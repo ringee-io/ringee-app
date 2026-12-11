@@ -13,6 +13,7 @@ import {
   type RingeeMcpClientOptions,
 } from "./mcp-client.js";
 import {
+  AddContactNoteSchema,
   CreateCallSessionSchema,
   CreateCallbackSchema,
   CreateContactSchema,
@@ -31,6 +32,7 @@ import {
   SearchLeadsSchema,
   UpdateCallSessionSchema,
   UpdateContactSchema,
+  UpsertContactSchema,
   AddCampaignLeadsSchema,
   AddToDncSchema,
   DeleteCampaignLeadSchema,
@@ -46,6 +48,7 @@ import {
   RemoveFromDncSchema,
   UpdateCampaignStatusSchema,
   type AddCampaignLeadsInput,
+  type AddContactNoteInput,
   type AddToDncInput,
   type DeleteCampaignLeadInput,
   type GetAiPipelineResultsInput,
@@ -76,6 +79,7 @@ import {
   type SearchLeadsInput,
   type UpdateCallSessionInput,
   type UpdateContactInput,
+  type UpsertContactInput,
   ListWorkspacesSchema,
   SwitchWorkspaceSchema,
   type SwitchWorkspaceInput,
@@ -90,6 +94,7 @@ import {
 } from "../schemas/index.js";
 import type {
   AddCampaignLeadsResult,
+  AddContactNoteResult,
   AddToDncResult,
   AiPipelineResults,
   CallAnalyticsResult,
@@ -231,6 +236,14 @@ export class RingeeClient {
 
   createContact(input: CreateContactInput): Promise<MutateContactResult> {
     return this.call("create_contact", CreateContactSchema.parse(input));
+  }
+
+  upsertContact(input: UpsertContactInput): Promise<MutateContactResult> {
+    return this.call("upsert_contact", UpsertContactSchema.parse(input));
+  }
+
+  addContactNote(input: AddContactNoteInput): Promise<AddContactNoteResult> {
+    return this.call("add_contact_note", AddContactNoteSchema.parse(input));
   }
 
   updateContact(input: UpdateContactInput): Promise<MutateContactResult> {

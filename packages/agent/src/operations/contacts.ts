@@ -1,10 +1,12 @@
 import {
+  AddContactNoteShape,
   CreateContactShape,
   DeleteContactShape,
   FindContactsByOutcomeShape,
   GetContactShape,
   SearchContactsShape,
   UpdateContactShape,
+  UpsertContactShape,
 } from "../schemas/index.js";
 import { defineOperation } from "./types.js";
 
@@ -66,22 +68,62 @@ export const searchContacts = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
-    oneImplementation: false,
+    status: "Aligned",
+    oneImplementation: true,
     sensitive: false,
-    action: "Shared projection; document defaults (20/100 vs 10/50) (P3 pilot)",
+    action:
+      "Public defaults to 20 (max 100); MCP and CLI default to 10 (max 50)",
+  },
+});
+
+export const getContact = defineOperation({
+  id: "contacts.get",
+  matrixId: "CT-2",
+  resource: "Contacts",
+  name: "Get contact",
+  title: "Get contact",
+  summary: "Read the public contact fields for one workspace contact.",
+  service: "ContactService.getContactById",
+  policy: {
+    workspace: "any",
+    authority: "member",
+    memberScoped: false,
+    sensitivity: "read",
+    confirmation: "none",
+    idempotency: "safe",
+    billing: "none",
+  },
+  interfaces: {
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "GET", path: "/v1/contacts/:contactId" }],
+    },
+    mcp: {
+      status: "excluded",
+      reason: "get_contact serves the existing activity view (CT-12)",
+    },
+    cli: {
+      status: "excluded",
+      reason: "contacts get serves the existing activity view (CT-12)",
+    },
+  },
+  parity: {
+    status: "Aligned",
+    oneImplementation: true,
+    sensitive: false,
+    action: "Preserve the flat public projection used by n8n",
   },
 });
 
 export const getContactActivity = defineOperation({
-  id: "contacts.get",
-  matrixId: "CT-2",
+  id: "contacts.getActivity",
+  matrixId: "CT-12",
   resource: "Contacts",
-  name: "Get one",
+  name: "Get contact activity",
   title: "Get contact",
   summary: "Full record for one contact, including recent activity.",
   service: "ContactService.getContactActivities",
-  serviceNote: "getContactById (REST) vs getContactActivities (MCP)",
   policy: {
     workspace: "any",
     authority: "member",
@@ -94,14 +136,12 @@ export const getContactActivity = defineOperation({
   ui: { component: "ContactCard" },
   interfaces: {
     public: {
-      status: "available",
-      consistent: true,
-      routes: [{ method: "GET", path: "/v1/contacts/:contactId" }],
+      status: "excluded",
+      reason: "Public integrations use the flat contact projection (CT-2)",
     },
     mcp: {
       status: "available",
-      consistent: false,
-      gap: "Returns the contact with recent activity; REST returns the flat contact (AUDIT B-03)",
+      consistent: true,
       tool: {
         name: "get_contact",
         title: "Get contact",
@@ -120,18 +160,16 @@ export const getContactActivity = defineOperation({
     },
     cli: {
       status: "available",
-      consistent: false,
-      gap: "Follows get_contact: the contact with recent activity",
+      consistent: true,
       commands: ["contacts get"],
       example: "ringee contacts get <contactId>",
     },
   },
   parity: {
-    status: "Inconsistent",
-    oneImplementation: false,
+    status: "Aligned",
+    oneImplementation: true,
     sensitive: false,
-    action:
-      "Declare `contacts.get` and `contacts.getActivity` separately; keep both shapes (P3)",
+    action: "Use the member's call history for organization member requests",
   },
 });
 
@@ -268,7 +306,6 @@ export const updateContact = defineOperation({
   title: "Update contact",
   summary: "Patch fields on an existing contact you own.",
   service: "ContactService.updateContact",
-  serviceNote: "ContactService.updateContact (+ adapter re-check)",
   policy: {
     workspace: "any",
     authority: "member",
@@ -313,10 +350,10 @@ export const updateContact = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
-    oneImplementation: false,
+    status: "Aligned",
+    oneImplementation: true,
     sensitive: false,
-    action: "Drop duplicated adapter ownership check (P3)",
+    action: "None",
   },
 });
 
@@ -326,9 +363,9 @@ export const deleteContact = defineOperation({
   resource: "Contacts",
   name: "Delete (double-confirmed)",
   title: "Delete contact",
-  summary: "Soft-delete a contact. Double-confirmation required.",
-  service: "ContactService.deleteContact",
-  serviceNote: "deleteConfirmed (REST) vs adapter check + deleteContact (MCP)",
+  summary:
+    "Soft-delete a contact after confirming its stored phone number. MCP and CLI also require explicit user confirmation.",
+  service: "ContactService.deleteConfirmed",
   policy: {
     workspace: "any",
     authority: "member",
@@ -377,10 +414,10 @@ export const deleteContact = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
-    oneImplementation: false,
+    status: "Aligned",
+    oneImplementation: true,
     sensitive: true,
-    action: "MCP calls `ContactService.deleteConfirmed` (P3)",
+    action: "None",
   },
 });
 
@@ -407,14 +444,37 @@ export const upsertContact = defineOperation({
       consistent: true,
       routes: [{ method: "PUT", path: "/v1/contacts" }],
     },
-    mcp: { status: "missing", plan: "P3 (Contacts pilot)" },
-    cli: { status: "missing", plan: "P3 (Contacts pilot)" },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "upsert_contact",
+        title: "Create or update contact",
+        description:
+          "Find or create a contact by E.164 phone number in the current workspace. " +
+          "On an existing contact, omitted fields and blank text keep their stored values. " +
+          "An initial note is saved only on creation. Returns the contact and whether it was created.",
+        input: UpsertContactShape,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["contacts upsert"],
+      example: 'ringee contacts upsert --phone +14155552671 --name "Jane Doe"',
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add `upsert_contact` + `contacts upsert` (P3 pilot)",
+    action: "None",
   },
 });
 
@@ -424,8 +484,8 @@ export const addContactNote = defineOperation({
   resource: "Contacts",
   name: "Add note",
   title: "Add note",
-  summary: "Attach a note to a contact.",
-  service: "ContactService.addNoteToContact",
+  summary: "Append a note to a workspace contact and emit `note.created`.",
+  service: "ContactService.addNoteForOwner",
   policy: {
     workspace: "any",
     authority: "member",
@@ -437,15 +497,42 @@ export const addContactNote = defineOperation({
   },
   emits: ["note.created"],
   interfaces: {
-    public: { status: "missing", plan: "P3 (Contacts pilot)" },
-    mcp: { status: "missing", plan: "P3 (Contacts pilot)" },
-    cli: { status: "missing", plan: "P3 (Contacts pilot)" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "POST", path: "/v1/contacts/:contactId/notes" }],
+    },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "add_contact_note",
+        title: "Add contact note",
+        description:
+          "Append a note to an existing contact in the current workspace. " +
+          "Resolve the contact with search_contacts or get_contact first. " +
+          "Returns the note's id, contactId, content and createdAt. Each successful call adds a note.",
+        input: AddContactNoteShape,
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
+      },
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["contacts note"],
+      example: 'ringee contacts note <contactId> --content "Follow up Friday"',
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add to all three; emits `note.created` (P4-B)",
+    action: "None",
   },
 });
 

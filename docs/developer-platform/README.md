@@ -3,9 +3,9 @@
 Audit, architecture and implementation plan for one programmable platform with
 shared business logic, consistent contracts, automated parity and full backward
 compatibility. **Status:** Phases 0 and 1 are in PR #198 (branch
-`feat/developer-platform-phase-0`); Phase 2 is implemented locally on
-`feat/developer-platform-phase-2`, with an `outputSchema` per MCP tool and
-decision D-15 still open. Validation and rollout status are in
+`feat/developer-platform-phase-0`). The Phase 3 Contacts pilot builds on
+Phase 2 on `feat/developer-platform-phase-2`. The rollout, per-tool MCP
+`outputSchema`, and decision D-15 remain open. Validation and rollout status are in
 [PROGRESS.md](PROGRESS.md). Phase 1 prepares the recommendations for decisions
 D-04, D-05, D-06 and D-09 for review; their rollout approval remains pending.
 The audit summary below records the original baseline; current coverage is

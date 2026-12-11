@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TOOL_BY_ACTION, TOOL_BY_NAME, TOOL_CATALOG } from "./catalog.js";
 
+test("the previous contact action still resolves to the activity tool", () => {
+  assert.equal(TOOL_BY_ACTION["contacts.get"]?.tool, "get_contact");
+  assert.equal(TOOL_BY_ACTION["contacts.getActivity"]?.tool, "get_contact");
+});
+
 /**
  * Wiring tests for the find_contacts_by_outcome catalog entry — the single
  * source of truth the CLI, Skills and ChatGPT App read for sensitivity,
