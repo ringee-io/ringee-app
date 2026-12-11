@@ -18,6 +18,7 @@ export * from "./country-rate.util";
 export * from "./number-pricing-catalog.service";
 export * from "./mobile";
 export * from "./dashboard.service";
+export * from "./dashboard-range";
 export * from "./my-day";
 export * from "./dashboard-layout.service";
 export * from "./user.device.service";

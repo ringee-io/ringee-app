@@ -5,15 +5,15 @@ as the work it records.
 
 ## Status
 
-| Phase                   | Status                                                       | Notes                                                                                                 |
-| ----------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Audit and plan          | Done 2026-12-10                                              | This folder                                                                                           |
-| 0 — Baselines and gates | Done 2026-12-10, on branch `feat/developer-platform-phase-0` | Not committed or merged yet. Docker image part of DP-006 not verified (Docker daemon unavailable)     |
-| 1 — Integrity alignment | Implemented locally 2026-12-10                               | DP-101…DP-107; four recommendations prepared; rollout approval pending                                |
-| 2 — Foundation          | Not started                                                  | Needs D-01. DP-203 must use a fallback: the backend cannot import the agent package as it is (DP-006) |
-| 3 — Contacts pilot      | Not started                                                  | Needs D-02                                                                                            |
-| 4 — Expansion waves     | Not started                                                  | Wave C needs D-10 / D-11                                                                              |
-| 5 — Enforcement and DX  | Not started                                                  | Release work needs D-12                                                                               |
+| Phase                   | Status                                                                   | Notes                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Audit and plan          | Done 2026-12-10                                                          | This folder                                                                                  |
+| 0 — Baselines and gates | Done 2026-12-10, on branch `feat/developer-platform-phase-0`             | In PR #198, not merged. Docker image part of DP-006 not verified (Docker daemon unavailable) |
+| 1 — Integrity alignment | Implemented 2026-12-10, in PR #198                                       | DP-101…DP-107; four recommendations prepared; rollout approval pending                       |
+| 2 — Foundation          | Implemented locally 2026-12-10, branch `feat/developer-platform-phase-2` | DP-201…DP-207, not committed; `outputSchema` per tool and DP-208 open (see Phase 2 results)  |
+| 3 — Contacts pilot      | Not started                                                              | Needs D-02                                                                                   |
+| 4 — Expansion waves     | Not started                                                              | Wave C needs D-10 / D-11                                                                     |
+| 5 — Enforcement and DX  | Not started                                                              | Release work needs D-12                                                                      |
 
 ## Milestones
 
@@ -21,7 +21,7 @@ as the work it records.
 | ----------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | M0 Gates live           | Five contract suites in CI, negative checks proven, drift report and spike verdict recorded                 | Met locally 2026-12-10; live in CI once the branch lands                 |
 | M1 Integrity aligned    | No MCP/dashboard read deviations; replay-safe MCP start; MCP cancel; campaign writes authorized in services | Met locally 2026-12-10; staging verification pending deployment approval |
-| M2 Foundation           | Catalog of 78 operations; one schema source; structured MCP results; OpenAPI; blocking gates                | Not started                                                              |
+| M2 Foundation           | Catalog of 78 operations; one schema source; structured MCP results; OpenAPI; blocking gates                | Met locally 2026-12-10, except an `outputSchema` per tool (open)         |
 | M3 Pilot                | Contact cells ✅; n8n contract suite unchanged                                                              | Not started                                                              |
 | M4 Wave A               | MCP/CLI ≥ 90%, Public API ≥ 70% availability                                                                | Not started                                                              |
 | M5 Wave B + enforcement | Public ≥ 85%, MCP/CLI ≥ 95%, one implementation ≥ 90%, consistent on all three ≥ 60%                        | Not started                                                              |
@@ -30,7 +30,8 @@ as the work it records.
 
 Computed by `pnpm parity:report` from [parity-manifest.json](parity-manifest.json)
 since 2026-12-10 (the first row was computed by hand from
-[PARITY-MATRIX.md](PARITY-MATRIX.md); the script reproduces it exactly).
+[PARITY-MATRIX.md](PARITY-MATRIX.md); the script reproduces it exactly). Since
+DP-206 the manifest is generated from the operation catalog.
 Availability is over operations eligible now; "consistent on all three" is over
 the 41 operations eligible on every interface.
 
@@ -39,6 +40,7 @@ the 41 operations eligible on every interface.
 | 2026-12-10 | Audit (hand)   | 51.2%      | 73.3% | 76.7% | 68.7%           | 31.7%                  | 19.5%                   | 50.0%              |
 | 2026-12-10 | Manifest v0    | 51.2%      | 73.3% | 76.7% | 68.7%           | 31.7%                  | 19.5%                   | 50.0%              |
 | 2026-12-10 | Phase 1 source | 51.2%      | 75.0% | 78.3% | 69.9%           | 34.1%                  | 24.4%                   | 59.3%              |
+| 2026-12-10 | Catalog v1     | 51.2%      | 75.0% | 78.3% | 69.9%           | 34.1%                  | 24.4%                   | 64.8%              |
 
 ## Phase 0 results
 
@@ -218,48 +220,171 @@ separately from PR snapshot freshness; fixed comparator fixtures cover nullable
 unions, exclusive unions and new-property fallbacks. Template expression replay
 and output-schema comparison remain explicitly deferred in TESTING-PLAN.md.
 
+## Phase 2 results
+
+Implemented locally on branch `feat/developer-platform-phase-2`, on top of PR
+#198, and not committed. The request to work Phase 2 was taken as the go-ahead
+for option C (D-01) with the fallback the DP-006 spike recommended: a generated
+CommonJS copy of the schemas, not a second package. Nothing an existing client
+receives changed: the MCP baseline, the Public API contract and the published
+CLI 0.3.0 fixtures pass unmodified.
+
+- **DP-202 — operation catalog.** `packages/agent/src/operations`: 78
+  operations, one per matrix row, each with its policy (workspace, least
+  authority, member scope, sensitivity, confirmation, idempotency, billing), the
+  events it emits, its owning service method and its availability on the three
+  interfaces — a route, tool or command, or missing with a plan, deferred with a
+  decision, excluded with a reason. `TOOL_CATALOG` is derived from it and is
+  identical to the hand-written one (42 entries, same order and fields). Tests:
+  completeness, one owner per MCP tool, every cell declared, policy consistent
+  with the MCP hints; the backend checks that every named service method,
+  webhook event and public route exists (`mcp.catalog.spec.ts`).
+- **DP-203 — one schema source.** The server's MCP input definitions moved
+  verbatim into `packages/agent/src/schemas` (`…Shape`, with the `…Schema`
+  objects the CLI and the ChatGPT app use built from them).
+  `pnpm contracts:sync` writes a CommonJS-compatible copy of `src/schemas` and
+  `src/operations` to `apps/backend/src/generated/agent-contracts` (relative
+  imports without `.js`), and a test fails while it is stale. Every tool is
+  registered as `@McpTool(catalogTool(name))`; `mcp.zod.ts` keeps only the
+  handlers' input types and `McpFunc` lost about 690 lines of definitions. The
+  drift report went from 155 differences to 0 and every kind is now enforced.
+  The CLI and the ChatGPT app now validate with the server's exact schemas:
+  seven of the eight constraint differences widen what they accept (`confirm`
+  on two tools, three campaign filters, the length limits of `to`), one narrows
+  to a limit the server already enforced (at most 11 `outcomes`), and 54
+  parameter descriptions take the server's wording.
+- **DP-201 — execution context.** `ExecutionContext` and its four factories in
+  `@ringee/platform` (`fromIntegrationKey`, `fromPersonalKey`, `fromOAuthUser`,
+  `fromClerkUser`). The Public API guard attaches one next to the resolved key;
+  MCP (Streamable HTTP, SSE, connector URLs) and the ChatGPT endpoint build one
+  per tool call and pass it as the handlers' third argument. Existing services
+  still receive the plain two-field ownership context (`toOwnershipContext`), so
+  behavior and persisted data are unchanged. Personal keys and OAuth read the
+  member's role in the same single membership query
+  (`OrganizationService.getActiveWorkspace`). `fromClerkUser` is ready for the
+  dashboard and not wired (optional and gradual, as planned).
+- **DP-205 — composition into services.** Workspace picker
+  (`OrganizationService.listWorkspaces`), lead import from a job's own snapshot
+  (`LeadSearchService.importFromJob`), analytics windows (`resolveDashboardRange`
+  and `dayWindow`, which also take an offset), day activity
+  (`DashboardService.getDayActivity`) and pipeline results
+  (`PipelineResultsService.getResults`, a new service beside its sources because
+  of their dependencies, which also re-checks the admin rule). MCP output is
+  unchanged and the adapter keeps its checks as defense in depth. One
+  implementation rises from 59.3% to 64.8% (WS-1, LD-3, AP-2).
+- **DP-204 — structured results.** Every tool result also carries its JSON as
+  `structuredContent` (refusals too, still `isError`); the text block is
+  byte-for-byte what it was. `RingeeMcpClient` prefers it, so the CLI and the
+  ChatGPT app stop depending on text parsing. The baseline records an
+  `outputSchema` once a tool declares one, and the comparator checks outputs in
+  the client's direction: a removed or no longer guaranteed property, a wider
+  type or a removed schema is breaking (negative checks included).
+- **DP-206 — generated documentation.** `pnpm docs:generate` writes, from the
+  catalog: [parity-manifest.json](parity-manifest.json) (still read by
+  `pnpm parity:report`), the coverage, matrix, exclusion and deferral tables of
+  [PARITY-MATRIX.md](PARITY-MATRIX.md), [the MCP tool
+  reference](generated/mcp-tools.md), [the CLI reference](generated/cli.md)
+  (from the CLI's own command tree, with every flag) and
+  [OpenAPI 3.1](generated/openapi.json) for every route, status, header and
+  required response field of the consumer contract. Tests fail while any of it
+  is stale.
+- **DP-207 — blocking gates.** CI checks the backend copy and every generated
+  document in a named step, and runs the parity report with `--strict`.
+- **DP-208 — not started.** Optional; waits for D-14.
+
+### Open after Phase 2
+
+- **An `outputSchema` per tool (rest of DP-204).** Declaring one makes the
+  server validate every success result (zod) and SDK clients validate it too
+  (Ajv): a schema that misses one real output turns a working call into an
+  error. Several handlers return service objects as they are, so each output
+  contract needs fixtures of the handler's real output first. The baseline field,
+  the comparator and its negative checks are ready for it, tool by tool; the
+  Contacts pilot is the natural first.
+- **New optional parameters on published tools — decision D-15.** The service
+  side of the analytics offset is done, but adding `utcOffset` to
+  `get_call_analytics` is classified breaking by the DP-003 gate: the server
+  strips unknown arguments today, so a client that sent `utcOffset` with any
+  value had it accepted and ignored, and a typed parameter would refuse some of
+  those values. Recording that needs `ALLOW_BREAKING_CONTRACT_CHANGE=1`, which
+  the plan reserves for its own reviewed PR and forbids for published tools. The
+  same applies to every new optional parameter on an existing tool (wave A's
+  agent filter on `list_calls`, paging on `list_ai_voice_agents`, …). Phase 1's
+  `idempotencyKey` was recorded before the gate learned this rule.
+- **OpenAPI request bodies** list field names only: their types live in the
+  routes' DTOs, not yet in the catalog. Response schemas cover everything the
+  consumer contract guarantees.
+
+### Validation
+
+All run with CI's placeholder environment and no `.env`, no network and no
+database; providers stubbed.
+
+- Agent package: 65 tests (catalog, backend copy freshness, generated
+  documentation, drift at zero, client prefers structured content). CLI: 6
+  tests (reference freshness and coverage). Backend: 392 tests, including the
+  unchanged MCP baseline, the published CLI 0.3.0 fixtures (116 calls), the
+  Public API contract, the catalog checks, the execution-context wiring,
+  structured content and the output-schema negative checks. Services: 2,223
+  tests. Database: 110 (59 opt-in Postgres tests skipped, as in CI).
+  Orchestrator: 5. Platform: 800 (11 new factory tests).
+- Nest preview of the whole API graph resolves with the new providers
+  (`PipelineResultsService`, the new `DashboardService` and `McpFunc`
+  dependencies), and the worker's module spec passes.
+- `pnpm build:backend` succeeds, and the compiled catalog loads from `dist` the
+  way production runs it (78 operations, 42 tools, 42 registrations, zod
+  resolved): the DP-006 runtime failure is gone. `Dockerfile.compose` already
+  copies `apps/backend`, so the image needs no change (not built: no Docker
+  here).
+- All package typechecks pass. `pnpm lint`: 0 errors, 142 warnings (two fewer
+  than before, none added). `pnpm format:check` passes. The parity report
+  passes with `--strict`.
+- No deployment, migration, credential change, version bump, merge or
+  publication. The ChatGPT app and the MCP server change only at their next
+  deploy.
+
 ## Tasks
 
-| ID     | Task                                               | Phase | Status                                      | PR  |
-| ------ | -------------------------------------------------- | ----- | ------------------------------------------- | --- |
-| DP-001 | Public API consumer contract fixture and suite     | 0     | Done (with template replay)                 |     |
-| DP-002 | Webhook contract suite                             | 0     | Done                                        |     |
-| DP-003 | MCP schema baseline and additive-only checker      | 0     | Done                                        |     |
-| DP-004 | Published CLI 0.3.0 fixtures                       | 0     | Done                                        |     |
-| DP-005 | Schema and catalog drift report                    | 0     | Done                                        |     |
-| DP-006 | Backend import spike for agent-package schemas     | 0     | Done: not viable as is; fallback recorded   |     |
-| DP-007 | Parity manifest v0 and report                      | 0     | Done                                        |     |
-| DP-008 | Documentation corrections (AUDIT D-01…D-07)        | 0     | Done for D-01…D-06; D-07 is in another repo |     |
-| DP-101 | MCP read semantics for members                     | 1     | Implemented and tested locally              |     |
-| DP-102 | Authority into campaign services                   | 1     | Implemented and tested locally              |     |
-| DP-103 | MCP recording reference                            | 1     | Implemented and tested locally              |     |
-| DP-104 | Idempotency key for MCP/CLI AI call starts         | 1     | Implemented and tested locally              |     |
-| DP-105 | MCP tool to cancel a queued AI call                | 1     | Implemented and tested locally              |     |
-| DP-106 | DNC bulk events                                    | 1     | Implemented and tested locally              |     |
-| DP-107 | MCP error model                                    | 1     | Implemented and tested locally              |     |
-| DP-201 | Execution context and factories                    | 2     | Not started                                 |     |
-| DP-202 | Operation catalog                                  | 2     | Not started                                 |     |
-| DP-203 | Backend MCP derived from the catalog               | 2     | Not started                                 |     |
-| DP-204 | Structured MCP results                             | 2     | Not started                                 |     |
-| DP-205 | Composition moved into services                    | 2     | Not started                                 |     |
-| DP-206 | Documentation generators                           | 2     | Not started                                 |     |
-| DP-207 | Gates blocking                                     | 2     | Not started                                 |     |
-| DP-208 | Split `McpFunc` per resource (optional)            | 2     | Not started                                 |     |
-| DP-3xx | Contacts pilot                                     | 3     | Not started                                 |     |
-| DP-4Ax | Wave A operations                                  | 4     | Not started                                 |     |
-| DP-4Bx | Wave B operations (callbacks first)                | 4     | Not started                                 |     |
-| DP-501 | `AGENTS.md` rule and PR checklist                  | 5     | Not started                                 |     |
-| DP-502 | CI rules for undeclared adapters                   | 5     | Not started                                 |     |
-| DP-503 | Developer quickstarts and guides                   | 5     | Not started                                 |     |
-| DP-504 | CLI improvements and 0.4.0 release notes           | 5     | Not started                                 |     |
-| DP-505 | MCP descriptions and instructions from the catalog | 5     | Not started                                 |     |
-| DP-506 | Public API request log (optional)                  | 5     | Not started                                 |     |
+| ID     | Task                                               | Phase | Status                                       | PR  |
+| ------ | -------------------------------------------------- | ----- | -------------------------------------------- | --- |
+| DP-001 | Public API consumer contract fixture and suite     | 0     | Done (with template replay)                  |     |
+| DP-002 | Webhook contract suite                             | 0     | Done                                         |     |
+| DP-003 | MCP schema baseline and additive-only checker      | 0     | Done                                         |     |
+| DP-004 | Published CLI 0.3.0 fixtures                       | 0     | Done                                         |     |
+| DP-005 | Schema and catalog drift report                    | 0     | Done                                         |     |
+| DP-006 | Backend import spike for agent-package schemas     | 0     | Done: not viable as is; fallback recorded    |     |
+| DP-007 | Parity manifest v0 and report                      | 0     | Done                                         |     |
+| DP-008 | Documentation corrections (AUDIT D-01…D-07)        | 0     | Done for D-01…D-06; D-07 is in another repo  |     |
+| DP-101 | MCP read semantics for members                     | 1     | Implemented and tested locally               |     |
+| DP-102 | Authority into campaign services                   | 1     | Implemented and tested locally               |     |
+| DP-103 | MCP recording reference                            | 1     | Implemented and tested locally               |     |
+| DP-104 | Idempotency key for MCP/CLI AI call starts         | 1     | Implemented and tested locally               |     |
+| DP-105 | MCP tool to cancel a queued AI call                | 1     | Implemented and tested locally               |     |
+| DP-106 | DNC bulk events                                    | 1     | Implemented and tested locally               |     |
+| DP-107 | MCP error model                                    | 1     | Implemented and tested locally               |     |
+| DP-201 | Execution context and factories                    | 2     | Implemented and tested locally               |     |
+| DP-202 | Operation catalog                                  | 2     | Implemented and tested locally               |     |
+| DP-203 | Backend MCP derived from the catalog               | 2     | Implemented and tested locally               |     |
+| DP-204 | Structured MCP results                             | 2     | Structured content done; output schemas open |     |
+| DP-205 | Composition moved into services                    | 2     | Done; MCP `utcOffset` waits for D-15         |     |
+| DP-206 | Documentation generators                           | 2     | Implemented and tested locally               |     |
+| DP-207 | Gates blocking                                     | 2     | Implemented locally (CI steps)               |     |
+| DP-208 | Split `McpFunc` per resource (optional)            | 2     | Not started                                  |     |
+| DP-3xx | Contacts pilot                                     | 3     | Not started                                  |     |
+| DP-4Ax | Wave A operations                                  | 4     | Not started                                  |     |
+| DP-4Bx | Wave B operations (callbacks first)                | 4     | Not started                                  |     |
+| DP-501 | `AGENTS.md` rule and PR checklist                  | 5     | Not started                                  |     |
+| DP-502 | CI rules for undeclared adapters                   | 5     | Not started                                  |     |
+| DP-503 | Developer quickstarts and guides                   | 5     | Not started                                  |     |
+| DP-504 | CLI improvements and 0.4.0 release notes           | 5     | Not started                                  |     |
+| DP-505 | MCP descriptions and instructions from the catalog | 5     | Not started                                  |     |
+| DP-506 | Public API request log (optional)                  | 5     | Not started                                  |     |
 
 ## Decisions
 
 | ID   | Decision                                                     | Status                             | Date       | Outcome                                                        |
 | ---- | ------------------------------------------------------------ | ---------------------------------- | ---------- | -------------------------------------------------------------- |
-| D-01 | Architecture option C, catalog in `packages/agent`           | Pending                            |            |                                                                |
+| D-01 | Architecture option C, catalog in `packages/agent`           | Implemented on request; confirm    | 2026-12-10 | Option C; backend compiles a generated CommonJS copy (DP-006)  |
 | D-02 | Pilot resource (Contacts recommended)                        | Pending                            |            |                                                                |
 | D-03 | Naming for new public routes                                 | Pending                            |            |                                                                |
 | D-04 | MCP refusals as `isError`, CLI exit code 1                   | Prepared; rollout approval pending | 2026-12-10 | isError with existing ok/error; CLI exit 1                     |
@@ -273,6 +398,7 @@ and output-schema comparison remain explicitly deferred in TESTING-PLAN.md.
 | D-12 | CLI release policy and publish approval                      | Pending                            |            |                                                                |
 | D-13 | Callback external id (with manual migration)                 | Pending                            |            |                                                                |
 | D-14 | Split `McpFunc` per resource                                 | Pending                            |            |                                                                |
+| D-15 | New optional parameters on published MCP tools               | Pending                            |            |                                                                |
 
 ## Risks
 
@@ -281,17 +407,21 @@ and output-schema comparison remain explicitly deferred in TESTING-PLAN.md.
 | A change breaks the published n8n node or a template          | Medium     | High   | Phase 0 contract suites (live once merged); additive-only rule                            |       |
 | Exposing an older service drops an authority check            | Medium     | High   | DP-102 and the authorization matrix before new exposure                                   |       |
 | Duplicate paid AI calls on MCP/CLI retries                    | Medium     | High   | DP-104                                                                                    |       |
-| Backend cannot consume the ESM agent package                  | Confirmed  | Medium | DP-006 verdict: generated CommonJS copy (or a format-neutral package) before DP-203       |       |
+| Backend cannot consume the ESM agent package                  | Resolved   | Medium | Generated CommonJS copy with a freshness test (DP-203)                                    |       |
 | A merge to `main` publishes the CLI or deploys unexpectedly   | Low        | High   | No version bump without D-12; no merge without approval                                   |       |
-| Catalog becomes one more copy instead of the source           | Medium     | Medium | DP-203 and DP-502 make adapters derive from it                                            |       |
+| Catalog becomes one more copy instead of the source           | Low        | Medium | MCP tools are registered from it (DP-203); DP-502 extends that to routes and commands     |       |
+| A wrong output schema turns working MCP calls into errors     | Medium     | High   | No `outputSchema` until each has fixtures of the real handler output (Phase 2 open item)  |       |
+| The gate blocks every new optional MCP parameter              | Exists     | Medium | Decision D-15                                                                             |       |
 | Parallel sessions conflict in `mcp.func.ts`                   | High       | Low    | Sequence PRs or DP-208 first                                                              |       |
 | Template gate (`queuedCalls === false`) blocks customer calls | Exists     | Medium | Decision D-07; the template replay check now fails if `queuedCalls` is flipped to hide it |       |
 | Setup skill sends users to a retired URL (AUDIT D-08)         | Exists     | Medium | Owner decision on the skill text                                                          |       |
 
 ## Change log
 
-| Date       | Change                                                                                                                                                                                                    |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-10 | Audit, parity matrix, architecture, compatibility baseline, plan and testing plan written                                                                                                                 |
-| 2026-12-10 | Phase 0: contract gates DP-001…DP-005 with negative checks, parity manifest and report (DP-007), build spike verdict (DP-006), documentation corrections AUDIT D-01…D-06 (DP-008); new finding AUDIT D-08 |
-| 2026-12-10 | Phase 1 implemented locally: member reads, service authority, recording references, keyed starts, queued cancellation, DNC bulk events and MCP errors; four recommendations prepared for rollout review   |
+| Date       | Change                                                                                                                                                                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-10 | Audit, parity matrix, architecture, compatibility baseline, plan and testing plan written                                                                                                                                                                             |
+| 2026-12-10 | Phase 0: contract gates DP-001…DP-005 with negative checks, parity manifest and report (DP-007), build spike verdict (DP-006), documentation corrections AUDIT D-01…D-06 (DP-008); new finding AUDIT D-08                                                             |
+| 2026-12-10 | Phase 1 implemented locally: member reads, service authority, recording references, keyed starts, queued cancellation, DNC bulk events and MCP errors; four recommendations prepared for rollout review                                                               |
+| 2026-12-10 | Phase 2 implemented locally: operation catalog, one schema source compiled by the backend from a generated copy, execution context, composition into services, structured MCP results, generated references and OpenAPI, blocking gates; output schemas and D-15 open |
+| 2026-12-10 | PR #199 review: CLI reference names `--yes` only where declared; OpenAPI 400/422 error shapes and the `audio/mpeg` recording; AP-3 service and member scope                                                                                                           |

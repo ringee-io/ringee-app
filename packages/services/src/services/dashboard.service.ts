@@ -1,6 +1,14 @@
 import { Injectable } from "@nestjs/common";
-import { DashboardRepository } from "@ringee/database";
-import { DashboardContext } from "@ringee/platform";
+import {
+  CallOutcome,
+  DashboardRepository,
+  NO_CAMPAIGN,
+} from "@ringee/database";
+import { DashboardContext, OwnershipContext } from "@ringee/platform";
+import { CallService } from "./call.service";
+import { dayWindow } from "./dashboard-range";
+import { MeetingService } from "./meeting.service";
+import { CallbackService } from "./outbound/callback.service";
 
 export type DashboardWidgetDataType =
   | "kpis"
@@ -13,9 +21,88 @@ export type DashboardWidgetDataType =
   | "upcoming-callbacks"
   | "agent-performance";
 
+/** What `getDayActivity` reads for one calendar day. */
+export interface DayActivityQuery {
+  /** YYYY-MM-DD. */
+  date: string;
+  /** Fixed offset the day is computed in; UTC when omitted. */
+  utcOffset?: string;
+  /** A campaign id, or "none" for calls outside any campaign. */
+  campaignId?: string;
+  outcome?: CallOutcome[];
+  includeCallbacks?: boolean;
+  includeMeetings?: boolean;
+  /** Calls to return; 50 when omitted. */
+  limit?: number;
+  /** Narrows calls and callbacks to one member's rows. */
+  memberUserId?: string;
+}
+
 @Injectable()
 export class DashboardService {
-  constructor(private repo: DashboardRepository) {}
+  constructor(
+    private repo: DashboardRepository,
+    private readonly calls: CallService,
+    private readonly callbacks: CallbackService,
+    private readonly meetings: MeetingService,
+  ) {}
+
+  /**
+   * One calendar day of a workspace (DP-205, moved from the MCP adapter): its
+   * calls, newest first with their recordings, the callbacks and meetings
+   * scheduled in it, and how many of the returned calls reached each outcome.
+   * Counts cover the returned page only when `total` exceeds it.
+   */
+  async getDayActivity(ctx: OwnershipContext, query: DayActivityQuery) {
+    const window = dayWindow(query.date, query.utcOffset);
+    const memberUserId = query.memberUserId;
+    const campaign =
+      query.campaignId === NO_CAMPAIGN
+        ? { excludeCampaignCalls: true }
+        : query.campaignId
+          ? { campaignId: query.campaignId }
+          : {};
+
+    const [calls, callbacks, meetings] = await Promise.all([
+      this.calls.listByOwnerPaginated(ctx, {
+        userId: memberUserId,
+        page: 1,
+        limit: query.limit ?? 50,
+        dateFrom: window.start.toISOString(),
+        dateTo: window.end.toISOString(),
+        outcome: query.outcome,
+        ...campaign,
+        includePublicRecordings: true,
+      }),
+      (query.includeCallbacks ?? true)
+        ? this.callbacks.listForOwner(
+            { userId: ctx.userId, organizationId: ctx.organizationId ?? null },
+            {
+              scheduledFrom: window.start,
+              scheduledTo: window.end,
+              limit: 50,
+              userId: memberUserId,
+              viewerMemberId: memberUserId,
+            },
+          )
+        : Promise.resolve(null),
+      (query.includeMeetings ?? true)
+        ? this.meetings.listMeetings(ctx, {
+            scheduledFrom: window.start,
+            scheduledTo: window.end,
+            limit: 50,
+          })
+        : Promise.resolve(null),
+    ]);
+
+    const outcomeCounts: Record<string, number> = {};
+    for (const call of calls.data) {
+      const key = call.outcome ?? "no_outcome";
+      outcomeCounts[key] = (outcomeCounts[key] ?? 0) + 1;
+    }
+
+    return { window, calls: { ...calls, outcomeCounts }, callbacks, meetings };
+  }
 
   kpis(ctx: DashboardContext) {
     return this.repo.getKpis(ctx);

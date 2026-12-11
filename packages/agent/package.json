@@ -11,6 +11,7 @@
     ".": "./src/index.ts",
     "./clients": "./src/clients/index.ts",
     "./schemas": "./src/schemas/index.ts",
+    "./operations": "./src/operations/index.ts",
     "./types": "./src/types/index.ts",
     "./flows": "./src/flows/index.ts",
     "./prompts": "./src/prompts/index.ts",
@@ -34,6 +35,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "contracts:drift": "node --import tsx src/contracts/drift-report.main.ts",
+    "contracts:sync": "node --import tsx src/contracts/backend-copy.main.ts",
+    "contracts:check": "node --import tsx src/contracts/backend-copy.main.ts --check",
+    "docs:generate": "node --import tsx src/contracts/docs.main.ts",
+    "docs:check": "node --import tsx src/contracts/docs.main.ts --check",
     "install-skills": "node scripts/install-skills.mjs",
     "package-skills": "node scripts/package-skills.mjs"
   },

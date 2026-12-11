@@ -1,6 +1,6 @@
 // @ts-ignore
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { OwnershipContext } from "@ringee/platform";
+import { ExecutionContext, OwnershipContext } from "@ringee/platform";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import { McpFunc } from "./mcp.func";
@@ -138,6 +138,28 @@ function isRefusal(content: Array<{ type: string; text?: string }>): boolean {
   });
 }
 
+/**
+ * The JSON object a tool's single text block carries, as `structuredContent`
+ * (DP-204): clients that read structured results get exactly what the text
+ * says, and the text itself stays byte-for-byte what it was. Null when the
+ * text is not one JSON object.
+ */
+function structuredOf(
+  content: Array<{ type: string; text?: string }>,
+): Record<string, unknown> | null {
+  if (content.length !== 1) return null;
+  const [block] = content;
+  if (block?.type !== "text" || !block.text) return null;
+  try {
+    const value: unknown = JSON.parse(block.text);
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function exceptionContent(error: HttpException) {
   const response = error.getResponse();
   const body =
@@ -178,12 +200,17 @@ export class McpSettings {
    * `ctx` may be a function: a long-lived SSE session passes one so every tool
    * call runs in the session's current workspace, which can change after a
    * `switch_workspace`.
+   *
+   * `execution` gives each tool call its execution context (DP-201) as a third
+   * argument, `handler(ctx, input, execution)`. The first argument stays the
+   * plain ownership context every existing service takes.
    */
   static build(
     ctx: OwnershipContext | (() => OwnershipContext),
     func: McpFunc,
     tools: McpToolsRepository,
     observer?: McpToolObserver,
+    execution?: () => ExecutionContext | undefined,
   ): McpServer {
     const currentCtx = typeof ctx === "function" ? ctx : () => ctx;
     const server = new McpServer(
@@ -205,14 +232,25 @@ export class McpSettings {
         try {
           const result = await (func as unknown as Record<string, Function>)[
             entry.func as string
-          ].call(func, currentCtx(), input);
+          ].call(func, currentCtx(), input, execution?.());
           const refused = isRefusal(result);
           observer?.onToolCall(toolName, !refused, Date.now() - startedAt);
-          return { content: result, ...(refused ? { isError: true } : {}) };
+          const structured = structuredOf(result);
+          return {
+            content: result,
+            ...(structured ? { structuredContent: structured } : {}),
+            ...(refused ? { isError: true } : {}),
+          };
         } catch (err) {
           observer?.onToolCall(toolName, false, Date.now() - startedAt);
           if (err instanceof HttpException) {
-            return { content: exceptionContent(err), isError: true };
+            const content = exceptionContent(err);
+            const structured = structuredOf(content);
+            return {
+              content,
+              ...(structured ? { structuredContent: structured } : {}),
+              isError: true,
+            };
           }
           throw err;
         }

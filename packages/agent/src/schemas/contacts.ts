@@ -1,101 +1,193 @@
 import { z } from "zod";
-import { callOutcomeEnum, phoneNumber, uuid } from "./common.js";
+import { CALL_OUTCOME_VALUES, phoneNumber } from "./common.js";
 
-export const SearchContactsSchema = z.object({
+/**
+ * Contact tool inputs: search, get, find by outcome, create, update, delete.
+ *
+ * Each `…Shape` is the input the MCP server registers for one tool (DP-203):
+ * the backend compiles a generated copy of this file, so the JSON Schema MCP
+ * clients receive comes from here. The CLI and the ChatGPT app validate with
+ * the `…Schema` object built from the same shape. Changing a shape changes the
+ * published MCP contract: add, never rename or tighten
+ * (docs/developer-platform/COMPATIBILITY.md).
+ */
+
+export const SearchContactsShape = {
   query: z
     .string()
     .min(1)
     .max(200)
     .describe(
-      'Free-text search across name, phone, email, company, job title, state, website, revenue and company size. Pass "*" to list ALL contacts (paginated).',
+      "Free-text search across contact name, phone number, email, and company. " +
+        "Use to find existing contacts before placing a call or scheduling a meeting.",
     ),
-  page: z.number().int().min(1).optional(),
-  limit: z.number().int().min(1).max(50).optional(),
-});
-
-export const GetContactSchema = z.object({
-  contactId: uuid.describe("UUID of the contact. Resolve with search first."),
-});
-
-/**
- * Find contacts by the outcome of their calls — the basis for learning the
- * real ICP from who already converted/engaged. Read-only, spends no credits.
- */
-export const FindContactsByOutcomeSchema = z.object({
-  outcomes: z
-    .array(callOutcomeEnum)
+  page: z
+    .number()
+    .int()
     .min(1)
+    .optional()
+    .describe("1-based page number. Defaults to 1."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .optional()
+    .describe("Page size. Defaults to 10, max 50."),
+};
+
+export const GetContactShape = {
+  contactId: z
+    .string()
+    .uuid()
     .describe(
-      'Conversion/engagement outcomes to match, e.g. ["sale","interested","meeting_booked"].',
+      "UUID of the contact. Use search_contacts first if you only have a phone/name.",
+    ),
+};
+
+export const FindContactsByOutcomeShape = {
+  outcomes: z
+    .array(z.enum(CALL_OUTCOME_VALUES))
+    .min(1)
+    .max(CALL_OUTCOME_VALUES.length)
+    .describe(
+      "Call outcomes that mark conversion or engagement, e.g. " +
+        '["sale","interested","meeting_booked"]. A contact matches when one of ' +
+        "its calls reached any of these outcomes. Use this to learn the real ICP " +
+        "from who already bought or engaged.",
     ),
   match: z
     .enum(["any", "last"])
     .optional()
     .describe(
-      '"any" (default): contact had ANY call with one of these outcomes. "last": only the most recent call counts.',
+      '"any" (default): the contact had ANY call with one of these outcomes. ' +
+        '"last": only the contact\'s most recent call is considered.',
     ),
   includeUnreachable: z
     .boolean()
     .optional()
     .describe(
-      "Include contacts flagged doNotCall/unsubscribed (excluded by default).",
+      "By default contacts flagged doNotCall or unsubscribed are excluded. " +
+        "Set true to include them.",
     ),
-  page: z.number().int().min(1).optional(),
-  limit: z.number().int().min(1).max(50).optional(),
-});
+  page: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe("1-based page number. Defaults to 1."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .optional()
+    .describe("Page size. Defaults to 10, max 50."),
+};
 
-export const CreateContactSchema = z.object({
+export const CreateContactShape = {
   phoneNumber: phoneNumber.describe(
-    "Destination phone in E.164. Must be unique within the user/organization.",
+    "Destination phone number in E.164 format (e.g. +14155552671). Must be unique within the user/organization.",
   ),
-  name: z.string().min(1).max(100).optional(),
-  firstName: z.string().max(50).optional(),
-  lastName: z.string().max(50).optional(),
-  email: z.string().email().max(100).optional(),
-  jobTitle: z.string().max(100).optional(),
-  state: z.string().max(100).optional(),
-  website: z.string().max(255).optional(),
-  revenue: z.string().max(100).optional(),
-  companySize: z.string().max(100).optional(),
-  organization: z.string().max(100).optional().describe("Company name."),
-  source: z.string().max(50).optional(),
-  note: z.string().max(2000).optional(),
-  tagIds: z.array(uuid).max(20).optional(),
-});
-
-export const UpdateContactSchema = z.object({
-  contactId: uuid,
-  phoneNumber: phoneNumber.optional(),
-  name: z.string().min(1).max(100).optional(),
-  firstName: z.string().max(50).optional(),
-  lastName: z.string().max(50).optional(),
-  email: z.string().email().max(100).optional(),
-  jobTitle: z.string().max(100).optional(),
-  state: z.string().max(100).optional(),
-  website: z.string().max(255).optional(),
-  revenue: z.string().max(100).optional(),
-  companySize: z.string().max(100).optional(),
-  organization: z.string().max(100).optional(),
-  source: z.string().max(50).optional(),
+  name: z
+    .string()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe("Display name. If omitted, firstName/lastName are used."),
+  firstName: z.string().max(50).optional().describe("Given name."),
+  lastName: z.string().max(50).optional().describe("Family name."),
+  email: z.string().email().max(100).optional().describe("Primary email."),
+  jobTitle: z.string().max(100).optional().describe("Role at the company."),
+  state: z.string().max(100).optional().describe("State or region."),
+  website: z.string().max(255).optional().describe("Company website."),
+  revenue: z.string().max(100).optional().describe("Company revenue or range."),
+  companySize: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("Company size or range."),
+  organization: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("Company name (stored as contact.company)."),
+  source: z
+    .string()
+    .max(50)
+    .optional()
+    .describe(
+      "Where this contact came from (e.g. 'mcp', 'event', 'referral'). Defaults to 'mcp' when omitted.",
+    ),
+  note: z
+    .string()
+    .max(2000)
+    .optional()
+    .describe("Optional initial note attached to the contact."),
   tagIds: z
-    .array(uuid)
+    .array(z.string().uuid())
     .max(20)
     .optional()
-    .describe("Replaces the tag set (omit to leave tags unchanged)."),
-});
+    .describe("Optional tag UUIDs to attach on creation."),
+};
 
-/**
- * DESTRUCTIVE. Double-guarded: `confirm` must be literally `true` AND
- * `confirmPhoneNumber` must equal the contact's stored phone. Always read the
- * phone back to the human and get an explicit "yes, delete" first.
- */
-export const DeleteContactSchema = z.object({
-  contactId: uuid,
-  confirm: z.literal(true),
+export const UpdateContactShape = {
+  contactId: z
+    .string()
+    .uuid()
+    .describe(
+      "UUID of the contact to update. Must belong to the current user/organization.",
+    ),
+  phoneNumber: phoneNumber
+    .optional()
+    .describe(
+      "New phone number, E.164. Must remain unique within the user/organization.",
+    ),
+  name: z.string().min(1).max(100).optional(),
+  firstName: z.string().max(50).optional(),
+  lastName: z.string().max(50).optional(),
+  email: z.string().email().max(100).optional(),
+  jobTitle: z.string().max(100).optional(),
+  state: z.string().max(100).optional(),
+  website: z.string().max(255).optional(),
+  revenue: z.string().max(100).optional(),
+  companySize: z.string().max(100).optional(),
+  organization: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("Company name (stored as contact.company)."),
+  source: z.string().max(50).optional(),
+  tagIds: z
+    .array(z.string().uuid())
+    .max(20)
+    .optional()
+    .describe(
+      "Replace the contact's tags with this exact set (omit to leave tags unchanged).",
+    ),
+};
+
+export const DeleteContactShape = {
+  contactId: z
+    .string()
+    .uuid()
+    .describe("UUID of the contact to delete (soft delete — sets deletedAt)."),
+  confirm: z
+    .literal(true)
+    .describe(
+      "Must be the literal boolean true. Forces the model to make deletion explicit; do not pass true unless the human user has unambiguously asked to delete this specific contact.",
+    ),
   confirmPhoneNumber: phoneNumber.describe(
-    "Must EXACTLY match the contact's stored phoneNumber (E.164).",
+    "Must EXACTLY match the contact's stored phoneNumber (E.164). Fetch it with get_contact first — this guard prevents deleting the wrong contact.",
   ),
-});
+};
+
+export const SearchContactsSchema = z.object(SearchContactsShape);
+export const GetContactSchema = z.object(GetContactShape);
+export const FindContactsByOutcomeSchema = z.object(FindContactsByOutcomeShape);
+export const CreateContactSchema = z.object(CreateContactShape);
+export const UpdateContactSchema = z.object(UpdateContactShape);
+export const DeleteContactSchema = z.object(DeleteContactShape);
 
 export type SearchContactsInput = z.infer<typeof SearchContactsSchema>;
 export type GetContactInput = z.infer<typeof GetContactSchema>;

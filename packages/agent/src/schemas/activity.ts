@@ -1,110 +1,216 @@
 import { z } from "zod";
 import {
-  calendarProviderEnum,
-  callOutcomeEnum,
-  callStatusEnum,
-  callbackStatusEnum,
-  campaignFilter,
-  isoDateTime,
-  uuid,
+  CALL_OUTCOME_VALUES,
+  CALL_STATUS_VALUES,
+  CALLBACK_STATUS_VALUES,
+  limitField,
+  pageField,
 } from "./common.js";
 
-export const ListCallsSchema = z.object({
-  contactId: uuid
-    .optional()
-    .describe("Filter to a single contact's calls (resolve it first)."),
-  campaignId: campaignFilter
+/**
+ * Call activity tool inputs: calls, outcomes, dispositions, callbacks and meetings.
+ *
+ * Each `…Shape` is the input the MCP server registers for one tool (DP-203):
+ * the backend compiles a generated copy of this file, so the JSON Schema MCP
+ * clients receive comes from here. The CLI and the ChatGPT app validate with
+ * the `…Schema` object built from the same shape. Changing a shape changes the
+ * published MCP contract: add, never rename or tighten
+ * (docs/developer-platform/COMPATIBILITY.md).
+ */
+
+export const ListCallsShape = {
+  contactId: z
+    .string()
+    .uuid()
     .optional()
     .describe(
-      'Only this campaign\'s calls, or "none" for calls outside any campaign.',
+      "Filter to a single contact's calls. Resolve the contactId with " +
+        "search_contacts first when the user names a person.",
     ),
   outcome: z
-    .array(callOutcomeEnum)
+    .array(z.enum(CALL_OUTCOME_VALUES))
     .min(1)
     .optional()
-    .describe("Only calls whose logged outcome is one of these."),
+    .describe(
+      'Only return calls whose logged outcome is one of these (e.g. ["sale","interested"]).',
+    ),
   status: z
-    .array(callStatusEnum)
+    .array(z.enum(CALL_STATUS_VALUES))
     .min(1)
     .optional()
-    .describe('Only calls in these states (e.g. ["completed"]).'),
-  dateFrom: isoDateTime
+    .describe(
+      'Only return calls in these states (e.g. ["completed"]). Most past calls are "completed".',
+    ),
+  dateFrom: z
+    .string()
+    .datetime({ offset: true })
     .optional()
-    .describe("Only calls created at or after this."),
-  dateTo: isoDateTime
+    .describe(
+      "ISO-8601 datetime (with timezone). Only calls created at or after this.",
+    ),
+  dateTo: z
+    .string()
+    .datetime({ offset: true })
     .optional()
-    .describe("Only calls created at or before this."),
-  page: z.number().int().min(1).optional(),
+    .describe(
+      "ISO-8601 datetime (with timezone). Only calls created at or before this.",
+    ),
+  campaignId: z
+    .string()
+    .optional()
+    .describe(
+      "Only calls dialed in this campaign (UUID), or the literal 'none' for " +
+        "calls made OUTSIDE any campaign (manual dialer, extension, call " +
+        "sessions, SDK). Omit for every call.",
+    ),
+  page: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe("1-based page number. Defaults to 1."),
   limit: z
     .number()
     .int()
     .min(1)
     .max(50)
     .optional()
-    .describe("Default 10, max 50."),
-});
+    .describe("Page size. Defaults to 10, max 50."),
+};
 
-/**
- * Either a canonical `outcome` or a workspace `dispositionId` (from
- * list_dispositions). With a disposition, the backend records the outcome it
- * maps to. Kept a plain object — the ChatGPT App registers its `.shape` — so
- * "one of the two" is enforced by the backend, not by a refinement here.
- */
-export const LogCallOutcomeSchema = z.object({
-  callId: uuid.describe("UUID of an existing call. Never invent ids."),
-  outcome: callOutcomeEnum
-    .optional()
-    .describe("Canonical outcome. Required unless dispositionId is given."),
-  dispositionId: uuid
+export const LogCallOutcomeShape = {
+  callId: z
+    .string()
+    .uuid()
+    .describe("UUID of the call whose outcome should be recorded."),
+  outcome: z
+    .enum(CALL_OUTCOME_VALUES)
     .optional()
     .describe(
-      "A workspace disposition id from list_dispositions. Its canonical outcome is recorded; an outcome sent with it is ignored.",
+      "Canonical outcome for the call. Pick the most specific value. " +
+        "Required unless dispositionId is given.",
     ),
-  outcomeNote: z.string().max(2000).optional(),
-});
-
-/** The workspace's active dispositions. No input. */
-export const ListDispositionsSchema = z.object({});
-
-export const CreateCallbackSchema = z.object({
-  contactId: uuid,
-  scheduledAt: isoDateTime.describe("When the callback fires. Must be future."),
-  callId: uuid.optional(),
-  note: z.string().max(500).optional(),
-});
-
-export const ListCallbacksSchema = z.object({
-  status: callbackStatusEnum
+  dispositionId: z
+    .string()
+    .uuid()
     .optional()
-    .describe("'scheduled' and 'due' are the ones still owed."),
-  page: z.number().int().min(1).optional(),
-  limit: z.number().int().min(1).max(50).optional(),
-});
+    .describe(
+      "A workspace disposition from list_dispositions (e.g. 'Demo booked'). " +
+        "When given, the call's outcome is the disposition's canonical " +
+        "outcome and any outcome sent with it is ignored.",
+    ),
+  outcomeNote: z
+    .string()
+    .max(2000)
+    .optional()
+    .describe("Free-text follow-up note. Visible in the call detail view."),
+};
 
-export const ScheduleMeetingSchema = z.object({
-  contactId: uuid,
-  scheduledAt: isoDateTime.describe("When the meeting starts."),
-  title: z.string().max(200).optional(),
+export const ListDispositionsShape = {};
+
+export const CreateCallbackShape = {
+  contactId: z
+    .string()
+    .uuid()
+    .describe("UUID of the contact who should be called back."),
+  scheduledAt: z
+    .string()
+    .datetime({ offset: true })
+    .describe(
+      "ISO-8601 datetime (with timezone) when the callback should fire. " +
+        "Must be in the future.",
+    ),
+  callId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe(
+      "Optional UUID of the source call this callback originated from.",
+    ),
+  note: z
+    .string()
+    .max(500)
+    .optional()
+    .describe("Optional reminder note for the user — e.g. talking points."),
+};
+
+export const ListCallbacksShape = {
+  status: z
+    .enum(CALLBACK_STATUS_VALUES)
+    .optional()
+    .describe("Only callbacks in this state. Omit for all of them."),
+  page: pageField,
+  limit: limitField,
+};
+
+export const ScheduleMeetingShape = {
+  contactId: z
+    .string()
+    .uuid()
+    .describe("UUID of the contact the meeting is with."),
+  scheduledAt: z
+    .string()
+    .datetime({ offset: true })
+    .describe("ISO-8601 datetime (with timezone) when the meeting starts."),
+  title: z
+    .string()
+    .max(200)
+    .optional()
+    .describe("Meeting title shown in calendars and reminders."),
   duration: z
     .number()
     .int()
     .min(5)
     .max(480)
     .optional()
-    .describe("Minutes. Default 30."),
-  location: z.string().max(500).optional().describe("Address or video URL."),
-  notes: z.string().max(2000).optional(),
-  attendeeEmail: z.string().email().optional(),
-  calendarProvider: calendarProviderEnum.optional(),
-  calendarId: uuid
+    .describe("Meeting duration in minutes. Defaults to 30."),
+  location: z
+    .string()
+    .max(500)
+    .optional()
+    .describe("Physical address or video-call URL."),
+  notes: z
+    .string()
+    .max(2000)
+    .optional()
+    .describe("Optional agenda / preparation notes."),
+  attendeeEmail: z
+    .string()
+    .email()
     .optional()
     .describe(
-      "Ringee calendar to book on. Omit for the workspace's global calendar.",
+      "External attendee email. When provided and a calendar is connected, " +
+        "the invite is delivered through the user's Google/Microsoft calendar.",
     ),
-  callId: uuid
+  calendarProvider: z
+    .enum(["google", "microsoft"])
     .optional()
-    .describe("Source call — sets that call's outcome to meeting_booked."),
-});
+    .describe(
+      "Force a specific calendar integration. Defaults to whichever is connected.",
+    ),
+  calendarId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe(
+      "UUID of the Ringee calendar to book on. Omit to use the workspace's global calendar. " +
+        "The calendar decides the available hours, time zone and capacity.",
+    ),
+  callId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe(
+      "Optional UUID of the call this meeting was booked from. Sets the call outcome to meeting_booked.",
+    ),
+};
+
+export const ListCallsSchema = z.object(ListCallsShape);
+export const LogCallOutcomeSchema = z.object(LogCallOutcomeShape);
+export const ListDispositionsSchema = z.object(ListDispositionsShape);
+export const CreateCallbackSchema = z.object(CreateCallbackShape);
+export const ListCallbacksSchema = z.object(ListCallbacksShape);
+export const ScheduleMeetingSchema = z.object(ScheduleMeetingShape);
 
 export type ListCallsInput = z.infer<typeof ListCallsSchema>;
 export type LogCallOutcomeInput = z.infer<typeof LogCallOutcomeSchema>;

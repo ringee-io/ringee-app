@@ -19,6 +19,17 @@ No controller injects a repository or `PrismaService`; keep it that way. If a
 handler needs data that no service exposes, add the method to the owning service
 — together with its workspace check — rather than reaching past it.
 
+## MCP tools
+
+A tool's name, description, input schema and hints come from the operation
+catalog in `packages/agent/src/operations`: write
+`@McpTool(catalogTool("tool_name"))` and change the tool there (then
+`pnpm contracts:sync`). `apps/backend/src/generated/agent-contracts` is the
+generated CommonJS copy the backend compiles; never edit it. Handlers receive
+`(ctx, input, executionContext)`: pass `ctx` (the plain ownership context) to
+existing services. Business composition belongs in the owning service, not in
+`McpFunc` (DP-205).
+
 ## Authorization
 
 Every route is authenticated by default. The layers, in order:

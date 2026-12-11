@@ -9,14 +9,21 @@
  *   public controller.
  * - CLI commands: declared in apps/agent-cli/src/commands.
  *
- * Report-only: it exits 0 whatever the coverage. `--strict` exits 1 when a
- * named tool, route or command does not exist (DP-207 makes that blocking).
+ * It exits 0 whatever the coverage. `--strict` exits 1 when a named tool,
+ * route or command does not exist; CI runs it strict since DP-207. The
+ * manifest is generated from the operation catalog (`pnpm docs:generate`).
  * `--json` prints the numbers as JSON; `--manifest=<path>` reads another
  * manifest (to try a change before making it).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  computeCoverage,
+  INTERFACES,
+  LABEL,
+  percent,
+} from "./parity-coverage.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (path) => readFileSync(join(root, path), "utf8");
@@ -29,83 +36,9 @@ const manifest = JSON.parse(
     : read("docs/developer-platform/parity-manifest.json"),
 );
 const operations = manifest.operations;
-const INTERFACES = ["public", "cli", "mcp"];
-const LABEL = { public: "Public API", cli: "CLI", mcp: "MCP" };
-const ELIGIBLE = new Set(["ok", "partial", "missing"]);
 const AVAILABLE = new Set(["ok", "partial"]);
 
-// ── Coverage ──────────────────────────────────────────────────────────────
-
-const percent = (part, whole) =>
-  whole === 0 ? "—" : `${((part / whole) * 100).toFixed(1)}%`;
-const count = (predicate) => operations.filter(predicate).length;
-
-const perInterface = INTERFACES.map((iface) => {
-  const marks = operations.map((o) => o[iface].mark);
-  const n = (mark) => marks.filter((m) => m === mark).length;
-  const eligible = marks.filter((m) => ELIGIBLE.has(m)).length;
-  const available = marks.filter((m) => AVAILABLE.has(m)).length;
-  return {
-    interface: LABEL[iface],
-    eligible,
-    available,
-    consistent: n("ok"),
-    missing: n("missing"),
-    deferred: n("deferred"),
-    excluded: n("excluded"),
-    availability: percent(available, eligible),
-    consistency: percent(n("ok"), eligible),
-    availabilityIncludingDeferred: percent(available, eligible + n("deferred")),
-  };
-});
-
-const eligibleOn = (o) => INTERFACES.filter((i) => ELIGIBLE.has(o[i].mark));
-const eligibleOps = operations.filter((o) => eligibleOn(o).length > 0);
-const pairs = eligibleOps.flatMap((o) => eligibleOn(o).map((i) => o[i].mark));
-const onAllThree = operations.filter((o) => eligibleOn(o).length === 3);
-const availableOps = operations.filter((o) =>
-  INTERFACES.some((i) => AVAILABLE.has(o[i].mark)),
-);
-const statusTotals = {};
-for (const o of operations) {
-  statusTotals[o.status] = (statusTotals[o.status] ?? 0) + 1;
-}
-
-const overall = {
-  operations: operations.length,
-  eligibleNow: eligibleOps.length,
-  pairsEligible: pairs.length,
-  pairsAvailable: pairs.filter((m) => AVAILABLE.has(m)).length,
-  pairsConsistent: pairs.filter((m) => m === "ok").length,
-  availableEverywhereEligible: eligibleOps.filter((o) =>
-    eligibleOn(o).every((i) => AVAILABLE.has(o[i].mark)),
-  ).length,
-  consistentEverywhereEligible: eligibleOps.filter((o) =>
-    eligibleOn(o).every((i) => o[i].mark === "ok"),
-  ).length,
-  eligibleOnAllThree: onAllThree.length,
-  availableOnAllThree: onAllThree.filter((o) =>
-    INTERFACES.every((i) => AVAILABLE.has(o[i].mark)),
-  ).length,
-  consistentOnAllThree: onAllThree.filter((o) =>
-    INTERFACES.every((i) => o[i].mark === "ok"),
-  ).length,
-  availableOps: availableOps.length,
-  oneImplementation: availableOps.filter((o) => o.oneImplementation).length,
-  excludedEverywhere: count((o) =>
-    INTERFACES.every((i) => o[i].mark === "excluded"),
-  ),
-  // Deferred wherever it is not excluded (EV-1 and EV-2 are deferred on the
-  // Public API and excluded on the other two), as PARITY-MATRIX.md counts it.
-  deferredEverywhere: count((o) => {
-    const open = INTERFACES.map((i) => o[i].mark).filter(
-      (mark) => mark !== "excluded" && mark !== "n/a",
-    );
-    return open.length > 0 && open.every((mark) => mark === "deferred");
-  }),
-  sensitive: count((o) => o.sensitive),
-  statusTotals,
-};
+const { perInterface, overall } = computeCoverage(operations);
 
 // ── Names that must exist ─────────────────────────────────────────────────
 
@@ -181,7 +114,7 @@ if (args.has("--json")) {
   console.log(JSON.stringify({ perInterface, overall, problems }, null, 2));
 } else {
   const out = [];
-  out.push("## Parity coverage (DP-007, report-only)", "");
+  out.push("## Parity coverage (DP-007)", "");
   out.push(
     "| Interface | Eligible now | Available | Consistent | Missing | Deferred | Excluded | Availability incl. deferred |",
     "| --- | --- | --- | --- | --- | --- | --- | --- |",

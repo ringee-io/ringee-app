@@ -6,21 +6,26 @@ app, and the skills under `.claude/skills` / `.agents/skills`.
 
 ## The tool catalog is a public contract
 
-`src/tools/catalog.ts` and `src/schemas/*` define what external assistants can
-call. Consumers are outside this repo (Claude, ChatGPT, the CLI on users'
+`src/operations/*`, `src/schemas/*` and the `TOOL_CATALOG` view derived from
+them (`src/tools/catalog.ts`) define what external assistants can call. Consumers are outside this repo (Claude, ChatGPT, the CLI on users'
 machines) and they cache tool definitions.
 
 - Renaming a tool, dropping a parameter or tightening a schema is **breaking**.
   Add, don't mutate.
 - Keep `src/rules/index.ts` and the skill files in step with the schemas — the
   safety rules an assistant follows are part of the contract.
-- The backend's `mcp.zod.ts` is what MCP clients receive; this package's
-  schemas are what the CLI validates and the ChatGPT app publishes. Until they
-  become one source, change a tool's parameters and hints in both:
-  `src/contracts/schema-drift.test.ts` fails when they differ, and
-  `pnpm --filter @ringee-io/agent run contracts:drift` rewrites
-  `docs/developer-platform/DRIFT-REPORT.md` with the remaining wording and
-  constraint differences.
+- `src/operations` is the operation catalog (DP-202): every programmable
+  operation once, with its contracts, policy and availability on the Public
+  API, MCP and the CLI. An MCP tool's name, description, input shape and hints
+  are declared there and in `src/schemas` only: the backend registers them with
+  `@McpTool(catalogTool(name))` from a generated CommonJS copy in
+  `apps/backend/src/generated/agent-contracts` (it cannot import this ESM
+  package). After changing a schema or an operation, run `pnpm contracts:sync`
+  and record the MCP baseline
+  (`UPDATE_CONTRACTS=1 pnpm --filter ./apps/backend run test:contracts`);
+  `src/contracts/backend-copy.test.ts` fails while the copy is stale, and the
+  baseline gate refuses a breaking change. `TOOL_CATALOG` is derived from the
+  catalog; do not edit it by hand.
 - Tests: `pnpm --filter @ringee-io/agent run test`.
 
 ## Safety rules encoded here are real

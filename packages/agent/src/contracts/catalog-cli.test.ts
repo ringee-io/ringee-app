@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { OPERATIONS } from "../operations/index.js";
 import { TOOL_CATALOG } from "../tools/catalog.js";
 
 /**
@@ -58,6 +59,18 @@ test("every catalog CLI example names a declared command", () => {
   const unknown = TOOL_CATALOG.filter(
     (entry) => !isDeclaredExample(entry.cli),
   ).map((entry) => `${entry.tool}: ${entry.cli}`);
+  assert.deepEqual(unknown, []);
+});
+
+test("every CLI command the operation catalog declares exists", () => {
+  const unknown = OPERATIONS.flatMap((operation) => {
+    const cli = operation.interfaces.cli;
+    if (cli.status !== "available") return [];
+    return [
+      ...cli.commands.filter((command) => !commands.has(command)),
+      ...(cli.example && !isDeclaredExample(cli.example) ? [cli.example] : []),
+    ].map((name) => `${operation.id}: ${name}`);
+  });
   assert.deepEqual(unknown, []);
 });
 

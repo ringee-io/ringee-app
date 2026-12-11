@@ -19,8 +19,9 @@ import {
  * the trust hints. A parameter only one side has is a flag the CLI cannot send
  * or one the server silently drops.
  *
- * Reported, not enforced, until DP-203 makes one source of both: constraint
- * and wording differences (docs/developer-platform/DRIFT-REPORT.md).
+ * Since DP-203 the server registers this package's schemas (one source), so
+ * every kind of difference is enforced: one now means the recorded baseline
+ * and the schemas disagree (docs/developer-platform/DRIFT-REPORT.md).
  */
 const server = JSON.parse(
   readFileSync(
@@ -109,14 +110,19 @@ test("notices a parameter or hint one side lost (negative check)", () => {
   assert.ok(kinds.includes("annotation readOnlyHint"), kinds.join("; "));
 });
 
-test("drift between the two schema sets (report-only until DP-203)", (t) => {
+test("no drift of any kind since the server registers these schemas (DP-203)", (t) => {
   const counts = new Map<string, number>();
   for (const item of drift.items) {
     counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
   }
   t.diagnostic(
-    `${drift.items.length} differences: ${[...counts]
-      .map(([kind, count]) => `${count} ${kind}`)
-      .join(", ")}. Details: docs/developer-platform/DRIFT-REPORT.md`,
+    `${drift.items.length} differences${[...counts]
+      .map(([kind, count]) => `, ${count} ${kind}`)
+      .join("")}. Details: docs/developer-platform/DRIFT-REPORT.md`,
+  );
+  assert.deepEqual(
+    drift.items.map((item) => `${item.tool} ${item.path}: ${item.kind}`),
+    [],
+    "Record the MCP baseline (UPDATE_CONTRACTS=1 pnpm --filter ./apps/backend run test:contracts) after changing a schema in src/schemas",
   );
 });

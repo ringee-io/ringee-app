@@ -36,6 +36,8 @@ export interface McpToolSnapshot {
   description: string;
   annotations: Record<string, unknown>;
   inputSchema: JsonSchema;
+  /** Present once the tool declares one (DP-204). */
+  outputSchema?: JsonSchema;
 }
 
 export interface McpContractSnapshot {
@@ -182,7 +184,57 @@ function compareTool(
   )) {
     out.push({ ...difference, subject: before.name });
   }
+  out.push(...compareOutputs(before, after));
   return out;
+}
+
+/**
+ * Output schemas run the other way (DP-204): a client validates what the
+ * server sends against the schema it cached, so a change is breaking when the
+ * tool may now return something the old schema refused — a wider type, a
+ * property no longer guaranteed, a removed schema. Comparing the candidate as
+ * "before" and the baseline as "after" asks exactly that.
+ */
+function compareOutputs(
+  before: McpToolSnapshot,
+  after: McpToolSnapshot,
+): ContractDifference[] {
+  const subject = before.name;
+  if (!before.outputSchema && !after.outputSchema) return [];
+  if (!after.outputSchema) {
+    return [
+      {
+        severity: "breaking",
+        subject,
+        path: "outputSchema",
+        message: "output schema removed: clients lose the structure they read",
+      },
+    ];
+  }
+  if (!before.outputSchema) {
+    return [
+      {
+        severity: "additive",
+        subject,
+        path: "outputSchema",
+        message: "output schema added",
+      },
+    ];
+  }
+  return compareSchemas(
+    after.outputSchema,
+    before.outputSchema,
+    "outputSchema",
+    "output",
+  ).map(
+    (difference): ContractDifference => ({
+      ...difference,
+      // Narrowing what a tool returns cannot break a client; it is reviewed.
+      severity: difference.severity === "breaking" ? "breaking" : "changed",
+      subject,
+      message: `output: ${difference.message}`,
+    }),
+  );
 }
 
 /**
@@ -194,6 +246,12 @@ export function compareSchemas(
   before: JsonSchema | boolean | undefined,
   after: JsonSchema | boolean | undefined,
   path: string,
+  /**
+   * `output` when `before` is the candidate output and `after` the baseline a
+   * client validates with (see `compareOutputs`): a property only `before`
+   * has is then new output, safe while `after` allows extra properties.
+   */
+  direction: "input" | "output" = "input",
 ): ContractDifference[] {
   const out: ContractDifference[] = [];
   const push = (severity: Severity, at: string, message: string) =>
@@ -239,6 +297,7 @@ export function compareSchemas(
             branch,
             afterBranches?.[index],
             `${path}.oneOf[${index}]`,
+            direction,
           ),
         ) ?? [];
       const reverse =
@@ -247,6 +306,7 @@ export function compareSchemas(
             branch,
             beforeBranches?.[index],
             `${path}.oneOf[${index}]`,
+            direction,
           ),
         ) ?? [];
       if (
@@ -269,7 +329,12 @@ export function compareSchemas(
       }
     }
     out.push(
-      ...compareSchemas(stripUnion(b, "oneOf"), stripUnion(a, "oneOf"), path),
+      ...compareSchemas(
+        stripUnion(b, "oneOf"),
+        stripUnion(a, "oneOf"),
+        path,
+        direction,
+      ),
     );
     return out;
   }
@@ -283,7 +348,12 @@ export function compareSchemas(
     beforeList.forEach((branch, index) => {
       const matched = afterList
         .map((candidate) =>
-          compareSchemas(branch, candidate, `${path}.anyOf[${index}]`),
+          compareSchemas(
+            branch,
+            candidate,
+            `${path}.anyOf[${index}]`,
+            direction,
+          ),
         )
         .filter(
           (differences) => !differences.some((d) => d.severity === "breaking"),
@@ -307,7 +377,12 @@ export function compareSchemas(
     // anyOf is conjoined with its siblings; a matching branch cannot erase a
     // new minLength, type, pattern, object rule, or other outer constraint.
     out.push(
-      ...compareSchemas(stripUnion(b, "anyOf"), stripUnion(a, "anyOf"), path),
+      ...compareSchemas(
+        stripUnion(b, "anyOf"),
+        stripUnion(a, "anyOf"),
+        path,
+        direction,
+      ),
     );
     return out;
   }
@@ -390,10 +465,14 @@ export function compareSchemas(
   for (const [name, schema] of Object.entries(bProps)) {
     const at = `${path}.properties.${name}`;
     if (!(name in aProps)) {
-      push("breaking", at, "parameter removed or renamed");
+      if (direction === "output" && a.additionalProperties !== false) {
+        push("additive", at, "new output property");
+      } else {
+        push("breaking", at, "parameter removed or renamed");
+      }
       continue;
     }
-    out.push(...compareSchemas(schema, aProps[name], at));
+    out.push(...compareSchemas(schema, aProps[name], at, direction));
   }
   for (const name of Object.keys(aProps)) {
     if (name in bProps) continue;
@@ -402,6 +481,7 @@ export function compareSchemas(
       b.additionalProperties as JsonSchema | boolean | undefined,
       aProps[name],
       at,
+      direction,
     );
     const narrowsFallback = fallbackDifferences.some(
       (difference) => difference.severity === "breaking",
@@ -439,6 +519,7 @@ export function compareSchemas(
         bExtra as JsonSchema | boolean | undefined,
         aExtra as JsonSchema | boolean | undefined,
         `${path}.additionalProperties`,
+        direction,
       ),
     );
   }
@@ -450,6 +531,7 @@ export function compareSchemas(
         b.items as JsonSchema | undefined,
         a.items as JsonSchema | undefined,
         `${path}.items`,
+        direction,
       ),
     );
   }

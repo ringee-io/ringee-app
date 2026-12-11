@@ -2,24 +2,28 @@
 
 Audit, architecture and implementation plan for one programmable platform with
 shared business logic, consistent contracts, automated parity and full backward
-compatibility. **Status:** Phases 0 and 1 are implemented locally on branch
-`feat/developer-platform-phase-0`; validation and rollout status are in
+compatibility. **Status:** Phases 0 and 1 are in PR #198 (branch
+`feat/developer-platform-phase-0`); Phase 2 is implemented locally on
+`feat/developer-platform-phase-2`, with an `outputSchema` per MCP tool and
+decision D-15 still open. Validation and rollout status are in
 [PROGRESS.md](PROGRESS.md). Phase 1 prepares the recommendations for decisions
 D-04, D-05, D-06 and D-09 for review; their rollout approval remains pending.
-The audit summary below records the original baseline; current source coverage
-is in [PARITY-MATRIX.md](PARITY-MATRIX.md). No deployment or CLI release has run.
+The audit summary below records the original baseline; current coverage is
+generated from the operation catalog into [PARITY-MATRIX.md](PARITY-MATRIX.md).
+No deployment or CLI release has run.
 
-| Document                                         | Read it for                                                                  |
-| ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| [AUDIT.md](AUDIT.md)                             | What exists today, with evidence, and what is wrong with it                  |
-| [PARITY-MATRIX.md](PARITY-MATRIX.md)             | Every programmable operation, per interface, with coverage numbers           |
-| [ARCHITECTURE.md](ARCHITECTURE.md)               | The recommended design, the alternatives and why they lost                   |
-| [COMPATIBILITY.md](COMPATIBILITY.md)             | What n8n, the published CLI, MCP clients and webhooks rely on, and the gates |
-| [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) | Phases, tasks, effort, risks, acceptance, rollback, decisions                |
-| [TESTING-PLAN.md](TESTING-PLAN.md)               | Test layers, consumer contracts and CI gates                                 |
-| [PROGRESS.md](PROGRESS.md)                       | Status, milestones, metrics, decisions and risks                             |
-| [DRIFT-REPORT.md](DRIFT-REPORT.md)               | Generated: differences between the two MCP schema sets (DP-005)              |
-| [parity-manifest.json](parity-manifest.json)     | The parity matrix as data, read by `pnpm parity:report` (DP-007)             |
+| Document                                         | Read it for                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| [AUDIT.md](AUDIT.md)                             | What exists today, with evidence, and what is wrong with it                                 |
+| [PARITY-MATRIX.md](PARITY-MATRIX.md)             | Every programmable operation, per interface, with coverage numbers                          |
+| [ARCHITECTURE.md](ARCHITECTURE.md)               | The recommended design, the alternatives and why they lost                                  |
+| [COMPATIBILITY.md](COMPATIBILITY.md)             | What n8n, the published CLI, MCP clients and webhooks rely on, and the gates                |
+| [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) | Phases, tasks, effort, risks, acceptance, rollback, decisions                               |
+| [TESTING-PLAN.md](TESTING-PLAN.md)               | Test layers, consumer contracts and CI gates                                                |
+| [PROGRESS.md](PROGRESS.md)                       | Status, milestones, metrics, decisions and risks                                            |
+| [DRIFT-REPORT.md](DRIFT-REPORT.md)               | Generated: differences between the two MCP schema sets (DP-005), zero since DP-203          |
+| [parity-manifest.json](parity-manifest.json)     | Generated from the operation catalog; read by `pnpm parity:report` (DP-007)                 |
+| [generated/](generated/)                         | Generated from the catalog (DP-206): MCP tool and CLI references, OpenAPI 3.1 for `/api/v1` |
 
 ## Executive summary
 
