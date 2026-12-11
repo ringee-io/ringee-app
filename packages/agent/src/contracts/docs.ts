@@ -487,8 +487,13 @@ function shapeSchema(fields: Record<string, string>): JsonSchema {
   };
 }
 
+/**
+ * Refusal bodies as public-api.contract.spec.ts asserts them: a 400 comes from
+ * a service (Error) or from the validation pipe, which adds `fields`
+ * (ValidationError); every other refusal, 422 included, is an Error.
+ */
 const ERROR_SHAPE_FOR_STATUS = (status: number) =>
-  status === 422 || status === 400 ? "ValidationError" : "Error";
+  status === 400 ? "Error|ValidationError" : "Error";
 
 export function renderOpenApi(contract: PublicContract): JsonSchema {
   const byRoute = new Map<string, Operation>();
@@ -538,18 +543,19 @@ export function renderOpenApi(contract: PublicContract): JsonSchema {
     for (const status of route.status) {
       const success = status < 300;
       const shape = success ? route.response : ERROR_SHAPE_FOR_STATUS(status);
+      // A download (calls.recording) declares its media type, and OpenAPI 3.1
+      // describes binary content without a schema. Its refusals are JSON.
+      const download = success
+        ? route.responseHeaders?.["Content-Type"]
+        : undefined;
+      const content = download
+        ? { [download]: shape ? { schema: fieldSchema(shape) } : {} }
+        : shape
+          ? { "application/json": { schema: fieldSchema(shape) } }
+          : undefined;
       responses[String(status)] = {
         description: success ? "Success" : "Refused",
-        ...(shape
-          ? {
-              content: {
-                [route.responseHeaders?.["Content-Type"] ?? "application/json"]:
-                  {
-                    schema: fieldSchema(shape),
-                  },
-              },
-            }
-          : {}),
+        ...(content ? { content } : {}),
         ...(success && route.responseHeaders
           ? {
               headers: Object.fromEntries(

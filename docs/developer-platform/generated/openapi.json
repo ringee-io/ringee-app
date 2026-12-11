@@ -1,0 +1,2142 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Ringee Public API",
+    "version": "1",
+    "description": "The Public API (/api/v1) that Custom Integration keys call, as its consumers rely on it: every route, status, header and required response field of the consumer contract (apps/backend/test/contracts/public-api.contract.json), with each route's catalog operation and policy. Responses may gain fields. Request field types are validated by the routes' DTOs and not described here yet. Generated from `packages/agent/src/operations` by `pnpm docs:generate`; do not edit by hand."
+  },
+  "servers": [
+    {
+      "url": "/api",
+      "description": "Your Ringee API origin"
+    }
+  ],
+  "security": [
+    {
+      "apiKeyHeader": []
+    },
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/v1/capabilities": {
+      "get": {
+        "operationId": "capabilities.get",
+        "summary": "Capabilities",
+        "description": "What the Public API supports, as integrations discover it. Catalog operation `capabilities.get` (WS-4).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai-voice-agents": {
+      "get": {
+        "operationId": "voiceAgents.list",
+        "summary": "AI voice agents",
+        "description": "The workspace's AI voice agents, and the variables each type accepts. Catalog operation `voiceAgents.list` (VA-1).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "voiceAgents.createQualification",
+        "summary": "Create a qualification agent",
+        "description": "Create an editable Lead Qualification voice agent from a template. Catalog operation `voiceAgents.createQualification` (VA-8).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "admin",
+          "memberScoped": false,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "none",
+          "billing": "none"
+        },
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai-voice-agents/phone-numbers": {
+      "get": {
+        "operationId": "voiceAgents.callerNumbers",
+        "summary": "Caller numbers",
+        "description": "The numbers the workspace may call from. Catalog operation `voiceAgents.callerNumbers` (VA-3).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CallerNumber"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai-voice-agents/{agentId}": {
+      "get": {
+        "operationId": "voiceAgents.get",
+        "summary": "Get voice agent",
+        "description": "One AI voice agent and the variables it accepts. Catalog operation `voiceAgents.get` (VA-2).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai-voice-agents/{agentId}/calls": {
+      "post": {
+        "operationId": "voiceAgents.call",
+        "summary": "Start an AI voice agent call",
+        "description": "Have an agent call someone and hold the conversation. A real, billed call. Catalog operation `voiceAgents.call` (VA-4).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "sensitive",
+          "confirmation": "human",
+          "idempotency": "key",
+          "billing": "ringee_credits"
+        },
+        "parameters": [
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to": {},
+                  "from_number_id": {},
+                  "variables": {},
+                  "metadata": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedCall"
+                }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true (on a replay)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedCall"
+                }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true (on a replay)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedCall"
+                }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true (on a replay)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "voiceAgents.calls",
+        "summary": "Agent calls",
+        "description": "One agent's calls. Catalog operation `voiceAgents.calls` (VA-7).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentCallPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai-voice-agents/calls/{callId}": {
+      "get": {
+        "operationId": "voiceAgents.callResult",
+        "summary": "AI voice agent call result",
+        "description": "Outcome, summary and extracted data for one agent call, once it has ended. Catalog operation `voiceAgents.callResult` (VA-5).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "callId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentCallResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai-voice-agents/calls/{callId}/cancel": {
+      "post": {
+        "operationId": "voiceAgents.cancelCall",
+        "summary": "Cancel a queued AI voice agent call",
+        "description": "Withdraw an agent call before it is dialed. Requires human confirmation. Catalog operation `voiceAgents.cancelCall` (VA-6).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "destructive",
+          "confirmation": "flag",
+          "idempotency": "natural",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "callId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelledCall"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai-voice-agents/{agentId}/qualification": {
+      "patch": {
+        "operationId": "voiceAgents.updateQualification",
+        "summary": "Update qualification settings",
+        "description": "Replace validated qualification questions, scoring and actions. Catalog operation `voiceAgents.updateQualification` (VA-9).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "admin",
+          "memberScoped": false,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "none",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai-voice-agents/qualification/templates": {
+      "get": {
+        "operationId": "voiceAgents.qualificationTemplates",
+        "summary": "Qualification templates",
+        "description": "The lead qualification templates an agent can start from. Catalog operation `voiceAgents.qualificationTemplates` (VA-10).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/v1/ai-voice-agents/qualification/results": {
+      "get": {
+        "operationId": "voiceAgents.qualifications",
+        "summary": "Lead qualifications",
+        "description": "Filter qualification results by score, status and classification. Catalog operation `voiceAgents.qualifications` (VA-11).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/v1/contacts": {
+      "get": {
+        "operationId": "contacts.search",
+        "summary": "Search contacts",
+        "description": "Find existing contacts by name, phone, email or company. Use \"*\" to list all. Catalog operation `contacts.search` (CT-1).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "contacts.create",
+        "summary": "Create contact",
+        "description": "Add a new contact (phone must be unique, E.164). Catalog operation `contacts.create` (CT-3).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "none",
+          "billing": "none"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phoneNumber": {},
+                  "name": {},
+                  "firstName": {},
+                  "lastName": {},
+                  "email": {},
+                  "organization": {},
+                  "jobTitle": {},
+                  "state": {},
+                  "website": {},
+                  "revenue": {},
+                  "companySize": {},
+                  "source": {},
+                  "note": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "contacts.upsert",
+        "summary": "Create or update contact",
+        "description": "Create a contact, or update the one with the same phone number. Catalog operation `contacts.upsert` (CT-4).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "natural",
+          "billing": "none"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phoneNumber": {},
+                  "name": {},
+                  "firstName": {},
+                  "lastName": {},
+                  "email": {},
+                  "organization": {},
+                  "jobTitle": {},
+                  "state": {},
+                  "website": {},
+                  "revenue": {},
+                  "companySize": {},
+                  "source": {},
+                  "note": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpsertedContact"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpsertedContact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/contacts/{contactId}": {
+      "get": {
+        "operationId": "contacts.get",
+        "summary": "Get contact",
+        "description": "Full record for one contact, including recent activity. Catalog operation `contacts.get` (CT-2).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "contacts.update",
+        "summary": "Update contact",
+        "description": "Patch fields on an existing contact you own. Catalog operation `contacts.update` (CT-5).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "write",
+          "confirmation": "none",
+          "idempotency": "natural",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phoneNumber": {},
+                  "name": {},
+                  "firstName": {},
+                  "lastName": {},
+                  "email": {},
+                  "organization": {},
+                  "jobTitle": {},
+                  "state": {},
+                  "website": {},
+                  "revenue": {},
+                  "companySize": {},
+                  "source": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "contacts.delete",
+        "summary": "Delete contact",
+        "description": "Soft-delete a contact. Double-confirmation required. Catalog operation `contacts.delete` (CT-6).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "destructive",
+          "confirmation": "double",
+          "idempotency": "natural",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "confirm_phone_number",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedContact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/calls": {
+      "get": {
+        "operationId": "calls.list",
+        "summary": "List calls",
+        "description": "List calls with full detail — outcome, transcription and recording URL. Filter by contact, outcome, status or date. Catalog operation `calls.list` (CL-1).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "contact_id",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/calls/{callId}": {
+      "get": {
+        "operationId": "calls.get",
+        "summary": "Get call",
+        "description": "One call, shaped like the call events. Catalog operation `calls.get` (CL-2).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "callId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/calls/{callId}/recording": {
+      "get": {
+        "operationId": "calls.recording",
+        "summary": "Call recording",
+        "description": "The recording of one call. Catalog operation `calls.recording` (CL-3).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": true,
+          "sensitivity": "read",
+          "confirmation": "none",
+          "idempotency": "safe",
+          "billing": "none"
+        },
+        "parameters": [
+          {
+            "name": "callId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "audio/mpeg": {}
+            },
+            "headers": {
+              "Content-Type": {
+                "description": "audio/mpeg",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "attachment; filename=\"recording-<callId>.mp3\"",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "private, no-store",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/custom/click-to-call": {
+      "post": {
+        "operationId": "calls.dialerLink",
+        "summary": "Dialer link",
+        "description": "Hand a call to a person's device through a dialer link; never dialed server-side. Catalog operation `calls.dialerLink` (CL-6).",
+        "x-ringee-policy": {
+          "workspace": "any",
+          "authority": "member",
+          "memberScoped": false,
+          "sensitivity": "sensitive",
+          "confirmation": "none",
+          "idempotency": "none",
+          "billing": "none"
+        },
+        "security": [
+          {
+            "apiKeyHeader": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phoneNumber": {},
+                  "agentEmail": {},
+                  "fromNumber": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DialerLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Ringee-Api-Key",
+        "description": "A Custom Integration key (cik_live_…). Send it here or as a bearer token, never both."
+      },
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number"
+          },
+          "message": {
+            "type": ["string", "array"]
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": ["statusCode", "message", "error"],
+        "additionalProperties": true
+      },
+      "Refusal": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number"
+          },
+          "message": {
+            "type": ["string", "array"]
+          }
+        },
+        "required": ["statusCode", "message"],
+        "additionalProperties": true
+      },
+      "ValidationError": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number"
+          },
+          "message": {
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object"
+          }
+        },
+        "required": ["statusCode", "message", "error", "fields"],
+        "additionalProperties": true
+      },
+      "CodedError": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number"
+          },
+          "message": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": ["statusCode", "message", "error", "code"],
+        "additionalProperties": true
+      },
+      "Capabilities": {
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "type": "number"
+          },
+          "capabilities": {
+            "type": "object"
+          }
+        },
+        "required": ["apiVersion", "capabilities"],
+        "additionalProperties": true
+      },
+      "Variable": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": ["key", "label", "required", "description"],
+        "additionalProperties": true
+      },
+      "CallerNumber": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "isoCountry": {
+            "type": ["string", "null"]
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "phoneNumber", "isoCountry", "kind"],
+        "additionalProperties": true
+      },
+      "Agent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "voice": {
+            "type": ["string", "null"]
+          },
+          "callCount": {
+            "type": "number"
+          },
+          "callerNumberId": {
+            "type": ["string", "null"]
+          },
+          "callsFrom": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "status",
+          "voice",
+          "callCount",
+          "callerNumberId",
+          "callsFrom",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": true
+      },
+      "AgentDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "voice": {
+            "type": ["string", "null"]
+          },
+          "callCount": {
+            "type": "number"
+          },
+          "callerNumberId": {
+            "type": ["string", "null"]
+          },
+          "callsFrom": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Variable"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "status",
+          "voice",
+          "callCount",
+          "callerNumberId",
+          "callsFrom",
+          "createdAt",
+          "updatedAt",
+          "variables"
+        ],
+        "additionalProperties": true
+      },
+      "AgentList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Agent"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "callerNumbers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallerNumber"
+            }
+          },
+          "variablesByType": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "limit",
+          "callerNumbers",
+          "variablesByType"
+        ],
+        "additionalProperties": true
+      },
+      "StartedCall": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "idempotent_replayed": {
+            "type": "boolean"
+          },
+          "queued_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "status"],
+        "additionalProperties": true
+      },
+      "AgentCallResult": {
+        "type": "object",
+        "properties": {
+          "call_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": ["string", "null"]
+          },
+          "summary": {
+            "type": ["string", "null"]
+          },
+          "sentiment": {
+            "type": ["string", "null"]
+          },
+          "extracted_data": {
+            "type": "object"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "queued_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "qualification": {
+            "type": "object"
+          },
+          "qualification_configuration_version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "call_id",
+          "status",
+          "outcome",
+          "summary",
+          "sentiment",
+          "extracted_data",
+          "metadata"
+        ],
+        "additionalProperties": true
+      },
+      "AgentCallPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentCallResult"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": ["data", "total", "page", "limit"],
+        "additionalProperties": true
+      },
+      "CancelledCall": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "status"],
+        "additionalProperties": true
+      },
+      "Contact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "firstName": {
+            "type": ["string", "null"]
+          },
+          "lastName": {
+            "type": ["string", "null"]
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "email": {
+            "type": ["string", "null"]
+          },
+          "company": {
+            "type": ["string", "null"]
+          },
+          "jobTitle": {
+            "type": ["string", "null"]
+          },
+          "state": {
+            "type": ["string", "null"]
+          },
+          "website": {
+            "type": ["string", "null"]
+          },
+          "revenue": {
+            "type": ["string", "null"]
+          },
+          "companySize": {
+            "type": ["string", "null"]
+          },
+          "source": {
+            "type": ["string", "null"]
+          },
+          "lastCallAt": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "firstName",
+          "lastName",
+          "phoneNumber",
+          "email",
+          "company",
+          "jobTitle",
+          "state",
+          "website",
+          "revenue",
+          "companySize",
+          "source",
+          "lastCallAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": true
+      },
+      "UpsertedContact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "created": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "phoneNumber", "createdAt", "updatedAt", "created"],
+        "additionalProperties": true
+      },
+      "ContactPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          }
+        },
+        "required": ["data", "total", "page", "limit", "totalPages"],
+        "additionalProperties": true
+      },
+      "DeletedContact": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["deleted", "id"],
+        "additionalProperties": true
+      },
+      "CallSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "source": {
+            "type": ["string", "null"]
+          },
+          "fromNumber": {
+            "type": "string"
+          },
+          "toNumber": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": ["string", "null"]
+          },
+          "startedAt": {
+            "type": ["string", "null"]
+          },
+          "answeredAt": {
+            "type": ["string", "null"]
+          },
+          "endedAt": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "durationSeconds": {
+            "type": ["number", "null"]
+          },
+          "outcome": {
+            "type": ["string", "null"]
+          },
+          "outcomeNote": {
+            "type": ["string", "null"]
+          },
+          "dispositionName": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "id",
+          "direction",
+          "status",
+          "source",
+          "fromNumber",
+          "toNumber",
+          "contactId",
+          "startedAt",
+          "answeredAt",
+          "endedAt",
+          "createdAt",
+          "durationSeconds",
+          "outcome",
+          "outcomeNote",
+          "dispositionName"
+        ],
+        "additionalProperties": true
+      },
+      "CallPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallSummary"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          }
+        },
+        "required": ["data", "total", "page", "limit", "totalPages"],
+        "additionalProperties": true
+      },
+      "CallDetail": {
+        "type": "object",
+        "properties": {
+          "callId": {
+            "type": "string"
+          },
+          "fromNumber": {
+            "type": "string"
+          },
+          "toNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "answeredAt": {
+            "type": "string"
+          },
+          "endedAt": {
+            "type": "string"
+          },
+          "durationSeconds": {
+            "type": "number"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "outcomeNote": {
+            "type": "string"
+          },
+          "disposition": {
+            "type": "object"
+          },
+          "contact": {
+            "type": "object"
+          },
+          "recording": {
+            "type": "object"
+          },
+          "transcription": {
+            "type": "object"
+          },
+          "voiceAgentCall": {
+            "type": "object"
+          },
+          "meetings": {
+            "type": "array"
+          },
+          "callbacks": {
+            "type": "array"
+          },
+          "campaignAttempts": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "callId",
+          "fromNumber",
+          "toNumber",
+          "status",
+          "direction",
+          "createdAt",
+          "meetings",
+          "callbacks",
+          "campaignAttempts"
+        ],
+        "additionalProperties": true
+      },
+      "DialerLink": {
+        "type": "object",
+        "properties": {
+          "dialerUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "toNumber": {
+            "type": "string"
+          },
+          "fromNumber": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "dialerUrl",
+          "expiresAt",
+          "toNumber",
+          "fromNumber",
+          "contactId"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}

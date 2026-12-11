@@ -45,12 +45,24 @@ function operationText(operation: Operation): string {
   return `\`${operation.id}\` (${operation.matrixId}${tool})`;
 }
 
-const CONFIRMATION: Record<Operation["policy"]["confirmation"], string> = {
-  none: "",
-  human: "Asks for confirmation; pass `--yes` to skip the prompt.",
-  flag: "Needs explicit confirmation (`--yes`).",
-  double:
-    "Needs explicit confirmation and a value read back (`--yes` and the flag it names).",
+/**
+ * The confirmation an operation needs, as this command takes it. `human` is a
+ * person's go-ahead, which an assistant gets before running the command; the
+ * command never prompts. `--yes` is named only where the command declares it.
+ */
+const CONFIRMATION: Record<
+  Operation["policy"]["confirmation"],
+  (takesYes: boolean) => string
+> = {
+  none: () => "",
+  human: (takesYes) =>
+    takesYes
+      ? "A person confirms first: the command refuses to run without `--yes`, which an assistant passes only after the person agrees."
+      : "A person confirms first: an assistant asks before running it, since the command itself does not ask.",
+  flag: (takesYes) =>
+    `Needs explicit confirmation${takesYes ? " (`--yes`)" : ""}.`,
+  double: (takesYes) =>
+    `Needs explicit confirmation and a value read back${takesYes ? " (`--yes` and the flag it names)" : ""}.`,
 };
 
 export function renderCliReference(program: Command = buildProgram()): string {
@@ -88,8 +100,13 @@ export function renderCliReference(program: Command = buildProgram()): string {
           `Operation: ${operations.map(operationText).join("; ")}.`,
           "",
         );
+        const takesYes = command.options.some(
+          (option) => option.long === "--yes",
+        );
         const confirmation = operations
-          .map((operation) => CONFIRMATION[operation.policy.confirmation])
+          .map((operation) =>
+            CONFIRMATION[operation.policy.confirmation](takesYes),
+          )
           .find(Boolean);
         if (confirmation) lines.push(confirmation, "");
       }
