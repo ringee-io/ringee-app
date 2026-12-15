@@ -11,6 +11,8 @@ import { registerPipelines } from "./commands/pipelines.js";
 import { registerVoiceAgents } from "./commands/voice-agents.js";
 import { registerConfig } from "./commands/config.js";
 import { registerAuth } from "./commands/auth.js";
+import { registerCall } from "./commands/call.js";
+import { addCatalogHelp } from "./catalog.js";
 import { c } from "./ui.js";
 
 /**
@@ -47,7 +49,7 @@ export function buildProgram(): Command {
         `  ${c.dim("ringee pipelines results objection_intelligence --org")}\n` +
         `  ${c.dim("ringee config check")}\n\n` +
         `Log in with \`ringee login\`. For CI or agents set RINGEE_API_KEY instead\n` +
-        `(RINGEE_MCP_URL and RINGEE_BACKEND_URL + RINGEE_USER_ID still work).`,
+        `(optionally with RINGEE_MCP_URL). UUID-based MCP URLs now return 410.`,
     );
 
   registerAuth(program);
@@ -61,6 +63,8 @@ export function buildProgram(): Command {
   registerPipelines(program);
   registerVoiceAgents(program);
   registerConfig(program);
+  registerCall(program);
+  addCatalogHelp(program);
 
   return program;
 }

@@ -224,6 +224,11 @@ three references show the new operations.
 **Rollback.** New routes and tools are additive and not advertised in
 `capabilities` until verified on staging; revert per PR.
 
+**Outcome (2026-12-10).** The Contacts pilot covers CT-1 through CT-6, CT-8 and
+CT-12, the existing activity view now declared as its own operation. The two new
+MCP tools and CLI commands share the note and upsert methods with the Public
+API. [PROGRESS.md](PROGRESS.md#phase-3-results) records verification and rollout.
+
 ### Phase 4 — Expansion waves
 
 Each operation follows the workflow in §4. Waves run in parallel by resource.
@@ -242,6 +247,11 @@ wave B by default.
 
 **Acceptance criteria.** Milestones M4 and M5 in §5.
 
+**Outcome (2026-12-11).** Waves A and B are implemented locally and meet the
+numeric targets. Wave C waits for decisions D-10 and D-11. Phase 5 carries the
+enforcement work in M5. See [PROGRESS.md](PROGRESS.md#phase-4-results) for
+coverage and rollout status.
+
 **Rollback.** Per operation; unadvertised routes and new tools can be removed
 before any client depends on them.
 
@@ -257,6 +267,12 @@ before any client depends on them.
 | DP-506 | Optional: Public API request log per integration (needs a table: decision and manual migration)                                                                                     |
 
 Effort 5–8 days; DP-501 and DP-502 can land as soon as Phase 2 is done.
+
+**Outcome (2026-12-15).** DP-501 through DP-505 are implemented locally.
+The new parity gate inspects registered adapters, and the developer guides
+and source CLI changes are available in this branch. The CLI release awaits
+D-12. The optional request log requires a schema decision. See
+[PROGRESS.md](PROGRESS.md#phase-5-results).
 
 ## 3. Parallel tracks and critical path
 
@@ -295,7 +311,7 @@ The nine steps in the brief, mapped to artifacts and checks:
 | 8. Integration compatibility            | Contract suites, published CLI fixtures, template replay                                             | CI gates (COMPATIBILITY §6)                                           |
 | 9. Documentation                        | Regenerated OpenAPI and references; prose quickstart when the use case is new                        | Stale-generated-file check                                            |
 
-Text proposed for `AGENTS.md` (DP-501):
+Contributor guidance (DP-501):
 
 > **Programmable operations.** An operation reachable from the Public API, the
 > CLI or MCP is declared once in `packages/agent/src/operations` with its
@@ -336,23 +352,33 @@ exclusion or a tracked decision.
 
 ## 7. Decisions requiring approval
 
-| ID   | Decision                                                                                                                                                                                      | Recommendation                                                                                                     | Blocks                                              |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| D-01 | Architecture option C and the catalog in `packages/agent`                                                                                                                                     | Approve                                                                                                            | Phase 2                                             |
-| D-02 | Pilot resource                                                                                                                                                                                | Contacts                                                                                                           | Phase 3                                             |
-| D-03 | Naming for new public routes                                                                                                                                                                  | camelCase bodies and responses, snake_case query parameters (the current majority on `/v1`); never rename old ones | Wave A                                              |
-| D-04 | MCP refusals as `isError: true` (keeping `ok` and `error`), CLI exit code 1                                                                                                                   | Approve                                                                                                            | DP-107, DP-504                                      |
-| D-05 | Read semantics for members on contacts-by-outcome (and any aggregate a member reads)                                                                                                          | Same narrowing as call history                                                                                     | DP-101                                              |
-| D-06 | `dnc.created` for every number of a bulk add                                                                                                                                                  | Approve, announced as new events to existing subscribers                                                           | DP-106                                              |
-| D-07 | Calling templates that require `queuedCalls === false`                                                                                                                                        | Per-integration dispatch window plus a new capability key; template JSON update only, no node release              | Template fix                                        |
-| D-08 | Integration keys when their creator is blocked or leaves                                                                                                                                      | Keep current behavior; revisit with customer notice                                                                | None now                                            |
-| D-09 | Idempotency scope for personal keys                                                                                                                                                           | User plus workspace                                                                                                | DP-104                                              |
-| D-10 | Public exposure of sensitive groups (call sessions, leads, outcomes, analytics, balance) and a dialer link on MCP/CLI                                                                         | Decide per group; none in waves A–B                                                                                | Wave C                                              |
-| D-11 | Webhook subscription API (table, delivery change, manual migration)                                                                                                                           | Yes, after wave B                                                                                                  | EV-1                                                |
-| D-12 | CLI release policy: when to bump to 0.4.0 (publishes automatically on merge); manual approval on the `npm` environment                                                                        | Add approval, release after Phase 3                                                                                | DP-504                                              |
-| D-13 | External id on callbacks for idempotent create (manual migration)                                                                                                                             | Yes, with the callbacks slice if the customer still needs it                                                       | Part of wave B                                      |
-| D-14 | Split `McpFunc` per resource                                                                                                                                                                  | Yes, before waves                                                                                                  | DP-208                                              |
-| D-15 | New optional parameters on published MCP tools: the DP-003 gate calls them breaking, because the server strips unknown arguments today and a typed parameter refuses values it used to ignore | Treat them as additive (undeclared arguments are not a supported contract) and record the rule in COMPATIBILITY §1 | Wave A filters, `utcOffset` on `get_call_analytics` |
+| ID   | Decision                                                                                                               | Recommendation                                                                                                     | Blocks                                      |
+| ---- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| D-01 | Architecture option C and the catalog in `packages/agent`                                                              | Approve                                                                                                            | Phase 2                                     |
+| D-02 | Pilot resource                                                                                                         | Contacts                                                                                                           | Phase 3                                     |
+| D-03 | Naming for new public routes                                                                                           | camelCase bodies and responses, snake_case query parameters (the current majority on `/v1`); never rename old ones | Wave A                                      |
+| D-04 | MCP refusals as `isError: true` (keeping `ok` and `error`), CLI exit code 1                                            | Approve                                                                                                            | DP-107, DP-504                              |
+| D-05 | Read semantics for members on contacts-by-outcome (and any aggregate a member reads)                                   | Same narrowing as call history                                                                                     | DP-101                                      |
+| D-06 | `dnc.created` for every number of a bulk add                                                                           | Approve, announced as new events to existing subscribers                                                           | DP-106                                      |
+| D-07 | Calling templates that require `queuedCalls === false`                                                                 | Per-integration dispatch window plus a new capability key; template JSON update only, no node release              | Template fix                                |
+| D-08 | Integration keys when their creator is blocked or leaves                                                               | Keep current behavior; revisit with customer notice                                                                | None now                                    |
+| D-09 | Idempotency scope for personal keys                                                                                    | User plus workspace                                                                                                | DP-104                                      |
+| D-10 | Public exposure of sensitive groups (call sessions, leads, outcomes, analytics, balance) and a dialer link on MCP/CLI  | Decide per group; none in waves A–B                                                                                | Wave C                                      |
+| D-11 | Webhook subscription API (table, delivery change, manual migration)                                                    | Yes, after wave B                                                                                                  | EV-1                                        |
+| D-12 | CLI release policy: when to bump to 0.4.0 (publishes automatically on merge); manual approval on the `npm` environment | Add approval, release after Phase 3                                                                                | DP-504                                      |
+| D-13 | External id on callbacks for idempotent create (manual migration)                                                      | Yes, with the callbacks slice if the customer still needs it                                                       | Part of wave B                              |
+| D-14 | Split `McpFunc` per resource                                                                                           | Yes, before waves                                                                                                  | DP-208                                      |
+| D-15 | When to add optional inputs to published MCP tools                                                                     | Add an optional property only when it preserves the values the old fallback allowed. See the example below.        | Policy for future changes to existing tools |
+
+For D-15, `additionalProperties: false` previously disallowed the new name, so
+it can be added as an optional property. If `additionalProperties` is a schema,
+the new property must accept every value allowed by that fallback. For example,
+[`start_ai_voice_agent_call`](generated/mcp-tools.md#start_ai_voice_agent_call)
+uses a string fallback inside `variables`. An optional named variable of type
+string preserves that input contract. Requiring a non-empty string would narrow
+it. The [JSON Schema compatibility comparator](../../apps/backend/test/contracts/json-schema-compat.ts)
+checks the property against the old fallback at the same object level, including
+when an unset or `true` fallback accepts all values.
 
 ## 8. Assumptions behind the estimates
 

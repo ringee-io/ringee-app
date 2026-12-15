@@ -4,6 +4,7 @@ import {
   CALL_STATUS_VALUES,
   CALLBACK_STATUS_VALUES,
   limitField,
+  boundedPageField,
   pageField,
 } from "./common.js";
 
@@ -108,6 +109,30 @@ export const LogCallOutcomeShape = {
 
 export const ListDispositionsShape = {};
 
+/** The History screen's AI voice agent filter. */
+export const historyAgent = z.union([z.uuid(), z.enum(["any", "none"])]);
+
+export const SearchCallsShape = {
+  ...ListCallsShape,
+  campaignId: z.union([z.uuid(), z.literal("none")]).optional(),
+  agentId: historyAgent
+    .optional()
+    .describe(
+      "AI voice agent id, any AI voice agent, or none for people's calls.",
+    ),
+  page: boundedPageField,
+  outcome: ListCallsShape.outcome
+    .unwrap()
+    .max(CALL_OUTCOME_VALUES.length)
+    .optional(),
+  status: ListCallsShape.status
+    .unwrap()
+    .max(CALL_STATUS_VALUES.length)
+    .optional(),
+};
+
+export const GetCallShape = { callId: z.uuid() };
+
 export const CreateCallbackShape = {
   contactId: z
     .string()
@@ -140,6 +165,29 @@ export const ListCallbacksShape = {
     .optional()
     .describe("Only callbacks in this state. Omit for all of them."),
   page: pageField,
+  limit: limitField,
+};
+
+export const CallbackIdShape = { callbackId: z.uuid() };
+
+export const RescheduleCallbackShape = {
+  ...CallbackIdShape,
+  scheduledAt: z.iso
+    .datetime({ offset: true })
+    .describe("New future time for the callback."),
+};
+
+export const MeetingIdShape = { meetingId: z.uuid() };
+
+export const ListMeetingsShape = {
+  status: z
+    .enum(["scheduled", "completed", "cancelled", "rescheduled"])
+    .optional(),
+  calendarId: z.uuid().optional(),
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+  search: z.string().trim().max(100).optional(),
+  page: boundedPageField,
   limit: limitField,
 };
 
@@ -212,9 +260,32 @@ export const CreateCallbackSchema = z.object(CreateCallbackShape);
 export const ListCallbacksSchema = z.object(ListCallbacksShape);
 export const ScheduleMeetingSchema = z.object(ScheduleMeetingShape);
 
+export const UpdateMeetingShape = {
+  ...MeetingIdShape,
+  scheduledAt: ScheduleMeetingShape.scheduledAt.optional(),
+  duration: ScheduleMeetingShape.duration,
+  title: ScheduleMeetingShape.title,
+  location: ScheduleMeetingShape.location,
+  notes: ScheduleMeetingShape.notes,
+};
+
+export const CancelMeetingShape = {
+  ...MeetingIdShape,
+  confirm: z.literal(true),
+};
+
 export type ListCallsInput = z.infer<typeof ListCallsSchema>;
 export type LogCallOutcomeInput = z.infer<typeof LogCallOutcomeSchema>;
 export type ListDispositionsInput = z.infer<typeof ListDispositionsSchema>;
 export type CreateCallbackInput = z.infer<typeof CreateCallbackSchema>;
 export type ListCallbacksInput = z.infer<typeof ListCallbacksSchema>;
 export type ScheduleMeetingInput = z.infer<typeof ScheduleMeetingSchema>;
+
+export const SearchCallsSchema = z.object(SearchCallsShape);
+export const GetCallSchema = z.object(GetCallShape);
+export const CallbackIdSchema = z.object(CallbackIdShape);
+export const RescheduleCallbackSchema = z.object(RescheduleCallbackShape);
+export const ListMeetingsSchema = z.object(ListMeetingsShape);
+export const MeetingIdSchema = z.object(MeetingIdShape);
+export const UpdateMeetingSchema = z.object(UpdateMeetingShape);
+export const CancelMeetingSchema = z.object(CancelMeetingShape);

@@ -5,7 +5,7 @@ import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { CampaignService } from "../campaign.service";
 import { CampaignConfigService } from "./campaign-config.service";
 import { OutboundAnalyticsService } from "./outbound-analytics.service";
-import type { OwnershipContext } from "@ringee/platform";
+import { fromIntegrationKey, type OwnershipContext } from "@ringee/platform";
 
 const ctx = { userId: "caller", organizationId: "org" };
 const summary = {
@@ -57,7 +57,10 @@ function fixture(
         status: "active",
       };
   const campaigns = Object.assign(Object.create(CampaignService.prototype), {
-    organizations: { isWorkspaceAdmin: async () => options.admin ?? true },
+    organizations: {
+      isWorkspaceAdmin: async () => options.admin ?? true,
+      isWorkspaceMember: async () => options.member ?? true,
+    },
     campaignRepo: { findById: async () => campaign },
     campaignMemberRepo: { isMember: async () => options.assigned ?? true },
     campaignLeadRepo: {
@@ -173,6 +176,64 @@ describe("campaign write authority in the owning service (DP-102)", () => {
       });
     }
   }
+});
+
+describe("programmable campaign access", () => {
+  const integration = fromIntegrationKey({
+    ...ctx,
+    integrationId: "integration",
+  });
+
+  it("lets integration keys read the workspace and requires a current admin for writes", async () => {
+    const f = fixture({ admin: false, member: false, assigned: false });
+    assert.equal(
+      (await f.campaigns.getForClient(integration, "campaign")).id,
+      "campaign",
+    );
+    await assert.rejects(
+      f.campaigns.getForClient(ctx, "campaign"),
+      ForbiddenException,
+    );
+    await assert.rejects(
+      f.campaigns.addLeadsManually(integration, "campaign", []),
+      ForbiddenException,
+    );
+    assert.deepEqual(f.effects, []);
+  });
+
+  it("checks a person's campaign assignment before an analytics read", async () => {
+    const f = fixture({ admin: false, assigned: false });
+    await assert.rejects(
+      f.analytics.getCampaignReport(ctx, "campaign", {}),
+      ForbiddenException,
+    );
+    assert.deepEqual(f.effects, []);
+    const result = await f.analytics.getCampaignReport(
+      integration,
+      "campaign",
+      { includeAgents: false },
+    );
+    assert.equal(result.summary.totalAttempts, 17);
+    assert.equal(result.agents, undefined);
+  });
+
+  it("answers the same way for a foreign and a missing campaign", async () => {
+    for (const options of [
+      { organizationId: "elsewhere" },
+      { missing: true },
+    ]) {
+      const f = fixture(options);
+      await assert.rejects(
+        f.campaigns.getForClient(integration, "campaign"),
+        NotFoundException,
+      );
+      await assert.rejects(
+        f.campaigns.addLeadsManually(integration, "campaign", []),
+        NotFoundException,
+      );
+      assert.deepEqual(f.effects, []);
+    }
+  });
 });
 
 describe("campaign analytics authorize inside every service entry point (DP-102)", () => {

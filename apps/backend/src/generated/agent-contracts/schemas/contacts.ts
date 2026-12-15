@@ -3,7 +3,25 @@
 // packages/agent/src/contracts/backend-copy.test.ts fails while this copy
 // is stale (docs/developer-platform/PROGRESS.md, DP-203).
 import { z } from "zod";
-import { CALL_OUTCOME_VALUES, phoneNumber } from "./common";
+import {
+  CALL_OUTCOME_VALUES,
+  limitField,
+  boundedPageField,
+  phoneNumber,
+} from "./common";
+
+export const ListContactListsShape = {
+  search: z.string().trim().max(100).optional(),
+  page: boundedPageField,
+  limit: limitField,
+};
+
+export const ContactListIdShape = { listId: z.uuid() };
+
+export const ListContactListEntriesShape = {
+  ...ContactListIdShape,
+  ...ListContactListsShape,
+};
 
 /**
  * Contact tool inputs: search, get, find by outcome, create, update, delete.
@@ -135,6 +153,40 @@ export const CreateContactShape = {
     .describe("Optional tag UUIDs to attach on creation."),
 };
 
+export const UpsertContactShape = {
+  ...CreateContactShape,
+  phoneNumber: phoneNumber.describe(
+    "E.164 phone number, the key used to find or create this workspace's contact.",
+  ),
+  name: z.string().max(100).optional().describe("Display name."),
+  email: CreateContactShape.email
+    .unwrap()
+    .or(
+      z
+        .string()
+        .max(100)
+        .regex(/^\s*$/)
+        .transform(() => undefined),
+    )
+    .optional()
+    .describe("Primary email. Blank text leaves the email unchanged."),
+  note: CreateContactShape.note.describe(
+    "Initial note saved only when the contact is created.",
+  ),
+  tagIds: CreateContactShape.tagIds.describe(
+    "Replace the contact's tags with these workspace tag UUIDs. Omit to keep existing tags.",
+  ),
+};
+
+export const AddContactNoteShape = {
+  contactId: GetContactShape.contactId,
+  content: z
+    .string()
+    .max(2000)
+    .regex(/\S/, "Content must contain non-whitespace text")
+    .describe("Note text to append to the contact."),
+};
+
 export const UpdateContactShape = {
   contactId: z
     .string()
@@ -190,6 +242,8 @@ export const SearchContactsSchema = z.object(SearchContactsShape);
 export const GetContactSchema = z.object(GetContactShape);
 export const FindContactsByOutcomeSchema = z.object(FindContactsByOutcomeShape);
 export const CreateContactSchema = z.object(CreateContactShape);
+export const UpsertContactSchema = z.object(UpsertContactShape);
+export const AddContactNoteSchema = z.object(AddContactNoteShape);
 export const UpdateContactSchema = z.object(UpdateContactShape);
 export const DeleteContactSchema = z.object(DeleteContactShape);
 
@@ -199,5 +253,13 @@ export type FindContactsByOutcomeInput = z.infer<
   typeof FindContactsByOutcomeSchema
 >;
 export type CreateContactInput = z.infer<typeof CreateContactSchema>;
+export type UpsertContactInput = z.infer<typeof UpsertContactSchema>;
+export type AddContactNoteInput = z.infer<typeof AddContactNoteSchema>;
 export type UpdateContactInput = z.infer<typeof UpdateContactSchema>;
 export type DeleteContactInput = z.infer<typeof DeleteContactSchema>;
+
+export const ListContactListsSchema = z.object(ListContactListsShape);
+export const ListContactListEntriesSchema = z.object(
+  ListContactListEntriesShape,
+);
+export const ContactListIdSchema = z.object(ContactListIdShape);

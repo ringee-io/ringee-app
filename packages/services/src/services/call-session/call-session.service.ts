@@ -1263,14 +1263,32 @@ export class CallSessionService {
   // ── Reads ──────────────────────────────────────────────────
 
   async listForOwner(
-    ctx: OwnershipContext,
+    ctx: OwnershipContext & { memberScopeUserId?: string },
     options?: { page?: number; limit?: number; status?: CallSessionStatus },
   ) {
-    return this.repo.listForOwner(ctx, options);
+    return this.repo.listForOwner(ctx, {
+      ...options,
+      memberUserId: ctx.memberScopeUserId,
+    });
   }
 
-  async getOwnedSessionWithItems(ctx: OwnershipContext, id: string) {
+  /**
+   * A session with its queue. With a member scope, only the member's own
+   * session opens, the same ones `listForOwner` lists (a teammate's dialer
+   * sessions are for admins).
+   */
+  async getOwnedSessionWithItems(
+    ctx: OwnershipContext & { memberScopeUserId?: string },
+    id: string,
+  ) {
     const session = await this.getOwnedSessionById(ctx, id);
+    if (
+      ctx.organizationId &&
+      ctx.memberScopeUserId &&
+      session.userId !== ctx.memberScopeUserId
+    ) {
+      throw new ForbiddenException("Access denied");
+    }
     const items = await this.repo.findItemsBySession(session.id);
     const hasActiveToken = await this.repo.hasActiveAccessToken(session.id);
     return { session, items, hasActiveToken };

@@ -249,7 +249,7 @@ export function compareSchemas(
   /**
    * `output` when `before` is the candidate output and `after` the baseline a
    * client validates with (see `compareOutputs`): a property only `before`
-   * has is then new output, safe while `after` allows extra properties.
+   * has is then new output, safe when `after` accepts its values.
    */
   direction: "input" | "output" = "input",
 ): ContractDifference[] {
@@ -462,23 +462,32 @@ export function compareSchemas(
   const aProps = (a.properties ?? {}) as Record<string, JsonSchema>;
   const bRequired = new Set((b.required ?? []) as string[]);
   const aRequired = new Set((a.required ?? []) as string[]);
+  const bExtra = b.additionalProperties as JsonSchema | boolean | undefined;
+  const aExtra = a.additionalProperties as JsonSchema | boolean | undefined;
   for (const [name, schema] of Object.entries(bProps)) {
     const at = `${path}.properties.${name}`;
-    if (!(name in aProps)) {
-      if (direction === "output" && a.additionalProperties !== false) {
-        push("additive", at, "new output property");
-      } else {
+    if (!Object.prototype.hasOwnProperty.call(aProps, name)) {
+      if (direction === "input") {
         push("breaking", at, "parameter removed or renamed");
+        continue;
       }
+      const incompatible =
+        aExtra !== false && !hasValidation(asObject(aExtra))
+          ? []
+          : compareSchemas(schema, aExtra, at, direction).filter(
+              ({ severity }) => severity === "breaking",
+            );
+      if (incompatible.length) out.push(...incompatible);
+      else push("additive", at, "new output property");
       continue;
     }
     out.push(...compareSchemas(schema, aProps[name], at, direction));
   }
   for (const name of Object.keys(aProps)) {
-    if (name in bProps) continue;
+    if (Object.prototype.hasOwnProperty.call(bProps, name)) continue;
     const at = `${path}.properties.${name}`;
     const fallbackDifferences = compareSchemas(
-      b.additionalProperties as JsonSchema | boolean | undefined,
+      bExtra,
       aProps[name],
       at,
       direction,
@@ -498,17 +507,23 @@ export function compareSchemas(
     out.push(...fallbackDifferences);
   }
   for (const name of aRequired) {
-    if (!bRequired.has(name) && name in bProps) {
+    if (
+      !bRequired.has(name) &&
+      (direction === "output" ||
+        Object.prototype.hasOwnProperty.call(bProps, name))
+    ) {
       push("breaking", `${path}.required`, `"${name}" became required`);
     }
   }
   for (const name of bRequired) {
-    if (!aRequired.has(name) && name in aProps) {
+    if (
+      !aRequired.has(name) &&
+      (direction === "output" ||
+        Object.prototype.hasOwnProperty.call(aProps, name))
+    ) {
       push("additive", `${path}.required`, `"${name}" became optional`);
     }
   }
-  const bExtra = b.additionalProperties;
-  const aExtra = a.additionalProperties;
   if (
     "additionalProperties" in b ||
     "additionalProperties" in a ||
@@ -516,8 +531,8 @@ export function compareSchemas(
   ) {
     out.push(
       ...compareSchemas(
-        bExtra as JsonSchema | boolean | undefined,
-        aExtra as JsonSchema | boolean | undefined,
+        bExtra,
+        aExtra,
         `${path}.additionalProperties`,
         direction,
       ),

@@ -1,3 +1,4 @@
+import { QueryCallAnalyticsShape } from "../schemas/index.js";
 import {
   GetCallAnalyticsShape,
   GetDayActivityShape,
@@ -14,7 +15,7 @@ export const getCallAnalytics = defineOperation({
   title: "Call analytics",
   summary:
     'The dashboard overview numbers. campaignId="none" isolates calls outside campaigns.',
-  service: "DashboardService.kpis",
+  service: "DashboardService.getCallAnalytics",
   policy: {
     workspace: "any",
     authority: "member",
@@ -32,8 +33,24 @@ export const getCallAnalytics = defineOperation({
     },
     mcp: {
       status: "available",
-      consistent: false,
-      gap: "Range presets use the server's clock (AUDIT B-10); no agent filter",
+      consistent: true,
+      additionalTools: [
+        {
+          name: "query_call_analytics",
+          action: "analytics.queryCalls",
+          cliExample:
+            "ringee analytics calls --range today --utc-offset -04:00 --agent any",
+          description:
+            "Read call KPIs with an optional UTC offset and AI voice agent filter.",
+          input: QueryCallAnalyticsShape,
+          annotations: {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+        },
+      ],
       tool: {
         name: "get_call_analytics",
         title: "Call analytics",
@@ -58,18 +75,18 @@ export const getCallAnalytics = defineOperation({
     },
     cli: {
       status: "available",
-      consistent: false,
-      gap: "Follows get_call_analytics: presets in the server's clock",
+      consistent: true,
       commands: ["analytics calls"],
-      example: "ringee analytics calls --range 30d --campaign none",
+      example:
+        "ringee analytics calls --range today --utc-offset -04:00 --agent any",
     },
   },
   parity: {
     status: "Partially aligned",
-    oneImplementation: false,
+    oneImplementation: true,
     sensitive: false,
     action:
-      "Presets resolved in the service (DP-205); exposing utcOffset and an agent filter on MCP waits for the decision on new optional parameters; agentId filter (P4-A)",
+      "Public analytics wait for D-10. query_call_analytics adds an offset and agent filter.",
   },
 });
 

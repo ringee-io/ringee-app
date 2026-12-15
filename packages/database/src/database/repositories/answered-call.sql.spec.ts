@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { Prisma, PrismaClient } from "@prisma/client";
 import {
   VOICEMAIL_DROP_STATE_PREFIX,
@@ -121,11 +122,14 @@ describe("answered calls (CALL-012)", () => {
       outcome: "interested",
     });
 
-    const answered = counts.find((q) => q.where.AND);
+    // Under AND beside the base filter, so neither replaces the other.
+    const answered = counts.find((q) =>
+      isDeepStrictEqual(q.where.AND?.slice(1), answeredCallWhere()),
+    );
     assert.ok(answered, "the answered count is issued");
-    assert.deepEqual(answered.where.AND, answeredCallWhere());
-    assert.equal(answered.where.outcome, "interested");
-    assert.equal(answered.where.organizationId, "o1");
+    const [base] = answered.where.AND;
+    assert.equal(base.outcome, "interested");
+    assert.equal(base.organizationId, "o1");
   });
 
   it("counts an agent's answered calls with the shared rule", async () => {

@@ -21,8 +21,8 @@ export interface CustomIntegrationApiRequest extends Request {
   customIntegrationAuth: ResolvedApiKey;
   /**
    * The same principal as an execution context (DP-201): the integration
-   * acting on its stored workspace. Handlers keep passing
-   * `customIntegrationAuth.ctx` to existing services.
+   * acting on its stored workspace. Contact handlers pass this context
+   * directly to their service.
    */
   executionContext: RequestExecutionContext;
 }

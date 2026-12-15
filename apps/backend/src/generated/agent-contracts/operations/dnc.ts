@@ -2,6 +2,7 @@
 // Source: packages/agent/src/operations/dnc.ts. Change it there and run `pnpm contracts:sync`;
 // packages/agent/src/contracts/backend-copy.test.ts fails while this copy
 // is stale (docs/developer-platform/PROGRESS.md, DP-203).
+import { CheckDncShape } from "../schemas/index";
 import {
   AddToDncShape,
   ListDncShape,
@@ -29,7 +30,11 @@ export const listDnc = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-A" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "GET", path: "/v1/dnc" }],
+    },
     mcp: {
       status: "available",
       consistent: true,
@@ -58,10 +63,10 @@ export const listDnc = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Public read (P4-A)",
+    action: "None",
   },
 });
 
@@ -73,7 +78,7 @@ export const addToDnc = defineOperation({
   title: "Add to DNC",
   summary:
     "Suppress one or more numbers — every future dial to them is blocked.",
-  service: "ComplianceService.bulkAddToDNC",
+  service: "ComplianceService.addNumbersToDNC",
   policy: {
     workspace: "any",
     authority: "member",
@@ -85,7 +90,11 @@ export const addToDnc = defineOperation({
   },
   emits: ["dnc.created"],
   interfaces: {
-    public: { status: "missing", plan: "P4-B" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "POST", path: "/v1/dnc" }],
+    },
     mcp: {
       status: "available",
       consistent: true,
@@ -114,10 +123,10 @@ export const addToDnc = defineOperation({
     },
   },
   parity: {
-    status: "Partially aligned",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: true,
-    action: "Bulk dnc.created per inserted number (DP-106); Public (P4-B)",
+    action: "None",
   },
 });
 
@@ -199,24 +208,38 @@ export const checkDnc = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-A" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "GET", path: "/v1/dnc/check" }],
+    },
     mcp: {
       status: "available",
-      consistent: false,
-      gap: "Through the search filter of list_dnc",
-      embeddedIn: "list_dnc",
+      consistent: true,
+      tool: {
+        name: "check_dnc",
+        description:
+          "Check if a single E.164 phone number is suppressed in this workspace.",
+        input: CheckDncShape,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
     },
     cli: {
       status: "available",
-      consistent: false,
-      gap: "Through `dnc list --search`",
-      commands: ["dnc list"],
+      consistent: true,
+      commands: ["dnc check"],
+      example: "ringee dnc check +14155552671",
     },
   },
   parity: {
-    status: "Partially aligned",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Explicit check op in all three (P4-A)",
+    action: "None",
   },
 });

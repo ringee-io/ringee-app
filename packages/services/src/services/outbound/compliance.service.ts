@@ -162,12 +162,49 @@ export class ComplianceService {
     };
   }
 
-  async bulkAddToDNC(entries: DNCCreateInput[]) {
+  private async insertDNCEntries(entries: DNCCreateInput[]) {
     const added = await this.dncRepo.createManyAndReturn(entries);
     await this.customIntegrationOutbound.enqueueBatch(
       added.map((entry) => this.dncCreatedEvent(entry)),
     );
-    return added.length;
+    return added;
+  }
+
+  async bulkAddToDNC(entries: DNCCreateInput[]) {
+    return (await this.insertDNCEntries(entries)).length;
+  }
+
+  /** Uses the same atomic insert for one number or a batch of numbers. */
+  async addNumbersToDNC(
+    owner: { userId: string; organizationId?: string | null },
+    input: { phoneNumbers: string[]; reason?: string },
+    source: "api" | "mcp",
+  ) {
+    const { phoneNumbers, reason } = input;
+    const entries = await this.insertDNCEntries(
+      phoneNumbers.map((phoneNumber) => ({
+        phoneNumber,
+        reason,
+        source,
+        userId: owner.userId,
+        organizationId: owner.organizationId ?? null,
+        addedByUserId: owner.userId,
+      })),
+    );
+    return {
+      ok: true,
+      added: entries.length,
+      duplicates: phoneNumbers.length - entries.length,
+      ...(phoneNumbers.length === 1
+        ? entries[0]
+          ? { entryId: entries[0].id }
+          : { alreadyListed: true }
+        : {}),
+      phoneNumbers:
+        entries.length === 1 && phoneNumbers.length === 1
+          ? [entries[0].phoneNumber]
+          : phoneNumbers,
+    };
   }
 
   async removeFromDNCByPhone(owner: DNCOwnerScope, phoneNumber: string) {

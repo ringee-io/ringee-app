@@ -107,6 +107,11 @@ URLs carry the key in the path (`/api/mcp/k/<key>/…`) for clients that cannot
 send headers. The old URLs with a user or organization UUID in the path answer
 410 and grant nothing (`DEBT-005`, [SECURITY.md](SECURITY.md)).
 
+The ChatGPT MCP endpoint also accepts Clerk session tokens with an active
+organization. It checks current Ringee membership before opening an SSE
+session and before forwarding each message. A removed member receives the
+OAuth challenge even while the session token still names that organization.
+
 ## Checklist for a new workspace-scoped endpoint
 
 1. Take `@CurrentUser() user: CurrentUserData`, build `createOwnershipContext`.

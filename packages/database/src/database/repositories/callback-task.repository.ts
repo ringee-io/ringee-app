@@ -27,6 +27,7 @@ import {
   CallbackAgentKind,
   CallbackTask,
   CallbackStatus,
+  CallOutcome,
   Prisma,
 } from "@prisma/client";
 import {
@@ -86,6 +87,15 @@ export interface CallbackTaskWithContext extends CallbackTask {
 export interface CallbackOwnerFilter {
   userId: string;
   organizationId?: string | null;
+  memberScopeUserId?: string;
+}
+
+function callbackOwnerWhere(owner: CallbackOwnerFilter) {
+  return {
+    ...buildOwnershipFilter(owner),
+    ...(owner.organizationId &&
+      owner.memberScopeUserId && { userId: owner.memberScopeUserId }),
+  };
 }
 
 /** A callback still to call: nobody has completed, missed or cancelled it. */
@@ -406,6 +416,123 @@ const OPEN_CALLBACK_STATUSES: CallbackStatus[] = [
   CallbackStatus.in_progress,
 ];
 
+/**
+ * What an agent filter needs besides the filters (`callbackAgentWhere`): the
+ * callbacks people scheduled on agents' calls within the view. Every count
+ * that applies the filter reads them here — the Callbacks screen and the
+ * dashboard's KPIs. Past `PERSON_CALLBACK_EXCEPTION_LIMIT` the view is
+ * refused (`AgentFilterTooBroadError`), never guessed.
+ */
+export async function agentFilterExceptions(
+  prisma: Pick<PrismaService, "$queryRaw">,
+  owner: CallbackOwnerFilter,
+  filters?: Pick<
+    CallbackHistoryFilters,
+    "aiAgent" | "userId" | "scheduledFrom" | "scheduledTo"
+  >,
+  counted: CountedCallbacks = {},
+): Promise<string[]> {
+  if (!filters?.aiAgent) return [];
+  const people = await personCallbacksOnAgentCalls(
+    prisma,
+    owner,
+    {
+      ...filters,
+      // One agent's view only needs the ones on that agent's calls.
+      agentId:
+        filters.aiAgent.kind === "agent" ? filters.aiAgent.agentId : undefined,
+    },
+    counted,
+  );
+  if (!people) throw new AgentFilterTooBroadError();
+  return people;
+}
+
+/**
+ * What a count leaves out besides its view. The exceptions leave those
+ * callbacks out too, so callbacks it would never count cannot use up
+ * `PERSON_CALLBACK_EXCEPTION_LIMIT`.
+ */
+export interface CountedCallbacks {
+  /** Cancelled callbacks are not counted. */
+  notCancelled?: boolean;
+  /** One campaign's callbacks; null for those outside every campaign. */
+  campaignId?: string | null;
+  /** Callbacks scheduled from a call with this outcome. */
+  callOutcome?: CallOutcome;
+}
+
+function countedCallbacksSql(counted: CountedCallbacks): Prisma.Sql {
+  const conditions: Prisma.Sql[] = [];
+  if (counted.notCancelled) {
+    conditions.push(
+      Prisma.sql`AND cb."status" <> ${CallbackStatus.cancelled}::"CallbackStatus"`,
+    );
+  }
+  if (counted.campaignId === null) {
+    conditions.push(Prisma.sql`AND cb."campaignLeadId" IS NULL`);
+  } else if (counted.campaignId) {
+    conditions.push(Prisma.sql`AND EXISTS (
+      SELECT 1 FROM "CampaignLead" cl
+      WHERE cl."id" = cb."campaignLeadId"
+        AND cl."campaignId" = ${counted.campaignId}::uuid
+    )`);
+  }
+  if (counted.callOutcome) {
+    conditions.push(Prisma.sql`AND EXISTS (
+      SELECT 1 FROM "Call" c
+      WHERE c."id" = cb."callId"
+        AND c."outcome" = ${counted.callOutcome}::"CallOutcome"
+    )`);
+  }
+  return conditions.length ? Prisma.join(conditions, " ") : Prisma.empty;
+}
+
+const exceptionLogger = new Logger("CallbackTaskRepository");
+
+/**
+ * The callbacks a person scheduled from an AI voice agent's call, within
+ * what the view shows: the workspace, its period, the person and the agent
+ * it is narrowed to. An agent's own `schedule_callback` reuses its agent
+ * call's id (AGENT-014); these do not, so they are a person's like any
+ * other. Comparing the two ids needs SQL. Null past
+ * `PERSON_CALLBACK_EXCEPTION_LIMIT`: too many to send back as a list.
+ */
+async function personCallbacksOnAgentCalls(
+  prisma: Pick<PrismaService, "$queryRaw">,
+  owner: CallbackOwnerFilter,
+  scope: Pick<
+    CallbackHistoryFilters,
+    "userId" | "scheduledFrom" | "scheduledTo"
+  > & {
+    agentId?: string;
+  },
+  counted: CountedCallbacks = {},
+): Promise<string[] | null> {
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT cb."id"
+    FROM "CallbackTask" cb
+    JOIN "AiVoiceAgentCall" ac ON ac."callId" = cb."callId"
+    WHERE ${workspaceOwnershipSql(owner, "cb")}
+      AND cb."agentId" IS NULL
+      AND cb."agentCallbackKind" IS NULL
+      AND cb."id" <> ac."id"
+      ${scope.userId ? Prisma.sql`AND cb."userId" = ${scope.userId}::uuid` : Prisma.empty}
+      ${scope.agentId ? Prisma.sql`AND ac."agentId" = ${scope.agentId}::uuid` : Prisma.empty}
+      ${scope.scheduledFrom ? Prisma.sql`AND cb."scheduledAt" >= (${scope.scheduledFrom}::timestamptz AT TIME ZONE 'UTC')` : Prisma.empty}
+      ${scope.scheduledTo ? Prisma.sql`AND cb."scheduledAt" <= (${scope.scheduledTo}::timestamptz AT TIME ZONE 'UTC')` : Prisma.empty}
+      ${countedCallbacksSql(counted)}
+    LIMIT ${PERSON_CALLBACK_EXCEPTION_LIMIT + 1}
+  `;
+  if (rows.length > PERSON_CALLBACK_EXCEPTION_LIMIT) {
+    exceptionLogger.warn(
+      `More than ${PERSON_CALLBACK_EXCEPTION_LIMIT} person callbacks on agent calls in one view`,
+    );
+    return null;
+  }
+  return rows.map((row) => row.id);
+}
+
 @Injectable()
 export class CallbackTaskRepository {
   private readonly logger = new Logger(CallbackTaskRepository.name);
@@ -724,6 +851,12 @@ export class CallbackTaskRepository {
     return this.prisma.callbackTask.findUnique({ where: { id } });
   }
 
+  async findByIdForOwner(owner: CallbackOwnerFilter, id: string) {
+    return this.prisma.callbackTask.findFirst({
+      where: { id, ...callbackOwnerWhere(owner) },
+    });
+  }
+
   /**
    * List callbacks visible to the given owner context.
    * - Org context: returns every callback in the organization (narrowed to one
@@ -758,7 +891,7 @@ export class CallbackTaskRepository {
     const where = callbackHistoryWhere(
       owner,
       options,
-      await this.agentFilterExceptions(owner, options),
+      await agentFilterExceptions(this.prisma, owner, options),
     );
     const skip = (page - 1) * limit;
 
@@ -909,7 +1042,7 @@ export class CallbackTaskRepository {
   ): Promise<CallbackHistorySummary> {
     const clock = filters.clock ?? utcClock(new Date());
     const { bucket, ...rest } = filters;
-    const people = await this.agentFilterExceptions(owner, filters);
+    const people = await agentFilterExceptions(this.prisma, owner, filters);
     const base = callbackHistoryWhere(owner, { ...rest, clock }, people);
     const scoped = bucket
       ? callbackHistoryWhere(owner, { ...filters, clock }, people)
@@ -1071,7 +1204,8 @@ export class CallbackTaskRepository {
   ): Promise<{ id: string; name: string }[]> {
     // Past the limit an agent whose calls carry only people's callbacks may
     // be offered: one option too many, never a callback put on the wrong side.
-    const people = (await this.personCallbacksOnAgentCalls(owner, scope)) ?? [];
+    const people =
+      (await personCallbacksOnAgentCalls(this.prisma, owner, scope)) ?? [];
     return this.prisma.aiVoiceAgent.findMany({
       where: {
         ...buildOwnershipFilter(owner),
@@ -1101,63 +1235,6 @@ export class CallbackTaskRepository {
       select: { id: true, name: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     });
-  }
-
-  /** What an agent filter needs besides the filters (`callbackAgentWhere`). */
-  private async agentFilterExceptions(
-    owner: CallbackOwnerFilter,
-    filters?: Pick<
-      CallbackHistoryFilters,
-      "aiAgent" | "userId" | "scheduledFrom" | "scheduledTo"
-    >,
-  ): Promise<string[]> {
-    if (!filters?.aiAgent) return [];
-    const people = await this.personCallbacksOnAgentCalls(owner, {
-      ...filters,
-      // One agent's view only needs the ones on that agent's calls.
-      agentId:
-        filters.aiAgent.kind === "agent" ? filters.aiAgent.agentId : undefined,
-    });
-    if (!people) throw new AgentFilterTooBroadError();
-    return people;
-  }
-
-  /**
-   * The callbacks a person scheduled from an AI voice agent's call, within
-   * what the view shows: the workspace, its period, the person and the agent
-   * it is narrowed to. An agent's own `schedule_callback` reuses its agent
-   * call's id (AGENT-014); these do not, so they are a person's like any
-   * other. Comparing the two ids needs SQL. Null past
-   * `PERSON_CALLBACK_EXCEPTION_LIMIT`: too many to send back as a list.
-   */
-  private async personCallbacksOnAgentCalls(
-    owner: CallbackOwnerFilter,
-    scope: Pick<
-      CallbackHistoryFilters,
-      "userId" | "scheduledFrom" | "scheduledTo"
-    > & { agentId?: string },
-  ): Promise<string[] | null> {
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT cb."id"
-      FROM "CallbackTask" cb
-      JOIN "AiVoiceAgentCall" ac ON ac."callId" = cb."callId"
-      WHERE ${workspaceOwnershipSql(owner, "cb")}
-        AND cb."agentId" IS NULL
-        AND cb."agentCallbackKind" IS NULL
-        AND cb."id" <> ac."id"
-        ${scope.userId ? Prisma.sql`AND cb."userId" = ${scope.userId}::uuid` : Prisma.empty}
-        ${scope.agentId ? Prisma.sql`AND ac."agentId" = ${scope.agentId}::uuid` : Prisma.empty}
-        ${scope.scheduledFrom ? Prisma.sql`AND cb."scheduledAt" >= (${scope.scheduledFrom}::timestamptz AT TIME ZONE 'UTC')` : Prisma.empty}
-        ${scope.scheduledTo ? Prisma.sql`AND cb."scheduledAt" <= (${scope.scheduledTo}::timestamptz AT TIME ZONE 'UTC')` : Prisma.empty}
-      LIMIT ${PERSON_CALLBACK_EXCEPTION_LIMIT + 1}
-    `;
-    if (rows.length > PERSON_CALLBACK_EXCEPTION_LIMIT) {
-      this.logger.warn(
-        `More than ${PERSON_CALLBACK_EXCEPTION_LIMIT} person callbacks on agent calls in one view`,
-      );
-      return null;
-    }
-    return rows.map((row) => row.id);
   }
 
   /**
@@ -1843,9 +1920,17 @@ export class CallbackTaskRepository {
    * is never overwritten, so a call already ringing cannot be followed by a
    * second one. Null when the row was being placed.
    */
-  async cancelUnlessBeingPlaced(id: string): Promise<CallbackTask | null> {
+  async cancelUnlessBeingPlaced(
+    id: string,
+    owner: CallbackOwnerFilter,
+  ): Promise<CallbackTask | null> {
     const [cancelled] = await this.prisma.callbackTask.updateManyAndReturn({
-      where: { id, status: { not: CallbackStatus.in_progress } },
+      where: {
+        id,
+        ...callbackOwnerWhere(owner),
+        followUpId: null,
+        status: { not: CallbackStatus.in_progress },
+      },
       data: { status: CallbackStatus.cancelled },
     });
     return cancelled ?? null;
@@ -1862,9 +1947,13 @@ export class CallbackTaskRepository {
     scheduledAt: Date,
     expectedStatus: CallbackStatus,
     recordAgreedReceipt = false,
+    owner?: CallbackOwnerFilter,
   ): Promise<CallbackTask | null> {
     return this.prisma.$transaction(async (tx) => {
-      const seed = await tx.callbackTask.findUnique({ where: { id } });
+      const seed = await tx.callbackTask.findUnique({
+        where: { id, ...(owner && callbackOwnerWhere(owner)) },
+      });
+      if (!seed) return null;
       // An agreed time has a receipt; moving it must record the new one.
       if (
         !recordAgreedReceipt &&
@@ -1893,6 +1982,7 @@ export class CallbackTaskRepository {
       const [moved] = await tx.callbackTask.updateManyAndReturn({
         where: {
           id,
+          ...(owner && { ...callbackOwnerWhere(owner), followUpId: null }),
           agentCallbackKind: { not: null },
           dispatchCommittedAt: null,
           status: expectedStatus,
@@ -1927,12 +2017,56 @@ export class CallbackTaskRepository {
     });
   }
 
-  async completeUnlessBeingPlaced(id: string): Promise<CallbackTask | null> {
+  async completeUnlessBeingPlaced(
+    id: string,
+    owner: CallbackOwnerFilter,
+  ): Promise<CallbackTask | null> {
     const [completed] = await this.prisma.callbackTask.updateManyAndReturn({
-      where: { id, status: { not: CallbackStatus.in_progress } },
+      where: {
+        id,
+        ...callbackOwnerWhere(owner),
+        followUpId: null,
+        status: {
+          notIn: [CallbackStatus.in_progress, CallbackStatus.completed],
+        },
+      },
       data: { status: CallbackStatus.completed, completedAt: new Date() },
     });
-    return completed ?? null;
+    return (
+      completed ??
+      this.prisma.callbackTask.findFirst({
+        where: {
+          id,
+          ...callbackOwnerWhere(owner),
+          followUpId: null,
+          status: CallbackStatus.completed,
+        },
+      })
+    );
+  }
+
+  async rescheduleHumanCallback(
+    id: string,
+    owner: CallbackOwnerFilter,
+    scheduledAt: Date,
+    expectedStatus: CallbackStatus,
+  ): Promise<CallbackTask | null> {
+    const [moved] = await this.prisma.callbackTask.updateManyAndReturn({
+      where: {
+        id,
+        ...callbackOwnerWhere(owner),
+        agentCallbackKind: null,
+        followUpId: null,
+        status: expectedStatus,
+      },
+      data: {
+        scheduledAt,
+        status: CallbackStatus.scheduled,
+        completedAt: null,
+        attemptCount: 0,
+      },
+    });
+    return moved ?? null;
   }
 
   async updateStatus(

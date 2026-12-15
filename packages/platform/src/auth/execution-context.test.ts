@@ -95,6 +95,16 @@ describe("fromPersonalKey", () => {
     }
   });
 
+  it("preserves member-scoped history for the legacy plain admin spelling", () => {
+    const ctx = fromPersonalKey({
+      ...base,
+      organizationId: "org-1",
+      role: "admin",
+    });
+    expect(ctx.authority).toBe("admin");
+    expect(ctx.memberScopeUserId).toBe(base.userId);
+  });
+
   it("attributes the CLI by the client name it announces, anything else to MCP", () => {
     const of = (clientName?: string | null) =>
       fromPersonalKey({

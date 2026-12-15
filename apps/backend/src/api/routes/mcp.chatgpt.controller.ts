@@ -106,8 +106,8 @@ export class McpChatgptController {
   /**
    * Resolve the Ringee ownership context — and the caller's role in its
    * organization, for the execution context (DP-201) — from the request's
-   * Clerk bearer token. Returns null when the caller is unauthenticated or has
-   * no matching Ringee account (the handler then emits the OAuth challenge).
+   * Clerk bearer token. The caller needs a Ringee account and current
+   * membership when the token selects an organization.
    */
   private async resolveCaller(
     req: Request,
@@ -147,10 +147,10 @@ export class McpChatgptController {
         // falling back to the personal scope.
         return null;
       }
+      // The Clerk session can outlive changes to Ringee membership.
+      role = await this.organizationService.getMemberRole(user.id, org.id);
+      if (role === null) return null;
       organizationId = org.id;
-      // A session token names the role with the organization, as the
-      // dashboard reads it.
-      role = "orgRole" in auth ? (auth.orgRole ?? null) : null;
     } else {
       // No org in the token. Honor the workspace the user picked via
       // switch_workspace so OAuth callers can operate inside an organization

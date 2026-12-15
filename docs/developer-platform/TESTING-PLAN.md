@@ -127,10 +127,12 @@ breaking; a new property (while extra ones are allowed) and a narrower type are
 not. Negative checks cover each case. No tool declares an `outputSchema` yet
 (PROGRESS.md, open after Phase 2), so today the gate checks inputs only.
 
-New optional parameters on published tools are classified breaking: the server
-strips undeclared arguments, so a typed parameter can refuse values a client
-sent before under that name. COMPATIBILITY §1 calls them additive; decision D-15
-settles which rule holds.
+A new optional parameter is additive only when it narrows nothing the old
+schema accepted under its name: any typed parameter when the schema sets
+`additionalProperties: false`. The published input schemas leave it unset, so
+a typed parameter added to one of them is classified breaking. Phase 4 uses
+dedicated tools for the expanded filters and keeps the published input schemas
+stable.
 
 ## 4. Parity tests
 
@@ -198,8 +200,8 @@ reused and extended rather than duplicated.
 
 ## 7. CLI tests
 
-- Every command in the catalog exists, with its flags; `--help` text comes from
-  the catalog after DP-504.
+- The registered Commander tree and catalog bindings match in both directions.
+  The CLI reference documents flags and `--help` includes catalog summaries.
 - Exit codes: 0 on success, 1 on any refusal or error (after D-04).
 - `--json` output snapshots per command; additive changes only.
 - The generic `ringee call` requires `--yes` for anything the catalog marks
@@ -229,7 +231,7 @@ reused and extended rather than duplicated.
 | Backend copy of the tool contracts | DP-203     | DP-203                                                                                | `pnpm test` (agent) and the same `ci.yml` step                                             |
 | Every MCP tool from the catalog    | DP-203     | DP-203                                                                                | `pnpm test` (backend, `mcp.catalog.spec.ts`)                                               |
 | Authorization matrix per operation | DP-101+    | Per operation                                                                         | `pnpm test`; Postgres variants run locally                                                 |
-| Catalog-required adapters (DP-502) | DP-502     | DP-502                                                                                | `parity:check`                                                                             |
+| Catalog-required adapters (DP-502) | DP-502     | DP-502                                                                                | `pnpm parity:check` and `pnpm test` (backend, agent, CLI)                                  |
 
 These run in the existing `verify` job (same placeholder environment, no
 secrets, read-only token). Budget: a few minutes added to the current run.
@@ -249,11 +251,11 @@ staging deploy through the existing flow:
 
 ## 11. Exit criteria per phase
 
-| Phase | Exit criteria                                                                                                |
-| ----- | ------------------------------------------------------------------------------------------------------------ |
-| 0     | Gates 1–4 green with proven negative checks; drift report and spike verdict recorded                         |
-| 1     | Authorization matrix and integrity tests for every touched operation; contract suites unchanged              |
-| 2     | Parity and documentation gates blocking; MCP protocol tests show identical text and valid structured content |
-| 3     | Every contact operation covered by the matrix, contract, MCP and CLI tests; n8n contract suite unchanged     |
-| 4     | Same as Phase 3 for each operation shipped                                                                   |
-| 5     | DP-502 rules active; a deliberately undeclared tool or route fails CI                                        |
+| Phase | Exit criteria                                                                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | Gates 1–4 green with proven negative checks; drift report and spike verdict recorded                                                     |
+| 1     | Authorization matrix and integrity tests for every touched operation; contract suites unchanged                                          |
+| 2     | Parity and documentation gates blocking; MCP protocol tests show identical text and valid structured content                             |
+| 3     | Every contact operation covered by the matrix, contract, MCP and CLI tests; n8n contract suite unchanged                                 |
+| 4     | Same as Phase 3 for each operation shipped                                                                                               |
+| 5     | DP-502 rules active, with negative checks for an undeclared Nest route, MCP tool and Commander command and an exclusion without a reason |

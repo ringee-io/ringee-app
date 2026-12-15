@@ -148,6 +148,20 @@ pass. An additive MCP change is recorded with
 `UPDATE_CONTRACTS=1 pnpm --filter ./apps/backend run test:contracts`; see
 `docs/developer-platform/PROGRESS.md` (Gates).
 
+## Programmable operations
+
+Declare each operation exposed on the Public API, CLI or MCP once in
+`packages/agent/src/operations`. Record its contracts, policy and availability
+on all three interfaces, including reasons for exclusions and decisions for
+deferrals. Keep business rules and authority in the owning service. Adapters
+authenticate, build the execution context, map wire names and shape responses.
+
+Regenerate the contracts and references with `pnpm contracts:sync` and
+`pnpm docs:generate`. Run `pnpm parity:check` to compare the catalog with the
+registered adapters and check that exclusions have reasons. Follow
+[`docs/developer-platform/COMPATIBILITY.md`](docs/developer-platform/COMPATIBILITY.md)
+for changes to published contracts.
+
 ## Definition of Done
 
 Run what your change actually touches (see `docs/engineering/ARCHITECTURE.md` for

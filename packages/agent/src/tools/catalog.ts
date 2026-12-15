@@ -71,29 +71,35 @@ function toDescriptor(
   if (cli.status !== "available" || !cli.example) {
     throw new Error(`${operation.id} owns an MCP tool but has no CLI example`);
   }
+  const destructive = tool.annotations.destructiveHint;
   return {
-    action: operation.id,
+    action: tool.action ?? operation.id,
     tool: tool.name,
     title: operation.title,
     summary: operation.summary,
-    sensitivity: policy.sensitivity,
+    sensitivity: destructive ? "destructive" : policy.sensitivity,
     ...(policy.billing === "ringee_credits" ||
     policy.billing === "provider_credits"
       ? { consumesCredits: true }
       : {}),
-    ...(policy.confirmation !== "none" ? { requiresConfirmation: true } : {}),
-    cli: cli.example,
+    ...(destructive || policy.confirmation !== "none"
+      ? { requiresConfirmation: true }
+      : {}),
+    cli: tool.cliExample ?? cli.example,
     ...(operation.ui?.component ? { component: operation.ui.component } : {}),
     annotations: { ...tool.annotations },
   };
 }
 
-export const TOOL_BY_ACTION: Record<string, ToolDescriptor> =
-  Object.fromEntries(TOOL_CATALOG.map((t) => [t.action, t]));
-
 export const TOOL_BY_NAME: Record<string, ToolDescriptor> = Object.fromEntries(
   TOOL_CATALOG.map((t) => [t.tool, t]),
 );
+
+export const TOOL_BY_ACTION: Record<string, ToolDescriptor> = {
+  ...Object.fromEntries(TOOL_CATALOG.map((t) => [t.action, t])),
+  // Legacy agent action for the same get_contact tool.
+  "contacts.get": TOOL_BY_NAME.get_contact!,
+};
 
 export function getTool(actionOrTool: string): ToolDescriptor | undefined {
   return TOOL_BY_ACTION[actionOrTool] ?? TOOL_BY_NAME[actionOrTool];

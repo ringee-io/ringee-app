@@ -139,15 +139,13 @@ jobs:
           pnpm --filter @ringee-io/agent run docs:check
           pnpm --filter ./apps/agent-cli run docs:check
 
-      # Blocking since DP-207: Public API / CLI / MCP coverage from the
-      # operation catalog (docs/developer-platform/parity-manifest.json, which
-      # the step above keeps current), failing when a tool, route or command it
-      # names does not exist or a registered MCP tool is in no row.
-      - name: Parity report
-        shell: bash
+      # DP-502 compares the catalog with the Nest routes, registered MCP
+      # tools and Commander tree in both directions. The report also checks
+      # the generated coverage manifest against the recorded contracts.
+      - name: Programmable operation parity
         run: |
-          set -o pipefail
-          node scripts/developer-platform/parity-report.mjs --strict | tee -a "$GITHUB_STEP_SUMMARY"
+          pnpm parity:check
+          pnpm parity:report >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build
         run: |

@@ -14,6 +14,7 @@ type ShapeInput<S extends z.ZodRawShape> = { [K in keyof S]: z.infer<S[K]> };
 export type AddCampaignLeadsInput = ShapeInput<
   typeof shapes.AddCampaignLeadsShape
 >;
+export type AddContactNoteInput = ShapeInput<typeof shapes.AddContactNoteShape>;
 export type AddToDncInput = ShapeInput<typeof shapes.AddToDncShape>;
 export type CancelAiVoiceAgentCallInput = ShapeInput<
   typeof shapes.CancelAiVoiceAgentCallShape
@@ -89,6 +90,7 @@ export type UpdateCampaignStatusInput = ShapeInput<
   typeof shapes.UpdateCampaignStatusShape
 >;
 export type UpdateContactInput = ShapeInput<typeof shapes.UpdateContactShape>;
+export type UpsertContactInput = ShapeInput<typeof shapes.UpsertContactShape>;
 export type UpdateLeadQualificationAgentInput = z.infer<
   z.ZodObject<typeof shapes.UpdateLeadQualificationAgentShape>
 >;

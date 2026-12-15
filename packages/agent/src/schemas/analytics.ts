@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { historyAgent } from "./activity.js";
 import { CALL_OUTCOME_VALUES, DASHBOARD_RANGE_VALUES } from "./common.js";
 
 /**
@@ -122,8 +123,25 @@ export const GetDayActivityShape = {
     .describe("Max calls to return. Defaults to 50."),
 };
 
+export const QueryCallAnalyticsShape = {
+  ...GetCallAnalyticsShape,
+  campaignId: z.union([z.uuid(), z.literal("none")]).optional(),
+  utcOffset: z
+    .string()
+    .regex(/^[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00)$/)
+    .optional()
+    .describe("UTC offset for presets, such as -04:00."),
+  agentId: historyAgent
+    .optional()
+    .describe(
+      "AI voice agent id, any AI voice agent, or none for people's calls.",
+    ),
+};
+
 export const GetCallAnalyticsSchema = z.object(GetCallAnalyticsShape);
 export const GetDayActivitySchema = z.object(GetDayActivityShape);
 
 export type GetCallAnalyticsInput = z.infer<typeof GetCallAnalyticsSchema>;
 export type GetDayActivityInput = z.infer<typeof GetDayActivitySchema>;
+
+export const QueryCallAnalyticsSchema = z.object(QueryCallAnalyticsShape);

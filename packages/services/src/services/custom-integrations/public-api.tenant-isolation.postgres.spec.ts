@@ -19,7 +19,11 @@ import {
   TagRepository,
   UserRepository,
 } from "@ringee/database";
-import { generateCustomIntegrationApiKey } from "@ringee/platform";
+import {
+  fromIntegrationKey,
+  fromPersonalKey,
+  generateCustomIntegrationApiKey,
+} from "@ringee/platform";
 import type { OwnershipContext } from "@ringee/platform";
 import { ContactService } from "../contact.service";
 import { CustomIntegrationAuthService } from "./custom-integration-auth.service";
@@ -50,12 +54,19 @@ describe(
     const callsRepo = new CallRepository(db);
     const agentCalls = new AiVoiceAgentCallRepository(db);
     const agentsRepo = new AiVoiceAgentRepository(db);
+    const noteEvents: Parameters<
+      CustomIntegrationOutboundService["enqueue"]
+    >[0][] = [];
     const contacts = new ContactService(
       new ContactRepository(db),
       new TagRepository(db),
       {} as never,
       {} as never,
-      {} as never,
+      {
+        enqueue: async (event: (typeof noteEvents)[number]) => {
+          noteEvents.push(event);
+        },
+      } as CustomIntegrationOutboundService,
       {} as never,
       {} as never,
       {} as never,
@@ -337,6 +348,177 @@ describe(
         where: { id: b.contactId },
       });
       assert.equal(theirs.firstName, null);
+    });
+
+    it("applies member call scope to search and activity while sharing the contact", async () => {
+      const member = fromPersonalKey({
+        userId: b.userId,
+        organizationId: a.organizationId,
+        role: "org:member",
+        apiKeyId: "member-key",
+      });
+      const admin = fromPersonalKey({
+        userId: a.userId,
+        organizationId: a.organizationId,
+        role: "org:admin",
+        apiKeyId: "admin-key",
+      });
+      const integration = fromIntegrationKey({
+        userId: a.userId,
+        organizationId: a.organizationId,
+        integrationId: a.integrationId,
+      });
+      for (const ctx of [member, admin, integration]) {
+        const list = await contacts.listContacts(ctx, ` ${a.phone} `);
+        const item = list.data.find((entry) => entry.id === a.contactId);
+        assert.ok(item);
+        const detail = await contacts.getContactActivities(ctx, a.contactId);
+        if (ctx === member) {
+          assert.equal(item.lastCallAt, null);
+          assert.equal(detail.lastCallAt, null);
+        } else {
+          assert.ok(item.lastCallAt);
+          assert.ok(detail.lastCallAt);
+        }
+        assert.deepEqual(
+          (detail as typeof detail & { calls: { id: string }[] }).calls.map(
+            (call) => call.id,
+          ),
+          ctx === member ? [] : [a.callId],
+        );
+        await assert.rejects(
+          contacts.getContactActivities(ctx, b.contactId),
+          NotFoundException,
+        );
+      }
+    });
+
+    it("scopes Contacts pilot writes for integration, admin, member and personal credentials", async () => {
+      const personal = fromPersonalKey({
+        ...a.personal.ctx,
+        organizationId: null,
+        apiKeyId: "personal-key",
+        role: null,
+      });
+      const bases = [
+        {
+          ctx: personal,
+          outside: [a.contactId, b.personal.contactId],
+          foreignTag: a.tagId,
+        },
+        ...[
+          fromIntegrationKey({
+            userId: a.userId,
+            organizationId: a.organizationId,
+            integrationId: a.integrationId,
+          }),
+          fromPersonalKey({
+            userId: a.userId,
+            organizationId: a.organizationId,
+            role: "org:admin",
+            apiKeyId: "admin-key",
+          }),
+          fromPersonalKey({
+            userId: b.userId,
+            organizationId: a.organizationId,
+            role: "org:member",
+            apiKeyId: "member-key",
+          }),
+        ].map((ctx) => ({
+          ctx,
+          outside: [
+            ctx.userId === a.userId
+              ? a.personal.contactId
+              : b.personal.contactId,
+            b.contactId,
+          ],
+          foreignTag: b.tagId,
+        })),
+      ];
+
+      for (const { ctx, outside, foreignTag } of bases) {
+        const number = phone();
+        await assert.rejects(
+          contacts.createContact(ctx, {
+            phoneNumber: number,
+            tagIds: [foreignTag],
+          }),
+          BadRequestException,
+        );
+        await assert.rejects(
+          contacts.upsertContact(ctx, {
+            phoneNumber: number,
+            tagIds: [foreignTag],
+          }),
+          BadRequestException,
+        );
+        const existing = await contacts.createContact(ctx, {
+          phoneNumber: number,
+          name: "Existing",
+        });
+        const saved = await contacts.upsertContact(ctx, {
+          phoneNumber: number,
+          name: "   ",
+        });
+        assert.equal(saved.created, false);
+        assert.equal(saved.contact.id, existing.id);
+        assert.equal(saved.contact.name, "Existing");
+        await assert.rejects(
+          contacts.updateContact(ctx, existing.id, { tagIds: [foreignTag] }),
+          BadRequestException,
+        );
+        assert.equal(
+          (await contacts.updateContact(ctx, existing.id, { name: "Edited" }))
+            .name,
+          "Edited",
+        );
+
+        const previousEvents = noteEvents.length;
+        for (const id of outside) {
+          await assert.rejects(
+            contacts.getContactById(ctx, id),
+            NotFoundException,
+          );
+          await assert.rejects(
+            contacts.updateContact(ctx, id, { name: "Outside" }),
+            NotFoundException,
+          );
+          await assert.rejects(
+            contacts.addNoteForOwner(ctx, id, { content: "Outside" }),
+            NotFoundException,
+          );
+          await assert.rejects(
+            contacts.deleteConfirmed(ctx, id, number, true),
+            NotFoundException,
+          );
+        }
+        const note = await contacts.addNoteForOwner(ctx, existing.id, {
+          content: "Follow up Friday",
+        });
+        assert.equal(note.userId, ctx.userId);
+        assert.equal(noteEvents.length, previousEvents + 1);
+        const event = noteEvents.at(-1)!;
+        assert.equal(event.eventEnum, "note_created");
+        assert.equal(event.subjectId, note.id);
+        assert.deepEqual(event.ctx, {
+          userId: ctx.userId,
+          organizationId: ctx.organizationId,
+        });
+        assert.equal(event.data.content, note.content);
+
+        const confirm =
+          ctx.credential.method === "personal_key" ? true : undefined;
+        assert.equal(
+          (await contacts.deleteConfirmed(ctx, existing.id, number, confirm))
+            .id,
+          existing.id,
+        );
+        await assert.rejects(
+          contacts.addNoteForOwner(ctx, existing.id, { content: "Deleted" }),
+          NotFoundException,
+        );
+        assert.equal(noteEvents.length, previousEvents + 1);
+      }
     });
 
     it("never links a tag from another workspace", async () => {

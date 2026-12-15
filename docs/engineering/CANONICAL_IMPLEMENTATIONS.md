@@ -205,6 +205,8 @@ See [ANALYTICS.md](ANALYTICS.md).
 
 | Responsibility                            | Owner                                                                                                                                                                       |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Programmable contact writes               | `ContactService.createContact`, `upsertContact`, `updateContact` and `deleteConfirmed` (HOOK-009, MCP-002)                                                                  |
+| Add a note to a workspace contact         | `ContactService.addNoteForOwner` saves against the scoped parent and emits `note.created` (HOOK-012)                                                                        |
 | Reading a contacts CSV                    | `ContactService.parseContactsCsv` — Contacts, Lists and campaign leads (columns: `platform/src/dtos/csv-import.schema.ts`; Apollo/Prospeo exports: `csv-import.formats.ts`) |
 | Writing CSV rows as contacts              | `ContactService.importContacts` (Contacts page), `importParsedContacts` (also returns each row's contact id). Campaign leads still keep a copy.                             |
 | Contact lists: visibility and permissions | `ContactListService` — `services/contact-lists/` (LIST-001..LIST-004)                                                                                                       |

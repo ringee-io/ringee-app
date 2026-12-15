@@ -2,13 +2,13 @@
  * Connection configuration for the Ringee agent layer.
  *
  * The agent never talks to the database — it speaks to the Ringee backend MCP.
- * Two ways to authenticate, both supported:
+ * Authenticate with a personal API key:
  *
  *  - **API key** (recommended): `Authorization: Bearer ringee_sk_…` against the
  *    single endpoint `<backend>/api/mcp` (Streamable HTTP). The key comes from
  *    `RINGEE_API_KEY` or from `ringee login`.
- *  - **Legacy capability URL**: the user (and optionally organization) UUID
- *    embedded in the SSE URL path, as `McpController` serves it.
+ *  - **Connector URL**: a revocable personal key embedded in the URL path.
+ *    Older URLs containing user or organization UUIDs return 410.
  */
 
 /** How the MCP client talks to the server. */
@@ -52,7 +52,7 @@ export function normalizeBackendUrl(backendUrl: string): string {
   return backendUrl.slice(0, end).replace(/\/api$/, "");
 }
 
-/** Build the legacy MCP SSE URL the backend `McpController` serves. */
+/** Build the legacy MCP SSE URL that now returns 410. */
 export function buildMcpUrl(
   backendUrl: string,
   userId: string,
@@ -156,8 +156,8 @@ export function resolveConfig(
 
   throw new RingeeConfigError(
     "Not logged in to Ringee. Run `ringee login`, or set RINGEE_API_KEY " +
-      "(create one in the dashboard: Settings → Connectors). The legacy " +
-      "RINGEE_MCP_URL / RINGEE_BACKEND_URL + RINGEE_USER_ID still work.",
+      "(create one in the dashboard: Settings → Connectors). " +
+      "RINGEE_MCP_URL accepts a keyed connector URL. UUID URLs return 410.",
   );
 }
 
