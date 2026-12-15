@@ -655,7 +655,7 @@
         "mark": "ok",
         "names": ["cancel_callback"]
       },
-      "service": "CallbackService.cancel (Dashboard only; the controller checks ownership before calling it)",
+      "service": "CallbackService.cancel (Checks workspace and member ownership itself)",
       "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,
@@ -677,7 +677,7 @@
         "mark": "ok",
         "names": ["reschedule_callback"]
       },
-      "service": "CallbackService.reschedule (Dashboard only; \"must be in the future\" is checked in the controller)",
+      "service": "CallbackService.reschedule (Checks ownership and the future-time rule itself)",
       "status": "Aligned",
       "sensitive": false,
       "oneImplementation": true,

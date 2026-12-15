@@ -685,7 +685,8 @@ export class MeetingService {
     // A new time is a new schedule version (CAL-003): calls planned for the
     // old time are withdrawn, and an answer given for it no longer stands.
     // A new length alone never writes the start this request read, which a
-    // concurrent move may already have changed.
+    // concurrent move may already have changed. An edit that moves nothing
+    // writes neither: they only repeat what it read.
     const updated = moves
       ? await this.meetingRepo.reschedule(meeting.id, {
           scheduledAt: startMoves ? scheduledAt : undefined,
@@ -696,8 +697,6 @@ export class MeetingService {
         })
       : await this.meetingRepo.update(meeting.id, {
           title: dto.title,
-          scheduledAt,
-          duration: dto.duration,
           location: dto.location,
           notes: dto.notes,
           ...(titleChanged && meeting.externalEventId
@@ -709,7 +708,7 @@ export class MeetingService {
       await this.withdrawUnsentEmails(meeting.id);
       await this.afterMove(ctx, updated);
     } else if (dto.scheduledAt) {
-      await this.rescheduleSubjectReminders(updated, new Date(dto.scheduledAt));
+      await this.rescheduleSubjectReminders(updated, updated.scheduledAt);
     }
     if (!moves && titleChanged && updated.externalEventId)
       await this.calendarService.moveExternalEvent(ctx, updated);

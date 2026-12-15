@@ -127,10 +127,12 @@ breaking; a new property (while extra ones are allowed) and a narrower type are
 not. Negative checks cover each case. No tool declares an `outputSchema` yet
 (PROGRESS.md, open after Phase 2), so today the gate checks inputs only.
 
-New optional parameters on published tools are classified breaking: the server
-strips undeclared arguments, so a typed parameter can refuse values a client
-sent before under that name. COMPATIBILITY §1 calls them additive; decision D-15
-settles which rule holds.
+A new optional parameter is additive only when it narrows nothing the old
+schema accepted under its name: any typed parameter when the schema sets
+`additionalProperties: false`. The published input schemas leave it unset, so
+a typed parameter added to one of them is classified breaking. Phase 4 uses
+dedicated tools for the expanded filters and keeps the published input schemas
+stable.
 
 ## 4. Parity tests
 

@@ -87,7 +87,7 @@ export const getCallSession = defineOperation({
   policy: {
     workspace: "any",
     authority: "member",
-    memberScoped: false,
+    memberScoped: true,
     sensitivity: "read",
     confirmation: "none",
     idempotency: "safe",

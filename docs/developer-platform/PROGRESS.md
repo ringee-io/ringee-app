@@ -309,9 +309,14 @@ CLI 0.3.0 fixtures pass unmodified.
   contract needs fixtures of the handler's real output first. The baseline field,
   the comparator and its negative checks are ready for it, tool by tool; the
   Contacts pilot is the natural first.
-- **New optional parameters on published tools (D-15).** The current DP-003
-  tests classify optional additions as additive. Wave A serves the new filters
-  through dedicated tools and keeps the inputs to the existing tools stable.
+- **New optional parameters on published tools (D-15).** DP-003 compares a
+  new optional parameter with what the old schema accepted under its name. It
+  is additive when the schema sets `additionalProperties: false`, or when the
+  parameter accepts every value the old fallback accepted. The published input
+  schemas leave `additionalProperties` unset and accept undeclared arguments,
+  so a typed parameter added to one of them is breaking. Wave A serves the new
+  filters through dedicated tools and keeps the inputs to the existing tools
+  stable.
 - **OpenAPI request bodies** list field names only: their types live in the
   routes' DTOs, not yet in the catalog. Response schemas cover everything the
   consumer contract guarantees.
@@ -436,6 +441,30 @@ capability flag or database migration.
   follow-up fixed answered-call counts under the human-only filter, tested
   existing resources with a key from another workspace, and tightened member
   scope on meetings and callbacks linked to a call.
+- The PR #201 review brought five more fixes. Under an AI voice agent filter,
+  KPI callbacks follow CALL-016 attribution, and a period with more than
+  20,000 exceptions asks for a shorter one. `outcome` now restricts every
+  analytics block, as its description says, so the dashboard's outcome filter
+  drives every widget. The per-member table honors a personal scope. An edit
+  that does not move a meeting never rewrites its start or length. The catalog
+  credits `CallbackService` with its ownership and future-time checks. Public
+  bookings keep the MCP behavior (no availability check): requiring a free
+  slot there is an owner decision, like MT-4. Database 118, services 2,238 and
+  backend 525 tests pass, and the opt-in agent-filter suite passes on a
+  disposable PostgreSQL 17.
+- A CodeRabbit CLI pass over Phase 4 and those fixes (2026-12-15) brought
+  three more. `get_call_session` opens only a member's own session, the ones
+  `list_call_sessions` lists (`sessions.get` is now member-scoped). The KPIs'
+  agent-filter exceptions skip callbacks the count leaves out (cancelled,
+  another campaign's, another outcome's), so those cannot reach the 20,000
+  limit. Each analytics test in the opt-in agent-filter suite now sets up its
+  own calls. Seven findings did not hold. Integration keys are workspace
+  principals with no member scope. Callback writes and call details are
+  member-scoped in their services, and campaign reads check assignment. Each
+  additional MCP tool has its own handler. `createMany` skips duplicate
+  leads. The agent call's nested meeting is never serialized. Database 119,
+  services 2,241 and backend 525 tests pass, and the opt-in suite passes with
+  16 tests.
 - The agent and CLI suites passed, along with lint, formatting and builds for
   the backend, orchestrator, database, agent and CLI.
 - `pnpm parity:report --strict` passes. The generated OpenAPI, MCP and CLI
@@ -497,7 +526,7 @@ capability flag or database migration.
 | D-12 | CLI release policy and publish approval                      | Pending                            |            |                                                                            |
 | D-13 | Callback external id (with manual migration)                 | Pending                            |            |                                                                            |
 | D-14 | Split `McpFunc` per resource                                 | Pending                            |            |                                                                            |
-| D-15 | New optional parameters on published MCP tools               | Product decision pending           |            | DP-003 permits additive optional parameters. Phase 4 adds dedicated tools. |
+| D-15 | New optional parameters on published MCP tools               | Product decision pending           |            | Typed optional inputs are breaking unless `additionalProperties` is false. |
 
 ## Risks
 

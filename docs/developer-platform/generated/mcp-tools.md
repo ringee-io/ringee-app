@@ -334,7 +334,7 @@ Create a Ringee call session: a queue of contacts/phone numbers to call. Returns
 
 Fetch a call session's safe metadata (status, counts, expiration) — does NOT expose the raw magic-link token. Use this to check progress or whether a session is still valid.
 
-- Workspace: personal or organization; least authority: member.
+- Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
 - Hints: readOnly true, destructive false, idempotent true, openWorld false.
 

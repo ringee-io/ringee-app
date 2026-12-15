@@ -136,8 +136,7 @@ export const cancelCallback = defineOperation({
   title: "Cancel callback",
   summary: "Cancel a scheduled callback.",
   service: "CallbackService.cancel",
-  serviceNote:
-    "Dashboard only; the controller checks ownership before calling it",
+  serviceNote: "Checks workspace and member ownership itself",
   policy: {
     workspace: "any",
     authority: "member",
@@ -191,8 +190,7 @@ export const rescheduleCallback = defineOperation({
   title: "Reschedule callback",
   summary: "Move a scheduled callback to another time.",
   service: "CallbackService.reschedule",
-  serviceNote:
-    'Dashboard only; "must be in the future" is checked in the controller',
+  serviceNote: "Checks ownership and the future-time rule itself",
   policy: {
     workspace: "any",
     authority: "member",

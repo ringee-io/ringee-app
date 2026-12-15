@@ -887,10 +887,15 @@ export class McpFunc {
   }
 
   @McpTool(catalogTool("get_call_session"))
-  async getCallSession(ctx: OwnershipContext, input: GetCallSessionInput) {
+  async getCallSession(
+    ctx: OwnershipContext,
+    input: GetCallSessionInput,
+    executionContext?: ExecutionContext,
+  ) {
+    // A member opens only the sessions list_call_sessions lists them.
     const { session, items, hasActiveToken } =
       await this.callSessionService.getOwnedSessionWithItems(
-        ctx,
+        executionContext ?? ctx,
         input.callSessionId,
       );
     return text({

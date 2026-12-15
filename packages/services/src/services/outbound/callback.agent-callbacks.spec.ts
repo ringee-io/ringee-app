@@ -764,8 +764,12 @@ describe("CallbackService — agent callbacks for a handoff request (AGENT-021)"
         /Callback not found/,
       );
     }
-    const first = await h.service.markCompleted(DIAL_DECISION.ctx, "cb-1");
+    await h.service.markCompleted(DIAL_DECISION.ctx, "cb-1");
+    // An earlier completion time, so a replay that rewrote it would show.
+    const completedAt = new Date("2026-11-03T10:00:00.000Z");
+    h.store.get("cb-1")!.completedAt = completedAt;
     const replay = await h.service.markCompleted(DIAL_DECISION.ctx, "cb-1");
-    assert.equal(replay.completedAt?.getTime(), first.completedAt?.getTime());
+    assert.equal(replay.completedAt?.getTime(), completedAt.getTime());
+    assert.equal(h.store.get("cb-1")!.completedAt, completedAt);
   });
 });

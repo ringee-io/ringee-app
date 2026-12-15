@@ -84,6 +84,24 @@ function assertFutureCallbackTime(scheduledAt: Date): void {
   }
 }
 
+/**
+ * A read narrowed to who places the callbacks (CALL-016) — the Callbacks
+ * screen, or the KPIs of an AI voice agent's calls. When a period holds more
+ * callbacks people scheduled on agents' calls than one request tells apart,
+ * the answer is a shorter period — never a guess.
+ */
+export async function byWhoPlacesThem<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof AgentFilterTooBroadError)
+      throw new BadRequestException(
+        "Too many callbacks in this period to tell people's from AI voice agents'. Choose a shorter period.",
+      );
+    throw error;
+  }
+}
+
 @Injectable()
 export class CallbackService {
   private readonly logger = new Logger(CallbackService.name);
@@ -697,7 +715,7 @@ export class CallbackService {
       includeContext?: boolean;
     },
   ) {
-    return this.byWhoPlacesThem(() =>
+    return byWhoPlacesThem(() =>
       this.callbackRepo.listForOwner(
         owner,
         owner.memberScopeUserId
@@ -716,26 +734,9 @@ export class CallbackService {
     owner: { userId: string; organizationId?: string | null },
     filters: CallbackHistoryFilters,
   ): Promise<CallbackHistorySummary> {
-    return this.byWhoPlacesThem(() =>
+    return byWhoPlacesThem(() =>
       this.callbackRepo.summarizeHistory(owner, filters),
     );
-  }
-
-  /**
-   * A read narrowed to who places the callbacks (CALL-016). When a period
-   * holds more callbacks people scheduled on agents' calls than one request
-   * tells apart, the answer is a shorter period — never a guess.
-   */
-  private async byWhoPlacesThem<T>(read: () => Promise<T>): Promise<T> {
-    try {
-      return await read();
-    } catch (error) {
-      if (error instanceof AgentFilterTooBroadError)
-        throw new BadRequestException(
-          "Too many callbacks in this period to tell people's from AI voice agents'. Choose a shorter period.",
-        );
-      throw error;
-    }
   }
 
   /**

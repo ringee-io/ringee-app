@@ -2,15 +2,12 @@
 
 Audit, architecture and implementation plan for one programmable platform with
 shared business logic, consistent contracts, automated parity and full backward
-compatibility. **Status:** Phases 0 and 1 are in PR #198 (branch
-`feat/developer-platform-phase-0`). The Phase 3 Contacts pilot builds on
-Phase 2 on `feat/developer-platform-phase-2`. The rollout, per-tool MCP
-`outputSchema`, and decision D-15 remain open. Validation and rollout status are in
-[PROGRESS.md](PROGRESS.md). Phase 1 prepares the recommendations for decisions
-D-04, D-05, D-06 and D-09 for review; their rollout approval remains pending.
-The audit summary below records the original baseline; current coverage is
-generated from the operation catalog into [PARITY-MATRIX.md](PARITY-MATRIX.md).
-No deployment or CLI release has run.
+compatibility. **Status:** Phase 4 waves A and B are implemented locally.
+Wave C requires decisions D-10 and D-11. Read-only staging verification requires
+deployment approval. The source CLI release and per-tool MCP output schemas are
+tracked in [PROGRESS.md](PROGRESS.md). The audit summary below records the
+original baseline. Current coverage comes from the operation catalog in
+[PARITY-MATRIX.md](PARITY-MATRIX.md).
 
 | Document                                         | Read it for                                                                                 |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------- |

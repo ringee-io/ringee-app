@@ -10,7 +10,7 @@ import { DashboardContext, OwnershipContext } from "@ringee/platform";
 import { CallService } from "./call.service";
 import { dayWindow, resolveDashboardRange } from "./dashboard-range";
 import { MeetingService } from "./meeting.service";
-import { CallbackService } from "./outbound/callback.service";
+import { byWhoPlacesThem, CallbackService } from "./outbound/callback.service";
 
 export type DashboardWidgetDataType =
   | "kpis"
@@ -139,21 +139,27 @@ export class DashboardService {
       aiAgent: input.aiAgent,
     };
     const include = input.include ?? ["kpis", "funnel", "by-outcome"];
+    // With an AI voice agent filter the KPIs count callbacks by who places
+    // them (CALL-016), which can ask for a shorter period.
     const [kpis, funnel, byOutcome, overTime, bestTimeOfDay, agents] =
-      await Promise.all([
-        include.includes("kpis") ? this.repo.getKpis(ctx) : null,
-        include.includes("funnel") ? this.repo.getOutcomeFunnel(ctx) : null,
-        include.includes("by-outcome")
-          ? this.repo.getCallsByOutcome(ctx)
-          : null,
-        include.includes("over-time")
-          ? this.repo.getOutcomesOverTime(ctx)
-          : null,
-        include.includes("best-time-of-day")
-          ? this.repo.getBestTimeOfDay(ctx)
-          : null,
-        include.includes("agents") ? this.repo.getAgentPerformance(ctx) : null,
-      ]);
+      await byWhoPlacesThem(() =>
+        Promise.all([
+          include.includes("kpis") ? this.repo.getKpis(ctx) : null,
+          include.includes("funnel") ? this.repo.getOutcomeFunnel(ctx) : null,
+          include.includes("by-outcome")
+            ? this.repo.getCallsByOutcome(ctx)
+            : null,
+          include.includes("over-time")
+            ? this.repo.getOutcomesOverTime(ctx)
+            : null,
+          include.includes("best-time-of-day")
+            ? this.repo.getBestTimeOfDay(ctx)
+            : null,
+          include.includes("agents")
+            ? this.repo.getAgentPerformance(ctx)
+            : null,
+        ]),
+      );
     return {
       scope: ctx.scope,
       campaignId: ctx.campaignId,

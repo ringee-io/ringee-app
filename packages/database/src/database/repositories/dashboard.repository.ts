@@ -13,6 +13,10 @@ import {
   type HistoryAgentFilter,
 } from "./history-filters";
 import {
+  agentFilterExceptions,
+  callbackAgentWhere,
+} from "./callback-task.repository";
+import {
   UNANSWERED_OUTCOMES,
   answeredCallWhere,
   isAnsweredCallSql,
@@ -130,6 +134,24 @@ function callCampaignSql(
   )`;
 }
 
+/**
+ * Raw-SQL twin of the outcome filter: only calls with `ctx.outcome`, which
+ * restricts every block of the dashboard and of `get_call_analytics`.
+ */
+function callOutcomeSql(ctx: DashboardContext, column: Prisma.Sql): Prisma.Sql {
+  return ctx.outcome
+    ? Prisma.sql`AND ${column} = ${ctx.outcome}::"CallOutcome"`
+    : Prisma.empty;
+}
+
+/** `AND` of the conditions that apply; nothing when none does. */
+function allOf<T>(...conditions: (T | undefined)[]): { AND?: T[] } {
+  const present = conditions.filter(
+    (condition): condition is T => condition !== undefined,
+  );
+  return present.length ? { AND: present } : {};
+}
+
 /** Campaign filter for Meetings, applied through the originating call. */
 function meetingCampaignWhere(ctx: DashboardContext): Prisma.MeetingWhereInput {
   if (!ctx.campaignId) return {};
@@ -218,8 +240,22 @@ export class DashboardRepository {
     const meetingCampaign = meetingCampaignWhere(ctx);
     const callbackCampaign = callbackCampaignWhere(ctx);
     const agentCalls = ctx.aiAgent ? callAgentWhere(ctx.aiAgent) : undefined;
+    // A meeting is an agent's when it was booked on that agent's call.
     const linkedAgentCalls = agentCalls
       ? { call: { is: { ...owner, ...agentCalls } } }
+      : undefined;
+    // A callback is an agent's when the agent places it, as the Callbacks
+    // screen counts it (CALL-016): never a person's callback on its call.
+    const agentCallbacks = ctx.aiAgent
+      ? callbackAgentWhere(
+          ctx.aiAgent,
+          await this.personCallbacksInView(ctx, callbackOwner, start, end),
+        )
+      : undefined;
+    // An outcome restricts every count to calls with it: meetings and
+    // callbacks to the ones scheduled from such a call.
+    const linkedOutcome = ctx.outcome
+      ? { call: { is: { outcome: ctx.outcome as CallOutcome } } }
       : undefined;
 
     const callBaseWhere: Prisma.CallWhereInput = {
@@ -230,9 +266,11 @@ export class DashboardRepository {
       ...(ctx.outcome ? { outcome: ctx.outcome as CallOutcome } : {}),
     };
 
+    // Under AND, so an outcome filter leaves the other outcomes at zero
+    // instead of being replaced by the outcome counted.
     const countByOutcome = (outcome: CallOutcome) =>
       this.prisma.call.count({
-        where: { ...callBaseWhere, outcome },
+        where: { AND: [callBaseWhere, { outcome }] },
       });
 
     const [
@@ -270,7 +308,7 @@ export class DashboardRepository {
         where: {
           ...meetingOwner,
           ...meetingCampaign,
-          ...(linkedAgentCalls && { AND: linkedAgentCalls }),
+          ...allOf<Prisma.MeetingWhereInput>(linkedAgentCalls, linkedOutcome),
           scheduledAt: { gte: start, lte: end },
         },
       }),
@@ -278,7 +316,10 @@ export class DashboardRepository {
         where: {
           ...callbackOwner,
           ...callbackCampaign,
-          ...(linkedAgentCalls && { AND: linkedAgentCalls }),
+          ...allOf<Prisma.CallbackTaskWhereInput>(
+            agentCallbacks,
+            linkedOutcome,
+          ),
           scheduledAt: { gte: start, lte: end },
           status: { not: CallbackStatus.cancelled },
         },
@@ -325,6 +366,39 @@ export class DashboardRepository {
       rangeStart: start.toISOString(),
       rangeEnd: end.toISOString(),
     };
+  }
+
+  /**
+   * The callbacks people scheduled on agents' calls among the ones the KPI
+   * count reads: its workspace, member, period, campaign and outcome, never
+   * cancelled (`agentFilterExceptions`). Past the limit it throws
+   * `AgentFilterTooBroadError`: a shorter period.
+   */
+  private personCallbacksInView(
+    ctx: DashboardAnalyticsContext,
+    callbackOwner: Prisma.CallbackTaskWhereInput,
+    start: Date,
+    end: Date,
+  ): Promise<string[]> {
+    // buildCallbackFilter names the workspace and, when narrowed, the member.
+    const { userId, organizationId } = callbackOwner as {
+      userId?: string;
+      organizationId?: string | null;
+    };
+    return agentFilterExceptions(
+      this.prisma,
+      { userId: ctx.userId, organizationId: organizationId ?? null },
+      { aiAgent: ctx.aiAgent, userId, scheduledFrom: start, scheduledTo: end },
+      {
+        notCancelled: true,
+        campaignId: !ctx.campaignId
+          ? undefined
+          : isNoCampaign(ctx)
+            ? null
+            : ctx.campaignId,
+        callOutcome: ctx.outcome ? (ctx.outcome as CallOutcome) : undefined,
+      },
+    );
   }
 
   /**
@@ -391,6 +465,7 @@ export class DashboardRepository {
         ${userFilter}
         ${orgFilter}
         ${campaignFilter}
+        ${callOutcomeSql(ctx, Prisma.sql`"Call".outcome`)}
         ${callAgentSql(ctx.aiAgent, Prisma.sql`"Call".id`, Prisma.sql`"Call".source`)}
       GROUP BY bucket
       ORDER BY bucket ASC
@@ -446,6 +521,7 @@ export class DashboardRepository {
         ${userFilter}
         ${orgFilter}
         ${campaignFilter}
+        ${callOutcomeSql(ctx, Prisma.sql`"Call".outcome`)}
         ${callAgentSql(ctx.aiAgent, Prisma.sql`"Call".id`, Prisma.sql`"Call".source`)}
       GROUP BY hour
       ORDER BY hour ASC
@@ -476,7 +552,8 @@ export class DashboardRepository {
       where: {
         ...owner,
         startedAt: { gte: start, lte: end },
-        outcome: { not: null },
+        // An outcome filter leaves its own slice, like every other block.
+        outcome: ctx.outcome ? (ctx.outcome as CallOutcome) : { not: null },
         ...callCampaignWhere(ctx),
         ...(ctx.aiAgent && callAgentWhere(ctx.aiAgent)),
       },
@@ -653,16 +730,22 @@ export class DashboardRepository {
   }
 
   /**
-   * Per-agent performance for organization dashboards.
+   * Per-member performance. An organization's table is for its
+   * administrators; a personal view holds the caller's own row, over the
+   * same calls as every other block (`buildDashboardFilter`).
    */
   async getAgentPerformance(ctx: DashboardAnalyticsContext) {
-    if (!ctx.organizationId || !ctx.isOrgAdmin) return [];
+    const personal = !ctx.organizationId || ctx.scope === "personal";
+    if (!personal && !ctx.isOrgAdmin) return [];
 
     const { start, end } = dateRange(ctx);
 
-    const memberFilter = ctx.filterMemberId
-      ? Prisma.sql`AND c."userId" = ${ctx.filterMemberId}::uuid`
-      : Prisma.empty;
+    // The organization or one of its members; personal: the caller's own.
+    const { userFilter, orgFilter } = rawOwnerFilters(
+      buildDashboardFilter(ctx),
+      Prisma.sql`c."userId"`,
+      Prisma.sql`c."organizationId"`,
+    );
     const campaignFilter = callCampaignSql(ctx, Prisma.sql`c.id`);
 
     const rows = await this.prisma.$queryRaw<
@@ -688,12 +771,13 @@ export class DashboardRepository {
         COUNT(*) FILTER (WHERE c.outcome = 'interested')::int AS interested
       FROM "Call" c
       LEFT JOIN "User" u ON u.id = c."userId"
-      WHERE c."organizationId" = ${ctx.organizationId}::uuid
-        AND c."startedAt" >= ${start}
+      WHERE c."startedAt" >= ${start}
         AND c."startedAt" <= ${end}
         AND c."userId" IS NOT NULL
-        ${memberFilter}
+        ${userFilter}
+        ${orgFilter}
         ${campaignFilter}
+        ${callOutcomeSql(ctx, Prisma.sql`c.outcome`)}
         ${callAgentSql(ctx.aiAgent, Prisma.sql`c.id`, Prisma.sql`c.source`)}
       GROUP BY c."userId", u."firstName", u."lastName"
       ORDER BY sales DESC, meetings DESC, total DESC
