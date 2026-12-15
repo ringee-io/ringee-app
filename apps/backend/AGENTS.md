@@ -19,6 +19,14 @@ No controller injects a repository or `PrismaService`; keep it that way. If a
 handler needs data that no service exposes, add the method to the owning service
 — together with its workspace check — rather than reaching past it.
 
+## Public API routes
+
+Declare each Custom Integration `/api/v1` method and path in the same operation
+catalog used for MCP. Use the router path without the global `/api` prefix and
+keep parameter names in sync with the consumer contract. The parity gate
+checks Nest's registered routes against the catalog. The Dialer SDK has its
+own contract under `/api/v1/sdk`.
+
 ## MCP tools
 
 A tool's name, description, input schema and hints come from the operation

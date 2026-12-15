@@ -26,6 +26,9 @@ machines) and they cache tool definitions.
   `src/contracts/backend-copy.test.ts` fails while the copy is stale, and the
   baseline gate refuses a breaking change. `TOOL_CATALOG` is derived from the
   catalog; do not edit it by hand.
+- Give each exclusion a non-empty reason and each deferral a decision and
+  reason. Add new public routes and curated CLI command paths to the owning
+  operation. Run `pnpm parity:check` after regenerating the contracts and docs.
 - Tests: `pnpm --filter @ringee-io/agent run test`.
 
 ## Safety rules encoded here are real
@@ -60,7 +63,7 @@ set: `RINGEE_API_KEY`, `RINGEE_MCP_URL` (a keyed connector URL, or the plain
 endpoint together with `RINGEE_API_KEY`) and `RINGEE_BACKEND_URL` +
 `RINGEE_USER_ID`. That last pair
 still builds a UUID URL, which answers 410, and it wins over a saved login; a
-CLI release should warn and prefer the login rather than remove the variables
+source CLI wrapper now warns and prefers explicit API keys or a saved login
 (`docs/developer-platform/COMPATIBILITY.md` §5.2). The CLI's MCP
 `clientInfo.name` is `ringee-cli`; the backoffice uses it to tell CLI usage from
 other MCP clients (`MCP-008`).

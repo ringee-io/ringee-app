@@ -268,6 +268,12 @@ before any client depends on them.
 
 Effort 5–8 days; DP-501 and DP-502 can land as soon as Phase 2 is done.
 
+**Outcome (2026-12-15).** DP-501 through DP-505 are implemented locally.
+The new parity gate inspects registered adapters, and the developer guides
+and source CLI changes are available in this branch. The CLI release awaits
+D-12. The optional request log requires a schema decision. See
+[PROGRESS.md](PROGRESS.md#phase-5-results).
+
 ## 3. Parallel tracks and critical path
 
 ```text
@@ -305,7 +311,7 @@ The nine steps in the brief, mapped to artifacts and checks:
 | 8. Integration compatibility            | Contract suites, published CLI fixtures, template replay                                             | CI gates (COMPATIBILITY §6)                                           |
 | 9. Documentation                        | Regenerated OpenAPI and references; prose quickstart when the use case is new                        | Stale-generated-file check                                            |
 
-Text proposed for `AGENTS.md` (DP-501):
+Contributor guidance (DP-501):
 
 > **Programmable operations.** An operation reachable from the Public API, the
 > CLI or MCP is declared once in `packages/agent/src/operations` with its
@@ -362,7 +368,17 @@ exclusion or a tracked decision.
 | D-12 | CLI release policy: when to bump to 0.4.0 (publishes automatically on merge); manual approval on the `npm` environment | Add approval, release after Phase 3                                                                                | DP-504                                      |
 | D-13 | External id on callbacks for idempotent create (manual migration)                                                      | Yes, with the callbacks slice if the customer still needs it                                                       | Part of wave B                              |
 | D-14 | Split `McpFunc` per resource                                                                                           | Yes, before waves                                                                                                  | DP-208                                      |
-| D-15 | When to add optional inputs to published MCP tools                                                                     | Typed ones are breaking unless `additionalProperties: false`. Wave A uses dedicated tools for the new filters.     | Policy for future changes to existing tools |
+| D-15 | When to add optional inputs to published MCP tools                                                                     | Add an optional property only when it preserves the values the old fallback allowed. See the example below.        | Policy for future changes to existing tools |
+
+For D-15, `additionalProperties: false` previously disallowed the new name, so
+it can be added as an optional property. If `additionalProperties` is a schema,
+the new property must accept every value allowed by that fallback. For example,
+[`start_ai_voice_agent_call`](generated/mcp-tools.md#start_ai_voice_agent_call)
+uses a string fallback inside `variables`. An optional named variable of type
+string preserves that input contract. Requiring a non-empty string would narrow
+it. The [JSON Schema compatibility comparator](../../apps/backend/test/contracts/json-schema-compat.ts)
+checks the property against the old fallback at the same object level, including
+when an unset or `true` fallback accepts all values.
 
 ## 8. Assumptions behind the estimates
 

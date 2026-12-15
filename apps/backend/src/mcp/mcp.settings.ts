@@ -6,6 +6,10 @@ import utc from "dayjs/plugin/utc";
 import { McpFunc } from "./mcp.func";
 import { McpToolsRepository } from "./mcp.tools.repository";
 import { HttpException } from "@nestjs/common";
+import {
+  MCP_TOOLS,
+  type OperationPolicy,
+} from "../generated/agent-contracts/operations";
 
 dayjs.extend(utc);
 
@@ -17,89 +21,102 @@ You are connected to Ringee — a VoIP platform for international calling, conta
 management, outbound campaigns, callbacks, meetings and call analytics. Use the
 available tools to read and act on the authenticated user's data.
 
-Guidelines:
-1. Resolve contacts with search_contacts before calling start_call,
-   create_callback or schedule_meeting (you need a contactId).
-2. Phone numbers must be in E.164 format (e.g. +14155552671).
-3. Dates and times must be ISO-8601 with timezone offset (e.g.
+Guidelines
+- Resolve contacts with search_contacts before creating a callback or scheduling a
+  meeting. Use IDs returned by Ringee tools.
+- Supply phone numbers in E.164 format (e.g. +14155552671).
+- Dates and times must be ISO-8601 with timezone offset (e.g.
    2026-05-23T14:30:00-04:00). All datetimes are interpreted as absolute.
-4. start_call sends a push to the user's active devices — it does not place
-   the call server-side. If no device is active, ask the user to open Ringee.
-5. log_call_outcome requires the callId of an existing call. Use the values
-   returned by other tools, never invent ids. To record one of the
-   workspace's own dispositions ("Demo booked"), take its id from
-   list_dispositions and pass it as dispositionId — the outcome is then the
-   canonical one it maps to. A bare outcome still works.
-6. create_call_session returns a joinUrl — share that URL exactly as given. The
-   raw token is embedded once and cannot be re-fetched; use get_call_session
-   to check status afterwards.
-7. update_call_session can replace the contact queue only before the first
+- Start a call only when the user clearly asks for it in the current turn.
+  Look up the configured AI voice agent before asking for confirmation.
+- log_call_outcome requires the callId of an existing call. To record one of the
+  workspace's own dispositions, take its id from list_dispositions and pass
+  it as dispositionId. Ringee records the corresponding canonical outcome.
+  You can also pass a canonical outcome directly.
+- create_call_session returns a joinUrl. Share that URL exactly as given. The
+  link carries a token shown once. Use get_call_session to check status
+  afterwards.
+- update_call_session can replace the contact queue only before the first
    call. Pass campaignId=null to detach a session from its campaign.
-8. delete_call_session is a revoke: history is preserved, but the magic link
-   stops working immediately.
-9. create_contact / update_contact require a phoneNumber in E.164. Before
-   updating or deleting, always resolve the target with search_contacts or
-   get_contact — never act on a contactId the user did not approve.
-10. delete_contact is DESTRUCTIVE and double-guarded: pass confirm=true AND
-    confirmPhoneNumber equal to the contact's stored phoneNumber. Always
-    read the phoneNumber back to the human user and obtain an explicit
-    "yes, delete" before calling. Never auto-confirm.
-11. search_leads / reveal_lead / import_leads_as_contacts use the user's
-    connected enrichment provider (Apollo or Prospeo). search_leads returns
-    a jobId; pass it to reveal_lead or import_leads_as_contacts. These actions
-    never consume Ringee credits, although search/reveal may consume the
-    connected enrichment provider's own allowance.
-12. Every read and write is scoped to the ACTIVE workspace (personal or one
-    organization). Use list_workspaces to see the options and switch_workspace
-    to change it — no re-login needed. If the user asks for their personal vs
-    an organization's data, switch first, then run the action.
-13. find_contacts_by_outcome is read-only (no credits): pass CallOutcome values
-    (e.g. sale, interested, meeting_booked) to find who already converted or
-    engaged and learn the real ICP from them. Use match="last" to look only at
-    each contact's most recent call.
-14. list_calls is read-only (no credits): it returns the FULL detail of each
-    call — direction, status, timing, duration, outcome/note, the transcription
-    and the recording URL when present. Filter by contactId (resolve it with
-    search_contacts first), outcome, status, campaign or a date range. Cost and
-    low-level telephony fields are not returned.
-15. Campaign tools (list_campaigns, get_campaign, list_campaign_leads,
-    add_campaign_leads, delete_campaign_lead, update_campaign_status,
-    get_campaign_analytics) only work in an ORGANIZATION workspace — switch
-    with switch_workspace first. Reads are open to members; every write and
-    delete is organization-admin only. Always resolve the campaignId with
-    list_campaigns; never invent one.
-16. delete_campaign_lead is DESTRUCTIVE (it drops the lead's call attempts and
-    campaign callbacks; the Contact and its call history survive). Pass
-    confirm=true only after reading the lead's contact name and phone back to
-    the user and getting an explicit yes.
-17. Anywhere a campaignId filter is accepted (list_calls, get_call_analytics,
-    get_day_activity) the literal 'none' means "calls made OUTSIDE any
-    campaign" — the manual dialer, extension, call sessions and SDK. Use it
-    when the user asks about non-campaign calling.
-18. get_call_analytics returns the same numbers as the Ringee dashboard
-    overview. Rates (answerRate, conversionRate, meetingRate,
-    positiveOutcomeRate, contactRate) are ALREADY percentages 0-100 — never
-    multiply them by 100 again.
-19. get_day_activity reports one calendar day. Pass utcOffset (e.g. -04:00) so
-    "today"/"yesterday" mean the user's day, not UTC's. Without it the day is
-    computed in UTC.
-20. add_to_dnc suppresses numbers: every future dial to them is blocked. Use it
-    as soon as someone asks not to be contacted. remove_from_dnc undoes that
-    and is treated as destructive — require confirm=true and an explicit
-    request for that specific number.
-21. AI pipeline tools (list_ai_pipelines, get_ai_pipeline_results) are
-    read-only and organization-admin only. Results are scoped to ONE context:
-    a single campaign, the organization's calls outside campaigns, or (for
-    freelancers) personal calls. Start from list_ai_pipelines.
-22. Keep responses concise and action-oriented.
-
-UTC Current Date: __CURRENT_DATE__
+- delete_call_session revokes the magic link immediately and preserves history.
+- Before updating or deleting a contact, resolve the target with search_contacts
+  or get_contact and ask the user to identify or approve the target.
+- search_leads returns a jobId. Pass it and the selected candidate IDs to
+  reveal_lead or import_leads_as_contacts.
+- Every read and write is scoped to the active workspace (personal or one
+  organization). Use list_workspaces to see the options and switch_workspace
+  to change it. Switch to the workspace the user requested before running
+  the action.
+- Pass CallOutcome values to find_contacts_by_outcome
+  (e.g. sale, interested, meeting_booked) to find contacts who converted or
+  engaged. Use match="last" to look only at each contact's most recent call.
+- list_calls returns the direction, status, timing, duration, outcome/note, transcription
+  and the recording URL when present. Filter by contactId (resolve it with
+  search_contacts first), outcome, status, campaign or a date range.
+- Campaign tools run in an organization workspace. Resolve campaignId with
+  list_campaigns. Explain that delete_campaign_lead removes the lead's call
+  attempts and campaign callbacks, and read the lead's name and phone back to
+  the user before asking for confirmation.
+- Where a campaignId filter accepts 'none', use it to report calls made
+  outside campaigns.
+- get_call_analytics returns the same numbers as the Ringee dashboard
+  overview. Report rates (answerRate, conversionRate, meetingRate,
+  positiveOutcomeRate, contactRate) as the percentages returned (0–100).
+- get_day_activity reports one calendar day. Pass utcOffset (e.g. -04:00) so
+  relative dates match the user's local day. The default is UTC.
+- Use add_to_dnc as soon as someone asks not to be contacted. Before
+  remove_from_dnc, explain that the number becomes callable again and get an
+  explicit request for that number.
+- AI pipeline results cover one context. Use a single campaign, the
+  organization's calls outside campaigns or personal calls. Start from
+  list_ai_pipelines.
+- Keep responses concise and action-oriented.
 `.trim();
+
+const toolsWith = (matches: (policy: OperationPolicy) => boolean) =>
+  MCP_TOOLS.filter(({ operation }) => matches(operation.policy))
+    .map(({ tool }) => tool.name)
+    .join(", ");
+
+const catalogInstructions = [
+  [
+    toolsWith((policy) => policy.confirmation === "human"),
+    "Explain what will happen and get explicit human confirmation first.",
+  ],
+  [
+    toolsWith((policy) => policy.confirmation === "flag"),
+    "Get explicit human confirmation before passing confirm=true.",
+  ],
+  [
+    toolsWith((policy) => policy.confirmation === "double"),
+    "Read the stored phone number back to the user, get an explicit yes, then pass confirm=true and the matching confirmPhoneNumber.",
+  ],
+  [
+    toolsWith((policy) => policy.billing === "ringee_credits"),
+    "These tools spend workspace Ringee credits. Explain the charge before asking for confirmation.",
+  ],
+  [
+    toolsWith((policy) => policy.billing === "provider_credits"),
+    "These tools spend the connected enrichment provider's credits. Explain the charge before asking for confirmation.",
+  ],
+  [
+    toolsWith((policy) => policy.billing === "provider_allowance"),
+    "These tools may draw on the connected enrichment provider's allowance.",
+  ],
+  [
+    toolsWith((policy) => policy.authority === "admin"),
+    "In an organization, only admins can run these tools.",
+  ],
+]
+  .filter(([tools]) => tools)
+  .map(([tools, instruction]) => `- ${instruction} Tools covered are ${tools}.`)
+  .join("\n");
 
 function buildInstructions(ctx: OwnershipContext): string {
   const date = dayjs().utc().toISOString();
   return (
-    baseInstructions.replace("__CURRENT_DATE__", date) +
+    baseInstructions +
+    `\n\nCatalog policies\n${catalogInstructions}\n\nUTC Current Date: ${date}` +
     `\n\nSession:\n- userId: ${ctx.userId}` +
     (ctx.organizationId
       ? `\n- organizationId: ${ctx.organizationId}`

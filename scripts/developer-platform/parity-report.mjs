@@ -5,17 +5,18 @@
  * route and CLI command the manifest names exists:
  *
  * - MCP tools: in the recorded MCP baseline (apps/backend/test/contracts).
- * - Public routes: in the public API contract fixture, or a /v1 route of a
- *   public controller.
- * - CLI commands: declared in apps/agent-cli/src/commands.
+ * - Public routes: in the public API contract fixture.
+ * - CLI commands: in the live Commander tree.
  *
  * It exits 0 whatever the coverage. `--strict` exits 1 when a named tool,
  * route or command does not exist; CI runs it strict since DP-207. The
  * manifest is generated from the operation catalog (`pnpm docs:generate`).
+ * `pnpm parity:check` also compares the live adapters with the catalog.
  * `--json` prints the numbers as JSON; `--manifest=<path>` reads another
  * manifest (to try a change before making it).
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -57,27 +58,17 @@ const publicRoutes = new Set(
   ).routes.map((route) => routeKey(route.method, route.path)),
 );
 
-/** Command paths declared with commander: `program.command("x")` starts a group. */
-function cliCommands() {
-  const dir = "apps/agent-cli/src/commands";
-  const commands = new Set();
-  for (const file of readdirSync(join(root, dir))) {
-    if (!file.endsWith(".ts")) continue;
-    const source = read(`${dir}/${file}`);
-    let group = null;
-    for (const match of source.matchAll(/\.command\(\s*"([\w-]+)/g)) {
-      const before = source.slice(0, match.index).trimEnd();
-      if (before.endsWith("program")) {
-        group = match[1];
-        commands.add(group);
-      } else if (group) {
-        commands.add(`${group} ${match[1]}`);
-      }
-    }
-  }
-  return commands;
-}
-const cli = cliCommands();
+const cliRequire = createRequire(
+  new URL("../../apps/agent-cli/package.json", import.meta.url),
+);
+const { import: loadCli } = cliRequire("tsx/esm/api").register({
+  namespace: "ringee-cli-parity",
+});
+const [{ buildProgram }, { commandLeaves }] = await Promise.all([
+  loadCli("../../apps/agent-cli/src/program.ts", import.meta.url),
+  loadCli("../../apps/agent-cli/src/catalog.ts", import.meta.url),
+]);
+const cli = new Set(commandLeaves(buildProgram()).map(({ path }) => path));
 
 const problems = [];
 for (const o of operations) {

@@ -1,11 +1,14 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
 import {
+  CallbackStatus,
+  MeetingStatus,
   Reminder,
   ReminderStatus,
   ReminderSubjectType,
   Prisma,
 } from "@prisma/client";
+import { workspaceOwnershipSql } from "./workspace-scope";
 
 export interface ReminderOwnerScope {
   userId: string;
@@ -21,6 +24,17 @@ export interface ReminderUpsertInput {
   channels: string[];
   dedupeKey: string;
 }
+
+export interface ReminderRescheduleInput extends ReminderOwnerScope {
+  subjectType: "callback" | "meeting";
+  subjectId: string;
+  scheduledAt: Date;
+}
+
+type ReminderTiming = Pick<
+  ReminderUpsertInput,
+  "fireAt" | "channels" | "dedupeKey"
+>;
 
 @Injectable()
 export class ReminderRepository {
@@ -72,6 +86,90 @@ export class ReminderRepository {
         channels: input.channels,
         dedupeKey: input.dedupeKey,
       },
+    });
+  }
+
+  /**
+   * Apply the new schedule to this subject's notifications. A move can
+   * reuse an offset that was previously cancelled. Delivered reminders and
+   * failed delivery records stay terminal.
+   */
+  async rescheduleForSubject(
+    input: ReminderRescheduleInput,
+    reminders: readonly ReminderTiming[],
+  ): Promise<Reminder[]> {
+    const scope = {
+      userId: input.userId,
+      organizationId: input.organizationId ?? null,
+      subjectType: input.subjectType,
+      subjectId: input.subjectId,
+    };
+    const callback = input.subjectType === ReminderSubjectType.callback;
+    const table = callback ? Prisma.sql`"CallbackTask"` : Prisma.sql`"Meeting"`;
+    const activeStatuses = callback
+      ? [
+          CallbackStatus.scheduled,
+          CallbackStatus.due,
+          CallbackStatus.in_progress,
+        ]
+      : [MeetingStatus.scheduled, MeetingStatus.rescheduled];
+
+    return this.prisma.$transaction(async (tx) => {
+      // Serialize this projection with changes to the parent. A delayed
+      // reschedule must never re-arm reminders for a stale or cancelled slot.
+      const [current] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT s."id" FROM ${table} s
+        WHERE s."id" = ${scope.subjectId}::uuid
+          AND ${workspaceOwnershipSql(scope, "s")}
+          AND s."userId" = ${scope.userId}::uuid
+          AND s."scheduledAt" = (${input.scheduledAt}::timestamptz AT TIME ZONE 'UTC')
+          AND s."status"::text = ANY(${activeStatuses}::text[])
+        FOR UPDATE
+      `;
+      if (!current) return [];
+
+      const now = Date.now();
+      const future = reminders.filter(({ fireAt }) => fireAt.getTime() > now);
+      await tx.reminder.updateMany({
+        where: {
+          ...scope,
+          dedupeKey: { notIn: future.map(({ dedupeKey }) => dedupeKey) },
+          status: { in: [ReminderStatus.pending, ReminderStatus.snoozed] },
+        },
+        data: { status: ReminderStatus.cancelled },
+      });
+
+      const updated: Reminder[] = [];
+      const missing: ReminderUpsertInput[] = [];
+      for (const { dedupeKey, fireAt, channels } of future) {
+        const [reminder] = await tx.reminder.updateManyAndReturn({
+          where: {
+            ...scope,
+            dedupeKey,
+            status: {
+              in: [
+                ReminderStatus.pending,
+                ReminderStatus.snoozed,
+                ReminderStatus.cancelled,
+              ],
+            },
+          },
+          data: {
+            fireAt,
+            channels,
+            status: ReminderStatus.pending,
+            snoozedUntil: null,
+          },
+        });
+        if (reminder) updated.push(reminder);
+        else missing.push({ ...scope, dedupeKey, fireAt, channels });
+      }
+      if (!missing.length) return updated;
+      const created = await tx.reminder.createManyAndReturn({
+        data: missing,
+        skipDuplicates: true,
+      });
+      return [...updated, ...created];
     });
   }
 

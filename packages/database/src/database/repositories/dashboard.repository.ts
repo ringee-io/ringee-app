@@ -244,18 +244,42 @@ export class DashboardRepository {
     const linkedAgentCalls = agentCalls
       ? { call: { is: { ...owner, ...agentCalls } } }
       : undefined;
-    // A callback is an agent's when the agent places it, as the Callbacks
-    // screen counts it (CALL-016): never a person's callback on its call.
-    const agentCallbacks = ctx.aiAgent
-      ? callbackAgentWhere(
-          ctx.aiAgent,
-          await this.personCallbacksInView(ctx, callbackOwner, start, end),
-        )
-      : undefined;
     // An outcome restricts every count to calls with it: meetings and
     // callbacks to the ones scheduled from such a call.
     const linkedOutcome = ctx.outcome
       ? { call: { is: { outcome: ctx.outcome as CallOutcome } } }
+      : undefined;
+    const scheduledCallbacksWhere = (
+      agentCallbacks?: Prisma.CallbackTaskWhereInput,
+    ): Prisma.CallbackTaskWhereInput => ({
+      ...callbackOwner,
+      ...callbackCampaign,
+      ...allOf<Prisma.CallbackTaskWhereInput>(agentCallbacks, linkedOutcome),
+      scheduledAt: { gte: start, lte: end },
+      status: { not: CallbackStatus.cancelled },
+    });
+
+    // These reads need the same snapshot. A callback a person adds to an
+    // agent's call after the exception query still belongs to them (CALL-016).
+    const aiAgent = ctx.aiAgent;
+    const agentCallbackCount = aiAgent
+      ? await this.prisma.$transaction(
+          async (tx) => {
+            const people = await this.personCallbacksInView(
+              tx,
+              ctx,
+              callbackOwner,
+              start,
+              end,
+            );
+            return tx.callbackTask.count({
+              where: scheduledCallbacksWhere(
+                callbackAgentWhere(aiAgent, people),
+              ),
+            });
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+        )
       : undefined;
 
     const callBaseWhere: Prisma.CallWhereInput = {
@@ -312,18 +336,8 @@ export class DashboardRepository {
           scheduledAt: { gte: start, lte: end },
         },
       }),
-      this.prisma.callbackTask.count({
-        where: {
-          ...callbackOwner,
-          ...callbackCampaign,
-          ...allOf<Prisma.CallbackTaskWhereInput>(
-            agentCallbacks,
-            linkedOutcome,
-          ),
-          scheduledAt: { gte: start, lte: end },
-          status: { not: CallbackStatus.cancelled },
-        },
-      }),
+      agentCallbackCount ??
+        this.prisma.callbackTask.count({ where: scheduledCallbacksWhere() }),
       this.prisma.call.aggregate({
         where: {
           ...callBaseWhere,
@@ -375,6 +389,7 @@ export class DashboardRepository {
    * `AgentFilterTooBroadError`: a shorter period.
    */
   private personCallbacksInView(
+    client: Prisma.TransactionClient,
     ctx: DashboardAnalyticsContext,
     callbackOwner: Prisma.CallbackTaskWhereInput,
     start: Date,
@@ -386,7 +401,7 @@ export class DashboardRepository {
       organizationId?: string | null;
     };
     return agentFilterExceptions(
-      this.prisma,
+      client,
       { userId: ctx.userId, organizationId: organizationId ?? null },
       { aiAgent: ctx.aiAgent, userId, scheduledFrom: start, scheduledTo: end },
       {
@@ -460,8 +475,8 @@ export class DashboardRepository {
         COUNT(*) FILTER (WHERE outcome = 'no_answer')::int AS no_answer
       FROM "Call"
       WHERE "startedAt" IS NOT NULL
-        AND "startedAt" >= ${start}
-        AND "startedAt" <= ${end}
+        AND "startedAt" >= (${start}::timestamptz AT TIME ZONE 'UTC')
+        AND "startedAt" <= (${end}::timestamptz AT TIME ZONE 'UTC')
         ${userFilter}
         ${orgFilter}
         ${campaignFilter}
@@ -516,8 +531,8 @@ export class DashboardRepository {
         COUNT(*)::int AS total
       FROM "Call"
       WHERE "startedAt" IS NOT NULL
-        AND "startedAt" >= ${start}
-        AND "startedAt" <= ${end}
+        AND "startedAt" >= (${start}::timestamptz AT TIME ZONE 'UTC')
+        AND "startedAt" <= (${end}::timestamptz AT TIME ZONE 'UTC')
         ${userFilter}
         ${orgFilter}
         ${campaignFilter}
@@ -771,8 +786,8 @@ export class DashboardRepository {
         COUNT(*) FILTER (WHERE c.outcome = 'interested')::int AS interested
       FROM "Call" c
       LEFT JOIN "User" u ON u.id = c."userId"
-      WHERE c."startedAt" >= ${start}
-        AND c."startedAt" <= ${end}
+      WHERE c."startedAt" >= (${start}::timestamptz AT TIME ZONE 'UTC')
+        AND c."startedAt" <= (${end}::timestamptz AT TIME ZONE 'UTC')
         AND c."userId" IS NOT NULL
         ${userFilter}
         ${orgFilter}

@@ -78,38 +78,61 @@ test("every eligible Contacts pilot binding is aligned", () => {
 });
 
 test("every interface is declared: available, missing, deferred, excluded or not applicable", () => {
+  assert.deepEqual(bindingProblems(OPERATIONS), []);
+});
+
+function bindingProblems(operations: readonly Operation[]): string[] {
   const problems: string[] = [];
-  for (const operation of OPERATIONS) {
+  const hasText = (value: unknown) =>
+    typeof value === "string" && value.trim().length > 0;
+  for (const operation of operations) {
     for (const name of INTERFACES) {
       const binding = operation.interfaces[name] as unknown as Record<
         string,
         unknown
       >;
       const at = `${operation.id} ${name}`;
-      switch (binding.status) {
+      switch (binding?.status) {
         case "available":
-          if (binding.consistent === false && !binding.gap) {
+          if (binding.consistent === false && !hasText(binding.gap)) {
             problems.push(`${at}: a partial cell must say what differs (gap)`);
           }
           break;
         case "missing":
-          if (!binding.plan) problems.push(`${at}: missing without a plan`);
+          if (!hasText(binding.plan))
+            problems.push(`${at}: missing without a plan`);
           break;
         case "deferred":
-          if (!binding.decision || !binding.reason) {
+          if (!hasText(binding.decision) || !hasText(binding.reason)) {
             problems.push(`${at}: deferred without a decision and reason`);
           }
           break;
         case "excluded":
         case "not_applicable":
-          if (!binding.reason) problems.push(`${at}: no reason`);
+          if (!hasText(binding.reason)) problems.push(`${at}: no reason`);
           break;
         default:
-          problems.push(`${at}: unknown status ${String(binding.status)}`);
+          problems.push(`${at}: unknown status ${String(binding?.status)}`);
       }
     }
   }
-  assert.deepEqual(problems, []);
+  return problems;
+}
+
+test("an exclusion needs a written reason (DP-502)", () => {
+  const operation = getOperation("workspaces.list")!;
+  assert.deepEqual(
+    bindingProblems([
+      {
+        ...operation,
+        interfaces: {
+          ...operation.interfaces,
+          public: { status: "excluded", reason: " " },
+        },
+      },
+    ]),
+    ["workspaces.list public: no reason"],
+  );
 });
 
 test("available cells name what serves them", () => {

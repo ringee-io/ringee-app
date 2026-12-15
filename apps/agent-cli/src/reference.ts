@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { OPERATIONS, type Operation } from "@ringee-io/agent";
+import type { Operation } from "@ringee-io/agent";
 import type { Command } from "commander";
+import { commandLeaves, OPERATIONS_BY_COMMAND } from "./catalog.js";
 import { buildProgram } from "./program.js";
 
 /**
@@ -14,19 +15,6 @@ export const REFERENCE_PATH = "docs/developer-platform/generated/cli.md";
 
 const escapeCell = (text: string) =>
   text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
-
-/** Command path (`contacts search`) → the operations whose CLI cell names it. */
-function operationsByCommand(): Map<string, Operation[]> {
-  const map = new Map<string, Operation[]>();
-  for (const operation of OPERATIONS) {
-    const cli = operation.interfaces.cli;
-    if (cli.status !== "available") continue;
-    for (const command of cli.commands) {
-      map.set(command, [...(map.get(command) ?? []), operation]);
-    }
-  }
-  return map;
-}
 
 function usage(path: string, command: Command): string {
   const args = command.registeredArguments.map((arg) => {
@@ -66,7 +54,6 @@ const CONFIRMATION: Record<
 };
 
 export function renderCliReference(program: Command = buildProgram()): string {
-  const byCommand = operationsByCommand();
   const lines = [
     "# `ringee` CLI reference",
     "",
@@ -81,14 +68,11 @@ export function renderCliReference(program: Command = buildProgram()): string {
   );
   for (const group of groups) {
     const leaves = group.commands.length
-      ? group.commands.map((command) => ({
-          path: `${group.name()} ${command.name()}`,
-          command,
-        }))
+      ? commandLeaves(group, group.name())
       : [{ path: group.name(), command: group }];
     lines.push(`## ${group.name()}`, "", group.description(), "");
     for (const { path, command } of leaves) {
-      const operations = byCommand.get(path) ?? [];
+      const operations = OPERATIONS_BY_COMMAND.get(path) ?? [];
       lines.push(
         `### \`${usage(path, command)}\``,
         "",

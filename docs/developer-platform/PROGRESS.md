@@ -13,7 +13,7 @@ as the work it records.
 | 2 — Foundation          | Implemented 2026-12-10, branch `feat/developer-platform-phase-2` | DP-201…DP-207 in commit `32b69949`. Per-tool MCP output schemas and DP-208 remain open.      |
 | 3 — Contacts pilot      | Implemented locally 2026-12-10                                   | [Phase 3 results](#phase-3-results). Staging verification awaits deployment approval.        |
 | 4 — Expansion waves     | Waves A and B implemented locally 2026-12-11                     | [Phase 4 results](#phase-4-results). Wave C requires D-10 and D-11.                          |
-| 5 — Enforcement and DX  | Not started                                                      | Release work needs D-12                                                                      |
+| 5 — Enforcement and DX  | DP-501–DP-505 implemented locally                                | [Phase 5 results](#phase-5-results). Release needs D-12. DP-506 remains optional.            |
 
 ## Milestones
 
@@ -24,7 +24,7 @@ as the work it records.
 | M2 Foundation           | Catalog of 78 operations; one schema source; structured MCP results; OpenAPI; blocking gates                | Met locally 2026-12-10, except an `outputSchema` per tool (open)         |
 | M3 Pilot                | Eligible pilot cells ✅ and n8n contracts compatible                                                        | Met locally 2026-12-10. Staging verification awaits deployment approval. |
 | M4 Wave A               | MCP/CLI ≥ 90%, Public API ≥ 70% availability                                                                | Met locally 2026-12-11.                                                  |
-| M5 Wave B + enforcement | Public ≥ 85%, MCP/CLI ≥ 95%, one implementation ≥ 90%, consistent on all three ≥ 60%                        | Numeric targets met locally. Enforcement remains in Phase 5.             |
+| M5 Wave B + enforcement | Public ≥ 85%, MCP/CLI ≥ 95%, one implementation ≥ 90%, consistent on all three ≥ 60%                        | Numeric targets and enforcement met locally.                             |
 
 ## Metrics
 
@@ -65,7 +65,7 @@ step), with CI's placeholder environment, no `.env`, no network and no database.
 | MCP baseline, additive-only          | DP-003 | `apps/backend/src/mcp/mcp.contract.spec.ts`, baseline `apps/backend/test/contracts/mcp-tools.baseline.json`                 | 19    | Yes                                                                                         | 11 breaking mutations of the live contract are classified breaking; 6 additive or wording changes are not                                                |
 | Published CLI 0.3.0                  | DP-004 | `apps/backend/src/mcp/published-cli.contract.spec.ts`, fixture `apps/backend/test/contracts/published-cli-0.3.0.calls.json` | 116   | Yes                                                                                         | An invalid id is refused; an argument the server does not declare is seen as dropped                                                                     |
 | Schema and catalog drift             | DP-005 | `packages/agent/src/contracts/schema-drift.test.ts`, report [DRIFT-REPORT.md](DRIFT-REPORT.md)                              | 5     | Names, parameters, required parameters and hints: yes. Constraints and wording: report-only | A removed parameter and a flipped hint are detected                                                                                                      |
-| Catalog CLI examples                 | DP-008 | `packages/agent/src/contracts/catalog-cli.test.ts`                                                                          | 3     | Yes                                                                                         | `workspaces list` is not a command                                                                                                                       |
+| Catalog CLI examples                 | DP-008 | Now part of `apps/agent-cli/src/catalog.test.ts` (DP-502)                                                                   | —     | Yes                                                                                         | A new Commander command without a catalog binding is rejected                                                                                            |
 | Parity report                        | DP-007 | `scripts/developer-platform/parity-report.mjs` (`pnpm parity:report`), CI step "Parity report (report-only)"                | —     | No (exits 0); `--strict` exits 1                                                            | A manifest naming a missing tool, command and route exits 1 with `--strict`                                                                              |
 
 How to record an intended change:
@@ -129,7 +129,7 @@ Finding IDs are the audit's (AUDIT.md §3.4), not the decisions below.
 | D-02    | `packages/agent/AGENTS.md`; also `packages/agent/README.md` and `apps/agent-cli/README.md`, which described the UUID URL as working. CLI help and `resolveConfig` are code: DP-504   |
 | D-03    | Rule `MCP-004` in `docs/engineering/BUSINESS_RULES.md`. The server instructions and the `search_contacts` description still name `start_call`: text assistants read, left for DP-505 |
 | D-04    | `docs/engineering/INTEGRATIONS.md`                                                                                                                                                   |
-| D-05    | `packages/agent/src/tools/catalog.ts`, now guarded by `catalog-cli.test.ts`                                                                                                          |
+| D-05    | `packages/agent/src/tools/catalog.ts`, with examples checked against Commander in `apps/agent-cli/src/catalog.test.ts`                                                               |
 | D-06    | `apps/backend/src/api/routes/mcp.controller.ts`: the dead branch went, `url` stays `null` (the configuration fixes `MCP_LEGACY_UUID_URLS` to `false`, so the response is unchanged)  |
 | D-07    | Other repository (`n8n-nodes-ringee`); not touched                                                                                                                                   |
 
@@ -471,6 +471,47 @@ capability flag or database migration.
   references match the operation catalog, and the MCP drift report records
   zero differences.
 
+## Phase 5 results
+
+- **DP-501:** Repository, backend and agent contributor rules document the
+  operation catalog workflow. The pull request template lists the checks for
+  programmable operations.
+- **DP-502:** `pnpm parity:check` checks registered Nest routes, MCP tools and
+  actual Commander commands against the catalog in both directions. The
+  existing `/v1/sdk` routes use the Dialer SDK's contract. CLI infrastructure
+  commands have explicit reasons, and catalog exclusions require a reason.
+  The existing tests and the named CI parity step run these checks.
+- **DP-503:** Three quickstarts and guides to errors, webhooks and idempotency
+  are linked from the [developer platform index](README.md#developer-guides).
+- **DP-504:** The source CLI can call a tool by name with JSON arguments.
+  Sensitive, destructive and confirmation-required catalog operations need
+  `--yes`. For other server-advertised tools, the CLI checks their read-only
+  hints. Generic calls and legacy tool results print business refusal objects
+  under `--json` with exit code 1.
+  Curated help reads the catalog, and retired UUID variables warn on stderr
+  and yield to an explicit API key or a saved login. The
+  [0.4.0 release notes](../../apps/agent-cli/CHANGELOG.md) are ready for D-12.
+  The root CLI scripts now select the CLI workspace by path.
+- **DP-505:** The server instructions list confirmation, billing and
+  organization authority from the MCP operations' policies. Assistant-facing
+  text no longer refers to the retired `start_call` tool. The MCP contract
+  snapshot records the wording changes.
+
+### Validation
+
+- 528 backend, 68 agent and 21 CLI tests pass locally, along with 13 webhook
+  contract tests. The MCP contract comparison covers all 65 tools and records
+  changes to the server instructions and the `search_contacts` description.
+- `pnpm parity:check` detects an undeclared route, tool or command and an
+  exclusion with a blank reason. Eligible availability is 100% for Public API,
+  98.3% for CLI and 100% for MCP.
+- Lint, formatting, generated reference checks and the backend, agent and CLI
+  builds pass. Agent, CLI and ChatGPT app typechecks pass.
+
+The optional integration request log (DP-506) requires a table and a migration
+decision. Production rollout, read-only staging verification and CLI publishing
+are tracked separately from this local implementation.
+
 ## Tasks
 
 | ID     | Task                                               | Phase | Status                                                      | PR  |
@@ -501,32 +542,32 @@ capability flag or database migration.
 | DP-3xx | Contacts pilot                                     | 3     | Implemented locally                                         |     |
 | DP-4Ax | Wave A operations                                  | 4     | Implemented locally                                         |     |
 | DP-4Bx | Wave B operations (callbacks first)                | 4     | Implemented locally                                         |     |
-| DP-501 | `AGENTS.md` rule and PR checklist                  | 5     | Not started                                                 |     |
-| DP-502 | CI rules for undeclared adapters                   | 5     | Not started                                                 |     |
-| DP-503 | Developer quickstarts and guides                   | 5     | Not started                                                 |     |
-| DP-504 | CLI improvements and 0.4.0 release notes           | 5     | Not started                                                 |     |
-| DP-505 | MCP descriptions and instructions from the catalog | 5     | Not started                                                 |     |
-| DP-506 | Public API request log (optional)                  | 5     | Not started                                                 |     |
+| DP-501 | `AGENTS.md` rule and PR checklist                  | 5     | Implemented locally                                         |     |
+| DP-502 | CI rules for undeclared adapters                   | 5     | Implemented locally                                         |     |
+| DP-503 | Developer quickstarts and guides                   | 5     | Implemented locally                                         |     |
+| DP-504 | CLI improvements and 0.4.0 release notes           | 5     | Implemented locally. Release awaits D-12.                   |     |
+| DP-505 | MCP descriptions and instructions from the catalog | 5     | Implemented locally                                         |     |
+| DP-506 | Public API request log (optional)                  | 5     | Awaits a decision on the table and migration                |     |
 
 ## Decisions
 
-| ID   | Decision                                                     | Status                             | Date       | Outcome                                                                    |
-| ---- | ------------------------------------------------------------ | ---------------------------------- | ---------- | -------------------------------------------------------------------------- |
-| D-01 | Architecture option C, catalog in `packages/agent`           | Implemented on request; confirm    | 2026-12-10 | Option C; backend compiles a generated CommonJS copy (DP-006)              |
-| D-02 | Pilot resource                                               | Implemented on request             | 2026-12-10 | Contacts                                                                   |
-| D-03 | Naming for new public routes                                 | Applied in Phase 4                 | 2026-12-11 | camelCase bodies and responses, snake_case query parameters.               |
-| D-04 | MCP refusals as `isError`, CLI exit code 1                   | Prepared; rollout approval pending | 2026-12-10 | isError with existing ok/error; CLI exit 1                                 |
-| D-05 | Member read semantics for contacts-by-outcome and aggregates | Prepared; rollout approval pending | 2026-12-10 | Outcome matching and latest call narrowed to member                        |
-| D-06 | `dnc.created` for bulk adds                                  | Prepared; rollout approval pending | 2026-12-10 | Event per inserted number; notify subscribers before rollout               |
-| D-07 | Calling templates versus `queuedCalls`                       | Pending                            |            |                                                                            |
-| D-08 | Integration keys when the creator is blocked or leaves       | Pending                            |            |                                                                            |
-| D-09 | Idempotency scope for personal keys                          | Prepared; rollout approval pending | 2026-12-10 | Authenticated user + workspace; separate integration namespace             |
-| D-10 | Public exposure of sensitive groups; dialer link on MCP/CLI  | Pending                            |            |                                                                            |
-| D-11 | Webhook subscription API (with manual migration)             | Pending                            |            |                                                                            |
-| D-12 | CLI release policy and publish approval                      | Pending                            |            |                                                                            |
-| D-13 | Callback external id (with manual migration)                 | Pending                            |            |                                                                            |
-| D-14 | Split `McpFunc` per resource                                 | Pending                            |            |                                                                            |
-| D-15 | New optional parameters on published MCP tools               | Product decision pending           |            | Typed optional inputs are breaking unless `additionalProperties` is false. |
+| ID   | Decision                                                     | Status                             | Date       | Outcome                                                               |
+| ---- | ------------------------------------------------------------ | ---------------------------------- | ---------- | --------------------------------------------------------------------- |
+| D-01 | Architecture option C, catalog in `packages/agent`           | Implemented on request; confirm    | 2026-12-10 | Option C; backend compiles a generated CommonJS copy (DP-006)         |
+| D-02 | Pilot resource                                               | Implemented on request             | 2026-12-10 | Contacts                                                              |
+| D-03 | Naming for new public routes                                 | Applied in Phase 4                 | 2026-12-11 | camelCase bodies and responses, snake_case query parameters.          |
+| D-04 | MCP refusals as `isError`, CLI exit code 1                   | Prepared; rollout approval pending | 2026-12-10 | isError with existing ok/error; CLI exit 1                            |
+| D-05 | Member read semantics for contacts-by-outcome and aggregates | Prepared; rollout approval pending | 2026-12-10 | Outcome matching and latest call narrowed to member                   |
+| D-06 | `dnc.created` for bulk adds                                  | Prepared; rollout approval pending | 2026-12-10 | Event per inserted number; notify subscribers before rollout          |
+| D-07 | Calling templates versus `queuedCalls`                       | Pending                            |            |                                                                       |
+| D-08 | Integration keys when the creator is blocked or leaves       | Pending                            |            |                                                                       |
+| D-09 | Idempotency scope for personal keys                          | Prepared; rollout approval pending | 2026-12-10 | Authenticated user + workspace; separate integration namespace        |
+| D-10 | Public exposure of sensitive groups; dialer link on MCP/CLI  | Pending                            |            |                                                                       |
+| D-11 | Webhook subscription API (with manual migration)             | Pending                            |            |                                                                       |
+| D-12 | CLI release policy and publish approval                      | Pending                            |            |                                                                       |
+| D-13 | Callback external id (with manual migration)                 | Pending                            |            |                                                                       |
+| D-14 | Split `McpFunc` per resource                                 | Pending                            |            |                                                                       |
+| D-15 | New optional parameters on published MCP tools               | Product decision pending           |            | Optional properties must preserve the old fallback's accepted values. |
 
 ## Risks
 
@@ -554,3 +595,4 @@ capability flag or database migration.
 | 2026-12-10 | Phase 2 implemented locally: operation catalog, one schema source compiled by the backend from a generated copy, execution context, composition into services, structured MCP results, generated references and OpenAPI, blocking gates; output schemas and D-15 open |
 | 2026-12-10 | PR #199 review: CLI reference names `--yes` only where declared; OpenAPI 400/422 error shapes and the `audio/mpeg` recording; AP-3 service and member scope                                                                                                           |
 | 2026-12-10 | Phase 3 Contacts pilot: shared execution context, confirmed deletion, upsert and notes on all eligible interfaces, and generated references                                                                                                                           |
+| 2026-12-15 | Phase 5: parity enforcement, developer guides, generic CLI tool invocation and MCP instructions from catalog policy                                                                                                                                                   |

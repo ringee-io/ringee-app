@@ -13,6 +13,7 @@ const agentId = "11111111-1111-4111-8111-111111111111";
 const callId = "22222222-2222-4222-8222-222222222222";
 const calls: Array<{ tool: string; input: Record<string, unknown> }> = [];
 let refuses = false;
+let legacyRefusal = false;
 let url: string;
 const server = createServer(async (request, response) => {
   const mcp = new McpServer({ name: "cli-test", version: "1" });
@@ -39,7 +40,7 @@ const server = createServer(async (request, response) => {
             ),
           },
         ],
-        ...(refuses ? { isError: true } : {}),
+        ...(refuses && !legacyRefusal ? { isError: true } : {}),
       };
     });
   tool("start_ai_voice_agent_call", {
@@ -52,6 +53,20 @@ const server = createServer(async (request, response) => {
     callId: z.string(),
     confirm: z.literal(true),
   });
+  tool("search_contacts", { query: z.string() });
+  tool("delete_contact", {
+    contactId: z.string(),
+    confirm: z.literal(true),
+    confirmPhoneNumber: z.string(),
+  });
+  tool("new_write_tool", {});
+  mcp.registerTool(
+    "new_read_tool",
+    { annotations: { readOnlyHint: true } },
+    async () => ({
+      content: [{ type: "text", text: '{"items":[]}' }],
+    }),
+  );
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -145,6 +160,117 @@ describe("voice-agent CLI flags and exit codes (DP-104 / DP-107)", () => {
       );
     } finally {
       refuses = false;
+    }
+  });
+});
+
+describe("generic CLI tool invocation (DP-504)", () => {
+  it("uses the catalog for curated command help", async () => {
+    const result = await cli("contacts", "search", "--help");
+    assert.match(
+      result.stdout,
+      /Find existing contacts by name, phone, email or company/,
+    );
+    assert.match(result.stdout, /\[MCP: search_contacts\]/);
+  });
+
+  it("forwards the supplied JSON and prints the tool result", async () => {
+    const result = await cli(
+      "call",
+      "search_contacts",
+      "--input",
+      '{"query":"acme"}',
+    );
+    assert.equal(JSON.parse(result.stdout).ok, true);
+    assert.deepEqual(calls.at(-1), {
+      tool: "search_contacts",
+      input: { query: "acme" },
+    });
+  });
+
+  it("rejects non-object input and protects catalog confirmation rules", async () => {
+    const count = calls.length;
+    await assert.rejects(
+      cli("call", "search_contacts", "--input", "[]"),
+      /must be a JSON object/,
+    );
+    await assert.rejects(
+      cli("call", "start_ai_voice_agent_call"),
+      /requires human confirmation/,
+    );
+    const input = {
+      contactId: agentId,
+      confirm: true,
+      confirmPhoneNumber: "+12125550100",
+    };
+    await assert.rejects(
+      cli("call", "delete_contact", "--input", JSON.stringify(input)),
+      /requires human confirmation/,
+    );
+    await assert.rejects(
+      cli(
+        "call",
+        "delete_contact",
+        "--input",
+        JSON.stringify({ contactId: agentId }),
+        "--yes",
+      ),
+    );
+    assert.equal(calls.length, count);
+
+    await cli(
+      "call",
+      "delete_contact",
+      "--input",
+      JSON.stringify(input),
+      "--yes",
+    );
+    assert.deepEqual(calls.at(-1), { tool: "delete_contact", input });
+  });
+
+  it("uses the live read-only hint for tools absent from the local catalog", async () => {
+    const read = await cli("call", "new_read_tool");
+    assert.deepEqual(JSON.parse(read.stdout), { items: [] });
+    const count = calls.length;
+    await assert.rejects(cli("call", "new_write_tool"), /requires --yes/);
+    assert.equal(calls.length, count);
+    await cli("call", "new_write_tool", "--yes");
+    assert.equal(calls.at(-1)?.tool, "new_write_tool");
+  });
+
+  it("keeps the refusal payload and exits 1 even on an older server", async () => {
+    refuses = true;
+    legacyRefusal = true;
+    try {
+      for (const args of [
+        ["voice-agents", "cancel-call", callId, "--yes"],
+        [
+          "call",
+          "cancel_ai_voice_agent_call",
+          "--input",
+          JSON.stringify({ callId, confirm: true }),
+          "--yes",
+        ],
+      ]) {
+        await assert.rejects(cli(...args), (error: unknown) => {
+          const result = error as {
+            code: number;
+            stdout: string;
+            stderr: string;
+          };
+          assert.equal(result.code, 1);
+          assert.match(result.stderr, /Call already dialing/);
+          assert.deepEqual(JSON.parse(result.stdout), {
+            ok: false,
+            error: "Call already dialing",
+            code: "call_not_cancellable",
+          });
+          return true;
+        });
+      }
+    } finally {
+      refuses = false;
+      legacyRefusal = false;
     }
   });
 });

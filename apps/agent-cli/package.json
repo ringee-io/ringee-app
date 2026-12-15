@@ -40,6 +40,7 @@
     "prepublishOnly": "pnpm run build",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "test:catalog": "node --import tsx --test src/catalog.test.ts",
     "docs:generate": "node --import tsx src/reference.main.ts",
     "docs:check": "node --import tsx src/reference.main.ts --check"
   },
