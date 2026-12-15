@@ -188,22 +188,33 @@ export class ReminderRepository {
     });
   }
 
-  async markSent(id: string): Promise<Reminder> {
-    return this.prisma.reminder.update({
-      where: { id },
+  /**
+   * Complete the reminder as the worker read it. The write is fenced on that
+   * read's `fireAt`: a reminder moved or snoozed during delivery keeps its
+   * new time, and the stale completion changes nothing (`false`).
+   */
+  async markSent(read: Pick<Reminder, "id" | "fireAt">): Promise<boolean> {
+    const { count } = await this.prisma.reminder.updateMany({
+      where: { id: read.id, fireAt: read.fireAt },
       data: { status: ReminderStatus.sent, sentAt: new Date() },
     });
+    return count > 0;
   }
 
-  async markFailed(id: string, error: string): Promise<Reminder> {
-    return this.prisma.reminder.update({
-      where: { id },
+  /** Fenced like {@link markSent}. */
+  async markFailed(
+    read: Pick<Reminder, "id" | "fireAt">,
+    error: string,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.reminder.updateMany({
+      where: { id: read.id, fireAt: read.fireAt },
       data: {
         status: ReminderStatus.failed,
         attemptCount: { increment: 1 },
         lastError: error.slice(0, 1000),
       },
     });
+    return count > 0;
   }
 
   async incrementAttempt(id: string): Promise<Reminder> {

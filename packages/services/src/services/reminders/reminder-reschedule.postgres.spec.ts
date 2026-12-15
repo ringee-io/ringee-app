@@ -114,7 +114,12 @@ it(
       }
       assert.equal((await row(30)).status, ReminderStatus.cancelled);
 
-      await reminders.markSent(second.id);
+      // A delivery that read the previous slot cannot close the moved reminder.
+      assert.equal(await reminders.markSent(second), false);
+      assert.equal(await reminders.markFailed(second, "stale"), false);
+      assert.equal((await row(5)).status, ReminderStatus.pending);
+
+      assert.equal(await reminders.markSent(await row(5)), true);
       await prisma.reminder.update({
         where: { id: first.id },
         data: { status: ReminderStatus.cancelled },

@@ -3,7 +3,14 @@
 In your workspace, open **Integrations → Custom Integrations** and select the
 integration. In **Outbound**, enter your HTTPS receiver URL, select the events
 to receive and save. The dashboard can send a test delivery and shows the
-recorded attempts. Use the webhook signing secret shown for the integration.
+recorded attempts.
+
+The webhook signing secret is shown once, when you create the integration.
+Store it then: the integration's page does not show it again. If it is lost,
+choose **Regenerate signing secret** in the integration's **Settings**, which
+shows a new secret once. Every delivery attempt after that, including retries
+of earlier events, is signed with the new secret, so update your receivers to
+use it.
 
 ## Verify every delivery
 

@@ -2,8 +2,10 @@
 
 ## 0.4.0 (unreleased)
 
-- Added `ringee call <tool> --input '<JSON object>'` with confirmation checks
-  for sensitive and destructive tools and tools without a read-only hint.
+- Added `ringee call <tool> --input '<JSON object>'`. A tool in the local
+  catalog follows its catalog policy: it needs `--yes` when that policy asks
+  for confirmation or marks it sensitive or destructive. Any other tool needs
+  `--yes` unless the server advertises it as read-only and not destructive.
 - CLI help includes catalog descriptions and MCP tool names for curated commands.
 - Older servers' `ok: false` responses now produce a nonzero exit status.
   `--json` keeps the server's refusal object available to scripts.

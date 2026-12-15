@@ -451,6 +451,8 @@ export class ReminderService {
    * - If any channel throws, the reminder is marked failed with the error
    *   captured. We deliberately don't auto-retry yet — retries can come
    *   later by re-flipping failed → pending with backoff.
+   * - Completion is fenced on the `fireAt` read here, so a reminder moved or
+   *   snoozed during delivery stays armed for its new time.
    */
   async processDuePending(): Promise<number> {
     await this.reminderRepo.unsnoozeDue();
@@ -527,11 +529,11 @@ export class ReminderService {
         }
 
         if (anySent) {
-          await this.reminderRepo.markSent(reminder.id);
+          await this.reminderRepo.markSent(reminder);
           dispatched++;
         } else {
           await this.reminderRepo.markFailed(
-            reminder.id,
+            reminder,
             errors.join("; ") || "no channels delivered",
           );
         }
@@ -540,7 +542,7 @@ export class ReminderService {
         this.logger.error(
           `Reminder ${reminder.id} delivery failed: ${message}`,
         );
-        await this.reminderRepo.markFailed(reminder.id, message);
+        await this.reminderRepo.markFailed(reminder, message);
       }
     }
 
