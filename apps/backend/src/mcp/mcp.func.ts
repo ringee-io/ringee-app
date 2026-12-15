@@ -3,38 +3,42 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  NotFoundException,
 } from "@nestjs/common";
 import {
   CallService,
   CallSessionService,
   CallbackService,
+  contactListReadActor,
+  ContactListService,
+  CustomIntegrationOutboundService,
+  PersonalApiKeyService,
+  TagService,
+  CallbackScheduleError,
   CampaignService,
   CampaignConfigService,
   ComplianceService,
+  ContactDeleteConfirmationError,
   ContactService,
   ContextDescriptor,
   DashboardService,
   DispositionService,
   LeadSearchService,
   MeetingService,
-  ObjectionInsightService,
   OrganizationService,
   OutboundAnalyticsService,
-  PendingActionService,
   PipelineActivationService,
+  PipelineResultsService,
   PipelineType,
   UserDeviceService,
-  contextKey,
   VoiceAgentCallService,
   VoiceAgentResultService,
   VoiceAgentService,
   LeadQualificationService,
-  qualificationTemplate,
-  validateQualificationConfig,
   callRecordingData,
 } from "@ringee/services";
 import {
-  DashboardContext,
+  type ExecutionContext,
   LeadSearchFilters,
   NotificationService,
   OwnershipContext,
@@ -46,98 +50,75 @@ import {
   CallSessionSource,
   CallStatus,
   CallbackStatus,
-  Contact,
+  type Contact,
   EnrichmentProviderType,
   NO_CAMPAIGN,
   PendingActionStatus,
 } from "@ringee/database";
-import { McpTool } from "./mcp.tools";
+import { z } from "zod";
+import type * as schemas from "../generated/agent-contracts/schemas";
+import { optionalAgentFilter } from "../api/routes/history.query";
+import { toPublicAgent, toPublicAgentDetail } from "../api/voice-agent.views";
 import {
-  CreateLeadQualificationAgentSchema,
-  CreateLeadQualificationAgentInput,
-  UpdateLeadQualificationAgentSchema,
-  UpdateLeadQualificationAgentInput,
-  ListLeadQualificationsSchema,
-  ListLeadQualificationsInput,
-  CreateCallSessionInput,
-  CreateCallSessionSchema,
-  GetAiVoiceAgentCallInput,
-  GetAiVoiceAgentCallSchema,
-  CancelAiVoiceAgentCallInput,
-  CancelAiVoiceAgentCallSchema,
-  ListAiVoiceAgentsInput,
-  ListAiVoiceAgentsSchema,
-  StartAiVoiceAgentCallInput,
-  StartAiVoiceAgentCallSchema,
-  CreateCallbackInput,
-  CreateCallbackSchema,
-  CreateContactInput,
-  CreateContactSchema,
-  DeleteCallSessionInput,
-  DeleteCallSessionSchema,
-  DeleteContactInput,
-  DeleteContactSchema,
-  FindContactsByOutcomeInput,
-  FindContactsByOutcomeSchema,
-  GetCallSessionInput,
-  GetCallSessionSchema,
-  GetContactInput,
-  GetContactSchema,
-  ImportLeadsInput,
-  ImportLeadsSchema,
-  ListCallsInput,
-  ListCallsSchema,
-  ListWorkspacesSchema,
-  SwitchWorkspaceInput,
-  SwitchWorkspaceSchema,
-  ListDispositionsSchema,
-  LogCallOutcomeInput,
-  LogCallOutcomeSchema,
-  RevealLeadInput,
-  RevealLeadSchema,
-  ScheduleMeetingInput,
-  ScheduleMeetingSchema,
-  SearchContactsInput,
-  SearchContactsSchema,
-  SearchLeadsInput,
-  SearchLeadsSchema,
-  StartCallInput,
-  StartCallSchema,
-  UpdateCallSessionInput,
-  UpdateCallSessionSchema,
-  UpdateContactInput,
-  UpdateContactSchema,
+  toCallSessionView,
+  toContactListView,
+  toDispositionView,
+  toDncCheck,
+  toDncView,
+  toMeetingState,
+  toMeetingView,
+  toTagView,
+} from "../api/programmable.views";
+import { McpTool, catalogTool } from "./mcp.tools";
+import { toCampaignLeadView, toCampaignView } from "../api/campaign.views";
+import { toCallbackState, toCallbackSummary } from "../api/callback.views";
+import { toContactNote, toContactSummary } from "../api/contact.views";
+import {
   AddCampaignLeadsInput,
-  AddCampaignLeadsSchema,
+  AddContactNoteInput,
   AddToDncInput,
-  AddToDncSchema,
+  CancelAiVoiceAgentCallInput,
+  CreateCallbackInput,
+  CreateCallSessionInput,
+  CreateContactInput,
+  CreateLeadQualificationAgentInput,
+  DeleteCallSessionInput,
   DeleteCampaignLeadInput,
-  DeleteCampaignLeadSchema,
+  DeleteContactInput,
+  FindContactsByOutcomeInput,
   GetAiPipelineResultsInput,
-  GetAiPipelineResultsSchema,
+  GetAiVoiceAgentCallInput,
   GetCallAnalyticsInput,
-  GetCallAnalyticsSchema,
+  GetCallSessionInput,
   GetCampaignAnalyticsInput,
-  GetCampaignAnalyticsSchema,
   GetCampaignInput,
-  GetCampaignSchema,
+  GetContactInput,
   GetDayActivityInput,
-  GetDayActivitySchema,
-  ListAiPipelinesSchema,
+  ImportLeadsInput,
+  ListAiVoiceAgentsInput,
   ListCallbacksInput,
-  ListCallbacksSchema,
+  ListCallsInput,
   ListCampaignLeadsInput,
-  ListCampaignLeadsSchema,
   ListCampaignsInput,
-  ListCampaignsSchema,
   ListDncInput,
-  ListDncSchema,
+  ListLeadQualificationsInput,
+  LogCallOutcomeInput,
   RemoveFromDncInput,
-  RemoveFromDncSchema,
+  RevealLeadInput,
+  ScheduleMeetingInput,
+  SearchContactsInput,
+  SearchLeadsInput,
+  StartAiVoiceAgentCallInput,
+  SwitchWorkspaceInput,
+  UpdateCallSessionInput,
   UpdateCampaignStatusInput,
-  UpdateCampaignStatusSchema,
+  UpdateContactInput,
+  UpdateLeadQualificationAgentInput,
+  UpsertContactInput,
 } from "./mcp.zod";
 import { CallSessionActorSource } from "@ringee/database";
+
+type ToolInput<S extends z.ZodRawShape> = z.infer<z.ZodObject<S>>;
 
 type Content = { type: "text"; text: string };
 
@@ -168,52 +149,21 @@ export class McpFunc {
     private readonly complianceService: ComplianceService,
     private readonly dashboardService: DashboardService,
     private readonly pipelineActivationService: PipelineActivationService,
-    private readonly pendingActionService: PendingActionService,
-    private readonly objectionInsightService: ObjectionInsightService,
     private readonly voiceAgentService: VoiceAgentService,
     private readonly voiceAgentCallService: VoiceAgentCallService,
     private readonly voiceAgentResultService: VoiceAgentResultService,
     private readonly dispositionService: DispositionService,
+    private readonly pipelineResults: PipelineResultsService,
+    private readonly tags: TagService,
+    private readonly lists: ContactListService,
+    private readonly events: CustomIntegrationOutboundService,
+    private readonly personalKeys: PersonalApiKeyService,
     private readonly leadQualifications?: LeadQualificationService,
   ) {}
 
   private buildJoinUrl(rawToken: string): string {
     const base = apiConfiguration.FRONTEND_URL.replace(/\/$/, "");
     return `${base}/dialer/session?token=${encodeURIComponent(rawToken)}`;
-  }
-
-  private assertContactOwnership(
-    ctx: OwnershipContext,
-    contact: Pick<Contact, "id" | "userId" | "organizationId">,
-  ): void {
-    if (ctx.organizationId) {
-      if (contact.organizationId !== ctx.organizationId) {
-        throw new ForbiddenException(
-          "Contact does not belong to this organization",
-        );
-      }
-      return;
-    }
-    if (contact.userId !== ctx.userId || contact.organizationId !== null) {
-      throw new ForbiddenException("Contact does not belong to this user");
-    }
-  }
-
-  private serializeContact(contact: Contact) {
-    return {
-      id: contact.id,
-      name: contact.name,
-      firstName: contact.firstName,
-      lastName: contact.lastName,
-      phoneNumber: contact.phoneNumber,
-      email: contact.email,
-      company: contact.company,
-      jobTitle: contact.jobTitle,
-      state: contact.locationRegion,
-      website: contact.websiteUrl,
-      revenue: contact.revenue,
-      companySize: contact.companySize,
-    };
   }
 
   /** Human-readable mm:ss / h:mm:ss from a second count. */
@@ -271,7 +221,7 @@ export class McpFunc {
       outcomeNote: call.outcomeNote,
       // The workspace's own label for it ("Demo booked"), when one was picked.
       dispositionName: call.dispositionName,
-      contact: call.contact ? this.serializeContact(call.contact) : null,
+      contact: call.contact ? toContactSummary(call.contact) : null,
       recordingUrl,
       hasRecording: !!recordingUrl,
       transcription,
@@ -323,25 +273,6 @@ export class McpFunc {
   }
 
   /**
-   * Absolute start/end instants of a calendar day at a fixed UTC offset. We
-   * take the offset rather than an IANA zone so the boundaries are unambiguous
-   * without dragging in a timezone database.
-   */
-  private dayBounds(
-    date: string,
-    utcOffset = "+00:00",
-  ): { start: Date; end: Date } {
-    const start = new Date(`${date}T00:00:00.000${utcOffset}`);
-    const end = new Date(`${date}T23:59:59.999${utcOffset}`);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-      throw new BadRequestException(
-        `Invalid date/utcOffset combination: ${date} ${utcOffset}`,
-      );
-    }
-    return { start, end };
-  }
-
-  /**
    * Split a campaign filter into the two shapes the call repository takes:
    * the literal "none" means "calls made outside any campaign".
    */
@@ -352,86 +283,6 @@ export class McpFunc {
     if (!campaignId) return {};
     if (campaignId === NO_CAMPAIGN) return { excludeCampaignCalls: true };
     return { campaignId };
-  }
-
-  /**
-   * Build the DashboardContext the analytics widgets expect. The role is
-   * resolved from the real membership, and non-admin members are narrowed to
-   * their own calls exactly like resolveMemberFilter does over HTTP.
-   */
-  private async buildDashboardContext(
-    ctx: OwnershipContext,
-    input: {
-      scope?: "personal" | "organization";
-      memberUserId?: string;
-      campaignId?: string;
-      outcome?: string;
-      dateRange?: { start: Date; end: Date };
-    },
-  ): Promise<DashboardContext> {
-    const isOrgAdmin = await this.isOrgAdmin(ctx);
-    return {
-      userId: ctx.userId,
-      organizationId: ctx.organizationId ?? null,
-      isOrgAdmin,
-      // Only admins may narrow to another member; members are already limited
-      // to their own rows by the ownership filter.
-      filterMemberId: isOrgAdmin ? (input.memberUserId ?? null) : null,
-      scope: input.scope ?? (ctx.organizationId ? "organization" : "personal"),
-      dateRange: input.dateRange,
-      campaignId: input.campaignId ?? null,
-      outcome: input.outcome ?? null,
-    };
-  }
-
-  /** Resolve from/to (preferred) or a preset range into absolute instants. */
-  private resolveAnalyticsRange(input: {
-    range?: string;
-    from?: string;
-    to?: string;
-  }): { start: Date; end: Date } | undefined {
-    if (input.from && input.to) {
-      const start = new Date(input.from);
-      const end = new Date(input.to);
-      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-        throw new BadRequestException("Invalid from/to datetime");
-      }
-      return { start, end };
-    }
-    if (!input.range) return undefined;
-
-    const now = new Date();
-    const end = new Date(now);
-    end.setHours(23, 59, 59, 999);
-    const start = new Date(now);
-    start.setHours(0, 0, 0, 0);
-
-    switch (input.range) {
-      case "today":
-        return { start, end };
-      case "yesterday": {
-        start.setDate(start.getDate() - 1);
-        const yEnd = new Date(start);
-        yEnd.setHours(23, 59, 59, 999);
-        return { start, end: yEnd };
-      }
-      case "7d":
-        start.setDate(start.getDate() - 6);
-        return { start, end };
-      case "30d":
-        start.setDate(start.getDate() - 29);
-        return { start, end };
-      case "this_month":
-        start.setDate(1);
-        return { start, end };
-      case "last_month":
-        return {
-          start: new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0),
-          end: new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999),
-        };
-      default:
-        return undefined;
-    }
   }
 
   private toPipelineDescriptor(input: {
@@ -452,77 +303,12 @@ export class McpFunc {
     return { type: "personal" };
   }
 
-  /**
-   * Build the workspace picker payload for a user: the personal scope plus
-   * every organization they belong to, flagging the active one. Shared by
-   * list_workspaces and switch_workspace so both render the same card.
-   */
-  private async buildWorkspacesPayload(userId: string) {
-    const [memberships, activeOrgId] = await Promise.all([
-      this.organizationService.listMembershipsForUser(userId),
-      this.organizationService.getActiveWorkspaceOrgId(userId),
-    ]);
-
-    const workspaces = [
-      {
-        id: "personal",
-        type: "personal" as const,
-        name: "Personal",
-        role: null as string | null,
-        imageUrl: null as string | null,
-        active: activeOrgId === null,
-      },
-      ...memberships.map((m) => ({
-        id: m.id,
-        type: "organization" as const,
-        name: m.name,
-        role: m.role,
-        imageUrl: m.imageUrl,
-        active: m.id === activeOrgId,
-      })),
-    ];
-
-    return { active: activeOrgId ?? "personal", workspaces };
-  }
-
-  @McpTool({
-    toolName: "list_workspaces",
-    description:
-      "List the workspaces this user can operate in — their Personal account " +
-      "plus every organization they belong to — and which one is currently " +
-      "active. Use switch_workspace to change it. Contacts, calls, sessions and " +
-      "leads are all scoped to the active workspace.",
-    zod: ListWorkspacesSchema,
-    annotations: {
-      title: "List workspaces",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("list_workspaces"))
   async listWorkspaces(ctx: OwnershipContext) {
-    return text(await this.buildWorkspacesPayload(ctx.userId));
+    return text(await this.organizationService.listWorkspaces(ctx.userId));
   }
 
-  @McpTool({
-    toolName: "switch_workspace",
-    description:
-      "Switch the active workspace. Pass workspaceId 'personal' for the user's " +
-      "own account, or an organization id from list_workspaces (an exact " +
-      "organization name also works). The change applies to every subsequent " +
-      "action — there is no need to re-authenticate. Returns the updated " +
-      "workspace list with the new active one flagged.",
-    zod: SwitchWorkspaceSchema,
-    annotations: {
-      title: "Switch workspace",
-      readOnlyHint: false,
-      destructiveHint: false,
-      // Switching to the already-active workspace is a no-op.
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("switch_workspace"))
   async switchWorkspace(ctx: OwnershipContext, input: SwitchWorkspaceInput) {
     const raw = input.workspaceId.trim();
 
@@ -530,7 +316,7 @@ export class McpFunc {
       await this.organizationService.setActiveWorkspace(ctx.userId, null);
       return text({
         switched: true,
-        ...(await this.buildWorkspacesPayload(ctx.userId)),
+        ...(await this.organizationService.listWorkspaces(ctx.userId)),
       });
     }
 
@@ -553,40 +339,22 @@ export class McpFunc {
     await this.organizationService.setActiveWorkspace(ctx.userId, target.id);
     return text({
       switched: true,
-      ...(await this.buildWorkspacesPayload(ctx.userId)),
+      ...(await this.organizationService.listWorkspaces(ctx.userId)),
     });
   }
 
-  @McpTool({
-    toolName: "search_contacts",
-    description:
-      "Search the user's (or organization's) Ringee contact directory by name, phone, email, company, job title, state, website, revenue, or company size. " +
-      'Pass query "*" to list ALL contacts (paginated). ' +
-      "Returns a paginated list of matching contacts with their id, name, phone, email and lastCallAt. " +
-      "Use this to resolve a contactId before calling start_call, create_callback, or schedule_meeting.",
-    zod: SearchContactsSchema,
-    annotations: {
-      title: "Search contacts",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
-  async searchContacts(ctx: OwnershipContext, input: SearchContactsInput) {
-    // "*" (or an empty query) means "list everything" — drop the text filter so
-    // the user can page through their whole directory.
-    const trimmed = input.query.trim();
-    const search = trimmed === "*" || trimmed === "" ? undefined : trimmed;
-
+  @McpTool(catalogTool("search_contacts"))
+  async searchContacts(
+    _ctx: OwnershipContext,
+    input: SearchContactsInput,
+    execution: ExecutionContext,
+  ) {
     const { data, meta } = await this.contactService.listContacts(
-      ctx,
-      search,
+      execution,
+      input.query,
       undefined,
       input.page ?? 1,
       input.limit ?? 10,
-      undefined,
-      await this.callHistoryUserId(ctx),
     );
 
     return text({
@@ -596,66 +364,26 @@ export class McpFunc {
       limit: meta.limit,
       query: input.query,
       contacts: data.map((c) => ({
-        id: c.id,
-        name: c.name,
-        firstName: c.firstName,
-        lastName: c.lastName,
-        phoneNumber: c.phoneNumber,
-        email: c.email,
-        company: c.company,
-        jobTitle: c.jobTitle,
-        state: c.locationRegion,
-        website: c.websiteUrl,
-        revenue: c.revenue,
-        companySize: c.companySize,
+        ...toContactSummary(c),
         lastCallAt: c.lastCallAt,
       })),
     });
   }
 
-  @McpTool({
-    toolName: "get_contact",
-    description:
-      "Fetch the full record for a single contact, including recent calls, notes, meetings and tags. " +
-      "Call this when the user asks for details or when you need history before placing a follow-up call.",
-    zod: GetContactSchema,
-    annotations: {
-      title: "Get contact",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
-  async getContact(ctx: OwnershipContext, input: GetContactInput) {
+  @McpTool(catalogTool("get_contact"))
+  async getContact(
+    _ctx: OwnershipContext,
+    input: GetContactInput,
+    execution: ExecutionContext,
+  ) {
     const contact = await this.contactService.getContactActivities(
-      ctx,
+      execution,
       input.contactId,
-      await this.callHistoryUserId(ctx),
     );
     return text(contact);
   }
 
-  @McpTool({
-    toolName: "find_contacts_by_outcome",
-    description:
-      "Find the contacts whose calls reached a given set of outcomes — e.g. who " +
-      "converted (sale), showed interest, or booked a meeting. Use this to learn " +
-      "the real ICP from who already bought or engaged. match='any' (default) " +
-      "matches a contact with ANY call in those outcomes; match='last' considers " +
-      "only the most recent call. Contacts flagged doNotCall/unsubscribed are " +
-      "excluded unless includeUnreachable=true. Read-only, spends no credits. " +
-      "Returns ICP-relevant fields (company, jobTitle, seniority, department, " +
-      "country, score, lifecycleStage) plus lastOutcome and lastCallAt.",
-    zod: FindContactsByOutcomeSchema,
-    annotations: {
-      title: "Find contacts by outcome",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("find_contacts_by_outcome"))
   async findContactsByOutcome(
     ctx: OwnershipContext,
     input: FindContactsByOutcomeInput,
@@ -706,30 +434,48 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "list_calls",
-    description:
-      "List the user's (or organization's) calls with their FULL detail: who " +
-      "was called, direction, status, when it happened, how long it lasted, the " +
-      "logged outcome and note, plus the call transcription and the recording " +
-      "URL when available. Filter by contactId (resolve it with search_contacts " +
-      "first), outcome, status, campaign (campaignId='none' isolates calls made " +
-      "outside any campaign), or a created-at date range. Newest first. " +
-      "Read-only and spends no credits. Cost and low-level telephony fields are " +
-      "intentionally not returned.",
-    zod: ListCallsSchema,
-    annotations: {
-      title: "List calls",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
-  async listCalls(ctx: OwnershipContext, input: ListCallsInput) {
+  @McpTool(catalogTool("list_calls"))
+  async listCalls(
+    ctx: OwnershipContext,
+    input: ListCallsInput,
+    executionContext?: ExecutionContext,
+  ) {
+    return this.findCalls(executionContext ?? ctx, input, executionContext);
+  }
+
+  @McpTool(catalogTool("search_calls"))
+  async searchCalls(
+    ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.SearchCallsShape>,
+    executionContext: ExecutionContext,
+  ) {
+    return this.findCalls(ctx, input, executionContext);
+  }
+
+  @McpTool(catalogTool("get_call"))
+  async getCall(
+    _ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.GetCallShape>,
+    executionContext: ExecutionContext,
+  ) {
+    const call = await this.events.getCallDetail(
+      executionContext,
+      input.callId,
+    );
+    if (!call) throw new NotFoundException("Call not found");
+    return text(call);
+  }
+
+  private async findCalls(
+    ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.ListCallsShape> & { agentId?: string },
+    executionContext?: ExecutionContext,
+  ) {
     const { data, total, page, totalPages } =
-      await this.callService.listByOwnerPaginated(ctx, {
-        userId: await this.callHistoryUserId(ctx),
+      await this.callService.listByOwnerPaginated(executionContext ?? ctx, {
+        userId: executionContext
+          ? undefined
+          : await this.callHistoryUserId(ctx),
         page: input.page ?? 1,
         limit: input.limit ?? 10,
         contactId: input.contactId,
@@ -738,6 +484,7 @@ export class McpFunc {
         dateFrom: input.dateFrom,
         dateTo: input.dateTo,
         ...this.callCampaignFilter(input.campaignId),
+        ...(input.agentId && { aiAgent: optionalAgentFilter(input.agentId) }),
         includeTranscriptions: true,
         includePublicRecordings: true,
       });
@@ -832,53 +579,15 @@ export class McpFunc {
   //   });
   // }
 
-  @McpTool({
-    toolName: "list_dispositions",
-    description:
-      "List the workspace's dispositions — the outcomes its people pick after a " +
-      "call, such as 'Demo booked' or 'Wrong person' — each with the canonical " +
-      "outcome it maps to. Pass an id to log_call_outcome as dispositionId. " +
-      "isDefault marks the ones the dialer offers by default. Read-only.",
-    zod: ListDispositionsSchema,
-    annotations: {
-      title: "List dispositions",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("list_dispositions"))
   async listDispositions(ctx: OwnershipContext) {
     const dispositions = await this.dispositionService.listActive(ctx);
     return text({
-      dispositions: dispositions.map((d) => ({
-        id: d.id,
-        name: d.label,
-        description: d.description,
-        canonicalOutcome: d.canonicalOutcome,
-        color: d.color,
-        isDefault: d.isDefault,
-      })),
+      dispositions: dispositions.map(toDispositionView),
     });
   }
 
-  @McpTool({
-    toolName: "log_call_outcome",
-    description:
-      "Record the outcome of a past call (e.g. meeting_booked, interested, voicemail). " +
-      "Use after the user describes how a call went. Pass a dispositionId from " +
-      "list_dispositions to record one of the workspace's own dispositions — the " +
-      "outcome is then the one it maps to — or a canonical outcome. " +
-      "The call must belong to the current user/organization.",
-    zod: LogCallOutcomeSchema,
-    annotations: {
-      title: "Log call outcome",
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("log_call_outcome"))
   async logCallOutcome(ctx: OwnershipContext, input: LogCallOutcomeInput) {
     if (!input.outcome && !input.dispositionId) {
       return text({
@@ -907,111 +616,206 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "create_callback",
-    description:
-      "Schedule a reminder to call a contact back at a specific future time. " +
-      "Creates a callback task and a reminder. Returns the callback id and scheduled time.",
-    zod: CreateCallbackSchema,
-    annotations: {
-      title: "Schedule callback",
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: false,
-      openWorldHint: false,
-    },
-  })
-  async createCallback(ctx: OwnershipContext, input: CreateCallbackInput) {
-    const scheduledAt = new Date(input.scheduledAt);
-    if (Number.isNaN(scheduledAt.getTime())) {
-      return text({ ok: false, error: "Invalid scheduledAt datetime." });
+  @McpTool(catalogTool("create_callback"))
+  async createCallback(
+    ctx: OwnershipContext,
+    input: CreateCallbackInput,
+    executionContext?: ExecutionContext,
+  ) {
+    try {
+      const callback = await this.callbackService.scheduleFromContact({
+        userId: ctx.userId,
+        organizationId: ctx.organizationId ?? null,
+        contactId: input.contactId,
+        callId: input.callId ?? null,
+        scheduledAt: new Date(input.scheduledAt),
+        note: input.note,
+        memberScopeUserId: input.callId
+          ? executionContext?.memberScopeUserId
+          : undefined,
+      });
+      return text({ ok: true, ...toCallbackState(callback) });
+    } catch (error) {
+      if (!(error instanceof CallbackScheduleError)) throw error;
+      return text({
+        ok: false,
+        error: Number.isNaN(new Date(input.scheduledAt).getTime())
+          ? "Invalid scheduledAt datetime."
+          : "scheduledAt must be in the future.",
+      });
     }
-    if (scheduledAt.getTime() <= Date.now()) {
-      return text({ ok: false, error: "scheduledAt must be in the future." });
-    }
+  }
 
-    const callback = await this.callbackService.scheduleFromContact({
-      userId: ctx.userId,
-      organizationId: ctx.organizationId ?? null,
-      contactId: input.contactId,
-      callId: input.callId ?? null,
-      scheduledAt,
-      note: input.note,
-    });
-
+  @McpTool(catalogTool("cancel_callback"))
+  async cancelCallback(
+    _ctx: OwnershipContext,
+    input: { callbackId: string },
+    executionContext: ExecutionContext,
+  ) {
     return text({
       ok: true,
-      callbackId: callback.id,
-      scheduledAt: callback.scheduledAt,
-      status: callback.status,
+      ...toCallbackState(
+        await this.callbackService.cancel(executionContext, input.callbackId),
+      ),
     });
   }
 
-  @McpTool({
-    toolName: "schedule_meeting",
-    description:
-      "Book a meeting with a contact on a Ringee calendar. Omit calendarId to use " +
-      "the workspace's global calendar. When that calendar has a Google/Microsoft " +
-      "account connected, the event is synced and a Meet/Teams link is generated. " +
-      "Provide attendeeEmail to send a calendar invite.",
-    zod: ScheduleMeetingSchema,
-    annotations: {
-      title: "Schedule meeting",
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: false,
-      // May sync to an external calendar (Google/Microsoft) and email invites.
-      openWorldHint: true,
-    },
-  })
-  async scheduleMeeting(ctx: OwnershipContext, input: ScheduleMeetingInput) {
-    const meeting = await this.meetingService.createMeeting(ctx, {
-      contactId: input.contactId,
-      callId: input.callId,
-      title: input.title,
-      scheduledAt: input.scheduledAt,
-      duration: input.duration,
-      location: input.location,
-      notes: input.notes,
-      attendeeEmail: input.attendeeEmail,
-      calendarProvider: input.calendarProvider,
-      // Verified against the caller's workspace by CalendarService; an id from
-      // another tenant is not found rather than booked.
-      calendarId: input.calendarId,
-    });
-
+  @McpTool(catalogTool("reschedule_callback"))
+  async rescheduleCallback(
+    _ctx: OwnershipContext,
+    input: { callbackId: string; scheduledAt: string },
+    executionContext: ExecutionContext,
+  ) {
     return text({
       ok: true,
-      meetingId: meeting.id,
-      scheduledAt: meeting.scheduledAt,
-      duration: meeting.duration,
-      status: meeting.status,
-      calendarId: meeting.calendarId,
-      // "synced" once the external event exists; "not_required" when the
-      // calendar has no external destination; "failed" when it can be retried.
-      externalSyncStatus: meeting.externalSyncStatus,
+      ...toCallbackState(
+        await this.callbackService.reschedule(
+          executionContext,
+          input.callbackId,
+          new Date(input.scheduledAt),
+        ),
+      ),
     });
+  }
+
+  @McpTool(catalogTool("complete_callback"))
+  async completeCallback(
+    _ctx: OwnershipContext,
+    input: { callbackId: string },
+    executionContext: ExecutionContext,
+  ) {
+    return text({
+      ok: true,
+      ...toCallbackState(
+        await this.callbackService.markCompleted(
+          executionContext,
+          input.callbackId,
+        ),
+      ),
+    });
+  }
+
+  @McpTool(catalogTool("schedule_meeting"))
+  async scheduleMeeting(
+    ctx: OwnershipContext,
+    input: ScheduleMeetingInput,
+    executionContext?: ExecutionContext,
+  ) {
+    const meeting = await this.meetingService.createMeeting(
+      executionContext ?? ctx,
+      {
+        contactId: input.contactId,
+        callId: input.callId,
+        title: input.title,
+        scheduledAt: input.scheduledAt,
+        duration: input.duration,
+        location: input.location,
+        notes: input.notes,
+        attendeeEmail: input.attendeeEmail,
+        calendarProvider: input.calendarProvider,
+        // Verified against the caller's workspace by CalendarService; an id from
+        // another tenant is not found rather than booked.
+        calendarId: input.calendarId,
+      },
+    );
+
+    return text({ ok: true, ...toMeetingState(meeting) });
+  }
+
+  @McpTool(catalogTool("list_meetings"))
+  async listMeetings(
+    _ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.ListMeetingsShape>,
+    executionContext: ExecutionContext,
+  ) {
+    const { from, to, ...filters } = input;
+    const { data, meta } = await this.meetingService.listMeetings(
+      executionContext,
+      {
+        ...filters,
+        page: input.page ?? 1,
+        limit: input.limit ?? 10,
+        scheduledFrom: from ? new Date(from) : undefined,
+        scheduledTo: to ? new Date(to) : undefined,
+      },
+    );
+    return text({ ...meta, meetings: data.map(toMeetingView) });
+  }
+
+  @McpTool(catalogTool("get_meeting"))
+  async getMeeting(
+    _ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.MeetingIdShape>,
+    executionContext: ExecutionContext,
+  ) {
+    return text(
+      toMeetingView(
+        await this.meetingService.getMeetingById(
+          executionContext,
+          input.meetingId,
+        ),
+      ),
+    );
+  }
+
+  @McpTool(catalogTool("update_meeting"))
+  async updateMeeting(
+    _ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.UpdateMeetingShape>,
+    executionContext: ExecutionContext,
+  ) {
+    const { meetingId, ...changes } = input;
+    return text(
+      toMeetingView(
+        await this.meetingService.updateMeeting(
+          executionContext,
+          meetingId,
+          changes,
+        ),
+      ),
+    );
+  }
+
+  @McpTool(catalogTool("cancel_meeting"))
+  async cancelMeeting(
+    _ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.CancelMeetingShape>,
+    executionContext: ExecutionContext,
+  ) {
+    return text(
+      toMeetingView(
+        await this.meetingService.cancelConfirmed(
+          executionContext,
+          input.meetingId,
+          input.confirm,
+        ),
+      ),
+    );
   }
 
   // ── Call Session tools ─────────────────────────────────────
 
-  @McpTool({
-    toolName: "create_call_session",
-    description:
-      "Create a Ringee call session: a queue of contacts/phone numbers to call. " +
-      "Returns a magic-link URL the user (or a collaborator) can open without logging in " +
-      "to dial each contact one by one and record outcomes. " +
-      "Phone numbers must be E.164. Provide contactId when possible to enrich the UI with name/company. " +
-      "campaignId and organization scope come from the authenticated session.",
-    zod: CreateCallSessionSchema,
-    annotations: {
-      title: "Create call session",
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: false,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("list_call_sessions"))
+  async listCallSessions(
+    _ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.ListCallSessionsShape>,
+    executionContext: ExecutionContext,
+  ) {
+    const { data, total, page, limit } =
+      await this.callSessionService.listForOwner(executionContext, {
+        ...input,
+        limit: input.limit ?? 10,
+      });
+    return text({
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      sessions: data.map(toCallSessionView),
+    });
+  }
+
+  @McpTool(catalogTool("create_call_session"))
   async createCallSession(
     ctx: OwnershipContext,
     input: CreateCallSessionInput,
@@ -1039,21 +843,7 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "update_call_session",
-    description:
-      "Update an existing call session. You can change the title, swap the campaign, extend the expiration, " +
-      "update metadata, or replace the contact queue (only if no calls have started yet). " +
-      "Pass campaignId=null to detach the campaign.",
-    zod: UpdateCallSessionSchema,
-    annotations: {
-      title: "Update call session",
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("update_call_session"))
   async updateCallSession(
     ctx: OwnershipContext,
     input: UpdateCallSessionInput,
@@ -1079,21 +869,7 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "delete_call_session",
-    description:
-      "Revoke a call session. Past calls are preserved (no destructive delete) but the session " +
-      "is marked revoked and all active magic-link tokens stop working immediately.",
-    zod: DeleteCallSessionSchema,
-    annotations: {
-      title: "Revoke call session",
-      readOnlyHint: false,
-      // Irreversible: invalidates the magic-link token immediately.
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("delete_call_session"))
   async deleteCallSession(
     ctx: OwnershipContext,
     input: DeleteCallSessionInput,
@@ -1110,24 +886,16 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "get_call_session",
-    description:
-      "Fetch a call session's safe metadata (status, counts, expiration) — does NOT expose the raw magic-link token. " +
-      "Use this to check progress or whether a session is still valid.",
-    zod: GetCallSessionSchema,
-    annotations: {
-      title: "Get call session",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
-  async getCallSession(ctx: OwnershipContext, input: GetCallSessionInput) {
+  @McpTool(catalogTool("get_call_session"))
+  async getCallSession(
+    ctx: OwnershipContext,
+    input: GetCallSessionInput,
+    executionContext?: ExecutionContext,
+  ) {
+    // A member opens only the sessions list_call_sessions lists them.
     const { session, items, hasActiveToken } =
       await this.callSessionService.getOwnedSessionWithItems(
-        ctx,
+        executionContext ?? ctx,
         input.callSessionId,
       );
     return text({
@@ -1146,170 +914,104 @@ export class McpFunc {
 
   // ── Contact write tools ────────────────────────────────────
 
-  @McpTool({
-    toolName: "create_contact",
-    description:
-      "Create a new contact in the user's (or organization's) Ringee directory. " +
-      "phoneNumber must be unique within the scope — the tool fails fast if a contact with the same number already exists. " +
-      "Returns the new contact id and a compact representation.",
-    zod: CreateContactSchema,
-    annotations: {
-      title: "Create contact",
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: false,
-      openWorldHint: false,
-    },
-  })
-  async createContact(ctx: OwnershipContext, input: CreateContactInput) {
-    const created = await this.contactService.createContact(ctx, {
-      name: input.name,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      phoneNumber: input.phoneNumber,
-      email: input.email,
-      jobTitle: input.jobTitle,
-      state: input.state,
-      website: input.website,
-      revenue: input.revenue,
-      companySize: input.companySize,
-      organization: input.organization,
-      source: input.source ?? "mcp",
-      note: input.note,
-      tagIds: input.tagIds,
-    });
+  @McpTool(catalogTool("create_contact"))
+  async createContact(
+    _ctx: OwnershipContext,
+    input: CreateContactInput,
+    execution: ExecutionContext,
+  ) {
+    const created = await this.contactService.createContact(execution, input);
 
     return text({
       ok: true,
       created: true,
-      contact: this.serializeContact(created),
+      contact: toContactSummary(created),
     });
   }
 
-  @McpTool({
-    toolName: "update_contact",
-    description:
-      "Patch fields on an existing contact. Only provided fields are changed. " +
-      "Verifies the contact belongs to the current user/organization before writing. " +
-      "Pass tagIds to REPLACE the contact's tag set (omit to leave tags untouched).",
-    zod: UpdateContactSchema,
-    annotations: {
-      title: "Update contact",
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
-  async updateContact(ctx: OwnershipContext, input: UpdateContactInput) {
-    const existing = await this.contactService.getContactById(
-      ctx,
-      input.contactId,
+  @McpTool(catalogTool("upsert_contact"))
+  async upsertContact(
+    _ctx: OwnershipContext,
+    input: UpsertContactInput,
+    execution: ExecutionContext,
+  ) {
+    const { contact, created } = await this.contactService.upsertContact(
+      execution,
+      input,
     );
-    this.assertContactOwnership(ctx, existing);
+    return text({ ok: true, created, contact: toContactSummary(contact) });
+  }
 
-    const updated = await this.contactService.updateContact(
-      ctx,
+  @McpTool(catalogTool("add_contact_note"))
+  async addContactNote(
+    _ctx: OwnershipContext,
+    input: AddContactNoteInput,
+    execution: ExecutionContext,
+  ) {
+    const note = await this.contactService.addNoteForOwner(
+      execution,
       input.contactId,
       {
-        name: input.name,
-        firstName: input.firstName,
-        lastName: input.lastName,
-        phoneNumber: input.phoneNumber as string,
-        email: input.email,
-        jobTitle: input.jobTitle,
-        state: input.state,
-        website: input.website,
-        revenue: input.revenue,
-        companySize: input.companySize,
-        organization: input.organization,
-        source: input.source,
-        tagIds: input.tagIds,
+        content: input.content,
       },
+    );
+    return text({ ok: true, note: toContactNote(note) });
+  }
+
+  @McpTool(catalogTool("update_contact"))
+  async updateContact(
+    _ctx: OwnershipContext,
+    { contactId, ...patch }: UpdateContactInput,
+    execution: ExecutionContext,
+  ) {
+    const updated = await this.contactService.updateContact(
+      execution,
+      contactId,
+      patch,
     );
 
     return text({
       ok: true,
       updated: true,
-      contact: this.serializeContact(updated),
+      contact: toContactSummary(updated),
     });
   }
 
-  @McpTool({
-    toolName: "delete_contact",
-    description:
-      "Soft-delete a contact (sets deletedAt). DESTRUCTIVE — requires strict double-confirmation: " +
-      "(1) confirm must be the literal boolean true, and (2) confirmPhoneNumber must exactly match the contact's " +
-      "stored phoneNumber in E.164. Always fetch the contact with get_contact first and read the phoneNumber back " +
-      "to the human user for explicit approval before calling this tool. Never auto-confirm without a clear human ask.",
-    zod: DeleteContactSchema,
-    annotations: {
-      title: "Delete contact",
-      readOnlyHint: false,
-      // Removes the contact from the directory (soft-delete).
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
-  async deleteContact(ctx: OwnershipContext, input: DeleteContactInput) {
-    const existing = await this.contactService.getContactById(
-      ctx,
-      input.contactId,
-    );
-    this.assertContactOwnership(ctx, existing);
-
-    if (input.confirm !== true) {
+  @McpTool(catalogTool("delete_contact"))
+  async deleteContact(
+    _ctx: OwnershipContext,
+    input: DeleteContactInput,
+    execution: ExecutionContext,
+  ) {
+    try {
+      const deleted = await this.contactService.deleteConfirmed(
+        execution,
+        input.contactId,
+        input.confirmPhoneNumber,
+        input.confirm,
+      );
       return text({
-        ok: false,
-        deleted: false,
-        error: "confirm must be the literal boolean true to delete a contact.",
+        ok: true,
+        deleted: true,
+        contactId: deleted.id,
+        phoneNumber: deleted.phoneNumber,
       });
-    }
-
-    if (input.confirmPhoneNumber !== existing.phoneNumber) {
+    } catch (error) {
+      if (!(error instanceof ContactDeleteConfirmationError)) throw error;
       return text({
         ok: false,
         deleted: false,
         error:
-          "confirmPhoneNumber does not match the contact's stored phoneNumber. Re-fetch with get_contact and ask the user to confirm before retrying.",
+          error.reason === "phone"
+            ? "confirmPhoneNumber does not match the contact's stored phoneNumber. Re-fetch with get_contact and ask the user to confirm before retrying."
+            : error.message,
       });
     }
-
-    const deleted = await this.contactService.deleteContact(
-      ctx,
-      input.contactId,
-    );
-
-    return text({
-      ok: true,
-      deleted: true,
-      contactId: deleted.id,
-      phoneNumber: deleted.phoneNumber,
-    });
   }
 
   // ── Lead prospecting tools (Apollo / Prospeo) ─────────────
 
-  @McpTool({
-    toolName: "search_leads",
-    description:
-      "Prospect new leads via the user's connected enrichment provider (Apollo or Prospeo). " +
-      "Results are NOT contacts yet — they are candidates. To turn them into Ringee contacts, " +
-      "either call reveal_lead (to also unlock email/phone) or import_leads_as_contacts. " +
-      "Returns a jobId you must pass to those follow-up tools. " +
-      "Provider auto-selected if omitted (Apollo preferred when both are connected).",
-    zod: SearchLeadsSchema,
-    annotations: {
-      title: "Search leads",
-      // No contacts created and no credits spent — only a cached search job.
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      // Queries a third-party enrichment provider (Apollo/Prospeo).
-      openWorldHint: true,
-    },
-  })
+  @McpTool(catalogTool("search_leads"))
   async searchLeads(ctx: OwnershipContext, input: SearchLeadsInput) {
     const filters: LeadSearchFilters = {
       keywords: input.keywords,
@@ -1373,24 +1075,7 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "reveal_lead",
-    description:
-      "Reveal email (and optionally mobile phone) for a single candidate from a previous search_leads job. " +
-      "Also upserts a Contact in Ringee with the revealed data so the lead is immediately callable. " +
-      "Spends no Ringee credits, but consumes the enrichment provider's credits — " +
-      "only call when the user has explicitly chosen this lead.",
-    zod: RevealLeadSchema,
-    annotations: {
-      title: "Reveal lead",
-      readOnlyHint: false,
-      destructiveHint: false,
-      // Spends credits each time — not safe to repeat blindly.
-      idempotentHint: false,
-      // Unlocks data via a third-party enrichment provider (Apollo/Prospeo).
-      openWorldHint: true,
-    },
-  })
+  @McpTool(catalogTool("reveal_lead"))
   async revealLead(ctx: OwnershipContext, input: RevealLeadInput) {
     const result = await this.leadSearchService.revealCandidate(
       ctx,
@@ -1419,47 +1104,22 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "import_leads_as_contacts",
-    description:
-      "Bulk-import selected candidates from a search_leads job as Ringee contacts. " +
-      "Skips candidates already present (phone-number dedup). Does NOT reveal hidden emails/phones — " +
-      "use reveal_lead first if you need contact info unlocked. Returns counts and the new contact ids.",
-    zod: ImportLeadsSchema,
-    annotations: {
-      title: "Import leads as contacts",
-      readOnlyHint: false,
-      destructiveHint: false,
-      // Imports from the cached search snapshot; phone-number dedup makes
-      // re-imports a no-op and there is no live provider call here.
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("import_leads_as_contacts"))
   async importLeadsAsContacts(ctx: OwnershipContext, input: ImportLeadsInput) {
-    const job = await this.leadSearchService.getJob(input.jobId, ctx);
-    const snapshot = job.resultSnapshot as {
-      results?: Array<{ externalId: string }>;
-    } | null;
-    const all = snapshot?.results ?? [];
-    const wanted = new Set(input.externalIds);
-    const candidates = all.filter((c) =>
-      wanted.has((c as { externalId: string }).externalId),
+    const result = await this.leadSearchService.importFromJob(
+      ctx,
+      input.jobId,
+      input.externalIds,
+      { tagIds: input.tagIds },
     );
 
-    if (candidates.length === 0) {
+    if (!result) {
       return text({
         ok: false,
         imported: 0,
         error: "None of the provided externalIds match candidates in this job.",
       });
     }
-
-    const result = await this.leadSearchService.importLeads(
-      ctx,
-      candidates as never,
-      { tagIds: input.tagIds },
-    );
 
     return text({
       ok: true,
@@ -1472,32 +1132,13 @@ export class McpFunc {
 
   // ── Campaigns ──────────────────────────────────────────────
 
-  @McpTool({
-    toolName: "list_campaigns",
-    description:
-      "List the organization's outbound campaigns with their status and lead " +
-      "count. Campaigns only exist in an organization workspace. Organization " +
-      "admins see every campaign; members see only the ones they're assigned " +
-      "to. Use this to resolve a campaignId before any other campaign tool.",
-    zod: ListCampaignsSchema,
-    annotations: {
-      title: "List campaigns",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("list_campaigns"))
   async listCampaigns(ctx: OwnershipContext, input: ListCampaignsInput) {
-    this.assertOrganization(ctx);
-    const isAdmin = await this.isOrgAdmin(ctx);
-
-    const { data, meta } = await this.campaignService.listCampaigns(ctx, {
+    const { data, meta } = await this.campaignService.listForClient(ctx, {
       search: input.search,
       status: input.status,
       page: input.page ?? 1,
       limit: input.limit ?? 10,
-      memberUserId: isAdmin ? undefined : ctx.userId,
     });
 
     return text({
@@ -1505,56 +1146,21 @@ export class McpFunc {
       page: meta.page,
       totalPages: meta.totalPages,
       limit: meta.limit,
-      campaigns: data.map((campaign) => this.serializeCampaign(campaign)),
+      campaigns: data.map((campaign) => toCampaignView(campaign)),
     });
   }
 
-  @McpTool({
-    toolName: "get_campaign",
-    description:
-      "Fetch one campaign's full configuration: status, dialer mode, working " +
-      "hours/timezone, retry limits and lead count. Read-only.",
-    zod: GetCampaignSchema,
-    annotations: {
-      title: "Get campaign",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("get_campaign"))
   async getCampaign(ctx: OwnershipContext, input: GetCampaignInput) {
-    this.assertOrganization(ctx);
-    const isAdmin = await this.isOrgAdmin(ctx);
-
-    const campaign = await this.campaignService.getCampaignById(
+    const campaign = await this.campaignService.getForClient(
       ctx,
       input.campaignId,
-      { requireMembershipForUserId: isAdmin ? undefined : ctx.userId },
     );
 
-    return text(this.serializeCampaign(campaign, { full: true }));
+    return text(toCampaignView(campaign, { full: true }));
   }
 
-  @McpTool({
-    toolName: "update_campaign_status",
-    description:
-      "Move a campaign through its lifecycle. Allowed transitions: draft→active, " +
-      "active→paused, active→completed, paused→active, paused→completed. " +
-      "'completed' is terminal. Activating requires at least one lead, at least " +
-      "one disposition and a usable outbound number — the tool reports which " +
-      "requirement is missing. Organization admins only.",
-    zod: UpdateCampaignStatusSchema,
-    annotations: {
-      title: "Update campaign status",
-      readOnlyHint: false,
-      destructiveHint: false,
-      // Re-applying the same status is rejected as an invalid transition, but
-      // the intended end state is reached exactly once either way.
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("update_campaign_status"))
   async updateCampaignStatus(
     ctx: OwnershipContext,
     input: UpdateCampaignStatusInput,
@@ -1576,38 +1182,15 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "list_campaign_leads",
-    description:
-      "List the leads queued in a campaign with their dialing state: status, " +
-      "attempts, last/next call time and the underlying contact. Filter by " +
-      "status to answer questions like 'who is still pending?' or 'which leads " +
-      "are exhausted?'. Read-only.",
-    zod: ListCampaignLeadsSchema,
-    annotations: {
-      title: "List campaign leads",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("list_campaign_leads"))
   async listCampaignLeads(
     ctx: OwnershipContext,
     input: ListCampaignLeadsInput,
   ) {
-    this.assertOrganization(ctx);
-    const isAdmin = await this.isOrgAdmin(ctx);
-
-    const { data, meta } = await this.campaignService.getLeads(
+    const { data, meta } = await this.campaignService.getLeadsForClient(
       ctx,
       input.campaignId,
-      {
-        page: input.page ?? 1,
-        limit: input.limit ?? 10,
-        status: input.status,
-        requireMembershipForUserId: isAdmin ? undefined : ctx.userId,
-      },
+      { page: input.page ?? 1, limit: input.limit ?? 10, status: input.status },
     );
 
     return text({
@@ -1617,51 +1200,11 @@ export class McpFunc {
       limit: meta.limit,
       campaignId: input.campaignId,
       status: input.status ?? null,
-      leads: data.map((lead) => ({
-        leadId: lead.id,
-        status: lead.status,
-        priority: lead.priority,
-        attempts: lead.attempts,
-        lastCallAt: lead.lastCallAt,
-        nextCallAt: lead.nextCallAt,
-        deadAt: lead.deadAt,
-        assignedUserId: lead.userId,
-        ...("callingSchedule" in lead
-          ? { callingSchedule: lead.callingSchedule }
-          : {}),
-        contact: lead.contact
-          ? {
-              id: lead.contact.id,
-              name: lead.contact.name,
-              phoneNumber: lead.contact.phoneNumber,
-              email: lead.contact.email,
-              company: lead.contact.company,
-              jobTitle: lead.contact.jobTitle,
-            }
-          : null,
-      })),
+      leads: data.map(toCampaignLeadView),
     });
   }
 
-  @McpTool({
-    toolName: "add_campaign_leads",
-    description:
-      "Add leads to a campaign. Each entry creates a Contact (or reuses the " +
-      "existing one with the same phone number) and attaches it to the " +
-      "campaign. Contacts already in the campaign are skipped, never " +
-      "duplicated. Phone numbers must be E.164. Organization admins only. " +
-      "Returns how many contacts were created, leads added and duplicates " +
-      "skipped.",
-    zod: AddCampaignLeadsSchema,
-    annotations: {
-      title: "Add campaign leads",
-      readOnlyHint: false,
-      destructiveHint: false,
-      // Phone-number dedup makes a repeat of the same payload a no-op.
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("add_campaign_leads"))
   async addCampaignLeads(ctx: OwnershipContext, input: AddCampaignLeadsInput) {
     this.assertOrganization(ctx);
     await this.assertOrgAdmin(ctx);
@@ -1679,23 +1222,7 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "delete_campaign_lead",
-    description:
-      "Remove one lead from a campaign. DESTRUCTIVE: the lead's call attempts " +
-      "and campaign callbacks go with it (the Contact and its call history are " +
-      "preserved). A lead that is currently locked/dialing/in a call cannot be " +
-      "removed. Requires confirm=true; always read the contact's name and phone " +
-      "back to the user first. Organization admins only.",
-    zod: DeleteCampaignLeadSchema,
-    annotations: {
-      title: "Delete campaign lead",
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("delete_campaign_lead"))
   async deleteCampaignLead(
     ctx: OwnershipContext,
     input: DeleteCampaignLeadInput,
@@ -1722,221 +1249,65 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "get_campaign_analytics",
-    description:
-      "Campaign performance from its dial attempts: total attempts, connected " +
-      "calls, conversions, contact/conversion rate, average handle time, leads " +
-      "by status and the disposition distribution. Optionally the per-agent " +
-      "breakdown and the hourly call-volume histogram. Rates are already " +
-      "percentages (0-100). Read-only.",
-    zod: GetCampaignAnalyticsSchema,
-    annotations: {
-      title: "Campaign analytics",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("get_campaign_analytics"))
   async getCampaignAnalytics(
     ctx: OwnershipContext,
     input: GetCampaignAnalyticsInput,
   ) {
-    this.assertOrganization(ctx);
-    const isAdmin = await this.isOrgAdmin(ctx);
-
-    // Keep the adapter check as defense in depth; the service also authorizes.
-    const campaign = await this.campaignService.getCampaignById(
-      ctx,
-      input.campaignId,
-      { requireMembershipForUserId: isAdmin ? undefined : ctx.userId },
+    return text(
+      await this.outboundAnalyticsService.getCampaignReport(
+        ctx,
+        input.campaignId,
+        input,
+      ),
     );
-
-    const start = input.startDate ? new Date(input.startDate) : undefined;
-    const end = input.endDate ? new Date(input.endDate) : undefined;
-    const includeAgents = input.includeAgents ?? true;
-    const includeHourly = input.includeHourly ?? false;
-
-    const [summary, dispositions, agents, hourly] = await Promise.all([
-      this.outboundAnalyticsService.getCampaignSummary(
-        ctx,
-        campaign.id,
-        start,
-        end,
-      ),
-      this.outboundAnalyticsService.getDispositionDistribution(
-        ctx,
-        campaign.id,
-        start,
-        end,
-      ),
-      includeAgents
-        ? this.outboundAnalyticsService.getAgentPerformance(
-            ctx,
-            campaign.id,
-            start,
-            end,
-          )
-        : Promise.resolve(null),
-      includeHourly
-        ? this.outboundAnalyticsService.getHourlyCallVolume(
-            ctx,
-            campaign.id,
-            start,
-            end,
-          )
-        : Promise.resolve(null),
-    ]);
-
-    return text({
-      campaign: {
-        id: campaign.id,
-        name: campaign.name,
-        status: campaign.status,
-      },
-      window: {
-        startDate: input.startDate ?? null,
-        endDate: input.endDate ?? null,
-      },
-      summary,
-      dispositions,
-      ...(agents ? { agents } : {}),
-      ...(hourly ? { hourly } : {}),
-    });
   }
 
   // ── Call analytics + day activity ──────────────────────────
 
-  @McpTool({
-    toolName: "get_call_analytics",
-    description:
-      "The numbers behind the Ringee dashboard overview: call volume, answer " +
-      "rate, outcome counts, conversion/meeting rates, average duration, the " +
-      "outcome funnel and the per-outcome breakdown. Optional blocks add the " +
-      "day-by-day trend, the best time of day and the per-agent table. " +
-      "campaignId='none' restricts everything to calls made OUTSIDE any " +
-      "campaign (manual dialer, extension, call sessions, SDK); a campaign UUID " +
-      "restricts to that campaign; omit it for all calls. Rates are already " +
-      "percentages (0-100). Read-only.",
-    zod: GetCallAnalyticsSchema,
-    annotations: {
-      title: "Call analytics",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("get_call_analytics"))
   async getCallAnalytics(ctx: OwnershipContext, input: GetCallAnalyticsInput) {
-    const dashboardCtx = await this.buildDashboardContext(ctx, {
-      scope: input.scope,
-      memberUserId: input.memberUserId,
-      campaignId: input.campaignId,
-      outcome: input.outcome,
-      dateRange: this.resolveAnalyticsRange(input),
-    });
-
-    const include = input.include ?? ["kpis", "funnel", "by-outcome"];
-    const wants = (block: string) => include.includes(block as never);
-
-    const [kpis, funnel, byOutcome, overTime, bestTimeOfDay, agents] =
-      await Promise.all([
-        wants("kpis")
-          ? this.dashboardService.kpis(dashboardCtx)
-          : Promise.resolve(null),
-        wants("funnel")
-          ? this.dashboardService.outcomeFunnel(dashboardCtx)
-          : Promise.resolve(null),
-        wants("by-outcome")
-          ? this.dashboardService.callsByOutcome(dashboardCtx)
-          : Promise.resolve(null),
-        wants("over-time")
-          ? this.dashboardService.outcomesOverTime(dashboardCtx)
-          : Promise.resolve(null),
-        wants("best-time-of-day")
-          ? this.dashboardService.bestTimeOfDay(dashboardCtx)
-          : Promise.resolve(null),
-        wants("agents")
-          ? this.dashboardService.agentPerformance(dashboardCtx)
-          : Promise.resolve(null),
-      ]);
-
-    return text({
-      scope: dashboardCtx.scope,
-      campaignId: input.campaignId ?? null,
-      outcome: input.outcome ?? null,
-      memberUserId: dashboardCtx.filterMemberId,
-      ...(kpis ? { kpis } : {}),
-      ...(funnel ? { funnel } : {}),
-      ...(byOutcome ? { callsByOutcome: byOutcome } : {}),
-      ...(overTime ? { outcomesOverTime: overTime } : {}),
-      ...(bestTimeOfDay ? { bestTimeOfDay } : {}),
-      ...(agents ? { agents } : {}),
-    });
+    return text(
+      await this.dashboardService.getCallAnalytics(
+        ctx,
+        await this.isOrgAdmin(ctx),
+        input,
+      ),
+    );
   }
 
-  @McpTool({
-    toolName: "get_day_activity",
-    description:
-      "Everything that happened on ONE calendar day: the calls placed/received " +
-      "(with outcome, duration and contact), plus the callbacks and meetings " +
-      "scheduled for that day. Pass utcOffset (e.g. -04:00) so the day means " +
-      "the user's day and not UTC's. Filter with campaignId (a UUID, or 'none' " +
-      "for calls outside any campaign) and outcome. Read-only.",
-    zod: GetDayActivitySchema,
-    annotations: {
-      title: "Day activity",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("query_call_analytics"))
+  async queryCallAnalytics(
+    ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.QueryCallAnalyticsShape>,
+  ) {
+    return text(
+      await this.dashboardService.getCallAnalytics(
+        ctx,
+        await this.isOrgAdmin(ctx),
+        {
+          ...input,
+          aiAgent: optionalAgentFilter(input.agentId),
+        },
+      ),
+    );
+  }
+
+  @McpTool(catalogTool("get_day_activity"))
   async getDayActivity(ctx: OwnershipContext, input: GetDayActivityInput) {
-    const { start, end } = this.dayBounds(input.date, input.utcOffset);
-    const limit = input.limit ?? 50;
-    const includeCallbacks = input.includeCallbacks ?? true;
-    const includeMeetings = input.includeMeetings ?? true;
-
-    const callUserId = await this.callHistoryUserId(ctx);
-    const [calls, callbacks, meetings] = await Promise.all([
-      this.callService.listByOwnerPaginated(ctx, {
-        userId: callUserId,
-        page: 1,
-        limit,
-        dateFrom: start.toISOString(),
-        dateTo: end.toISOString(),
+    const { window, calls, callbacks, meetings } =
+      await this.dashboardService.getDayActivity(ctx, {
+        date: input.date,
+        utcOffset: input.utcOffset,
+        campaignId: input.campaignId,
         outcome: input.outcome as CallOutcome[] | undefined,
-        ...this.callCampaignFilter(input.campaignId),
-        includePublicRecordings: true,
-      }),
-      includeCallbacks
-        ? this.callbackService.listForOwner(
-            { userId: ctx.userId, organizationId: ctx.organizationId ?? null },
-            {
-              scheduledFrom: start,
-              scheduledTo: end,
-              limit: 50,
-              userId: callUserId,
-              viewerMemberId: callUserId,
-            },
-          )
-        : Promise.resolve(null),
-      includeMeetings
-        ? this.meetingService.listMeetings(ctx, {
-            scheduledFrom: start,
-            scheduledTo: end,
-            limit: 50,
-          })
-        : Promise.resolve(null),
-    ]);
-
-    const outcomeCounts: Record<string, number> = {};
-    for (const call of calls.data) {
-      const key = call.outcome ?? "no_outcome";
-      outcomeCounts[key] = (outcomeCounts[key] ?? 0) + 1;
-    }
+        includeCallbacks: input.includeCallbacks,
+        includeMeetings: input.includeMeetings,
+        limit: input.limit,
+        memberUserId: await this.callHistoryUserId(ctx),
+      });
+    const { start, end } = window;
+    const { outcomeCounts } = calls;
 
     return text({
       date: input.date,
@@ -1958,7 +1329,7 @@ export class McpFunc {
         ? {
             callbacks: {
               total: callbacks.meta.total,
-              items: callbacks.data.map((cb) => this.serializeCallback(cb)),
+              items: callbacks.data.map((cb) => toCallbackSummary(cb)),
             },
           }
         : {}),
@@ -1983,34 +1354,26 @@ export class McpFunc {
 
   // ── Callbacks ──────────────────────────────────────────────
 
-  @McpTool({
-    toolName: "list_callbacks",
-    description:
-      "List scheduled callbacks (call-back reminders) for the active " +
-      "workspace, soonest first, with the contact and the campaign they came " +
-      "from. Filter by status — 'scheduled' and 'due' are the ones still owed. " +
-      "Read-only.",
-    zod: ListCallbacksSchema,
-    annotations: {
-      title: "List callbacks",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
-  async listCallbacks(ctx: OwnershipContext, input: ListCallbacksInput) {
-    const memberUserId = await this.callHistoryUserId(ctx);
-    const { data, meta } = await this.callbackService.listForOwner(
-      { userId: ctx.userId, organizationId: ctx.organizationId ?? null },
-      {
-        userId: memberUserId,
-        viewerMemberId: memberUserId,
-        status: input.status as CallbackStatus | undefined,
-        page: input.page ?? 1,
-        limit: input.limit ?? 10,
-      },
-    );
+  @McpTool(catalogTool("list_callbacks"))
+  async listCallbacks(
+    ctx: OwnershipContext,
+    input: ListCallbacksInput,
+    executionContext?: ExecutionContext,
+  ) {
+    const owner = executionContext ?? {
+      userId: ctx.userId,
+      organizationId: ctx.organizationId ?? null,
+    };
+    const memberUserId = executionContext
+      ? executionContext.memberScopeUserId
+      : await this.callHistoryUserId(ctx);
+    const { data, meta } = await this.callbackService.listForOwner(owner, {
+      userId: memberUserId,
+      viewerMemberId: memberUserId,
+      status: input.status as CallbackStatus | undefined,
+      page: input.page ?? 1,
+      limit: input.limit ?? 10,
+    });
 
     return text({
       total: meta.total,
@@ -2018,27 +1381,13 @@ export class McpFunc {
       totalPages: meta.totalPages,
       limit: meta.limit,
       status: input.status ?? null,
-      callbacks: data.map((cb) => this.serializeCallback(cb)),
+      callbacks: data.map((cb) => toCallbackSummary(cb)),
     });
   }
 
   // ── DNC (do-not-call suppression list) ─────────────────────
 
-  @McpTool({
-    toolName: "list_dnc",
-    description:
-      "List the numbers on the active workspace's do-not-call list, newest " +
-      "first, with the reason and how they got there (manual, disposition or " +
-      "import). Pass search to check a specific number. Read-only.",
-    zod: ListDncSchema,
-    annotations: {
-      title: "List DNC entries",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("list_dnc"))
   async listDnc(ctx: OwnershipContext, input: ListDncInput) {
     const { data, meta } = await this.complianceService.listDNC(ctx, {
       search: input.search,
@@ -2051,109 +1400,31 @@ export class McpFunc {
       page: meta.page,
       totalPages: meta.totalPages,
       limit: meta.limit,
-      entries: data.map((entry) => ({
-        id: entry.id,
-        phoneNumber: entry.phoneNumber,
-        reason: entry.reason,
-        source: entry.source,
-        addedAt: entry.createdAt,
-      })),
+      entries: data.map(toDncView),
     });
   }
 
-  @McpTool({
-    toolName: "add_to_dnc",
-    description:
-      "Suppress one or more phone numbers: every future dial to them from this " +
-      "workspace is blocked. Numbers must be E.164. Numbers already suppressed " +
-      "are reported as duplicates, not re-added. Use this whenever someone asks " +
-      "not to be contacted again.",
-    zod: AddToDncSchema,
-    annotations: {
-      title: "Add to DNC",
-      readOnlyHint: false,
-      destructiveHint: false,
-      // Already-listed numbers are skipped, so repeats are no-ops.
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
-  async addToDnc(ctx: OwnershipContext, input: AddToDncInput) {
-    const owner = {
-      userId: ctx.userId,
-      organizationId: ctx.organizationId ?? null,
-    };
-
-    // Preserve the single-number response (including entryId); both paths
-    // produce dnc.created, and bulk skips numbers already suppressed.
-    if (input.phoneNumbers.length === 1) {
-      const phoneNumber = input.phoneNumbers[0];
-      const existing = await this.complianceService.findOnDNC(
-        owner,
-        phoneNumber,
-      );
-      if (existing) {
-        return text({
-          ok: true,
-          added: 0,
-          duplicates: 1,
-          alreadyListed: true,
-          phoneNumbers: [phoneNumber],
-        });
-      }
-      const entry = await this.complianceService.addToDNC({
-        phoneNumber,
-        userId: ctx.userId,
-        organizationId: ctx.organizationId ?? null,
-        reason: input.reason,
-        source: "mcp",
-        addedByUserId: ctx.userId,
-      });
-      return text({
-        ok: true,
-        added: 1,
-        duplicates: 0,
-        entryId: entry.id,
-        phoneNumbers: [entry.phoneNumber],
-      });
-    }
-
-    const added = await this.complianceService.bulkAddToDNC(
-      input.phoneNumbers.map((phoneNumber) => ({
-        phoneNumber,
-        userId: ctx.userId,
-        organizationId: ctx.organizationId ?? null,
-        reason: input.reason,
-        source: "mcp",
-        addedByUserId: ctx.userId,
-      })),
+  @McpTool(catalogTool("check_dnc"))
+  async checkDnc(
+    ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.CheckDncShape>,
+  ) {
+    return text(
+      toDncCheck(
+        input.phoneNumber,
+        await this.complianceService.findOnDNC(ctx, input.phoneNumber),
+      ),
     );
-
-    return text({
-      ok: true,
-      added,
-      duplicates: input.phoneNumbers.length - added,
-      phoneNumbers: input.phoneNumbers,
-    });
   }
 
-  @McpTool({
-    toolName: "remove_from_dnc",
-    description:
-      "Release a number from the do-not-call list so it can be dialed again. " +
-      "DESTRUCTIVE for compliance: only do this when the user explicitly asked " +
-      "for that specific number. Requires confirm=true. Confirm the number with " +
-      "list_dnc first and read it back to the user.",
-    zod: RemoveFromDncSchema,
-    annotations: {
-      title: "Remove from DNC",
-      readOnlyHint: false,
-      // Undoes a compliance suppression — treat with the same care as a delete.
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("add_to_dnc"))
+  async addToDnc(ctx: OwnershipContext, input: AddToDncInput) {
+    return text(
+      await this.complianceService.addNumbersToDNC(ctx, input, "mcp"),
+    );
+  }
+
+  @McpTool(catalogTool("remove_from_dnc"))
   async removeFromDnc(ctx: OwnershipContext, input: RemoveFromDncInput) {
     if (input.confirm !== true) {
       return text({
@@ -2181,23 +1452,7 @@ export class McpFunc {
 
   // ── AI pipelines (analysis results) ────────────────────────
 
-  @McpTool({
-    toolName: "list_ai_pipelines",
-    description:
-      "List the AI analysis pipelines available to this workspace (e.g. " +
-      "follow-up recommendations, objection intelligence) with, for each one, " +
-      "how many contexts have it enabled, how many actions are pending and how " +
-      "many new calls are eligible since the last run. Start here, then read " +
-      "one pipeline with get_ai_pipeline_results. Organization admins only.",
-    zod: ListAiPipelinesSchema,
-    annotations: {
-      title: "List AI pipelines",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("list_ai_pipelines"))
   async listAiPipelines(ctx: OwnershipContext) {
     await this.assertOrgAdmin(ctx);
     const pipelines =
@@ -2205,25 +1460,7 @@ export class McpFunc {
     return text({ pipelines });
   }
 
-  @McpTool({
-    toolName: "get_ai_pipeline_results",
-    description:
-      "Read one AI pipeline's analysis for one context. A context is either a " +
-      "single campaign, the organization's calls outside campaigns, or (for " +
-      "freelancers) personal calls — each is analysed separately. Returns the " +
-      "context's activation state, when it last ran, its confidence, and the " +
-      "resulting recommended actions. For objection_intelligence it also " +
-      "returns the ranked objections with their recommended responses and the " +
-      "run-over-run trend. Read-only. Organization admins only.",
-    zod: GetAiPipelineResultsSchema,
-    annotations: {
-      title: "AI pipeline results",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("get_ai_pipeline_results"))
   async getAiPipelineResults(
     ctx: OwnershipContext,
     input: GetAiPipelineResultsInput,
@@ -2231,33 +1468,17 @@ export class McpFunc {
     await this.assertOrgAdmin(ctx);
 
     const descriptor = this.toPipelineDescriptor(input);
-    // Resolves + verifies ownership of the context (campaign belongs to the
-    // workspace, org context requires an org, …).
-    const context = await this.pipelineActivationService.resolveDescriptor(
-      ctx,
+    const {
+      summary,
+      key,
+      row,
+      actions,
+      objections: insights,
+    } = await this.pipelineResults.getResults(ctx, {
+      pipeline: input.pipeline as PipelineType,
       descriptor,
-    );
-    const key = contextKey(context);
-
-    const summary = await this.pipelineActivationService.getActivationSummary(
-      ctx,
-      input.pipeline as PipelineType,
-    );
-    const row = [
-      ...summary.campaigns,
-      summary.organization,
-      summary.personal,
-    ].find((r) => r?.contextKey === key);
-
-    const actions = await this.pendingActionService.list(ctx, {
-      contextKey: key,
       status: (input.status ?? "pending") as PendingActionStatus,
     });
-
-    const insights =
-      input.pipeline === "objection_intelligence"
-        ? await this.objectionInsightService.listForContext(ctx, descriptor)
-        : null;
 
     return text({
       pipeline: summary.pipeline,
@@ -2277,124 +1498,7 @@ export class McpFunc {
     });
   }
 
-  /**
-   * Campaign shape for the MCP. The compact form is what lists need; `full`
-   * adds the dialing configuration a single-campaign read should show.
-   */
-  private serializeCampaign(
-    campaign: {
-      id: string;
-      name: string;
-      description: string | null;
-      status: string;
-      createdAt: Date;
-      updatedAt: Date;
-      _count?: { leads: number };
-    } & Partial<{
-      dialerMode: string;
-      maxAttempts: number;
-      timezone: string;
-      respectLeadTimezone: boolean;
-      workStartMin: number;
-      workEndMin: number;
-      workDays: number[];
-      retryDelayMin: number;
-      wrapUpTimeSec: number;
-    }>,
-    options?: { full?: boolean },
-  ) {
-    const base = {
-      id: campaign.id,
-      name: campaign.name,
-      description: campaign.description,
-      status: campaign.status,
-      leadsCount: campaign._count?.leads ?? null,
-      createdAt: campaign.createdAt,
-      updatedAt: campaign.updatedAt,
-    };
-
-    if (!options?.full) return base;
-
-    return {
-      ...base,
-      dialerMode: campaign.dialerMode ?? null,
-      maxAttempts: campaign.maxAttempts ?? null,
-      retryDelayMin: campaign.retryDelayMin ?? null,
-      wrapUpTimeSec: campaign.wrapUpTimeSec ?? null,
-      workingHours: {
-        timezone: campaign.timezone ?? null,
-        respectLeadTimezone: campaign.respectLeadTimezone ?? false,
-        // Wall-clock minutes in the campaign zone, or each lead's estimated zone.
-        start: this.formatMinutesOfDay(campaign.workStartMin),
-        end: this.formatMinutesOfDay(campaign.workEndMin),
-        // 0=Sunday … 6=Saturday.
-        days: campaign.workDays ?? null,
-      },
-    };
-  }
-
-  /** 480 → "08:00". */
-  private formatMinutesOfDay(minutes: number | undefined): string | null {
-    if (minutes == null) return null;
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-  }
-
-  private serializeCallback(callback: {
-    id: string;
-    scheduledAt: Date;
-    status: string;
-    note: string | null;
-    completedAt: Date | null;
-    callId: string | null;
-    contact?: {
-      id: string;
-      name: string | null;
-      phoneNumber: string;
-      company: string | null;
-    } | null;
-    campaignLead?: {
-      campaignId: string;
-      campaign?: { id: string; name: string } | null;
-    } | null;
-  }) {
-    return {
-      callbackId: callback.id,
-      scheduledAt: callback.scheduledAt,
-      status: callback.status,
-      note: callback.note,
-      completedAt: callback.completedAt,
-      callId: callback.callId,
-      contact: callback.contact
-        ? {
-            id: callback.contact.id,
-            name: callback.contact.name,
-            phoneNumber: callback.contact.phoneNumber,
-            company: callback.contact.company,
-          }
-        : null,
-      campaign: callback.campaignLead?.campaign
-        ? {
-            id: callback.campaignLead.campaign.id,
-            name: callback.campaignLead.campaign.name,
-          }
-        : null,
-    };
-  }
-
-  @McpTool({
-    toolName: "create_lead_qualification_agent",
-    description:
-      "Create a Lead Qualification voice agent using an editable template. Organization administrators only. Does not place a call or activate automation.",
-    zod: CreateLeadQualificationAgentSchema,
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: false,
-      openWorldHint: true,
-    },
-  })
+  @McpTool(catalogTool("create_lead_qualification_agent"))
   async createLeadQualificationAgent(
     ctx: OwnershipContext,
     input: CreateLeadQualificationAgentInput,
@@ -2405,9 +1509,8 @@ export class McpFunc {
       companyName: input.companyName,
       companyDescription: input.companyDescription,
       voiceId: input.voiceId,
-      qualificationConfig: input.qualificationConfig
-        ? validateQualificationConfig(input.qualificationConfig)
-        : qualificationTemplate(input.templateId),
+      qualificationTemplateId: input.templateId,
+      qualificationConfig: input.qualificationConfig,
     });
     return text({
       id: agent.id,
@@ -2419,26 +1522,13 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "update_lead_qualification_agent",
-    description:
-      "Replace a qualification agent's validated questions, scoring and actions. Organization administrators only. Existing calls retain their version.",
-    zod: UpdateLeadQualificationAgentSchema,
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: false,
-      openWorldHint: true,
-    },
-  })
+  @McpTool(catalogTool("update_lead_qualification_agent"))
   async updateLeadQualificationAgent(
     ctx: OwnershipContext,
     input: UpdateLeadQualificationAgentInput,
   ) {
     const agent = await this.voiceAgentService.update(ctx, input.agentId, {
-      qualificationConfig: validateQualificationConfig(
-        input.qualificationConfig,
-      ),
+      qualificationConfig: input.qualificationConfig,
     });
     return text({
       id: agent.id,
@@ -2448,18 +1538,7 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "list_lead_qualifications",
-    description:
-      "List structured qualification results and contacts with score, status or classification filters. Unanswered calls have no Cold classification.",
-    zod: ListLeadQualificationsSchema,
-    annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("list_lead_qualifications"))
   async listLeadQualifications(
     ctx: OwnershipContext,
     input: ListLeadQualificationsInput,
@@ -2475,23 +1554,7 @@ export class McpFunc {
 
   // ── AI Voice Agent tools ───────────────────────────────────
 
-  @McpTool({
-    toolName: "list_ai_voice_agents",
-    description:
-      "List the workspace's AI voice agents — the pre-built agents that call a " +
-      "person and hold a conversation. Returns each agent's id, name, type, " +
-      "status, how many calls it has placed and the number it calls from, plus " +
-      "the variables its type accepts and the numbers this workspace can call " +
-      "from. Resolve an agentId here before calling start_ai_voice_agent_call.",
-    zod: ListAiVoiceAgentsSchema,
-    annotations: {
-      title: "List AI voice agents",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("list_ai_voice_agents"))
   async listAiVoiceAgents(
     ctx: OwnershipContext,
     input: ListAiVoiceAgentsInput,
@@ -2539,24 +1602,71 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "start_ai_voice_agent_call",
-    description:
-      "Have an AI voice agent call a phone number and hold the conversation it " +
-      "was built for — booking a meeting, or delivering a reminder and finding " +
-      "out where the person stands. Returns immediately with a call id; the " +
-      "conversation happens asynchronously. Read the transcript, summary, " +
-      "outcome and any extracted data afterwards with get_ai_voice_agent_call. " +
-      "This places a real billed phone call, so confirm with the human first.",
-    zod: StartAiVoiceAgentCallSchema,
-    annotations: {
-      title: "Start an AI voice agent call",
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: false,
-      openWorldHint: true,
-    },
-  })
+  @McpTool(catalogTool("search_ai_voice_agents"))
+  async searchAiVoiceAgents(
+    ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.SearchAiVoiceAgentsShape>,
+  ) {
+    const [result, callerNumbers] = await Promise.all([
+      this.voiceAgentService.list(ctx, input),
+      this.voiceAgentService.listCallerNumbers(ctx),
+    ]);
+    const numbersById = new Map(
+      callerNumbers.map((number) => [number.id, number]),
+    );
+    return text({
+      ...result,
+      data: result.data.map((agent) => toPublicAgent(agent, numbersById)),
+      callerNumbers,
+      variablesByType: Object.fromEntries(
+        this.voiceAgentService
+          .listTypes()
+          .map((type) => [type.type, type.variables]),
+      ),
+    });
+  }
+
+  @McpTool(catalogTool("get_ai_voice_agent"))
+  async getAiVoiceAgent(
+    ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.GetAiVoiceAgentShape>,
+  ) {
+    const [agent, numbers] = await Promise.all([
+      this.voiceAgentService.getWithCallCount(ctx, input.agentId),
+      this.voiceAgentService.listCallerNumbers(ctx),
+    ]);
+    return text(
+      toPublicAgentDetail(agent, numbers, this.voiceAgentService.listTypes()),
+    );
+  }
+
+  @McpTool(catalogTool("list_ai_voice_agent_calls"))
+  async listAiVoiceAgentCalls(
+    _ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.ListAiVoiceAgentCallsShape>,
+    executionContext: ExecutionContext,
+  ) {
+    const { agentId, ...paging } = input;
+    await this.voiceAgentService.require(executionContext, agentId);
+    const result = await this.voiceAgentCallService.listCalls(
+      executionContext,
+      agentId,
+      paging,
+    );
+    return text({
+      ...result,
+      data: result.data.map((call) =>
+        this.voiceAgentResultService.toResult(call),
+      ),
+    });
+  }
+
+  @McpTool(catalogTool("list_qualification_templates"))
+  async listQualificationTemplates() {
+    return text(this.leadQualifications!.templates());
+  }
+
+  @McpTool(catalogTool("start_ai_voice_agent_call"))
   async startAiVoiceAgentCall(
     ctx: OwnershipContext,
     input: StartAiVoiceAgentCallInput,
@@ -2593,21 +1703,7 @@ export class McpFunc {
     });
   }
 
-  @McpTool({
-    toolName: "cancel_ai_voice_agent_call",
-    description:
-      "Cancel an AI voice agent call while it is queued and has not been dialed. " +
-      "Read the call with get_ai_voice_agent_call first and confirm with the human. " +
-      "A call already dialing, cancelled or expired cannot be cancelled here.",
-    zod: CancelAiVoiceAgentCallSchema,
-    annotations: {
-      title: "Cancel a queued AI voice agent call",
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("cancel_ai_voice_agent_call"))
   async cancelAiVoiceAgentCall(
     ctx: OwnershipContext,
     input: CancelAiVoiceAgentCallInput,
@@ -2625,22 +1721,7 @@ export class McpFunc {
     return text({ ok: true, callId: cancelled.id, status: cancelled.status });
   }
 
-  @McpTool({
-    toolName: "get_ai_voice_agent_call",
-    description:
-      "Read the result of an AI voice agent call: its telephony status, the " +
-      "outcome the conversation reached, a summary, and any custom data the " +
-      "agent was configured to extract. Poll this after " +
-      "start_ai_voice_agent_call — analysis lands shortly after the call ends.",
-    zod: GetAiVoiceAgentCallSchema,
-    annotations: {
-      title: "Get an AI voice agent call",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-  })
+  @McpTool(catalogTool("get_ai_voice_agent_call"))
   async getAiVoiceAgentCall(
     ctx: OwnershipContext,
     input: GetAiVoiceAgentCallInput,
@@ -2650,5 +1731,62 @@ export class McpFunc {
       input.callId,
     );
     return text(this.voiceAgentResultService.toResult(call));
+  }
+  @McpTool(catalogTool("list_tags"))
+  async listTags(ctx: OwnershipContext) {
+    return text({ tags: (await this.tags.listTags(ctx)).map(toTagView) });
+  }
+
+  @McpTool(catalogTool("list_contact_lists"))
+  async listContactLists(
+    _ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.ListContactListsShape>,
+    executionContext: ExecutionContext,
+  ) {
+    const { data, meta } = await this.lists.list(
+      contactListReadActor(executionContext),
+      { ...input, limit: input.limit ?? 10 },
+    );
+    return text({ ...meta, lists: data.map(toContactListView) });
+  }
+
+  @McpTool(catalogTool("get_contact_list"))
+  async getContactList(
+    _ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.ContactListIdShape>,
+    executionContext: ExecutionContext,
+  ) {
+    return text(
+      toContactListView(
+        await this.lists.get(
+          contactListReadActor(executionContext),
+          input.listId,
+        ),
+      ),
+    );
+  }
+
+  @McpTool(catalogTool("list_contact_list_entries"))
+  async listContactListEntries(
+    _ctx: OwnershipContext,
+    input: ToolInput<typeof schemas.ListContactListEntriesShape>,
+    executionContext: ExecutionContext,
+  ) {
+    const { listId, ...query } = input;
+    const { data, meta } = await this.lists.listContacts(
+      contactListReadActor(executionContext),
+      listId,
+      { ...query, limit: query.limit ?? 10 },
+    );
+    return text({ ...meta, listId, contacts: data });
+  }
+
+  @McpTool(catalogTool("who_am_i"))
+  async whoAmI(
+    _ctx: OwnershipContext,
+    _input: Record<string, never>,
+    executionContext: ExecutionContext,
+  ) {
+    return text(await this.personalKeys.describeCaller(executionContext));
   }
 }

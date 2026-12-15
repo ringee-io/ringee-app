@@ -196,10 +196,23 @@ service. Changing either is an owner decision (plan, decision D-08).
 
 ### 4.2 MCP clients
 
-- 41 tools (list in [PARITY-MATRIX.md](PARITY-MATRIX.md)); names, parameters and
+- 65 tools (list in [PARITY-MATRIX.md](PARITY-MATRIX.md), reference in
+  [generated/mcp-tools.md](generated/mcp-tools.md)); names, parameters and
   annotations are the contract. Results are one JSON text block; clients and the
-  published CLI parse it, so it stays byte-compatible when `structuredContent` is
-  added.
+  published CLI parse it. Since DP-204 every result also carries that JSON as
+  `structuredContent`, and the text is byte-for-byte unchanged. No tool declares
+  an `outputSchema` yet: once one does, clients validate results against it, so
+  its fields become contract in the other direction (removing one is breaking).
+- **Optional parameters (decision D-15).** The DP-003 suite accepts a new
+  optional parameter that narrows nothing the old schema accepted under its
+  name. For example, `start_ai_voice_agent_call.variables` has a string
+  fallback. An optional named property of type string preserves the values
+  that schema accepts. Where `additionalProperties` is unset, the fallback
+  accepts all values. A new type constraint is breaking if it excludes any
+  of those values.
+  Phase 4 serves new filters through `search_calls`,
+  `search_ai_voice_agents` and `query_call_analytics`, preserving the inputs to
+  the published tools and the behavior of older clients.
 - Transports: Streamable HTTP `POST /api/mcp` (stateless), SSE `/api/mcp/sse`,
   key-in-path `/api/mcp/k/:key/*`, ChatGPT `/api/mcp/chatgpt/*`.
 - Legacy UUID URLs answer 410 with a migration message; this is current
@@ -225,7 +238,11 @@ service. Changing either is an owner decision (plan, decision D-08).
 
 Registers proxy tools with the agent package's schemas and catalog components;
 model-gated tools keep their confirmation flow. It inherits catalog changes, so
-catalog edits are reviewed as ChatGPT-visible contract changes.
+catalog edits are reviewed as ChatGPT-visible contract changes. Since DP-203 the
+schemas it publishes are the server's own: seven constraints widen (it accepts
+what the server accepts), the `outcomes` list narrows to the server's limit of
+11, and parameter descriptions take the server's wording. It ships with its next
+deploy.
 
 ### 4.5 Dialer SDK
 
@@ -262,9 +279,9 @@ This is decision D-07 in the plan; nothing changes until it is made.
 
 ### 5.2 CLI legacy environment variables
 
-`RINGEE_BACKEND_URL` + `RINGEE_USER_ID` still build a UUID URL that now answers
-410, and they take precedence over a saved login. A CLI release should warn and
-skip that path when a login exists, without removing the variables.
+`RINGEE_BACKEND_URL` + `RINGEE_USER_ID` still build a UUID URL that now answers 410. In the published 0.3.0 CLI they take precedence over a saved login. The
+source CLI warns and falls back to `RINGEE_API_KEY` or a saved login when
+available. An explicit `RINGEE_MCP_URL` keeps highest precedence.
 
 ### 5.3 Stale UUID connector URLs
 
@@ -286,6 +303,11 @@ Every phase must pass these before merge (detail in
 4. Published CLI 0.3.0 call fixtures validate against current schemas.
 5. Template replay check: the operations and events used in §3.9 exist with the
    same shapes in the contract suite.
+
+Since Phase 2 these are blocking too: the backend's generated copy of the tool
+contracts and every document generated from the operation catalog are fresh,
+and the parity report finds every tool, route and command the catalog names
+(DP-207).
 
 ## 7. Release and deploy order
 

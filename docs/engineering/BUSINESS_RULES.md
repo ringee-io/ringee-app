@@ -707,6 +707,15 @@ list a row can be filtered by, are only those the viewer may see (`LIST-001`),
 and the callback a call links to is the member's own. Whoever runs the
 workspace sees all of it and may narrow it to one person.
 
+Callback lifecycle writes follow the same member scope through the dashboard,
+MCP and CLI. The service checks ownership before cancelling, completing or
+rescheduling a callback. Standalone scheduling and rescheduling require a
+future time. A worker's active claim fences lifecycle writes, and a repeated
+completion preserves the first completion time. Integration-key requests use
+the integration's stored workspace.
+Programmable call detail applies the member scope to its linked callbacks and
+meetings as well as to the call itself.
+
 Connected and talk time count answered calls (`CALL-012`). Overdue is measured
 on the server's clock; "today" is the viewer's own day, which only the browser
 knows and sends as `dayStart`/`dayEnd`.
@@ -1645,15 +1654,30 @@ with each other, and the stored value reveals nothing the client sent.
 - **Source of truth:** `voice-agent-call.service.ts` (`startCallForClient`,
   `clientIdempotencyKey`) and its spec
 
-### HOOK-009 — Public contact writes cannot erase data or delete by id alone
+### HOOK-009 — Contact upserts preserve omitted fields and deletion requires the stored phone
 
-`PUT /api/v1/contacts` is an upsert keyed by phone number
-(`ContactService.upsertContact`): only supplied, non-blank fields are written, a
-`note` is saved when the contact is created and never again, and two requests
-racing to create the same number settle on one contact — `ContactRepository.createUnlessPhoneTaken` serialises them with a transaction-scoped advisory lock per workspace and number, because `Contact` has no unique index over a live number (`@@unique([userId, phoneNumber, deletedAt])` contains a nullable column, so NULLs are distinct). Other creators (`createContact`, `findOrCreateByPhone`) are not covered by that lock. `DELETE` is the REST twin
-of the MCP's double confirmation: the caller must send the contact's own number
-as `confirm_phone_number` (`ContactService.deleteConfirmed`), so a client that has
-not just read the contact cannot delete it by guessing an id.
+`PUT /api/v1/contacts`, MCP `upsert_contact` and CLI `contacts upsert` call
+`ContactService.upsertContact`. The workspace's phone number is the key.
+Updates write supplied, non-blank fields. The service saves an initial note
+only when it creates the contact. `ContactRepository.createUnlessPhoneTaken`
+serializes competing creates by workspace and number with an advisory
+transaction lock. The nullable `deletedAt` in the unique constraint permits
+multiple live rows in PostgreSQL, so the lock protects callers that go through
+this repository method.
+
+`ContactService.deleteConfirmed` authorizes the workspace and matches the
+contact's stored phone number. The Public API receives it as
+`confirm_phone_number`. MCP also requires `confirm: true` (MCP-002).
+The repository soft-deletes only while the workspace, phone and live status
+still match.
+
+### HOOK-012 — A note belongs to its live workspace contact
+
+`ContactService.addNoteForOwner` scopes the parent contact to the authenticated
+workspace. The repository holds the parent in that scope through the insert.
+The service enqueues the existing `note.created` event for the stored note ID
+and attributes it to the authenticated writer. The outbox deduplicates by
+subscriber, event type and that note ID. Every successful append creates a note.
 
 ### HOOK-011 — A client can ask what the public API guarantees
 
@@ -1783,9 +1807,7 @@ the stored number, after an explicit human "yes, delete".
 placing it server-side, is no longer registered (it stays commented out in
 `apps/backend/src/mcp/mcp.func.ts`). The only MCP tool that dials is
 `start_ai_voice_agent_call`, through `VoiceAgentCallService` like every other
-surface. The server instructions and the `search_contacts` description still
-name `start_call`; removing that is a change to text assistants read, planned as
-DP-505 in `docs/developer-platform`. Whether MCP and the CLI get a human-dial
+surface. Whether MCP and the CLI get a human-dial
 operation again (a dialer link, as the public API has) is an open decision
 (`CL-6` in `docs/developer-platform/PARITY-MATRIX.md`).
 

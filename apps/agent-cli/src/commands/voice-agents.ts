@@ -100,17 +100,25 @@ export function registerVoiceAgents(program: Command): void {
   agents
     .command("list")
     .description("List the workspace's AI voice agents")
-    .action(() =>
+    .option("--type <type>", "filter by AI voice agent type")
+    .option("--page <n>", "page number", Number)
+    .option("--limit <n>", "page size (max 100)", Number)
+    .action((opts) =>
       run(async () => {
-        const res = await getClient().listAiVoiceAgents({});
+        const client = getClient();
+        const res =
+          opts.type || opts.page !== undefined || opts.limit !== undefined
+            ? await client.searchAiVoiceAgents(opts)
+            : await client.listAiVoiceAgents({});
+        const rows = "data" in res ? res.data : res.agents;
         if (wantsJson()) return json(res);
-        if (res.agents.length === 0) {
+        if (rows.length === 0) {
           warn("No AI voice agents in this workspace yet.");
           return;
         }
 
         heading(`${res.total} AI voice agent(s)`);
-        res.agents.forEach((agent) => {
+        rows.forEach((agent) => {
           line("");
           line(`${c.bold(agent.name)}  ${c.gray(agent.id)}`);
           kv("type", agent.type);
@@ -138,6 +146,37 @@ export function registerVoiceAgents(program: Command): void {
           });
         }
       }),
+    );
+
+  agents
+    .command("get <agentId>")
+    .description("Show an AI voice agent's configuration summary and variables")
+    .action((agentId: string) =>
+      run(async () => json(await getClient().getAiVoiceAgent({ agentId }))),
+    );
+
+  agents
+    .command("calls <agentId>")
+    .description("List visible calls for an AI voice agent")
+    .option("--page <n>", "page number", Number)
+    .option("--limit <n>", "page size (max 100)", Number)
+    .action((agentId: string, opts) =>
+      run(async () =>
+        json(
+          await getClient().listAiVoiceAgentCalls({
+            agentId,
+            page: opts.page,
+            limit: opts.limit,
+          }),
+        ),
+      ),
+    );
+
+  agents
+    .command("templates")
+    .description("List lead qualification templates")
+    .action(() =>
+      run(async () => json(await getClient().listQualificationTemplates())),
     );
 
   agents

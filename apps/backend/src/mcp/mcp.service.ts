@@ -6,7 +6,13 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 // @ts-ignore
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { OwnershipContext } from "@ringee/platform";
+import {
+  ExecutionContext,
+  OwnershipContext,
+  fromOAuthUser,
+  fromPersonalKey,
+  toOwnershipContext,
+} from "@ringee/platform";
 import {
   McpClientInfo,
   McpConnectionMeta,
@@ -23,6 +29,8 @@ interface Session {
   server: McpServer;
   ctx: OwnershipContext;
   meta: McpConnectionMeta;
+  /** The caller's membership role in `ctx`'s organization, for DP-201. */
+  role: string | null;
 }
 
 const LEGACY_URL_META: McpConnectionMeta = { authMethod: "url" };
@@ -51,6 +59,7 @@ export class McpService {
     messagesPath: string,
     res: ServerResponse,
     meta: McpConnectionMeta = LEGACY_URL_META,
+    role: string | null = null,
   ): Promise<void> {
     const transport = new SSEServerTransport(messagesPath, res);
     // The client introduces itself in `initialize`, after the stream opens, so
@@ -61,15 +70,26 @@ export class McpService {
     // Tools read `session.ctx` when they run, not the ctx the stream opened
     // with: an identity-authenticated session follows the user's active
     // workspace (see handlePostMessage).
-    const session = { transport, ctx, meta } as Session;
-    server = McpSettings.build(() => session.ctx, this.mainMcp, this.tools, {
-      onToolCall: (toolName, success, durationMs) =>
-        this.usage.recordToolCall(session.ctx, meta, clientOf(), {
-          toolName,
-          success,
-          durationMs,
-        }),
-    });
+    const session = {
+      transport,
+      ctx: toOwnershipContext(ctx),
+      meta,
+      role,
+    } as Session;
+    server = McpSettings.build(
+      () => session.ctx,
+      this.mainMcp,
+      this.tools,
+      {
+        onToolCall: (toolName, success, durationMs) =>
+          this.usage.recordToolCall(session.ctx, meta, clientOf(), {
+            toolName,
+            success,
+            durationMs,
+          }),
+      },
+      () => executionContextOf(session.ctx, session.role, meta, clientOf()),
+    );
     server.server.oninitialized = () =>
       this.onInitialized(session.ctx, meta, clientOf());
     session.server = server;
@@ -117,6 +137,7 @@ export class McpService {
     res: ServerResponse,
     parsedBody: unknown,
     caller: McpConnectionMeta = LEGACY_URL_META,
+    role: string | null = null,
   ): Promise<void> {
     const session = this.sessions.get(sessionId);
 
@@ -126,7 +147,8 @@ export class McpService {
     }
 
     if (session.meta.authMethod !== "url") {
-      session.ctx = ctx;
+      session.ctx = toOwnershipContext(ctx);
+      session.role = role;
     }
 
     await session.transport.handlePostMessage(req, res, parsedBody);
@@ -145,7 +167,8 @@ export class McpService {
     res: ServerResponse,
     parsedBody: unknown,
   ): Promise<void> {
-    const { ctx, apiKey } = auth;
+    const { apiKey } = auth;
+    const ctx = toOwnershipContext(auth.ctx);
     const meta: McpConnectionMeta = {
       authMethod: "api_key",
       apiKeyId: apiKey.id,
@@ -164,14 +187,20 @@ export class McpService {
         ? { name: apiKey.lastClientName, version: apiKey.lastClientVersion }
         : null);
 
-    const server = McpSettings.build(ctx, this.mainMcp, this.tools, {
-      onToolCall: (toolName, success, durationMs) =>
-        this.usage.recordToolCall(ctx, meta, client, {
-          toolName,
-          success,
-          durationMs,
-        }),
-    });
+    const server = McpSettings.build(
+      ctx,
+      this.mainMcp,
+      this.tools,
+      {
+        onToolCall: (toolName, success, durationMs) =>
+          this.usage.recordToolCall(ctx, meta, client, {
+            toolName,
+            success,
+            durationMs,
+          }),
+      },
+      () => executionContextOf(ctx, auth.role, meta, client),
+    );
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
@@ -221,6 +250,38 @@ export class McpService {
       a.userId === b.userId &&
       (a.organizationId ?? null) === (b.organizationId ?? null)
     );
+  }
+}
+
+/**
+ * The execution context of one tool call (DP-201), from how the caller
+ * authenticated: a personal key (MCP, connector URL, CLI) or the ChatGPT OAuth
+ * token. Retired UUID-URL sessions carry no credential, so they get none.
+ */
+export function executionContextOf(
+  ctx: OwnershipContext,
+  role: string | null,
+  meta: McpConnectionMeta,
+  client: McpClientInfo | null,
+): ExecutionContext | undefined {
+  const base = {
+    userId: ctx.userId,
+    organizationId: ctx.organizationId ?? null,
+    role,
+  };
+  switch (meta.authMethod) {
+    case "api_key":
+      return meta.apiKeyId
+        ? fromPersonalKey({
+            ...base,
+            apiKeyId: meta.apiKeyId,
+            clientName: client?.name ?? null,
+          })
+        : undefined;
+    case "oauth":
+      return fromOAuthUser(base);
+    default:
+      return undefined;
   }
 }
 

@@ -10,11 +10,10 @@ import { TOOL_CATALOG } from "../tools/catalog.js";
  * the ChatGPT app publishes), plus `TOOL_CATALOG` against the backend's
  * `@McpTool` hints.
  *
- * Report-only until DP-203 collapses the two into one source. Every difference
- * says which side the single schema should keep, by one rule: the server's
- * definition is the published, enforced contract, so it wins — except where
- * only a person can decide (a parameter the CLI sends that the server drops,
- * or wording).
+ * DP-203 made them one source: the server registers this package's schemas, so
+ * the report stays at zero and `schema-drift.test.ts` enforces it. The rule it
+ * applied while there were two (the server's definition wins; wording is
+ * decided per tool) still labels any difference it finds.
  */
 
 export type JsonSchema = Record<string, unknown>;
@@ -342,10 +341,11 @@ export function renderDriftReport(
     "(which the CLI validates before sending and the ChatGPT app publishes),",
     "and `TOOL_CATALOG` hints with the server's `@McpTool` hints.",
     "",
-    "**Which side wins.** The server's definition is the published, enforced",
-    "contract, so the single schema of DP-203 keeps it (`server`). Two kinds",
-    "need a person (`decide`): a parameter only the agent schema has — the CLI",
-    "or ChatGPT can send it and the server's validation drops it — and wording.",
+    "**One source since DP-203.** The server registers this package's schemas",
+    "and takes its tool definitions from the operation catalog, so this report",
+    "stays at zero. A difference means the recorded baseline and the schemas",
+    "disagree: record the baseline after changing a schema. (Before DP-203 the",
+    "rule was: the server's definition wins; wording is decided per tool.)",
     "",
     "## Summary",
     "",

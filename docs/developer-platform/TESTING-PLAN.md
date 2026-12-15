@@ -120,10 +120,19 @@ unless `ALLOW_BREAKING_CONTRACT_CHANGE=1`: an intentional break needs a baseline
 update in its own reviewed PR and is forbidden for published tools without a new
 tool name.
 
-The current snapshot and comparator retain only `inputSchema`; they cannot
-detect removed output properties. Output-schema storage and compatibility
-checking must be added with **DP-204 in Phase 2**, including negative tests for
-removed output properties. No output-schema gate is enforced today.
+Since DP-204 the snapshot also records a tool's `outputSchema` when it declares
+one, and the comparator checks outputs in the client's direction: a removed
+schema, a removed or no longer guaranteed property and a wider type are
+breaking; a new property (while extra ones are allowed) and a narrower type are
+not. Negative checks cover each case. No tool declares an `outputSchema` yet
+(PROGRESS.md, open after Phase 2), so today the gate checks inputs only.
+
+A new optional parameter is additive only when it narrows nothing the old
+schema accepted under its name: any typed parameter when the schema sets
+`additionalProperties: false`. The published input schemas leave it unset, so
+a typed parameter added to one of them is classified breaking. Phase 4 uses
+dedicated tools for the expanded filters and keeps the published input schemas
+stable.
 
 ## 4. Parity tests
 
@@ -191,8 +200,8 @@ reused and extended rather than duplicated.
 
 ## 7. CLI tests
 
-- Every command in the catalog exists, with its flags; `--help` text comes from
-  the catalog after DP-504.
+- The registered Commander tree and catalog bindings match in both directions.
+  The CLI reference documents flags and `--help` includes catalog summaries.
 - Exit codes: 0 on success, 1 on any refusal or error (after D-04).
 - `--json` output snapshots per command; additive changes only.
 - The generic `ringee call` requires `--yes` for anything the catalog marks
@@ -210,17 +219,19 @@ reused and extended rather than duplicated.
 
 ## 9. CI gates
 
-| Gate                               | Introduced | Blocking from                                                                                    | Runs in                                                               |
-| ---------------------------------- | ---------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| Public API consumer contract suite | DP-001     | DP-001                                                                                           | `pnpm test` (backend), with template replay                           |
-| Webhook contract suite             | DP-002     | DP-002                                                                                           | `pnpm test` (services/platform)                                       |
-| MCP baseline additive-only check   | DP-003     | DP-003                                                                                           | `pnpm test` (backend)                                                 |
-| Published CLI fixtures             | DP-004     | DP-004                                                                                           | `pnpm test` (backend)                                                 |
-| Schema and catalog drift report    | DP-005     | Names, parameters, required parameters and hints from DP-005; the rest replaced by DP-203 checks | `pnpm test` (agent)                                                   |
-| Parity report                      | DP-007     | DP-207                                                                                           | "Parity report (report-only)" step in `ci.yml` (`pnpm parity:report`) |
-| Generated documentation freshness  | DP-206     | DP-207                                                                                           | New step in `ci.yml`                                                  |
-| Authorization matrix per operation | DP-101+    | Per operation                                                                                    | `pnpm test`; Postgres variants run locally                            |
-| Catalog-required adapters (DP-502) | DP-502     | DP-502                                                                                           | `parity:check`                                                        |
+| Gate                               | Introduced | Blocking from                                                                         | Runs in                                                                                    |
+| ---------------------------------- | ---------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Public API consumer contract suite | DP-001     | DP-001                                                                                | `pnpm test` (backend), with template replay                                                |
+| Webhook contract suite             | DP-002     | DP-002                                                                                | `pnpm test` (services/platform)                                                            |
+| MCP baseline additive-only check   | DP-003     | DP-003                                                                                | `pnpm test` (backend)                                                                      |
+| Published CLI fixtures             | DP-004     | DP-004                                                                                | `pnpm test` (backend)                                                                      |
+| Schema and catalog drift report    | DP-005     | Names, parameters, required parameters and hints from DP-005; every kind since DP-203 | `pnpm test` (agent)                                                                        |
+| Parity report                      | DP-007     | DP-207                                                                                | "Parity report" step in `ci.yml` (`parity-report.mjs --strict`)                            |
+| Generated documentation freshness  | DP-206     | DP-207                                                                                | `pnpm test` (agent, CLI) and "Generated contracts and documentation are fresh" in `ci.yml` |
+| Backend copy of the tool contracts | DP-203     | DP-203                                                                                | `pnpm test` (agent) and the same `ci.yml` step                                             |
+| Every MCP tool from the catalog    | DP-203     | DP-203                                                                                | `pnpm test` (backend, `mcp.catalog.spec.ts`)                                               |
+| Authorization matrix per operation | DP-101+    | Per operation                                                                         | `pnpm test`; Postgres variants run locally                                                 |
+| Catalog-required adapters (DP-502) | DP-502     | DP-502                                                                                | `pnpm parity:check` and `pnpm test` (backend, agent, CLI)                                  |
 
 These run in the existing `verify` job (same placeholder environment, no
 secrets, read-only token). Budget: a few minutes added to the current run.
@@ -240,11 +251,11 @@ staging deploy through the existing flow:
 
 ## 11. Exit criteria per phase
 
-| Phase | Exit criteria                                                                                                |
-| ----- | ------------------------------------------------------------------------------------------------------------ |
-| 0     | Gates 1–4 green with proven negative checks; drift report and spike verdict recorded                         |
-| 1     | Authorization matrix and integrity tests for every touched operation; contract suites unchanged              |
-| 2     | Parity and documentation gates blocking; MCP protocol tests show identical text and valid structured content |
-| 3     | Every contact operation covered by the matrix, contract, MCP and CLI tests; n8n contract suite unchanged     |
-| 4     | Same as Phase 3 for each operation shipped                                                                   |
-| 5     | DP-502 rules active; a deliberately undeclared tool or route fails CI                                        |
+| Phase | Exit criteria                                                                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | Gates 1–4 green with proven negative checks; drift report and spike verdict recorded                                                     |
+| 1     | Authorization matrix and integrity tests for every touched operation; contract suites unchanged                                          |
+| 2     | Parity and documentation gates blocking; MCP protocol tests show identical text and valid structured content                             |
+| 3     | Every contact operation covered by the matrix, contract, MCP and CLI tests; n8n contract suite unchanged                                 |
+| 4     | Same as Phase 3 for each operation shipped                                                                                               |
+| 5     | DP-502 rules active, with negative checks for an undeclared Nest route, MCP tool and Commander command and an exclusion without a reason |

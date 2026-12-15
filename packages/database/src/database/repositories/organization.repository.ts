@@ -136,6 +136,22 @@ export class OrganizationRepository {
   }
 
   /**
+   * The user's role in the organization (`org:admin`, `org:member`, …), or
+   * null when they are not a member. The same single-row read as `isMember`,
+   * for callers that also need the role.
+   */
+  async findMemberRole(
+    userId: string,
+    organizationId: string,
+  ): Promise<string | null> {
+    const membership = await this.prisma.organizationMembership.findFirst({
+      where: { userId, organizationId },
+      select: { role: true },
+    });
+    return membership?.role ?? null;
+  }
+
+  /**
    * Whether `userId` belongs to the workspace `ctx` names (WRK-001): a current
    * member of the organization, or — a personal workspace has exactly one
    * person — its owner. Never membership in some other organization.

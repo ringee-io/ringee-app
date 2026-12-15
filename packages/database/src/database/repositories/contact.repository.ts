@@ -738,30 +738,39 @@ export class ContactRepository {
   }
 
   /**
-   * Updates a live contact of the workspace only while it still has
-   * `phoneNumber`, in one statement, and returns it — or `null` when it no
-   * longer matches: its number was changed, or it was deleted, after it was
-   * found. Lets a write keyed by the number never land on a contact that has
-   * moved to another one.
+   * Updates a live contact of the workspace. When keyed by phone, the number
+   * must still match what was looked up. A contact that no longer matches
+   * returns `null`.
    *
    * `tagIds`, when given, replaces the tags of the contact the number matched,
    * in the same transaction: the fields and the tags are written together or
    * not at all, and never onto a contact that no longer matches.
    */
-  async updateIfPhoneUnchanged(
+  async updateForOwner(
     ctx: OwnershipContext,
     id: string,
-    phoneNumber: string,
     data: Prisma.ContactUpdateManyMutationInput,
     tagIds?: string[],
+    expectedPhoneNumber?: string,
   ): Promise<Contact | null> {
+    if (
+      expectedPhoneNumber === undefined &&
+      !tagIds &&
+      Object.values(data).every((value) => value === undefined)
+    ) {
+      return this.findByIdForOwner(ctx, id);
+    }
     const ownershipFilter = buildOwnershipFilter(ctx);
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.contact.updateMany({
-        where: { id, phoneNumber, deletedAt: null, ...ownershipFilter },
-        // Stamped explicitly, as `update` does through `@updatedAt`: given
-        // nothing else to write, `updateMany` sends no UPDATE and counts 0,
-        // which would read as "the contact no longer matches".
+        where: {
+          id,
+          phoneNumber: expectedPhoneNumber,
+          deletedAt: null,
+          ...ownershipFilter,
+        },
+        // Even a tags-only update takes the contact row lock before writing
+        // relations. It serializes with concurrent edits and soft deletes.
         data: { ...data, updatedAt: new Date() },
       });
       if (count === 0) return null;
@@ -853,13 +862,49 @@ export class ContactRepository {
     return !!note;
   }
 
-  async addNote(contactId: string, userId: string, content: string) {
-    return this.prisma.contactNote.create({
+  async addNote(
+    contactId: string,
+    userId: string,
+    content: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    return db.contactNote.create({
       data: {
         contactId,
         userId,
         content,
       },
+    });
+  }
+
+  async addNoteForOwner(
+    ctx: OwnershipContext,
+    contactId: string,
+    content: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      // Hold the live parent in its workspace until the note is inserted.
+      // Soft deletes and workspace changes also take a lock on this row.
+      const [contact] = await tx.$queryRaw<
+        Pick<
+          Contact,
+          | "id"
+          | "userId"
+          | "organizationId"
+          | "phoneNumber"
+          | "fullName"
+          | "email"
+        >[]
+      >`
+        SELECT "id", "userId", "organizationId", "phoneNumber", "fullName", "email"
+        FROM "Contact"
+        WHERE "id" = ${contactId}::uuid AND "deletedAt" IS NULL
+          AND ${workspaceOwnershipSql(ctx)}
+        FOR SHARE
+      `;
+      if (!contact) return null;
+      const note = await this.addNote(contact.id, ctx.userId, content, tx);
+      return { note, contact };
     });
   }
 

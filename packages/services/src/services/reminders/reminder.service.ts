@@ -12,6 +12,7 @@ import {
   Prisma,
   ReminderRepository,
   ReminderSubjectType,
+  type ReminderRescheduleInput,
   UserRepository,
   ContactRepository,
 } from "@ringee/database";
@@ -103,6 +104,20 @@ interface ScheduleSubjectInput {
   fireAt: Date;
   channels?: ReminderChannelKind[];
   offsetsMinutes?: readonly number[];
+}
+
+function subjectReminders(input: ScheduleSubjectInput) {
+  const offsets = input.offsetsMinutes ?? DEFAULT_OFFSETS_MIN;
+  const channels = input.channels ?? DEFAULT_CHANNELS;
+  return offsets.map((offsetMin) => ({
+    userId: input.userId,
+    organizationId: input.organizationId ?? null,
+    subjectType: input.subjectType,
+    subjectId: input.subjectId,
+    fireAt: new Date(input.fireAt.getTime() - offsetMin * 60_000),
+    channels,
+    dedupeKey: `${input.subjectType}:${input.subjectId}:T-${offsetMin}m`,
+  }));
 }
 
 @Injectable()
@@ -381,24 +396,9 @@ export class ReminderService {
    * backfills and migrations never enqueue email for events already passed.
    */
   async scheduleForSubject(input: ScheduleSubjectInput) {
-    const offsets = input.offsetsMinutes ?? DEFAULT_OFFSETS_MIN;
-    const channels = input.channels ?? DEFAULT_CHANNELS;
-
     const created = [];
-    for (const offsetMin of offsets) {
-      const fireAt = new Date(input.fireAt.getTime() - offsetMin * 60_000);
-      const dedupeKey = `${input.subjectType}:${input.subjectId}:T-${offsetMin}m`;
-
-      const reminder = await this.reminderRepo.upsertPending({
-        userId: input.userId,
-        organizationId: input.organizationId ?? null,
-        subjectType: input.subjectType,
-        subjectId: input.subjectId,
-        fireAt,
-        channels,
-        dedupeKey,
-      });
-
+    for (const entry of subjectReminders(input)) {
+      const reminder = await this.reminderRepo.upsertPending(entry);
       if (reminder) created.push(reminder);
     }
     return created;
@@ -412,13 +412,14 @@ export class ReminderService {
     return this.reminderRepo.cancelForSubject(subjectType, subjectId);
   }
 
-  /**
-   * Re-schedule by cancelling existing reminders and creating fresh ones.
-   * Used when a callback or meeting is rescheduled to a new time.
-   */
-  async rescheduleForSubject(input: ScheduleSubjectInput) {
-    await this.cancelForSubject(input.subjectType, input.subjectId);
-    return this.scheduleForSubject(input);
+  /** Move the subject's existing reminders using the same offset keys. */
+  async rescheduleForSubject(
+    input: ScheduleSubjectInput & Pick<ReminderRescheduleInput, "subjectType">,
+  ) {
+    return this.reminderRepo.rescheduleForSubject(
+      { ...input, scheduledAt: input.fireAt },
+      subjectReminders(input),
+    );
   }
 
   async snooze(id: string, minutes: number) {
@@ -450,6 +451,8 @@ export class ReminderService {
    * - If any channel throws, the reminder is marked failed with the error
    *   captured. We deliberately don't auto-retry yet — retries can come
    *   later by re-flipping failed → pending with backoff.
+   * - Completion is fenced on the `fireAt` read here, so a reminder moved or
+   *   snoozed during delivery stays armed for its new time.
    */
   async processDuePending(): Promise<number> {
     await this.reminderRepo.unsnoozeDue();
@@ -526,11 +529,11 @@ export class ReminderService {
         }
 
         if (anySent) {
-          await this.reminderRepo.markSent(reminder.id);
+          await this.reminderRepo.markSent(reminder);
           dispatched++;
         } else {
           await this.reminderRepo.markFailed(
-            reminder.id,
+            reminder,
             errors.join("; ") || "no channels delivered",
           );
         }
@@ -539,7 +542,7 @@ export class ReminderService {
         this.logger.error(
           `Reminder ${reminder.id} delivery failed: ${message}`,
         );
-        await this.reminderRepo.markFailed(reminder.id, message);
+        await this.reminderRepo.markFailed(reminder, message);
       }
     }
 

@@ -2,24 +2,35 @@
 
 Audit, architecture and implementation plan for one programmable platform with
 shared business logic, consistent contracts, automated parity and full backward
-compatibility. **Status:** Phases 0 and 1 are implemented locally on branch
-`feat/developer-platform-phase-0`; validation and rollout status are in
-[PROGRESS.md](PROGRESS.md). Phase 1 prepares the recommendations for decisions
-D-04, D-05, D-06 and D-09 for review; their rollout approval remains pending.
-The audit summary below records the original baseline; current source coverage
-is in [PARITY-MATRIX.md](PARITY-MATRIX.md). No deployment or CLI release has run.
+compatibility. Phase 4 waves A and B and Phase 5's enforcement and developer
+experience work are implemented locally. Wave C requires decisions D-10 and
+D-11. Read-only staging verification, the CLI release and per-tool MCP output
+schemas are tracked in [PROGRESS.md](PROGRESS.md). The audit summary below
+records the original baseline. Current coverage comes from the operation
+catalog in [PARITY-MATRIX.md](PARITY-MATRIX.md).
 
-| Document                                         | Read it for                                                                  |
-| ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| [AUDIT.md](AUDIT.md)                             | What exists today, with evidence, and what is wrong with it                  |
-| [PARITY-MATRIX.md](PARITY-MATRIX.md)             | Every programmable operation, per interface, with coverage numbers           |
-| [ARCHITECTURE.md](ARCHITECTURE.md)               | The recommended design, the alternatives and why they lost                   |
-| [COMPATIBILITY.md](COMPATIBILITY.md)             | What n8n, the published CLI, MCP clients and webhooks rely on, and the gates |
-| [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) | Phases, tasks, effort, risks, acceptance, rollback, decisions                |
-| [TESTING-PLAN.md](TESTING-PLAN.md)               | Test layers, consumer contracts and CI gates                                 |
-| [PROGRESS.md](PROGRESS.md)                       | Status, milestones, metrics, decisions and risks                             |
-| [DRIFT-REPORT.md](DRIFT-REPORT.md)               | Generated: differences between the two MCP schema sets (DP-005)              |
-| [parity-manifest.json](parity-manifest.json)     | The parity matrix as data, read by `pnpm parity:report` (DP-007)             |
+## Developer guides
+
+| Interface or topic | Start here                                                             | Reference                                                                       |
+| ------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Public API         | [Create a Custom Integration and make a request](guides/public-api.md) | [OpenAPI](generated/openapi.json)                                               |
+| CLI                | [Log in and run a command](guides/cli.md)                              | [Commands and flags](generated/cli.md)                                          |
+| MCP                | [Connect an MCP client](guides/mcp.md)                                 | [Tools and arguments](generated/mcp-tools.md)                                   |
+| Webhooks           | [Subscribe to and verify events](guides/webhooks.md)                   | [Event payloads](../../packages/platform/src/custom-integrations/event-spec.ts) |
+| Errors and retries | [Error handling](guides/errors.md)                                     | [Idempotent call starts](guides/idempotency.md)                                 |
+
+| Document                                         | Read it for                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| [AUDIT.md](AUDIT.md)                             | What exists today, with evidence, and what is wrong with it                                 |
+| [PARITY-MATRIX.md](PARITY-MATRIX.md)             | Every programmable operation, per interface, with coverage numbers                          |
+| [ARCHITECTURE.md](ARCHITECTURE.md)               | The recommended design, the alternatives and why they lost                                  |
+| [COMPATIBILITY.md](COMPATIBILITY.md)             | What n8n, the published CLI, MCP clients and webhooks rely on, and the gates                |
+| [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md) | Phases, tasks, effort, risks, acceptance, rollback, decisions                               |
+| [TESTING-PLAN.md](TESTING-PLAN.md)               | Test layers, consumer contracts and CI gates                                                |
+| [PROGRESS.md](PROGRESS.md)                       | Status, milestones, metrics, decisions and risks                                            |
+| [DRIFT-REPORT.md](DRIFT-REPORT.md)               | Generated: differences between the two MCP schema sets (DP-005), zero since DP-203          |
+| [parity-manifest.json](parity-manifest.json)     | Generated from the operation catalog; read by `pnpm parity:report` (DP-007)                 |
+| [generated/](generated/)                         | Generated from the catalog (DP-206): MCP tool and CLI references, OpenAPI 3.1 for `/api/v1` |
 
 ## Executive summary
 

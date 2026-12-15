@@ -21,6 +21,9 @@ apps/frontend/.clerk
 # Workbox/service-worker output from the PWA build.
 apps/frontend/public/sw.js
 apps/frontend/public/workbox-*.js
+# Generated from packages/agent/src/{schemas,operations} by `pnpm contracts:sync`
+# (DP-203); a test in packages/agent fails while it is stale.
+apps/backend/src/generated/agent-contracts
 # Generated from packages/agent/skills by scripts/generate-skills.mjs.
 apps/frontend/src/features/marketing/content/skills.generated.ts
 # Generated from the carrier catalog by

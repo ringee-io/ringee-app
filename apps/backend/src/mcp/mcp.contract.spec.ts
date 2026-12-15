@@ -317,6 +317,149 @@ describe("the additive-only checker (negative checks)", () => {
     });
   }
 
+  // Outputs run the other way (DP-204): what a client validates against.
+  const withOutput = (schema?: JsonSchema): McpContractSnapshot => {
+    const copy = structuredClone(fixed);
+    const tool = copy.tools.find((t) => t.name === "search_contacts")!;
+    tool.outputSchema = schema ?? {
+      type: "object",
+      properties: {
+        total: { type: "integer" },
+        contacts: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              email: { type: ["string", "null"] },
+            },
+            required: ["id"],
+          },
+        },
+      },
+      required: ["total", "contacts"],
+    };
+    return copy;
+  };
+  const outputOf = (c: McpContractSnapshot) =>
+    c.tools.find((t) => t.name === "search_contacts")!
+      .outputSchema as JsonSchema & {
+      properties: Record<string, JsonSchema>;
+      required: string[];
+    };
+  const outputCases: Array<
+    [string, (c: McpContractSnapshot) => void, boolean]
+  > = [
+    [
+      "an output schema removed",
+      (c) => {
+        delete c.tools.find((t) => t.name === "search_contacts")!.outputSchema;
+      },
+      true,
+    ],
+    [
+      "a required output property removed",
+      (c) => {
+        delete outputOf(c).properties.contacts;
+        outputOf(c).required = ["total"];
+      },
+      true,
+    ],
+    [
+      "a guaranteed output property made optional",
+      (c) => {
+        outputOf(c).required = ["contacts"];
+      },
+      true,
+    ],
+    [
+      "an output type widened to null",
+      (c) => {
+        outputOf(c).properties.total = { type: ["integer", "null"] };
+      },
+      true,
+    ],
+    [
+      "a new output property",
+      (c) => {
+        outputOf(c).properties.page = { type: "integer" };
+      },
+      false,
+    ],
+    [
+      "an output type narrowed",
+      (c) => {
+        const items = outputOf(c).properties.contacts!.items as JsonSchema & {
+          properties: Record<string, JsonSchema>;
+        };
+        items.properties.email = { type: "string" };
+      },
+      false,
+    ],
+  ];
+  for (const [name, change, breaking] of outputCases) {
+    it(`calls ${name} ${breaking ? "breaking" : "not breaking"}`, () => {
+      const baseline = withOutput();
+      const candidate = structuredClone(baseline);
+      change(candidate);
+      assert.equal(
+        breakingChanges(baseline, candidate).length > 0,
+        breaking,
+        formatDifferences(compareMcpContracts(baseline, candidate)),
+      );
+    });
+  }
+
+  it("detects a lost output guarantee for a key without a property declaration", () => {
+    const required = withOutput({ type: "object", required: ["id"] });
+    const optional = withOutput({ type: "object" });
+    assert.deepEqual(
+      breakingChanges(required, optional).map((difference) => difference.path),
+      ["outputSchema.required"],
+    );
+    assert.deepEqual(
+      compareMcpContracts(optional, required).map(({ path, severity }) => [
+        path,
+        severity,
+      ]),
+      [["outputSchema.required", "changed"]],
+    );
+  });
+
+  it("checks each new output property against the baseline's fallback schema", () => {
+    const baselineSchema = {
+      type: "object",
+      additionalProperties: { type: "string", maxLength: 8 },
+    };
+    const baseline = withOutput(baselineSchema);
+    const candidate = (label: JsonSchema) =>
+      withOutput({ ...baselineSchema, properties: { label } });
+
+    assert.deepEqual(
+      breakingChanges(baseline, candidate({ type: "string", maxLength: 4 })),
+      [],
+    );
+    assert.deepEqual(
+      breakingChanges(
+        baseline,
+        candidate({ type: "string", maxLength: 12 }),
+      ).map((difference) => difference.path),
+      ["outputSchema.properties.label.maxLength"],
+    );
+    assert.ok(
+      breakingChanges(baseline, candidate({ type: "number" })).some(
+        (difference) =>
+          difference.path === "outputSchema.properties.label.type",
+      ),
+    );
+  });
+
+  it("calls a first output schema additive", () => {
+    assert.deepEqual(severities(compareMcpContracts(fixed, withOutput())), [
+      "additive",
+    ]);
+  });
+
   const safeCases: Array<[string, (c: McpContractSnapshot) => void, string]> = [
     [
       "a new tool",

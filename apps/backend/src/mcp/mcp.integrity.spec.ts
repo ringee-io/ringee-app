@@ -2,6 +2,7 @@ import "reflect-metadata";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BadRequestException } from "@nestjs/common";
+import { DashboardService } from "@ringee/services";
 import { McpFunc } from "./mcp.func";
 import { isInWorkspace, type OwnershipContext } from "@ringee/platform";
 
@@ -60,41 +61,52 @@ function fixture(admin: boolean) {
     contact: null,
     campaignLead: null,
   }));
+  const callbackService = {
+    listForOwner: async (
+      owner: OwnershipContext,
+      options: Record<string, unknown>,
+    ) => {
+      reads.push({ kind: "callback", owner, options });
+      const data = callbackRows.filter(
+        (callback) =>
+          isInWorkspace(owner, callback) &&
+          (!options.userId || callback.userId === options.userId),
+      );
+      return {
+        data,
+        meta: { total: data.length, page: 1, limit: 10, totalPages: 1 },
+      };
+    },
+  };
+  const callService = {
+    listByOwnerPaginated: async (
+      owner: unknown,
+      options: Record<string, unknown>,
+    ) => {
+      reads.push({ kind: "call", owner, options });
+      return { data: calls, total: calls.length, page: 1, totalPages: 1 };
+    },
+  };
+  const meetingService = {
+    listMeetings: async () => ({ data: [], meta: { total: 0 } }),
+  };
   const func = Object.assign(Object.create(McpFunc.prototype), {
     organizationService: {
       listMembershipsForUser: async () => [
         { id: "org", role: admin ? "org:admin" : "org:member" },
       ],
     },
-    callbackService: {
-      listForOwner: async (
-        owner: OwnershipContext,
-        options: Record<string, unknown>,
-      ) => {
-        reads.push({ kind: "callback", owner, options });
-        const data = callbackRows.filter(
-          (callback) =>
-            isInWorkspace(owner, callback) &&
-            (!options.userId || callback.userId === options.userId),
-        );
-        return {
-          data,
-          meta: { total: data.length, page: 1, limit: 10, totalPages: 1 },
-        };
-      },
-    },
-    callService: {
-      listByOwnerPaginated: async (
-        owner: unknown,
-        options: Record<string, unknown>,
-      ) => {
-        reads.push({ kind: "call", owner, options });
-        return { data: calls, total: calls.length, page: 1, totalPages: 1 };
-      },
-    },
-    meetingService: {
-      listMeetings: async () => ({ data: [], meta: { total: 0 } }),
-    },
+    callbackService,
+    callService,
+    meetingService,
+    // Day activity is composed in the service since DP-205; it reads through
+    // the same stubs.
+    dashboardService: new DashboardService(
+      {} as never,
+      callService as never,
+      callbackService as never,
+      meetingService as never,
+    ),
     contactService: {
       findContactsByCallOutcome: async (
         owner: unknown,

@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { ZodRawShape } from "zod";
+import { getMcpTool } from "../generated/agent-contracts/operations";
 
 export const MCP_TOOL_METADATA = "MCP_TOOL";
 export const MCP_PROMPT_METADATA = "MCP_PROMPT";
@@ -43,6 +44,30 @@ export interface McpToolMeta {
 export interface McpToolEntry {
   data: McpToolMeta;
   func: string | symbol;
+}
+
+/**
+ * A tool's published definition — name, description, input schema and hints —
+ * taken from the operation catalog in packages/agent (DP-203), so it is
+ * declared once for the server, the CLI and the ChatGPT app. Use it as
+ * `@McpTool(catalogTool("search_contacts"))`; a tool missing from the catalog
+ * fails at load.
+ */
+export function catalogTool(name: string): McpToolMeta {
+  const entry = getMcpTool(name);
+  if (!entry) {
+    throw new Error(`MCP tool "${name}" is not in the operation catalog`);
+  }
+  const { tool } = entry;
+  return {
+    toolName: tool.name,
+    description: tool.description,
+    zod: tool.input,
+    annotations: {
+      ...(tool.title ? { title: tool.title } : {}),
+      ...tool.annotations,
+    },
+  };
 }
 
 export function McpTool(params: McpToolMeta) {

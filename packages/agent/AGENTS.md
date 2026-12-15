@@ -6,21 +6,29 @@ app, and the skills under `.claude/skills` / `.agents/skills`.
 
 ## The tool catalog is a public contract
 
-`src/tools/catalog.ts` and `src/schemas/*` define what external assistants can
-call. Consumers are outside this repo (Claude, ChatGPT, the CLI on users'
+`src/operations/*`, `src/schemas/*` and the `TOOL_CATALOG` view derived from
+them (`src/tools/catalog.ts`) define what external assistants can call. Consumers are outside this repo (Claude, ChatGPT, the CLI on users'
 machines) and they cache tool definitions.
 
 - Renaming a tool, dropping a parameter or tightening a schema is **breaking**.
   Add, don't mutate.
 - Keep `src/rules/index.ts` and the skill files in step with the schemas — the
   safety rules an assistant follows are part of the contract.
-- The backend's `mcp.zod.ts` is what MCP clients receive; this package's
-  schemas are what the CLI validates and the ChatGPT app publishes. Until they
-  become one source, change a tool's parameters and hints in both:
-  `src/contracts/schema-drift.test.ts` fails when they differ, and
-  `pnpm --filter @ringee-io/agent run contracts:drift` rewrites
-  `docs/developer-platform/DRIFT-REPORT.md` with the remaining wording and
-  constraint differences.
+- `src/operations` is the operation catalog (DP-202): every programmable
+  operation once, with its contracts, policy and availability on the Public
+  API, MCP and the CLI. An MCP tool's name, description, input shape and hints
+  are declared there and in `src/schemas` only: the backend registers them with
+  `@McpTool(catalogTool(name))` from a generated CommonJS copy in
+  `apps/backend/src/generated/agent-contracts` (it cannot import this ESM
+  package). After changing a schema or an operation, run `pnpm contracts:sync`
+  and record the MCP baseline
+  (`UPDATE_CONTRACTS=1 pnpm --filter ./apps/backend run test:contracts`);
+  `src/contracts/backend-copy.test.ts` fails while the copy is stale, and the
+  baseline gate refuses a breaking change. `TOOL_CATALOG` is derived from the
+  catalog; do not edit it by hand.
+- Give each exclusion a non-empty reason and each deferral a decision and
+  reason. Add new public routes and curated CLI command paths to the owning
+  operation. Run `pnpm parity:check` after regenerating the contracts and docs.
 - Tests: `pnpm --filter @ringee-io/agent run test`.
 
 ## Safety rules encoded here are real
@@ -55,7 +63,7 @@ set: `RINGEE_API_KEY`, `RINGEE_MCP_URL` (a keyed connector URL, or the plain
 endpoint together with `RINGEE_API_KEY`) and `RINGEE_BACKEND_URL` +
 `RINGEE_USER_ID`. That last pair
 still builds a UUID URL, which answers 410, and it wins over a saved login; a
-CLI release should warn and prefer the login rather than remove the variables
+source CLI wrapper now warns and prefers explicit API keys or a saved login
 (`docs/developer-platform/COMPATIBILITY.md` §5.2). The CLI's MCP
 `clientInfo.name` is `ringee-cli`; the backoffice uses it to tell CLI usage from
 other MCP clients (`MCP-008`).

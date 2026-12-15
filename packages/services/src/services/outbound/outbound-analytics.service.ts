@@ -4,7 +4,7 @@ import {
   CampaignLeadRepository,
   OrganizationRepository,
 } from "@ringee/database";
-import { OwnershipContext } from "@ringee/platform";
+import { type ExecutionContext, OwnershipContext } from "@ringee/platform";
 import { CampaignService } from "../campaign.service";
 
 @Injectable()
@@ -38,12 +38,60 @@ export class OutboundAnalyticsService {
     endDate?: Date,
   ) {
     await this.authorize(ctx, campaignId);
+    return this.campaignSummary(campaignId, startDate, endDate);
+  }
+
+  private async campaignSummary(
+    campaignId: string,
+    startDate?: Date,
+    endDate?: Date,
+  ) {
     const [stats, leadCounts] = await Promise.all([
       this.analyticsRepo.getCampaignSummary(campaignId, startDate, endDate),
       this.campaignLeadRepo.countByStatus(campaignId),
     ]);
 
     return { ...stats, leadsByStatus: leadCounts };
+  }
+
+  async getCampaignReport(
+    ctx: OwnershipContext & { actor?: ExecutionContext["actor"] },
+    campaignId: string,
+    options: {
+      startDate?: string;
+      endDate?: string;
+      includeAgents?: boolean;
+      includeHourly?: boolean;
+    },
+  ) {
+    const campaign = await this.campaigns.getForClient(ctx, campaignId);
+    const start = options.startDate ? new Date(options.startDate) : undefined;
+    const end = options.endDate ? new Date(options.endDate) : undefined;
+    const [summary, dispositions, agents, hourly] = await Promise.all([
+      this.campaignSummary(campaign.id, start, end),
+      this.analyticsRepo.getDispositionDistribution(campaign.id, start, end),
+      options.includeAgents !== false
+        ? this.analyticsRepo.getAgentPerformance(campaign.id, start, end)
+        : undefined,
+      options.includeHourly
+        ? this.analyticsRepo.getHourlyCallVolume(campaign.id, start, end)
+        : undefined,
+    ]);
+    return {
+      campaign: {
+        id: campaign.id,
+        name: campaign.name,
+        status: campaign.status,
+      },
+      window: {
+        startDate: options.startDate ?? null,
+        endDate: options.endDate ?? null,
+      },
+      summary,
+      dispositions,
+      ...(agents && { agents }),
+      ...(hourly && { hourly }),
+    };
   }
 
   async getAgentPerformance(

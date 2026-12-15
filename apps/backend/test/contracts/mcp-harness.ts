@@ -97,6 +97,9 @@ export async function readMcpContract(
           description: tool.description ?? "",
           annotations: (tool.annotations ?? {}) as Record<string, unknown>,
           inputSchema: tool.inputSchema as Record<string, unknown>,
+          ...(tool.outputSchema
+            ? { outputSchema: tool.outputSchema as Record<string, unknown> }
+            : {}),
         }),
       )
       .sort((a, b) => a.name.localeCompare(b.name)),
