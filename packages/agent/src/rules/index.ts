@@ -19,7 +19,7 @@ export interface OperatingRule {
 export const OPERATING_RULES: OperatingRule[] = [
   {
     id: "no-unrequested-calls",
-    rule: "Never start a call (or push a dial to the user's device) unless the user clearly asked for it in this turn.",
+    rule: "Only start a call when the user clearly asks for it in the current turn.",
     appliesTo: ["sensitive", "write"],
   },
   {

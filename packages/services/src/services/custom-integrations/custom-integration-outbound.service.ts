@@ -137,12 +137,16 @@ export class CustomIntegrationOutboundService {
    * is `null`, the same answer.
    */
   async getCallDetail(
-    ctx: OwnershipContext,
+    ctx: OwnershipContext & { memberScopeUserId?: string },
     id: string,
   ): Promise<Record<string, unknown> | null> {
     const callId = await this.resolveCallId(ctx, id);
     if (!callId) return null;
-    const call = await this.calls.findEventDetailForOwner(ctx, callId);
+    const call = await this.calls.findEventDetailForOwner(
+      ctx,
+      callId,
+      ctx.memberScopeUserId,
+    );
     return call ? buildCallDetailData(call) : null;
   }
 

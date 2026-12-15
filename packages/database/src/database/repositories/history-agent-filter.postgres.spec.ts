@@ -4,7 +4,12 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { CallbackAgentKind, PrismaClient } from "@prisma/client";
 import { CallRepository } from "./call.repository";
-import { CallbackTaskRepository } from "./callback-task.repository";
+import {
+  agentFilterExceptions,
+  CallbackTaskRepository,
+  type CountedCallbacks,
+} from "./callback-task.repository";
+import { DashboardRepository } from "./dashboard.repository";
 
 /**
  * The history screens' AI voice agent filter on a real PostgreSQL (CALL-016):
@@ -24,6 +29,7 @@ describe(
     const prisma = new PrismaClient({ datasourceUrl: url });
     const calls = new CallRepository(prisma as never);
     const callbacks = new CallbackTaskRepository(prisma as never);
+    const dashboard = new DashboardRepository(prisma as never);
     const adminId = randomUUID();
     const memberId = randomUUID();
     const outsiderId = randomUUID();
@@ -202,6 +208,20 @@ describe(
     const foreign = {} as Record<"other" | "personal" | "outsider", Seeded>;
 
     /**
+     * Every organization call answered on 8 December as a sale. Each
+     * analytics test sets it itself, so none depends on running after another.
+     */
+    const organizationCallsAnsweredAsSales = () =>
+      prisma.call.updateMany({
+        where: { organizationId },
+        data: {
+          startedAt: new Date("2026-12-08T12:00:00Z"),
+          answeredAt: new Date("2026-12-08T12:00:01Z"),
+          outcome: "sale",
+        },
+      });
+
+    /**
      * Another workspace's agent, with an agent call, the agent's own
      * callback, a person's callback on that call, and a person's call.
      */
@@ -286,6 +306,7 @@ describe(
     after(async () => {
       if (accepted) {
         const people = { userId: { in: [adminId, memberId, outsiderId] } };
+        await prisma.meeting.deleteMany({ where: people });
         await prisma.callbackTask.deleteMany({ where: people });
         await prisma.aiVoiceAgentCall.deleteMany({ where: people });
         await prisma.call.deleteMany({ where: people });
@@ -552,6 +573,337 @@ describe(
         ).agents.map((agent) => agent.name),
         ["Pía"],
       );
+    });
+
+    it("applies the same AI agent filter to KPI, trend and hour queries", async () => {
+      await organizationCallsAnsweredAsSales();
+      const analytics = {
+        ...ctx,
+        scope: "organization" as const,
+        isOrgAdmin: true,
+        dateRange: {
+          start: new Date("2026-12-08T00:00:00Z"),
+          end: new Date("2026-12-09T00:00:00Z"),
+        },
+      };
+      for (const [agent, count] of [
+        ["any", 2],
+        ["none", 2],
+        [pedro, 1],
+        [foreign.other.agent, 0],
+      ] as const) {
+        const filter = { ...analytics, aiAgent: agentFilter(agent) };
+        const [kpis, trend, hours] = await Promise.all([
+          dashboard.getKpis(filter),
+          dashboard.getOutcomesOverTime(filter),
+          dashboard.getBestTimeOfDay(filter),
+        ]);
+        assert.equal(kpis.totalCalls, count);
+        assert.equal(kpis.answeredCalls, count);
+        assert.equal(kpis.answerRate, count ? 100 : 0);
+        assert.equal(
+          trend.data.reduce((total, bucket) => total + bucket.sales, 0),
+          count,
+        );
+        assert.equal(
+          hours.reduce((total, hour) => total + hour.total, 0),
+          count,
+        );
+      }
+      const memberFilter = {
+        ...analytics,
+        userId: memberId,
+        isOrgAdmin: false,
+        aiAgent: agentFilter("any"),
+      };
+      assert.equal((await dashboard.getKpis(memberFilter)).totalCalls, 0);
+      assert.deepEqual(
+        (await dashboard.getOutcomesOverTime(memberFilter)).data,
+        [],
+      );
+    });
+
+    it("counts the KPIs' callbacks by who places them, like the Callbacks screen", async () => {
+      const analytics = {
+        ...ctx,
+        scope: "organization" as const,
+        isOrgAdmin: true,
+        dateRange: {
+          start: new Date("2026-12-10T00:00:00Z"),
+          end: new Date("2026-12-10T23:59:59.999Z"),
+        },
+      };
+      for (const [agent, count] of [
+        [pedro, 1],
+        [lucia, 1],
+        ["any", 2],
+        ["none", 4],
+      ] as const) {
+        const kpis = await dashboard.getKpis({
+          ...analytics,
+          aiAgent: agentFilter(agent),
+        });
+        assert.equal(kpis.callbacksScheduled, count, agent);
+      }
+      // Juan's own view: his callback on Pedro's call stays his.
+      const juan = { ...analytics, userId: memberId, isOrgAdmin: false };
+      for (const [agent, count] of [
+        ["none", 3],
+        [pedro, 0],
+      ] as const) {
+        const kpis = await dashboard.getKpis({
+          ...juan,
+          aiAgent: agentFilter(agent),
+        });
+        assert.equal(kpis.callbacksScheduled, count, agent);
+      }
+    });
+
+    it("counts a callback from the same snapshot as its attribution exceptions", async () => {
+      const lateId = randomUUID();
+      const writer = new PrismaClient({ datasourceUrl: url });
+      const instrumented = prisma.$extends({
+        query: {
+          async $queryRaw({ args, query }) {
+            const rows = await query(args);
+            await writer.callbackTask.create({
+              data: callback(lateId, memberId, { callId: ids.pedroCall }),
+            });
+            return rows;
+          },
+        },
+      });
+      try {
+        const kpis = await new DashboardRepository(
+          instrumented as never,
+        ).getKpis({
+          ...ctx,
+          isOrgAdmin: true,
+          aiAgent: agentFilter(pedro),
+          dateRange: {
+            start: new Date("2026-12-10T00:00:00Z"),
+            end: new Date("2026-12-10T23:59:59.999Z"),
+          },
+        });
+        assert.ok(
+          await writer.callbackTask.findUnique({ where: { id: lateId } }),
+        );
+        assert.equal(kpis.callbacksScheduled, 1);
+      } finally {
+        await writer.callbackTask.deleteMany({ where: { id: lateId } });
+        await writer.$disconnect();
+      }
+    });
+
+    it("compares both date bounds in UTC even when the PostgreSQL session does not", async () => {
+      await organizationCallsAnsweredAsSales();
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL TIME ZONE 'America/New_York'`;
+        const utcAnalytics = new DashboardRepository(tx as never);
+        const filtered = {
+          ...ctx,
+          isOrgAdmin: true,
+          dateRange: {
+            start: new Date("2026-12-08T12:00:00Z"),
+            end: new Date("2026-12-08T12:00:00Z"),
+          },
+        };
+        const [trend, hours, agents] = await Promise.all([
+          utcAnalytics.getOutcomesOverTime(filtered),
+          utcAnalytics.getBestTimeOfDay(filtered),
+          utcAnalytics.getAgentPerformance(filtered),
+        ]);
+        assert.equal(trend.data[0]?.sales, 4);
+        assert.equal(hours[12]?.total, 4);
+        assert.equal(
+          agents.reduce((sum, row) => sum + row.totalCalls, 0),
+          4,
+        );
+      });
+    });
+
+    it("restricts every block to one outcome", async () => {
+      await organizationCallsAnsweredAsSales();
+      const analytics = {
+        ...ctx,
+        scope: "organization" as const,
+        isOrgAdmin: true,
+        dateRange: {
+          start: new Date("2026-12-08T00:00:00Z"),
+          end: new Date("2026-12-09T00:00:00Z"),
+        },
+      };
+      for (const [outcome, count] of [
+        ["sale", 4],
+        ["interested", 0],
+      ] as const) {
+        const filtered = { ...analytics, outcome };
+        const [kpis, byOutcome, trend, hours, agents] = await Promise.all([
+          dashboard.getKpis(filtered),
+          dashboard.getCallsByOutcome(filtered),
+          dashboard.getOutcomesOverTime(filtered),
+          dashboard.getBestTimeOfDay(filtered),
+          dashboard.getAgentPerformance(filtered),
+        ]);
+        assert.equal(kpis.totalCalls, count, outcome);
+        assert.equal(kpis.sales, count, outcome);
+        assert.equal(kpis.interested, 0, outcome);
+        assert.equal(
+          byOutcome.reduce((total, row) => total + row.count, 0),
+          count,
+          outcome,
+        );
+        assert.equal(
+          trend.data.reduce((total, bucket) => total + bucket.sales, 0),
+          count,
+          outcome,
+        );
+        assert.equal(
+          hours.reduce((total, hour) => total + hour.total, 0),
+          count,
+          outcome,
+        );
+        assert.equal(
+          agents.reduce((total, row) => total + row.totalCalls, 0),
+          count,
+          outcome,
+        );
+      }
+    });
+
+    it("holds only the caller's own row in a personal view of the per-member table", async () => {
+      await organizationCallsAnsweredAsSales();
+      await prisma.call.updateMany({
+        where: {
+          id: { in: [foreign.personal.call, foreign.personal.personCall] },
+        },
+        data: { startedAt: new Date("2026-12-08T14:00:00Z") },
+      });
+      const analytics = {
+        ...ctx,
+        isOrgAdmin: true,
+        dateRange: {
+          start: new Date("2026-12-08T00:00:00Z"),
+          end: new Date("2026-12-09T00:00:00Z"),
+        },
+      };
+      const personal = await dashboard.getAgentPerformance({
+        ...analytics,
+        scope: "personal",
+      });
+      assert.deepEqual(
+        personal.map((row) => [row.userId, row.totalCalls]),
+        [[adminId, 2]],
+      );
+      const organization = await dashboard.getAgentPerformance({
+        ...analytics,
+        scope: "organization",
+      });
+      assert.deepEqual(
+        organization.map((row) => [row.userId, row.totalCalls]).sort(),
+        [
+          [adminId, 2],
+          [memberId, 2],
+        ].sort(),
+      );
+    });
+
+    it("limits linked meetings and callbacks in a member's call detail", async () => {
+      const linked = {
+        organizationId,
+        contactId,
+        callId: ids.personCall,
+        scheduledAt: new Date("2026-12-10T15:00:00Z"),
+      };
+      const myMeetingId = randomUUID();
+      await prisma.callbackTask.create({
+        data: { ...linked, userId: adminId },
+      });
+      await prisma.meeting.createMany({
+        data: [
+          { ...linked, id: myMeetingId, userId: memberId, duration: 30 },
+          { ...linked, userId: adminId, duration: 30 },
+        ],
+      });
+
+      const mine = await calls.findEventDetailForOwner(
+        { userId: memberId, organizationId },
+        linked.callId,
+        memberId,
+      );
+      assert.deepEqual(
+        mine?.callbacks.map(({ id }) => id),
+        [ids.personCallback],
+      );
+      assert.deepEqual(
+        mine?.meetings.map(({ id }) => id),
+        [myMeetingId],
+      );
+
+      const workspace = await calls.findEventDetailForOwner(ctx, linked.callId);
+      assert.equal(workspace?.callbacks.length, 2);
+      assert.equal(workspace?.meetings.length, 2);
+
+      // A teammate's call reads as missing to the member, not to an admin.
+      assert.equal(
+        await calls.findEventDetailForOwner(
+          { userId: memberId, organizationId },
+          ids.pedroCall,
+          memberId,
+        ),
+        null,
+      );
+      assert.ok(await calls.findEventDetailForOwner(ctx, ids.pedroCall));
+    });
+
+    it("keeps callbacks a count leaves out from using up the exception limit", async () => {
+      await organizationCallsAnsweredAsSales();
+      const cancelled = randomUUID();
+      const open = randomUUID();
+      const onPedroCall = {
+        callId: ids.pedroCall,
+        scheduledAt: new Date("2026-12-12T15:00:00Z"),
+      };
+      await prisma.callbackTask.createMany({
+        data: [
+          callback(cancelled, adminId, {
+            ...onPedroCall,
+            status: "cancelled",
+          }),
+          callback(open, adminId, onPedroCall),
+        ],
+      });
+      try {
+        const exceptions = async (counted: CountedCallbacks) =>
+          (
+            await agentFilterExceptions(
+              prisma as never,
+              ctx,
+              {
+                aiAgent: agentFilter(pedro),
+                scheduledFrom: new Date("2026-12-12T00:00:00Z"),
+                scheduledTo: new Date("2026-12-12T23:59:59.999Z"),
+              },
+              counted,
+            )
+          ).sort();
+        assert.deepEqual(await exceptions({}), [cancelled, open].sort());
+        assert.deepEqual(await exceptions({ notCancelled: true }), [open]);
+        assert.deepEqual(await exceptions({ campaignId: randomUUID() }), []);
+        assert.deepEqual(
+          await exceptions({ campaignId: null }),
+          [cancelled, open].sort(),
+        );
+        assert.deepEqual(
+          await exceptions({ callOutcome: "sale" }),
+          [cancelled, open].sort(),
+        );
+        assert.deepEqual(await exceptions({ callOutcome: "interested" }), []);
+      } finally {
+        await prisma.callbackTask.deleteMany({
+          where: { id: { in: [cancelled, open] } },
+        });
+      }
     });
   },
 );

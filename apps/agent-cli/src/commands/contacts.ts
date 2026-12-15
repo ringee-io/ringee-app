@@ -2,6 +2,7 @@ import { Command } from "commander";
 import type {
   CallOutcome,
   ContactSummary,
+  ContactListSummary,
   CreateContactInput,
   OutcomeContactSummary,
 } from "@ringee-io/agent";
@@ -87,6 +88,81 @@ function contactCreateInput(options: {
 }
 
 export function registerContacts(program: Command): void {
+  const tags = program.command("tags").description("Browse workspace tags");
+  tags
+    .command("list")
+    .description("List tags and their ids")
+    .action(() =>
+      run(async () => {
+        const result = await getClient().listTags();
+        if (wantsJson()) return json(result);
+        heading(`${result.tags.length} tag(s)`);
+        for (const tag of result.tags)
+          line(`${c.bold(tag.name)}  ${c.gray(tag.id)}`);
+      }),
+    );
+
+  const lists = program.command("lists").description("Browse contact lists");
+  const printList = (list: ContactListSummary) => {
+    line(`${c.bold(list.name)}  ${c.gray(list.id)}`);
+    kv("contacts", list.contactCount);
+    kv("description", list.description);
+  };
+  lists
+    .command("list")
+    .description("List accessible contact lists")
+    .option("--search <text>")
+    .option("--page <n>", "page number", Number)
+    .option("--limit <n>", "page size (max 50)", Number)
+    .action((opts) =>
+      run(async () => {
+        const result = await getClient().listContactLists(opts);
+        if (wantsJson()) return json(result);
+        heading(
+          `${result.total} list(s) — page ${result.page}/${result.totalPages}`,
+        );
+        result.lists.forEach(printList);
+      }),
+    );
+  lists
+    .command("get <listId>")
+    .description("Show one contact list")
+    .action((listId: string) =>
+      run(async () => {
+        const list = await getClient().getContactList({ listId });
+        if (wantsJson()) return json(list);
+        printList(list);
+      }),
+    );
+  lists
+    .command("contacts <listId>")
+    .description("List contacts in a contact list")
+    .option("--search <text>")
+    .option("--page <n>", "page number", Number)
+    .option("--limit <n>", "page size (max 50)", Number)
+    .action((listId: string, opts) =>
+      run(async () => {
+        const result = await getClient().listContactListEntries({
+          listId,
+          ...opts,
+        });
+        if (wantsJson()) return json(result);
+        heading(
+          `${result.total} contact(s) — page ${result.page}/${result.totalPages}`,
+        );
+        for (const contact of result.contacts) {
+          line(
+            `${c.bold(contact.name ?? contact.phoneNumber)}  ${c.gray(contact.id)}`,
+          );
+          kv("phone", contact.phoneNumber);
+          kv(
+            "disposition",
+            contact.disposition.label ?? contact.disposition.key,
+          );
+        }
+      }),
+    );
+
   const contacts = program
     .command("contacts")
     .description("Search, view and manage contacts");

@@ -136,9 +136,9 @@ export const whoAmI = defineOperation({
   name: "Who am I / credential introspection",
   title: "Who am I",
   summary: "The person and workspace a credential acts as.",
-  service: "PersonalApiKeyService.describeAccount",
+  service: "PersonalApiKeyService.describeCaller",
   serviceNote:
-    "Personal keys; CustomIntegrationAuthService resolves integration keys",
+    "CLI whoami uses the same account description and also returns key metadata.",
   policy: {
     workspace: "any",
     authority: "member",
@@ -149,25 +149,39 @@ export const whoAmI = defineOperation({
     billing: "none",
   },
   interfaces: {
-    public: { status: "missing", plan: "P4-A" },
+    public: {
+      status: "available",
+      consistent: true,
+      routes: [{ method: "GET", path: "/v1/me" }],
+    },
     mcp: {
       status: "available",
-      consistent: false,
-      gap: "Only the server instructions name the user and workspace",
+      consistent: true,
+      tool: {
+        name: "who_am_i",
+        description:
+          "Return the identity and workspace currently associated with the caller's credential.",
+        input: {},
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
     },
     cli: {
       status: "available",
-      consistent: false,
-      gap: "Calls REST /cli/auth/whoami, not an MCP tool",
+      consistent: true,
       commands: ["whoami"],
+      example: "ringee whoami",
     },
   },
   parity: {
-    status: "Partially aligned",
-    oneImplementation: false,
+    status: "Aligned",
+    oneImplementation: true,
     sensitive: false,
-    action:
-      "Add read-only identity op to catalog; `GET /v1/me` candidate (P4-A)",
+    action: "None",
   },
 });
 

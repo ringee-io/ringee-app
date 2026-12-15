@@ -71,18 +71,21 @@ function toDescriptor(
   if (cli.status !== "available" || !cli.example) {
     throw new Error(`${operation.id} owns an MCP tool but has no CLI example`);
   }
+  const destructive = tool.annotations.destructiveHint;
   return {
-    action: operation.id,
+    action: tool.action ?? operation.id,
     tool: tool.name,
     title: operation.title,
     summary: operation.summary,
-    sensitivity: policy.sensitivity,
+    sensitivity: destructive ? "destructive" : policy.sensitivity,
     ...(policy.billing === "ringee_credits" ||
     policy.billing === "provider_credits"
       ? { consumesCredits: true }
       : {}),
-    ...(policy.confirmation !== "none" ? { requiresConfirmation: true } : {}),
-    cli: cli.example,
+    ...(destructive || policy.confirmation !== "none"
+      ? { requiresConfirmation: true }
+      : {}),
+    cli: tool.cliExample ?? cli.example,
     ...(operation.ui?.component ? { component: operation.ui.component } : {}),
     annotations: { ...tool.annotations },
   };

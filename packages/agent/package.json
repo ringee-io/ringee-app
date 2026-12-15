@@ -34,6 +34,7 @@
     "dev": "tsc -p tsconfig.build.json --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "test:catalog": "node --import tsx --test src/operations/catalog.test.ts",
     "contracts:drift": "node --import tsx src/contracts/drift-report.main.ts",
     "contracts:sync": "node --import tsx src/contracts/backend-copy.main.ts",
     "contracts:check": "node --import tsx src/contracts/backend-copy.main.ts --check",

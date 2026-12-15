@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { inferTransport, type RingeeTransport } from "../config.js";
 
 export interface RingeeMcpClientOptions {
@@ -14,6 +15,8 @@ export interface RingeeMcpClientOptions {
   clientVersion?: string;
   /** Extra headers merged into both the SSE stream and POST messages. */
   headers?: Record<string, string>;
+  /** Treat legacy Ringee `ok: false` payloads as refusals. */
+  detectLegacyRefusals?: boolean;
 }
 
 export interface McpToolResult {
@@ -25,6 +28,8 @@ export interface McpToolResult {
   /** Raw text content blocks the tool returned. */
   rawText: string;
   isError: boolean;
+  /** The server returned `ok: false` without a protocol error flag. */
+  legacyRefusal?: true;
 }
 
 export class RingeeMcpError extends Error {
@@ -32,6 +37,7 @@ export class RingeeMcpError extends Error {
     message: string,
     readonly tool?: string,
     readonly raw?: unknown,
+    readonly legacyRefusal?: true,
   ) {
     super(message);
     this.name = "RingeeMcpError";
@@ -118,6 +124,27 @@ export class RingeeMcpClient {
     return res.tools.map((t) => ({ name: t.name, description: t.description }));
   }
 
+  /** Find a server-advertised tool and its hints, including on later pages. */
+  async findTool(name: string): Promise<Tool | undefined> {
+    await this.connect();
+    const cursors = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const page = await this.client!.listTools({ cursor });
+      const tool = page.tools.find((tool) => tool.name === name);
+      if (tool) return tool;
+      cursor = page.nextCursor;
+      if (cursor !== undefined) {
+        if (cursors.has(cursor))
+          throw new RingeeMcpError(
+            "The server repeated an MCP tool list cursor.",
+          );
+        cursors.add(cursor);
+      }
+    } while (cursor !== undefined);
+    return undefined;
+  }
+
   /**
    * Call an MCP tool by its backend name and parse the result. The Ringee MCP
    * tools return a single text block of JSON; we parse it when possible.
@@ -144,22 +171,30 @@ export class RingeeMcpClient {
 
     // Servers that send structured results (Ringee since DP-204) carry the
     // same JSON the text block does; older ones only send the text.
-    if (res.structuredContent && typeof res.structuredContent === "object") {
-      return {
-        data: res.structuredContent,
-        rawText,
-        isError: Boolean(res.isError),
-      };
-    }
-
     let data: unknown = rawText;
-    try {
-      data = JSON.parse(rawText);
-    } catch {
-      /* not JSON — keep the raw string */
+    if (res.structuredContent && typeof res.structuredContent === "object") {
+      data = res.structuredContent;
+    } else {
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        /* not JSON — keep the raw string */
+      }
     }
 
-    return { data, rawText, isError: Boolean(res.isError) };
+    const legacyRefusal =
+      !res.isError &&
+      this.opts.detectLegacyRefusals &&
+      data !== null &&
+      typeof data === "object" &&
+      "ok" in data &&
+      data.ok === false;
+    return {
+      data,
+      rawText,
+      isError: Boolean(res.isError || legacyRefusal),
+      ...(legacyRefusal ? { legacyRefusal: true } : {}),
+    };
   }
 
   async close(): Promise<void> {

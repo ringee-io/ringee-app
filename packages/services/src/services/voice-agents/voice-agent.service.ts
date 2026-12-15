@@ -99,7 +99,7 @@ const VOICE_PREVIEW_SAMPLES: Record<string, string> = {
 const VOICE_PREVIEW_CACHE_LIMIT = 200;
 
 export interface SaveVoiceAgentInput {
-  qualificationConfig?: LeadQualificationConfig;
+  qualificationConfig?: unknown;
   name?: string;
   modelProvider?: VoiceAgentLlmProvider;
   /** Present only when the user is setting or replacing a credential. */

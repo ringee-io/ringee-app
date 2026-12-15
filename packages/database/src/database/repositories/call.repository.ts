@@ -2178,10 +2178,28 @@ export class CallRepository {
   async findEventDetailForOwner(
     ctx: OwnershipContext,
     id: string,
+    memberUserId?: string,
   ): Promise<CallEventDetail | null> {
+    const workspace = buildOwnershipFilter(ctx);
+    const memberScope =
+      ctx.organizationId && memberUserId
+        ? { ...workspace, userId: memberUserId }
+        : undefined;
     return this.prisma.call.findFirst({
-      where: { id, ...buildOwnershipFilter(ctx) },
-      include: CALL_EVENT_DETAIL_INCLUDE,
+      where: { id, ...(memberScope ?? workspace) },
+      include: {
+        ...CALL_EVENT_DETAIL_INCLUDE,
+        ...(memberScope && {
+          callbacks: {
+            ...CALL_EVENT_DETAIL_INCLUDE.callbacks,
+            where: memberScope,
+          },
+          meetings: {
+            ...CALL_EVENT_DETAIL_INCLUDE.meetings,
+            where: memberScope,
+          },
+        }),
+      },
     });
   }
 

@@ -52,6 +52,8 @@ export function registerAnalytics(program: Command): void {
       "restrict to a campaign, or 'none' for calls outside any campaign",
     )
     .option("--outcome <outcome>", "restrict every metric to this outcome")
+    .option("--agent <id|any|none>", "filter by AI voice agent")
+    .option("--utc-offset <offset>", "UTC offset for preset date ranges")
     .option("--scope <scope>", "'personal' or 'organization'")
     .option("--member <userId>", "narrow to one member (org admins only)")
     .option(
@@ -60,7 +62,7 @@ export function registerAnalytics(program: Command): void {
     )
     .action((opts) =>
       run(async () => {
-        const res = await getClient().getCallAnalytics({
+        const input = {
           range: opts.range,
           from: opts.from,
           to: opts.to,
@@ -69,7 +71,16 @@ export function registerAnalytics(program: Command): void {
           scope: opts.scope,
           memberUserId: opts.member,
           include: opts.include as AnalyticsBlock[] | undefined,
-        });
+        };
+        const client = getClient();
+        const res =
+          opts.agent || opts.utcOffset
+            ? await client.queryCallAnalytics({
+                ...input,
+                agentId: opts.agent,
+                utcOffset: opts.utcOffset,
+              })
+            : await client.getCallAnalytics(input);
         if (wantsJson()) return json(res);
 
         const label =

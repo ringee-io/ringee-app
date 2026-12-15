@@ -54,9 +54,6 @@ function backendUrl(opts: { backendUrl?: string }): string {
 /** Env vars that would override a saved login (see resolveConfig). */
 function overridingEnv(): string | null {
   if (process.env.RINGEE_MCP_URL) return "RINGEE_MCP_URL";
-  if (process.env.RINGEE_BACKEND_URL && process.env.RINGEE_USER_ID) {
-    return "RINGEE_USER_ID";
-  }
   if (process.env.RINGEE_API_KEY) return "RINGEE_API_KEY";
   return null;
 }
@@ -190,8 +187,10 @@ export function registerAuth(program: Command): void {
         const env = overridingEnv();
         if (env) {
           say("");
-          warn(
-            `${env} is set in your environment and takes precedence over this login. Unset it to use the saved credentials.`,
+          say(
+            `${icon.warn} ${c.yellow(
+              `${env} is set in your environment and takes precedence over this login. Unset it to use the saved credentials.`,
+            )}`,
           );
         }
       }),

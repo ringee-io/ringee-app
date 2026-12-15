@@ -707,6 +707,15 @@ list a row can be filtered by, are only those the viewer may see (`LIST-001`),
 and the callback a call links to is the member's own. Whoever runs the
 workspace sees all of it and may narrow it to one person.
 
+Callback lifecycle writes follow the same member scope through the dashboard,
+MCP and CLI. The service checks ownership before cancelling, completing or
+rescheduling a callback. Standalone scheduling and rescheduling require a
+future time. A worker's active claim fences lifecycle writes, and a repeated
+completion preserves the first completion time. Integration-key requests use
+the integration's stored workspace.
+Programmable call detail applies the member scope to its linked callbacks and
+meetings as well as to the call itself.
+
 Connected and talk time count answered calls (`CALL-012`). Overdue is measured
 on the server's clock; "today" is the viewer's own day, which only the browser
 knows and sends as `dayStart`/`dayEnd`.
@@ -1798,9 +1807,7 @@ the stored number, after an explicit human "yes, delete".
 placing it server-side, is no longer registered (it stays commented out in
 `apps/backend/src/mcp/mcp.func.ts`). The only MCP tool that dials is
 `start_ai_voice_agent_call`, through `VoiceAgentCallService` like every other
-surface. The server instructions and the `search_contacts` description still
-name `start_call`; removing that is a change to text assistants read, planned as
-DP-505 in `docs/developer-platform`. Whether MCP and the CLI get a human-dial
+surface. Whether MCP and the CLI get a human-dial
 operation again (a dialer link, as the public API has) is an open decision
 (`CL-6` in `docs/developer-platform/PARITY-MATRIX.md`).
 

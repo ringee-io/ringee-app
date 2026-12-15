@@ -3,6 +3,11 @@
 // packages/agent/src/contracts/backend-copy.test.ts fails while this copy
 // is stale (docs/developer-platform/PROGRESS.md, DP-203).
 import {
+  SearchAiVoiceAgentsShape,
+  GetAiVoiceAgentShape,
+  ListAiVoiceAgentCallsShape,
+} from "../schemas/index";
+import {
   CancelAiVoiceAgentCallShape,
   CreateLeadQualificationAgentShape,
   GetAiVoiceAgentCallShape,
@@ -67,10 +72,10 @@ export const createQualificationAgent = defineOperation({
   },
   parity: {
     status: "Partially aligned",
-    oneImplementation: false,
+    oneImplementation: true,
     sensitive: false,
     action:
-      "Accept both `templateId` and `qualificationTemplateId` names (P4-A)",
+      "Existing MCP templateId and Public qualificationTemplateId map to the same service input.",
   },
 });
 
@@ -217,8 +222,23 @@ export const listVoiceAgents = defineOperation({
     },
     mcp: {
       status: "available",
-      consistent: false,
-      gap: "Takes only `limit` (no page or type filter, AUDIT B-09); also returns caller numbers and agent types",
+      consistent: true,
+      additionalTools: [
+        {
+          name: "search_ai_voice_agents",
+          action: "voiceAgents.search",
+          cliExample: "ringee voice-agents list --type lead_qualification",
+          description:
+            "List AI voice agents with pagination and an optional agent type filter.",
+          input: SearchAiVoiceAgentsShape,
+          annotations: {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+        },
+      ],
       tool: {
         name: "list_ai_voice_agents",
         title: "List AI voice agents",
@@ -240,17 +260,17 @@ export const listVoiceAgents = defineOperation({
     },
     cli: {
       status: "available",
-      consistent: false,
-      gap: "Follows list_ai_voice_agents: `limit` only",
+      consistent: true,
       commands: ["voice-agents list"],
-      example: "ringee voice-agents list",
+      example: "ringee voice-agents list --type lead_qualification",
     },
   },
   parity: {
-    status: "Partially aligned",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Additive: page/type, callerNumberId (P4-A)",
+    action:
+      "Published list_ai_voice_agents keeps its original parameters and response.",
   },
 });
 
@@ -461,14 +481,34 @@ export const getVoiceAgent = defineOperation({
       consistent: true,
       routes: [{ method: "GET", path: "/v1/ai-voice-agents/:agentId" }],
     },
-    mcp: { status: "missing", plan: "P4-A" },
-    cli: { status: "missing", plan: "P4-A" },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "get_ai_voice_agent",
+        description:
+          "Get a workspace AI voice agent's configuration summary and variable definitions.",
+        input: GetAiVoiceAgentShape,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["voice-agents get"],
+      example: "ringee voice-agents get <agentId>",
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add MCP/CLI read (P4-A)",
+    action: "None",
   },
 });
 
@@ -539,14 +579,34 @@ export const listVoiceAgentCalls = defineOperation({
       consistent: true,
       routes: [{ method: "GET", path: "/v1/ai-voice-agents/:agentId/calls" }],
     },
-    mcp: { status: "missing", plan: "P4-A" },
-    cli: { status: "missing", plan: "P4-A" },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "list_ai_voice_agent_calls",
+        description:
+          "List the visible calls made by a specific AI voice agent in this workspace.",
+        input: ListAiVoiceAgentCallsShape,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["voice-agents calls"],
+      example: "ringee voice-agents calls <agentId>",
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add MCP/CLI (P4-A)",
+    action: "None",
   },
 });
 
@@ -575,14 +635,34 @@ export const listQualificationTemplates = defineOperation({
         { method: "GET", path: "/v1/ai-voice-agents/qualification/templates" },
       ],
     },
-    mcp: { status: "missing", plan: "P4-A" },
-    cli: { status: "missing", plan: "P4-A" },
+    mcp: {
+      status: "available",
+      consistent: true,
+      tool: {
+        name: "list_qualification_templates",
+        description:
+          "List the templates available for creating a lead qualification agent.",
+        input: {},
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+    },
+    cli: {
+      status: "available",
+      consistent: true,
+      commands: ["voice-agents templates"],
+      example: "ringee voice-agents templates",
+    },
   },
   parity: {
-    status: "Missing",
+    status: "Aligned",
     oneImplementation: true,
     sensitive: false,
-    action: "Add MCP/CLI read (P4-A)",
+    action: "None",
   },
 });
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { E164_REGEX } from "./common.js";
+import { E164_REGEX, boundedPageField } from "./common.js";
 
 /**
  * AI voice agent and lead qualification tool inputs.
@@ -59,6 +59,29 @@ export const StartAiVoiceAgentCallShape = {
     .describe(
       "Free-form values echoed back on the call result, e.g. a CRM record id.",
     ),
+};
+
+const voiceAgentPageSize = z.number().int().min(1).max(100).optional();
+
+export const SearchAiVoiceAgentsShape = {
+  page: boundedPageField,
+  limit: voiceAgentPageSize,
+  type: z
+    .enum([
+      "lead_qualification",
+      "appointment_booking",
+      "reminders_notifications",
+      "receptionist",
+    ])
+    .optional(),
+};
+
+export const GetAiVoiceAgentShape = { agentId: z.uuid() };
+
+export const ListAiVoiceAgentCallsShape = {
+  ...GetAiVoiceAgentShape,
+  page: boundedPageField,
+  limit: voiceAgentPageSize,
 };
 
 export const GetAiVoiceAgentCallShape = {
@@ -143,3 +166,7 @@ export type UpdateLeadQualificationAgentInput = z.infer<
 export type ListLeadQualificationsInput = z.infer<
   typeof ListLeadQualificationsSchema
 >;
+
+export const SearchAiVoiceAgentsSchema = z.object(SearchAiVoiceAgentsShape);
+export const GetAiVoiceAgentSchema = z.object(GetAiVoiceAgentShape);
+export const ListAiVoiceAgentCallsSchema = z.object(ListAiVoiceAgentCallsShape);

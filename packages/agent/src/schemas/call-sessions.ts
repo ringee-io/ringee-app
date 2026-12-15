@@ -1,4 +1,21 @@
 import { z } from "zod";
+import { limitField, boundedPageField } from "./common.js";
+
+export const ListCallSessionsShape = {
+  status: z
+    .enum([
+      "draft",
+      "ready",
+      "active",
+      "paused",
+      "completed",
+      "expired",
+      "revoked",
+    ])
+    .optional(),
+  page: boundedPageField,
+  limit: limitField,
+};
 
 /**
  * Call session (magic-link dialing) tool inputs.
@@ -141,3 +158,5 @@ export type CreateCallSessionInput = z.infer<typeof CreateCallSessionSchema>;
 export type UpdateCallSessionInput = z.infer<typeof UpdateCallSessionSchema>;
 export type GetCallSessionInput = z.infer<typeof GetCallSessionSchema>;
 export type DeleteCallSessionInput = z.infer<typeof DeleteCallSessionSchema>;
+
+export const ListCallSessionsSchema = z.object(ListCallSessionsShape);

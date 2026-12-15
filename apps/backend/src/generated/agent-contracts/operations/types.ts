@@ -130,6 +130,9 @@ export interface McpToolHints {
  */
 export interface McpToolDefinition {
   name: string;
+  /** An additional tool's action and CLI invocation within a shared operation. */
+  action?: string;
+  cliExample?: string;
   /** `annotations.title`. Absent on a few tools; adding one is a change. */
   title?: string;
   description: string;
@@ -140,7 +143,12 @@ export interface McpToolDefinition {
 
 export type McpBinding =
   /** The operation owns this tool. */
-  | (AvailableBinding & { tool: McpToolDefinition })
+  | (AvailableBinding & {
+      tool: McpToolDefinition;
+      additionalTools?: Array<
+        McpToolDefinition & { action: string; cliExample: string }
+      >;
+    })
   /** Served inside another operation's tool, or without a tool at all. */
   | (AvailableBinding & { consistent: false; embeddedIn?: string })
   | UnavailableBinding;

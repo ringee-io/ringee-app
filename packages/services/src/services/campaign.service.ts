@@ -23,6 +23,7 @@ import {
   CSV_IMPORT_CONFIG,
   CsvImportFormat,
   CsvRowError,
+  type ExecutionContext,
   isCampaignStatus,
 } from "@ringee/platform";
 import { CampaignLeadWriteService } from "./campaign-lead-write.service";
@@ -83,7 +84,10 @@ export class CampaignService {
   async getCampaignById(
     ctx: OwnershipContext,
     id: string,
-    options?: { requireMembershipForUserId?: string },
+    options?: {
+      requireMembershipForUserId?: string;
+      hideInaccessible?: boolean;
+    },
   ) {
     this.ensureOrganization(ctx);
     const campaign = await this.campaignRepo.findById(id);
@@ -93,6 +97,8 @@ export class CampaignService {
     }
 
     if (campaign.organizationId !== ctx.organizationId) {
+      if (options?.hideInaccessible)
+        throw new NotFoundException("Campaign not found");
       throw new ForbiddenException("Access denied");
     }
 
@@ -103,11 +109,66 @@ export class CampaignService {
         options.requireMembershipForUserId,
       );
       if (!isMember) {
+        if (options.hideInaccessible)
+          throw new NotFoundException("Campaign not found");
         throw new ForbiddenException("You don't have access to this campaign");
       }
     }
 
     return campaign;
+  }
+
+  private async clientReadMember(
+    ctx: OwnershipContext & { actor?: ExecutionContext["actor"] },
+  ) {
+    this.ensureOrganization(ctx);
+    if (
+      ctx.actor?.kind === "integration" ||
+      (await this.organizations.isWorkspaceAdmin(ctx))
+    ) {
+      return undefined;
+    }
+    if (!(await this.organizations.isWorkspaceMember(ctx, ctx.userId))) {
+      throw new ForbiddenException("Organization membership required");
+    }
+    return ctx.userId;
+  }
+
+  async listForClient(
+    ctx: OwnershipContext & { actor?: ExecutionContext["actor"] },
+    options: {
+      search?: string;
+      status?: string;
+      page?: number;
+      limit?: number;
+    },
+  ) {
+    return this.listCampaigns(ctx, {
+      ...options,
+      memberUserId: await this.clientReadMember(ctx),
+    });
+  }
+
+  async getForClient(
+    ctx: OwnershipContext & { actor?: ExecutionContext["actor"] },
+    id: string,
+  ) {
+    return this.getCampaignById(ctx, id, {
+      requireMembershipForUserId: await this.clientReadMember(ctx),
+      hideInaccessible: ctx.actor?.kind === "integration",
+    });
+  }
+
+  async getLeadsForClient(
+    ctx: OwnershipContext & { actor?: ExecutionContext["actor"] },
+    id: string,
+    options: { page?: number; limit?: number; status?: string },
+  ) {
+    return this.getLeads(ctx, id, {
+      ...options,
+      requireMembershipForUserId: await this.clientReadMember(ctx),
+      hideInaccessible: ctx.actor?.kind === "integration",
+    });
   }
 
   /**
@@ -223,11 +284,14 @@ export class CampaignService {
       dispositionCode?: string;
       /** Set for non-admin members: they may only read assigned campaigns. */
       requireMembershipForUserId?: string;
+      hideInaccessible?: boolean;
     },
   ) {
-    const { requireMembershipForUserId, ...query } = options ?? {};
+    const { requireMembershipForUserId, hideInaccessible, ...query } =
+      options ?? {};
     const campaign = await this.getCampaignById(ctx, campaignId, {
       requireMembershipForUserId,
+      hideInaccessible,
     });
     const result = await this.campaignLeadRepo.findByCampaign(
       campaignId,
@@ -295,33 +359,31 @@ export class CampaignService {
   }
 
   async addLeadsManually(
-    ctx: OwnershipContext,
+    ctx: OwnershipContext & { actor?: ExecutionContext["actor"] },
     campaignId: string,
     leads: ManualLeadDto[],
   ): Promise<CampaignLeadsImportResult> {
     await this.assertAdmin(ctx);
 
-    const campaign = await this.campaignRepo.findById(campaignId);
-
-    if (!campaign) {
-      throw new NotFoundException("Campaign not found");
-    }
-
-    if (campaign.organizationId !== ctx.organizationId) {
-      throw new ForbiddenException("Access denied");
-    }
+    await this.getCampaignById(ctx, campaignId, {
+      hideInaccessible: ctx.actor?.kind === "integration",
+    });
 
     let contactsCreated = 0;
     let leadsAdded = 0;
-    let duplicatesSkipped = 0;
     const contactIds: string[] = [];
 
     // Create/find contacts first
     for (const lead of leads) {
-      let contact = await this.contactRepo.findByPhone(ctx, lead.phone);
-
-      if (!contact) {
-        contact = await this.contactRepo.create(ctx, {
+      // Preserve matches on secondary and legacy spellings of a number. If
+      // no match exists, serialize creation of the supplied number.
+      const existing = await this.contactRepo.findByPhone(ctx, lead.phone);
+      if (existing) {
+        contactIds.push(existing.id);
+        continue;
+      }
+      const { contact, created } =
+        await this.contactRepo.createUnlessPhoneTaken(ctx, lead.phone, {
           name: lead.name,
           phoneNumber: lead.phone,
           email: lead.email,
@@ -332,31 +394,18 @@ export class CampaignService {
           revenue: lead.revenue,
           companySize: lead.companySize,
         });
-        contactsCreated++;
-      }
+      if (created) contactsCreated++;
 
       contactIds.push(contact.id);
     }
 
-    // Check for existing leads in this campaign
-    const existingContactIds =
-      await this.campaignLeadRepo.findExistingContactIds(
-        campaignId,
-        contactIds,
-      );
-    const existingSet = new Set(existingContactIds);
-
-    // Create campaign leads for new contacts only
-    const newLeads = contactIds
-      .map((contactId, idx) => ({
-        contactId,
-        metadata: (leads[idx].metadata ?? undefined) as
-          | Prisma.JsonValue
-          | undefined,
-      }))
-      .filter((l) => !existingSet.has(l.contactId));
-
-    duplicatesSkipped = contactIds.length - newLeads.length;
+    // The unique campaign/contact key handles duplicate and concurrent imports.
+    const newLeads = contactIds.map((contactId, idx) => ({
+      contactId,
+      metadata: (leads[idx].metadata ?? undefined) as
+        | Prisma.JsonValue
+        | undefined,
+    }));
 
     if (newLeads.length > 0) {
       leadsAdded = await this.campaignLeadRepo.createMany(campaignId, newLeads);
@@ -376,7 +425,7 @@ export class CampaignService {
         totalRows: leads.length,
         contactsCreated,
         leadsAdded,
-        duplicatesSkipped,
+        duplicatesSkipped: contactIds.length - leadsAdded,
         invalidRows: 0,
         errors: [],
       },

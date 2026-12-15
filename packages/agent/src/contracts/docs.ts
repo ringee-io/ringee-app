@@ -52,7 +52,11 @@ function namesOf(binding: AnyBinding): string[] {
     return binding.routes.map((route) => `${route.method} ${route.path}`);
   }
   if ("commands" in binding) return binding.commands;
-  if ("tool" in binding) return [binding.tool.name];
+  if ("tool" in binding)
+    return [
+      binding.tool.name,
+      ...(binding.additionalTools ?? []).map((tool) => tool.name),
+    ];
   if ("embeddedIn" in binding && binding.embeddedIn) {
     return [binding.embeddedIn];
   }
@@ -366,6 +370,15 @@ const BILLING: Record<Operation["policy"]["billing"], string> = {
   provider_allowance: "may use the customer's provider allowance",
 };
 
+function confirmationOfTool(operation: Operation, tool: McpToolDefinition) {
+  const confirmation = operation.policy.confirmation;
+  return CONFIRMATION[
+    confirmation === "none" && tool.annotations.destructiveHint
+      ? "flag"
+      : confirmation
+  ];
+}
+
 export function renderMcpReference(): string {
   const lines = [
     "# MCP tools",
@@ -378,7 +391,7 @@ export function renderMcpReference(): string {
     "| --- | --- | --- | --- | --- |",
     ...MCP_TOOLS.map(
       ({ operation, tool }) =>
-        `| [\`${tool.name}\`](#${tool.name}) | ${operation.id} (${operation.matrixId}) | ${operation.policy.sensitivity} | ${CONFIRMATION[operation.policy.confirmation]} | ${BILLING[operation.policy.billing]} |`,
+        `| [\`${tool.name}\`](#${tool.name}) | ${operation.id} (${operation.matrixId}) | ${tool.annotations.destructiveHint ? "destructive" : operation.policy.sensitivity} | ${confirmationOfTool(operation, tool)} | ${BILLING[operation.policy.billing]} |`,
     ),
     "",
   ];
@@ -395,7 +408,7 @@ export function renderMcpReference(): string {
       tool.description,
       "",
       `- Workspace: ${operation.policy.workspace === "organization" ? "organization only" : "personal or organization"}; least authority: ${operation.policy.authority}${operation.policy.memberScoped ? "; a member reads only their own rows" : ""}.`,
-      `- Confirmation: ${CONFIRMATION[operation.policy.confirmation]}. Repeat: ${operation.policy.idempotency}. Spends: ${BILLING[operation.policy.billing]}.`,
+      `- Confirmation: ${confirmationOfTool(operation, tool)}. Repeat: ${operation.policy.idempotency}. Spends: ${BILLING[operation.policy.billing]}.`,
       `- Hints: readOnly ${hints.readOnlyHint}, destructive ${hints.destructiveHint}, idempotent ${hints.idempotentHint}, openWorld ${hints.openWorldHint}.`,
       ...(operation.emits?.length
         ? [
@@ -429,6 +442,7 @@ interface ContractRoute {
   method: string;
   path: string;
   query?: string[];
+  requiredQuery?: string[];
   body?: string[];
   request?: string;
   headers?: string[];
@@ -527,7 +541,7 @@ export function renderOpenApi(contract: PublicContract): JsonSchema {
       ...(route.query ?? []).map((name) => ({
         name,
         in: "query",
-        required: false,
+        required: route.requiredQuery?.includes(name) ?? false,
         schema:
           name === "limit" && route.maxLimit
             ? { type: "integer", minimum: 1, maximum: route.maxLimit }
@@ -571,11 +585,17 @@ export function renderOpenApi(contract: PublicContract): JsonSchema {
     }
     paths[openApiPath] ??= {};
     paths[openApiPath]![route.method.toLowerCase()] = {
-      operationId: operation?.id ?? route.id,
+      operationId:
+        operation?.interfaces.public.status === "available" &&
+        operation.interfaces.public.routes[0]?.path === route.path &&
+        operation.interfaces.public.routes[0]?.method === route.method
+          ? operation.id
+          : route.id,
       summary: operation?.title ?? route.id,
       ...(operation
         ? {
             description: `${operation.summary} Catalog operation \`${operation.id}\` (${operation.matrixId}).`,
+            "x-ringee-operation": operation.id,
             "x-ringee-policy": operation.policy,
           }
         : {}),

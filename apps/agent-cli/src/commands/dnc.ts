@@ -49,6 +49,20 @@ export function registerDnc(program: Command): void {
     );
 
   dnc
+    .command("check <phoneNumber>")
+    .description("Check if this E.164 number is on the workspace's DNC list")
+    .action((phoneNumber: string) =>
+      run(async () => {
+        const result = await getClient().checkDnc({ phoneNumber });
+        if (wantsJson()) return json(result);
+        kv("number", result.phoneNumber);
+        kv("suppressed", result.isOnDNC);
+        kv("reason", result.reason);
+        kv("added", result.addedAt);
+      }),
+    );
+
+  dnc
     .command("add <phoneNumbers...>")
     .description(
       "Suppress one or more numbers (E.164). Blocks all future dials",

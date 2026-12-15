@@ -11,6 +11,7 @@ async function cli(
   args: string[],
   data: unknown,
   isError = false,
+  group = "contacts",
 ) {
   const calls: Array<{ tool: string; input: Record<string, unknown> }> = [];
   let stdout = "";
@@ -36,7 +37,7 @@ async function cli(
   process.env.RINGEE_MCP_URL = "http://127.0.0.1/mcp";
   process.argv.push("--json");
   try {
-    await buildProgram().parseAsync(["--json", "contacts", ...args], {
+    await buildProgram().parseAsync(["--json", group, ...args], {
       from: "user",
     });
     return { stdout, stderr, calls, exitCode: process.exitCode };
@@ -47,6 +48,43 @@ async function cli(
     else process.env.RINGEE_MCP_URL = previousUrl;
   }
 }
+
+it("reschedules a callback by id using the requested offset", async (test) => {
+  const scheduledAt = "2099-01-01T13:00:00-04:00";
+  const result = {
+    ok: true,
+    callbackId: contactId,
+    scheduledAt,
+    status: "scheduled",
+  };
+  const { stdout, calls } = await cli(
+    test,
+    ["reschedule", contactId, scheduledAt],
+    result,
+    false,
+    "callbacks",
+  );
+  assert.deepEqual(JSON.parse(stdout), result);
+  assert.deepEqual(calls, [
+    {
+      tool: "reschedule_callback",
+      input: { callbackId: contactId, scheduledAt },
+    },
+  ]);
+});
+
+it("requires an explicit flag to cancel a meeting", async (test) => {
+  const { stderr, calls, exitCode } = await cli(
+    test,
+    ["cancel", contactId],
+    null,
+    false,
+    "meetings",
+  );
+  assert.match(stderr, /requires --yes/);
+  assert.equal(exitCode, 1);
+  assert.deepEqual(calls, []);
+});
 
 it("upserts by phone with optional fields and prints the MCP result as JSON", async (test) => {
   const result = {

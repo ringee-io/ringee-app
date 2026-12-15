@@ -200,16 +200,26 @@ export function getOperation(id: string): Operation | undefined {
 }
 
 /** The MCP tools, in catalog order, with the operation that owns each. */
-export const MCP_TOOLS: ReadonlyArray<{
+type CatalogToolEntry = {
   operation: Operation;
   tool: McpToolDefinition;
-}> = OPERATIONS.map((operation) => ({
-  operation,
-  tool: mcpToolOf(operation),
-})).filter(
-  (entry): entry is { operation: Operation; tool: McpToolDefinition } =>
-    entry.tool !== null,
-);
+};
+
+export const MCP_TOOLS: readonly CatalogToolEntry[] = OPERATIONS.map(
+  (operation) => ({
+    operation,
+    tool: mcpToolOf(operation),
+  }),
+)
+  .filter((entry): entry is CatalogToolEntry => entry.tool !== null)
+  .concat(
+    OPERATIONS.flatMap((operation) => {
+      const binding = operation.interfaces.mcp;
+      return binding.status === "available" && "tool" in binding
+        ? (binding.additionalTools ?? []).map((tool) => ({ operation, tool }))
+        : [];
+    }),
+  );
 
 const BY_TOOL = new Map(MCP_TOOLS.map((entry) => [entry.tool.name, entry]));
 

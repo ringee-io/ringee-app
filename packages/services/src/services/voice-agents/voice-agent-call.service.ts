@@ -1951,7 +1951,7 @@ export class VoiceAgentCallService {
   // ── Reads ────────────────────────────────────────────────────
 
   async listCalls(
-    ctx: OwnershipContext,
+    ctx: OwnershipContext & { memberScopeUserId?: string },
     agentId: string,
     options?: { page?: number; limit?: number },
   ) {
@@ -1962,6 +1962,7 @@ export class VoiceAgentCallService {
     return this.agentCalls.listForAgent(ctx, agentId, {
       ...options,
       qualificationMemberUserId,
+      memberUserId: ctx.memberScopeUserId,
     });
   }
 

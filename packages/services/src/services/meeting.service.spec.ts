@@ -79,6 +79,18 @@ function build(
         return options.slotAvailable === false ? null : STORED_MEETING;
       },
       findById: async () => options.storedMeeting ?? STORED_MEETING,
+      findByIdForOwner: async (
+        ctx: { organizationId?: string | null },
+        id: string,
+        memberUserId?: string,
+      ) => {
+        const meeting = options.storedMeeting ?? STORED_MEETING;
+        return id === meeting.id &&
+          ctx.organizationId === meeting.organizationId &&
+          memberUserId === meeting.userId
+          ? meeting
+          : null;
+      },
     } as never,
     {
       findByIdForOwner: async (_ctx: unknown, id: string) => ({
@@ -154,6 +166,30 @@ function build(
     slotLookups,
   };
 }
+
+describe("MeetingService member-scoped reads and writes", () => {
+  it("applies an authenticated member scope even without credential metadata", async () => {
+    const { service } = build();
+    const ctx = {
+      userId: "teammate",
+      organizationId: "org-1",
+      memberScopeUserId: "teammate",
+    };
+    await assert.rejects(
+      service.getMeetingById(ctx, STORED_MEETING.id),
+      NotFoundException,
+    );
+    await assert.rejects(
+      service.cancelConfirmed(ctx, STORED_MEETING.id, true),
+      NotFoundException,
+    );
+    const owner = { ...ctx, userId: "user-1", memberScopeUserId: "user-1" };
+    assert.equal(
+      (await service.getMeetingById(owner, STORED_MEETING.id)).id,
+      STORED_MEETING.id,
+    );
+  });
+});
 
 describe("MeetingService Ringee-first calendar sync", () => {
   it("stores in Ringee before syncing the configured external calendar", async () => {
@@ -717,6 +753,8 @@ describe("MeetingService moves (CAL-002, CAL-003, AGENT-021)", () => {
       slots?: Array<{ start: string; availabilityRuleId: string | null }>;
       outcome?: Record<string, unknown>;
       stored?: Record<string, unknown>;
+      /** The row when the write lands, if a concurrent move changed it. */
+      current?: Record<string, unknown>;
       action?: Record<string, unknown>;
     } = {},
   ) {
@@ -727,6 +765,8 @@ describe("MeetingService moves (CAL-002, CAL-003, AGENT-021)", () => {
       ruleId: unknown;
     }> = [];
     const rescheduled: Array<Record<string, unknown>> = [];
+    const updates: Array<Record<string, unknown>> = [];
+    const reminders: Array<Record<string, unknown>> = [];
     const moved = { ...STORED_MEETING, scheduledAt: NEW_TIME };
     const service = new MeetingService(
       {
@@ -753,6 +793,16 @@ describe("MeetingService moves (CAL-002, CAL-003, AGENT-021)", () => {
           // Like Prisma, a field passed as undefined keeps its stored value.
           return {
             ...STORED_MEETING,
+            ...Object.fromEntries(
+              Object.entries(data).filter(([, value]) => value !== undefined),
+            ),
+          };
+        },
+        update: async (_id: string, data: Record<string, unknown>) => {
+          events.push("ringee:update");
+          updates.push(data);
+          return {
+            ...(options.current ?? options.stored ?? STORED_MEETING),
             ...Object.fromEntries(
               Object.entries(data).filter(([, value]) => value !== undefined),
             ),
@@ -797,8 +847,9 @@ describe("MeetingService moves (CAL-002, CAL-003, AGENT-021)", () => {
           events.push("reminder-calls:replan");
           return 0;
         },
-        rescheduleForSubject: async () => {
+        rescheduleForSubject: async (input: Record<string, unknown>) => {
           events.push("reminder:reschedule");
+          reminders.push(input);
         },
       } as never,
       {} as never,
@@ -816,7 +867,7 @@ describe("MeetingService moves (CAL-002, CAL-003, AGENT-021)", () => {
       {} as never,
       {} as never,
     );
-    return { service, events, moves, rescheduled };
+    return { service, events, moves, rescheduled, updates, reminders };
   }
 
   const agentMove = {
@@ -1003,6 +1054,28 @@ describe("MeetingService moves (CAL-002, CAL-003, AGENT-021)", () => {
       "reminder:reschedule",
       `external:${STORED_MEETING.scheduledAt.toISOString()}`,
     ]);
+  });
+
+  it("keeps a concurrent move when an edit repeats the start and length it read", async () => {
+    // Another request moved the meeting after this one read it.
+    const { service, events, updates, reminders } = moveBuild({
+      current: { ...STORED_MEETING, scheduledAt: NEW_TIME },
+    });
+    const updated = await service.updateMeeting(ctx, "meeting-1", {
+      title: "Renamed demo",
+      scheduledAt: STORED_MEETING.scheduledAt.toISOString(),
+      duration: STORED_MEETING.duration,
+    });
+    assert.equal(updates.length, 1);
+    assert.equal(updates[0].title, "Renamed demo");
+    assert.equal(updates[0].scheduledAt, undefined);
+    assert.equal(updates[0].duration, undefined);
+    assert.equal(updated.scheduledAt, NEW_TIME);
+    assert.deepEqual(
+      reminders.map((reminder) => reminder.fireAt),
+      [NEW_TIME],
+    );
+    assert.deepEqual(events, ["ringee:update", "reminder:reschedule"]);
   });
 
   it("retries a move of the external event that failed or never ran as a move, never as a second event", async () => {

@@ -17,6 +17,7 @@ import {
 } from "@ringee/database";
 import {
   GeneratedPersonalApiKey,
+  type ExecutionContext,
   OwnershipContext,
   generatePersonalApiKey,
   hashOpaqueSecret,
@@ -221,6 +222,19 @@ export class PersonalApiKeyService {
         ? { id: org.id, type: "organization", name: org.name }
         : { id: "personal", type: "personal", name: "Personal" },
     };
+  }
+
+  /** Read the workspace the authenticated principal resolved for this request. */
+  async describeCaller(ctx: ExecutionContext) {
+    if (ctx.actor.kind === "integration") {
+      return {
+        actor: { kind: "integration", integrationId: ctx.actor.integrationId },
+        workspace: ctx.organizationId
+          ? { id: ctx.organizationId, type: "organization" }
+          : { id: "personal", type: "personal" },
+      };
+    }
+    return this.describeAccount(ctx.userId, ctx.organizationId);
   }
 
   /** Remember which MCP client last used the key (from `initialize`). */
