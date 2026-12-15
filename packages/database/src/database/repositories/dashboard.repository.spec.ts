@@ -28,9 +28,24 @@ const admin = {
 function recorder(exceptionIds: string[] = []) {
   const queries: { model: string; args: any }[] = [];
   const raw: Prisma.Sql[] = [];
+  const transactions: {
+    isolationLevel: Prisma.TransactionIsolationLevel;
+    reads: string[];
+  }[] = [];
   const record = (model: string, result: unknown) => async (args: any) => {
     queries.push({ model, args });
     return result;
+  };
+  const callbackCount = record("callbackTask.count", 0);
+  const queryRaw = async (
+    strings: TemplateStringsArray,
+    ...values: unknown[]
+  ) => {
+    const sql = Prisma.sql(strings, ...values);
+    raw.push(sql);
+    return sql.sql.includes('FROM "CallbackTask" cb')
+      ? exceptionIds.map((id) => ({ id }))
+      : [];
   };
   const prisma = {
     call: {
@@ -39,16 +54,37 @@ function recorder(exceptionIds: string[] = []) {
       groupBy: record("call.groupBy", []),
     },
     meeting: { count: record("meeting.count", 0) },
-    callbackTask: { count: record("callbackTask.count", 0) },
-    $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
-      const sql = Prisma.sql(strings, ...values);
-      raw.push(sql);
-      return sql.sql.includes('FROM "CallbackTask" cb')
-        ? exceptionIds.map((id) => ({ id }))
-        : [];
+    callbackTask: { count: callbackCount },
+    $queryRaw: queryRaw,
+    $transaction: async (
+      run: (tx: {
+        $queryRaw: typeof queryRaw;
+        callbackTask: { count: typeof callbackCount };
+      }) => Promise<unknown>,
+      { isolationLevel }: { isolationLevel: Prisma.TransactionIsolationLevel },
+    ) => {
+      const reads: string[] = [];
+      transactions.push({ isolationLevel, reads });
+      return run({
+        $queryRaw: (...args) => {
+          reads.push("exceptions");
+          return queryRaw(...args);
+        },
+        callbackTask: {
+          count: (args) => {
+            reads.push("count");
+            return callbackCount(args);
+          },
+        },
+      });
     },
   };
-  return { repo: new DashboardRepository(prisma as never), queries, raw };
+  return {
+    repo: new DashboardRepository(prisma as never),
+    queries,
+    raw,
+    transactions,
+  };
 }
 
 const countsOfOneOutcome = (queries: { model: string; args: any }[]) =>
@@ -78,7 +114,7 @@ describe("dashboard blocks under an outcome filter", () => {
   });
 
   it("leaves every KPI count whole without an outcome", async () => {
-    const { repo, queries, raw } = recorder();
+    const { repo, queries, raw, transactions } = recorder();
     await repo.getKpis(admin);
     for (const q of countsOfOneOutcome(queries)) {
       assert.equal(q.args.where.AND[0].outcome, undefined);
@@ -91,6 +127,7 @@ describe("dashboard blocks under an outcome filter", () => {
       );
     }
     assert.equal(raw.length, 0, "no agent filter, no exception query");
+    assert.deepEqual(transactions, [], "the unfiltered count is a single read");
   });
 
   it("restricts the breakdown, the trend, the hours and the table to it", async () => {
@@ -172,7 +209,7 @@ describe("the per-member table follows the scope", () => {
 describe("the KPIs' callbacks under an AI voice agent filter (CALL-016)", () => {
   it("counts the callbacks the agent places, never a person's on its call", async () => {
     const aiAgent = { kind: "agent", agentId: "a1" } as const;
-    const { repo, queries, raw } = recorder(["cb-person"]);
+    const { repo, queries, raw, transactions } = recorder(["cb-person"]);
     await repo.getKpis({
       ...admin,
       isOrgAdmin: false,
@@ -187,6 +224,12 @@ describe("the KPIs' callbacks under an AI voice agent filter (CALL-016)", () => 
         { call: { is: { outcome: "interested" } } },
       ],
     );
+    assert.deepEqual(transactions, [
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+        reads: ["exceptions", "count"],
+      },
+    ]);
     // Told apart within the count's own workspace, member, agent and period.
     const exceptions = raw.find((sql) =>
       sql.sql.includes('FROM "CallbackTask" cb'),
@@ -230,7 +273,7 @@ describe("the KPIs' callbacks under an AI voice agent filter (CALL-016)", () => 
   });
 
   it("refuses a period with more such callbacks than it tells apart", async () => {
-    const { repo, queries } = recorder(
+    const { repo, queries, transactions } = recorder(
       Array.from({ length: 20_001 }, (_, i) => `cb-${i}`),
     );
     await assert.rejects(
@@ -238,5 +281,11 @@ describe("the KPIs' callbacks under an AI voice agent filter (CALL-016)", () => 
       AgentFilterTooBroadError,
     );
     assert.equal(queries.length, 0, "nothing is counted on a guess");
+    assert.deepEqual(transactions, [
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+        reads: ["exceptions"],
+      },
+    ]);
   });
 });

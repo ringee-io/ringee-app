@@ -205,9 +205,12 @@ service. Changing either is an owner decision (plan, decision D-08).
   its fields become contract in the other direction (removing one is breaking).
 - **Optional parameters (decision D-15).** The DP-003 suite accepts a new
   optional parameter that narrows nothing the old schema accepted under its
-  name. The published input schemas leave `additionalProperties` unset, so they
-  accept any value there and a typed parameter added to one of them is
-  classified breaking. Phase 4 serves new filters through `search_calls`,
+  name. For example, `start_ai_voice_agent_call.variables` has a string
+  fallback. An optional named property of type string preserves the values
+  that schema accepts. Where `additionalProperties` is unset, the fallback
+  accepts all values. A new type constraint is breaking if it excludes any
+  of those values.
+  Phase 4 serves new filters through `search_calls`,
   `search_ai_voice_agents` and `query_call_analytics`, preserving the inputs to
   the published tools and the behavior of older clients.
 - Transports: Streamable HTTP `POST /api/mcp` (stateless), SSE `/api/mcp/sse`,
@@ -276,9 +279,9 @@ This is decision D-07 in the plan; nothing changes until it is made.
 
 ### 5.2 CLI legacy environment variables
 
-`RINGEE_BACKEND_URL` + `RINGEE_USER_ID` still build a UUID URL that now answers
-410, and they take precedence over a saved login. A CLI release should warn and
-skip that path when a login exists, without removing the variables.
+`RINGEE_BACKEND_URL` + `RINGEE_USER_ID` still build a UUID URL that now answers 410. In the published 0.3.0 CLI they take precedence over a saved login. The
+source CLI warns and falls back to `RINGEE_API_KEY` or a saved login when
+available. An explicit `RINGEE_MCP_URL` keeps highest precedence.
 
 ### 5.3 Stale UUID connector URLs
 

@@ -659,6 +659,69 @@ describe(
       }
     });
 
+    it("counts a callback from the same snapshot as its attribution exceptions", async () => {
+      const lateId = randomUUID();
+      const writer = new PrismaClient({ datasourceUrl: url });
+      const instrumented = prisma.$extends({
+        query: {
+          async $queryRaw({ args, query }) {
+            const rows = await query(args);
+            await writer.callbackTask.create({
+              data: callback(lateId, memberId, { callId: ids.pedroCall }),
+            });
+            return rows;
+          },
+        },
+      });
+      try {
+        const kpis = await new DashboardRepository(
+          instrumented as never,
+        ).getKpis({
+          ...ctx,
+          isOrgAdmin: true,
+          aiAgent: agentFilter(pedro),
+          dateRange: {
+            start: new Date("2026-12-10T00:00:00Z"),
+            end: new Date("2026-12-10T23:59:59.999Z"),
+          },
+        });
+        assert.ok(
+          await writer.callbackTask.findUnique({ where: { id: lateId } }),
+        );
+        assert.equal(kpis.callbacksScheduled, 1);
+      } finally {
+        await writer.callbackTask.deleteMany({ where: { id: lateId } });
+        await writer.$disconnect();
+      }
+    });
+
+    it("compares both date bounds in UTC even when the PostgreSQL session does not", async () => {
+      await organizationCallsAnsweredAsSales();
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL TIME ZONE 'America/New_York'`;
+        const utcAnalytics = new DashboardRepository(tx as never);
+        const filtered = {
+          ...ctx,
+          isOrgAdmin: true,
+          dateRange: {
+            start: new Date("2026-12-08T12:00:00Z"),
+            end: new Date("2026-12-08T12:00:00Z"),
+          },
+        };
+        const [trend, hours, agents] = await Promise.all([
+          utcAnalytics.getOutcomesOverTime(filtered),
+          utcAnalytics.getBestTimeOfDay(filtered),
+          utcAnalytics.getAgentPerformance(filtered),
+        ]);
+        assert.equal(trend.data[0]?.sales, 4);
+        assert.equal(hours[12]?.total, 4);
+        assert.equal(
+          agents.reduce((sum, row) => sum + row.totalCalls, 0),
+          4,
+        );
+      });
+    });
+
     it("restricts every block to one outcome", async () => {
       await organizationCallsAnsweredAsSales();
       const analytics = {

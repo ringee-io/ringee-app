@@ -181,19 +181,21 @@ export class RingeeClient {
   }
 
   /**
-   * Build a client from a resolved config object. `identity` is the MCP
-   * `clientInfo` the server sees — Ringee uses it to tell the CLI from other
-   * MCP clients in its usage metrics.
+   * Build a client from a resolved config. Ringee uses the MCP client name
+   * and version to tell the CLI from other clients in its usage metrics.
    */
   static fromConfig(
     config: RingeeAgentConfig,
-    identity?: Pick<RingeeMcpClientOptions, "clientName" | "clientVersion">,
+    options?: Pick<
+      RingeeMcpClientOptions,
+      "clientName" | "clientVersion" | "detectLegacyRefusals"
+    >,
   ): RingeeClient {
     return new RingeeClient({
       url: config.mcpUrl,
       transport: config.transport,
       apiKey: config.apiKey,
-      ...identity,
+      ...options,
     });
   }
 
@@ -212,9 +214,10 @@ export class RingeeClient {
     return this.mcp.close();
   }
 
-  private async call<T>(
+  /** Invoke a tool using the server's input schema and return its parsed result. */
+  async call<T = unknown>(
     tool: string,
-    args: Record<string, unknown>,
+    args: Record<string, unknown> = {},
   ): Promise<T> {
     const res = await this.mcp.callTool(tool, args);
     if (res.isError) {
@@ -222,7 +225,7 @@ export class RingeeClient {
         typeof res.data === "object" && res.data && "error" in res.data
           ? String((res.data as { error: unknown }).error)
           : res.rawText || `MCP tool ${tool} returned an error`;
-      throw new RingeeMcpError(message, tool, res.data);
+      throw new RingeeMcpError(message, tool, res.data, res.legacyRefusal);
     }
     return res.data as T;
   }

@@ -353,7 +353,7 @@ export const dialerLink = defineOperation({
     status: "Inconsistent",
     oneImplementation: true,
     sensitive: true,
-    action: "Retire `start_call` references; decide MCP/CLI twin (P0, P4-C)",
+    action: "Decide whether MCP and CLI can create dialer links (P4-C)",
   },
 });
 

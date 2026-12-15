@@ -58,8 +58,8 @@ export const searchContacts = defineOperation({
           'or company size. Pass query "*" to list ALL contacts (paginated). ' +
           "Returns a paginated list of matching contacts with their id, " +
           "name, phone, email and lastCallAt. Use this to resolve a " +
-          "contactId before calling start_call, create_callback, or " +
-          "schedule_meeting.",
+          "contactId before editing a contact, creating a callback, or " +
+          "scheduling a meeting.",
         input: SearchContactsShape,
         annotations: {
           readOnlyHint: true,

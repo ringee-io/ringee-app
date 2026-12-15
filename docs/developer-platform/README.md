@@ -2,12 +2,22 @@
 
 Audit, architecture and implementation plan for one programmable platform with
 shared business logic, consistent contracts, automated parity and full backward
-compatibility. **Status:** Phase 4 waves A and B are implemented locally.
-Wave C requires decisions D-10 and D-11. Read-only staging verification requires
-deployment approval. The source CLI release and per-tool MCP output schemas are
-tracked in [PROGRESS.md](PROGRESS.md). The audit summary below records the
-original baseline. Current coverage comes from the operation catalog in
-[PARITY-MATRIX.md](PARITY-MATRIX.md).
+compatibility. Phase 4 waves A and B and Phase 5's enforcement and developer
+experience work are implemented locally. Wave C requires decisions D-10 and
+D-11. Read-only staging verification, the CLI release and per-tool MCP output
+schemas are tracked in [PROGRESS.md](PROGRESS.md). The audit summary below
+records the original baseline. Current coverage comes from the operation
+catalog in [PARITY-MATRIX.md](PARITY-MATRIX.md).
+
+## Developer guides
+
+| Interface or topic | Start here                                                             | Reference                                                                       |
+| ------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Public API         | [Create a Custom Integration and make a request](guides/public-api.md) | [OpenAPI](generated/openapi.json)                                               |
+| CLI                | [Log in and run a command](guides/cli.md)                              | [Commands and flags](generated/cli.md)                                          |
+| MCP                | [Connect an MCP client](guides/mcp.md)                                 | [Tools and arguments](generated/mcp-tools.md)                                   |
+| Webhooks           | [Subscribe to and verify events](guides/webhooks.md)                   | [Event payloads](../../packages/platform/src/custom-integrations/event-spec.ts) |
+| Errors and retries | [Error handling](guides/errors.md)                                     | [Idempotent call starts](guides/idempotency.md)                                 |
 
 | Document                                         | Read it for                                                                                 |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------- |

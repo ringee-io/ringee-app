@@ -43,6 +43,19 @@ Operation: `analytics.day` (AN-2, MCP `get_day_activity`).
 | `--no-meetings`                 | skip the meetings section                                                  |
 | `-l, --limit <n>`               | max calls to return (default 50)                                           |
 
+## call
+
+Invoke an MCP tool by name and print its JSON result
+
+### `ringee call <tool>`
+
+Invoke an MCP tool by name and print its JSON result
+
+| Flag             | Description                                           |
+| ---------------- | ----------------------------------------------------- |
+| `--input <json>` | tool arguments as a JSON object                       |
+| `-y, --yes`      | confirm a sensitive, destructive or unclassified tool |
+
 ## callbacks
 
 Manage scheduled callbacks

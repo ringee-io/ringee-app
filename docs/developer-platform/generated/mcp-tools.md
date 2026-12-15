@@ -102,7 +102,7 @@ Switch the active workspace. Pass workspaceId 'personal' for the user's own acco
 
 **Search contacts** — operation `contacts.search`, matrix row CT-1.
 
-Search the user's (or organization's) Ringee contact directory by name, phone, email, company, job title, state, website, revenue, or company size. Pass query "\*" to list ALL contacts (paginated). Returns a paginated list of matching contacts with their id, name, phone, email and lastCallAt. Use this to resolve a contactId before calling start_call, create_callback, or schedule_meeting.
+Search the user's (or organization's) Ringee contact directory by name, phone, email, company, job title, state, website, revenue, or company size. Pass query "\*" to list ALL contacts (paginated). Returns a paginated list of matching contacts with their id, name, phone, email and lastCallAt. Use this to resolve a contactId before editing a contact, creating a callback, or scheduling a meeting.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.

@@ -122,4 +122,34 @@ describe("structured MCP results (DP-204)", () => {
       [],
     );
   });
+
+  it("explains confirmation and billing policies using registered tool names (DP-505)", async () => {
+    const instructions = client.getInstructions() ?? "";
+    assert.doesNotMatch(instructions, /\bstart_call\b/);
+    assert.match(
+      instructions,
+      /spend workspace Ringee credits[^\n]+start_ai_voice_agent_call/,
+    );
+    assert.match(
+      instructions,
+      /spend the connected enrichment provider's credits[^\n]+reveal_lead/,
+    );
+    assert.match(
+      instructions,
+      /may draw on the connected enrichment provider's allowance[^\n]+search_leads/,
+    );
+    assert.match(
+      instructions,
+      /confirm=true and the matching confirmPhoneNumber[^\n]+delete_contact/,
+    );
+    assert.match(
+      instructions,
+      /Get explicit human confirmation before passing confirm=true[^\n]+cancel_ai_voice_agent_call/,
+    );
+    const { tools } = await client.listTools();
+    assert.doesNotMatch(
+      tools.find((tool) => tool.name === "search_contacts")?.description ?? "",
+      /\bstart_call\b/,
+    );
+  });
 });

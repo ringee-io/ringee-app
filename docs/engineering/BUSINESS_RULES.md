@@ -1807,9 +1807,7 @@ the stored number, after an explicit human "yes, delete".
 placing it server-side, is no longer registered (it stays commented out in
 `apps/backend/src/mcp/mcp.func.ts`). The only MCP tool that dials is
 `start_ai_voice_agent_call`, through `VoiceAgentCallService` like every other
-surface. The server instructions and the `search_contacts` description still
-name `start_call`; removing that is a change to text assistants read, planned as
-DP-505 in `docs/developer-platform`. Whether MCP and the CLI get a human-dial
+surface. Whether MCP and the CLI get a human-dial
 operation again (a dialer link, as the public API has) is an open decision
 (`CL-6` in `docs/developer-platform/PARITY-MATRIX.md`).
 
