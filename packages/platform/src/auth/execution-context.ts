@@ -58,6 +58,13 @@ export interface ExecutionContext extends OwnershipContext {
   memberScopeUserId?: string;
   source: ExecutionSource;
   credential: { method: CredentialMethod; id?: string };
+  /**
+   * The identity provider's ids of the organizations an OAuth token was
+   * granted on its consent screen (MCP-010). Absent: the credential is not
+   * limited to particular organizations. Workspace tools list and switch to
+   * these only.
+   */
+  organizationGrants?: readonly string[];
   requestId?: string;
 }
 
@@ -139,11 +146,20 @@ export function fromPersonalKey(input: {
   };
 }
 
-/** A Clerk OAuth (or session) token on the ChatGPT MCP endpoint. */
+/**
+ * An OAuth access token on an MCP endpoint (MCP-010), from any client: the
+ * same workspace rule and authority as a personal key. `source` says which
+ * surface it came through (`chatgpt` for the ChatGPT app's endpoint, `mcp`
+ * otherwise) and `clientId` which OAuth client the person connected — both
+ * attribution only.
+ */
 export function fromOAuthUser(input: {
   userId: string;
   organizationId: string | null;
   role: string | null;
+  clientId?: string | null;
+  source?: ExecutionSource;
+  organizationGrants?: readonly string[] | null;
 }): ExecutionContext {
   const authority = authorityOf(input.organizationId, input.role);
   return {
@@ -152,8 +168,13 @@ export function fromOAuthUser(input: {
     actor: { kind: "user", userId: input.userId },
     authority,
     ...personScope(input),
-    source: "chatgpt",
-    credential: { method: "oauth" },
+    source: input.source ?? "mcp",
+    credential: input.clientId
+      ? { method: "oauth", id: input.clientId }
+      : { method: "oauth" },
+    ...(input.organizationGrants
+      ? { organizationGrants: [...input.organizationGrants] }
+      : {}),
   };
 }
 

@@ -106,6 +106,7 @@ import { PublicCapabilitiesController } from "./public-capabilities.controller";
 import { CustomIntegrationApiKeyGuard } from "../guards/custom-integration-api-key.guard";
 import { PublicApiRateLimitGuard } from "../guards/public-api-rate-limit.guard";
 import { PersonalApiKeyGuard } from "../guards/personal-api-key.guard";
+import { McpAuthGuard } from "../guards/mcp-auth.guard";
 
 @Module({
   controllers: [
@@ -211,6 +212,7 @@ import { PersonalApiKeyGuard } from "../guards/personal-api-key.guard";
     CustomIntegrationApiKeyGuard,
     PublicApiRateLimitGuard,
     PersonalApiKeyGuard,
+    McpAuthGuard,
   ],
   imports: [
     McpModule,

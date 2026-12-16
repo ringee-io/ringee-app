@@ -26,7 +26,7 @@
     "mcp_url": {
       "type": "string",
       "title": "Ringee MCP URL",
-      "description": "Your Ringee MCP SSE URL from the dashboard (Settings → MCP / Integrations, i.e. GET /api/mcp/connection-info). Example: https://api.ringee.io/api/mcp/<userId>/sse (or .../<userId>/<organizationId>/sse).",
+      "description": "Your Ringee connection URL from the dashboard (Integrations → Connectors → Create connection URL). It carries an API key: https://api.ringee.io/api/mcp/k/ringee_sk_…/sse",
       "sensitive": true,
       "required": true
     }

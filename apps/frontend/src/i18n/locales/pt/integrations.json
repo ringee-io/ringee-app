@@ -318,9 +318,10 @@
     "mcp": {
       "title": "Servidor MCP",
       "badge": "Conector de IA",
-      "description": "O Model Context Protocol permite que clientes de IA como o Claude, o Cursor e outros agentes usem a Ringee. Aponte o seu cliente para este endpoint e autentique-se com uma chave de API.",
+      "description": "O Model Context Protocol permite que clientes de IA como ChatGPT, Claude, Cursor e outros agentes usem o Ringee. Aponte seu cliente para este endpoint e entre com sua conta Ringee, ou autentique-se com uma chave de API.",
       "endpointLabel": "Endpoint",
       "endpointHint": "Streamable HTTP. Envie a sua chave como <code>Authorization: Bearer ringee_sk_…</code>. Os clientes que só suportam SSE podem usar <code>/api/mcp/sse</code>.",
+      "oauthHint": "ChatGPT, Claude e outros assistentes compatíveis com OAuth: adicione esta URL como conector personalizado e entre com sua conta Ringee. Não é preciso chave.",
       "loadError": "Não foi possível carregar as informações de ligação MCP"
     },
     "apiKeys": {
@@ -364,7 +365,7 @@
     },
     "legacy": {
       "toggle": "URL de conexão para apps que não enviam uma chave de API",
-      "description": "Os conectores do claude.ai e o plugin do Claude Code só aceitam uma URL. Crie-a aqui: ela leva uma chave secreta que você pode revogar a qualquer momento nas suas chaves de API.",
+      "description": "Para apps que só aceitam uma URL, como o plugin do Ringee para Claude Code. Crie-a aqui: ela leva uma chave secreta que você pode revogar a qualquer momento nas suas chaves de API. ChatGPT e claude.ai não precisam dela: eles entram com o endpoint acima.",
       "scopeOrganization": "Este URL dá acesso à organização ativa.",
       "scopeFreelancer": "Este URL dá acesso ao seu espaço de trabalho pessoal.",
       "modeOrganization": "Organização",

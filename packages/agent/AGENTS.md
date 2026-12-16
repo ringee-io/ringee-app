@@ -50,9 +50,12 @@ Do not relax any of these to make an agent flow shorter.
 
 The MCP transport, session handling and workspace resolution live in
 `apps/backend/src/mcp`. The routes are `@Public()` and each carries its own
-proof: a personal API key on `/api/mcp` (Streamable HTTP), `/api/mcp/sse` and
-the keyed connector URLs `/api/mcp/k/<key>/…` (`MCP-006`), or a Clerk OAuth
-token on `/api/mcp/chatgpt/*`. The retired URLs with a user or organization
+proof: `POST /api/mcp` (Streamable HTTP, the canonical endpoint) takes a
+personal API key or an OAuth access token issued for it (`MCP-010`);
+`/api/mcp/sse` and the keyed connector URLs `/api/mcp/k/<key>/…` take a
+personal API key (`MCP-006`); `/api/mcp/chatgpt/*` takes an OAuth token for the
+ChatGPT app's own server while it migrates. `src/operations/chatgpt-app.ts`
+lists the tools ChatGPT renders as cards, for both servers. The retired URLs with a user or organization
 UUID in the path (`/api/mcp/:id/sse`, `/api/mcp/:userId/:orgId/sse`) answer 410
 and grant nothing (`DEBT-005`). Any new tool must resolve and enforce workspace
 scope server-side; the schema is not an authorization boundary.

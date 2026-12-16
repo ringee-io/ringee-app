@@ -121,15 +121,41 @@ describe("fromPersonalKey", () => {
 });
 
 describe("fromOAuthUser", () => {
-  it("follows the same authority rule as a personal key, from ChatGPT", () => {
+  it("follows the same authority rule as a personal key, from any MCP client", () => {
     const ctx = fromOAuthUser({
       userId: "user-1",
       organizationId: "org-1",
       role: "org:member",
     });
-    expect(ctx.source).toBe("chatgpt");
+    expect(ctx.source).toBe("mcp");
     expect(ctx.credential).toEqual({ method: "oauth" });
     expect(ctx.memberScopeUserId).toBe("user-1");
+  });
+
+  it("names the surface and the OAuth client, for attribution only", () => {
+    const ctx = fromOAuthUser({
+      userId: "user-1",
+      organizationId: null,
+      role: null,
+      clientId: "client_abc",
+      source: "chatgpt",
+    });
+    expect(ctx.source).toBe("chatgpt");
+    expect(ctx.credential).toEqual({ method: "oauth", id: "client_abc" });
+    expect(ctx.authority).toBe("owner");
+    expect(ctx.memberScopeUserId).toBeUndefined();
+  });
+
+  it("carries the organizations the token was granted, and nothing when none", () => {
+    const base = { userId: "user-1", organizationId: null, role: null };
+    expect(
+      fromOAuthUser({ ...base, organizationGrants: ["org_a"] })
+        .organizationGrants,
+    ).toEqual(["org_a"]);
+    expect(
+      "organizationGrants" in
+        fromOAuthUser({ ...base, organizationGrants: null }),
+    ).toBe(false);
   });
 });
 

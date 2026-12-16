@@ -40,10 +40,14 @@ legitimately, in six groups:
    the shared-call routes (`/api/shared-calls/:token`, CALL-017): the token
    opens one call's page, read fresh on every request, showing only what its
    link allows, and `SharedCallRateLimitGuard` paces them per client address.
-5. **MCP transports** — `/api/mcp` and `/api/mcp/sse` = `PersonalApiKeyGuard`
-   over a hashed, unrevoked personal key; `/api/mcp/chatgpt/*` = a verified Clerk
-   OAuth token; `/api/mcp/k/:key/*` verifies a personal API key. Legacy
-   UUID URLs return 410 and grant no access.
+5. **MCP transports** — `POST /api/mcp` = `McpAuthGuard`: a hashed, unrevoked
+   personal key or a verified OAuth access token issued for this endpoint
+   (`MCP-010`); `/api/mcp/sse` = `PersonalApiKeyGuard` (keys only);
+   `/api/mcp/chatgpt/*` = a verified OAuth access token issued for the
+   ChatGPT app's own server, or one without an audience at all;
+   `/api/mcp/k/:key/*` verifies a personal API key. The
+   protected-resource metadata under `/.well-known/oauth-protected-resource` is
+   public by nature. Legacy UUID URLs return 410 and grant no access.
    `ringee login` (`/api/cli/auth/device`, `/token`) is public too: starting a
    login grants nothing, and collecting the key requires the device code only
    the terminal holds (see below).
@@ -219,6 +223,19 @@ re-resolves the user's active MCP workspace (`getActiveWorkspaceOrgId`, which
 re-checks membership) — the same rule as the ChatGPT OAuth connector, so
 `switch_workspace` works and a removed member falls back to personal. A key is
 rejected when unknown, revoked, or when the user is blocked (`WRK-007`).
+
+**OAuth access tokens** (`McpAccessService`, `MCP-010`) authenticate the same
+endpoint for assistants that sign people in (ChatGPT, claude.ai, Claude Code).
+Ringee runs no authorization server: Clerk is it, and the endpoint publishes
+that in its protected-resource metadata. `ClerkOAuthAccessTokenVerifier`
+(`@ringee/platform`) checks a JWT access token (RFC 9068, `typ: at+jwt`) against
+Clerk's published keys — signature, issuer, expiry — and an opaque one through
+Clerk's Backend API, keeping a verdict at most 30 s. The audience must name the
+endpoint the token reached, and a token that names organizations (picked on
+Clerk's consent screen) reaches only those, besides the personal workspace. A
+token never falls back to the key lookup, nor a key to OAuth. A JWT keeps working until it expires after a revocation, but every
+request re-reads the account (blocks, phone verification) and the workspace
+membership, like a key does.
 
 **`ringee login`** (`CliAuthService`) follows the OAuth 2.0 device authorization
 grant (RFC 8628) rather than a localhost redirect, so it also works over SSH and

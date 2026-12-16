@@ -1865,6 +1865,40 @@ calls are also counted as failures by the MCP usage observer.
 
 - **Source of truth:** `apps/backend/src/mcp/mcp.settings.ts`
 
+### MCP-010 — One MCP authentication layer: API key or OAuth, never one for the other
+
+The canonical MCP endpoint (`POST /api/mcp`) accepts a personal API key
+(`MCP-006`) or an OAuth 2.1 access token issued by Ringee's authorization server
+(Clerk). The credential's shape decides the mechanism — `X-Ringee-Api-Key` or a
+`ringee_sk_` bearer is a key, any other bearer an OAuth token — and a refused
+credential is never retried as the other kind. Both resolve the same way: the
+account that owns the credential (`AUTH-003`), the same account checks (blocked,
+`WRK-007`; phone verification owed), the user's active MCP workspace with
+membership re-checked, then the same tools and their workspace, member, billing
+and telephony rules.
+
+An OAuth token must name the endpoint it reached (RFC 8707 audience). The
+canonical endpoint requires its own resource and refuses a token without one;
+the ChatGPT app's transitional route accepts tokens issued for that app's own
+server and tokens without an audience — Clerk issues those while Include
+Audience is off or when a client sends no `resource`, whenever they were issued
+— so neither endpoint accepts the other's tokens, nor a token for any other
+resource. A token that names organizations — picked on the consent screen —
+acts, lists and switches only within those, besides the personal workspace. A
+Clerk session token is not an MCP credential. Every 401 carries the challenge
+OAuth clients discover sign-in from (`resource_metadata`, RFC 9728). OAuth grants no Ringee-specific scopes:
+access comes from the person's consent to the client.
+
+- **Source of truth:** `packages/services/src/services/mcp-access/mcp-access.service.ts`,
+  `apps/backend/src/api/guards/mcp-auth.guard.ts`,
+  `packages/platform/src/auth/clerk/clerk-oauth-access-token.verifier.ts`,
+  `apps/backend/src/mcp/mcp-oauth.metadata.ts`
+- **Why:** one server for every assistant (ChatGPT, Claude, other MCP
+  clients) without a second authentication implementation to drift apart, and
+  without a bad credential of one kind being salvaged by the other
+- **Risk if violated:** a fallback lets a refused token authenticate as
+  something else; a token minted for another resource is replayed here
+
 ## Calendars & meetings (`CAL`)
 
 ### CAL-001 — A booking belongs to exactly one Ringee calendar

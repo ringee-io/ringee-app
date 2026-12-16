@@ -8,3 +8,4 @@ export * from "./execution-context";
 export * from "./org-admin.guard";
 export * from "./sse-ticket";
 export * from "./frontend-origin";
+export * from "./oauth-access-token";

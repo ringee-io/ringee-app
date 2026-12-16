@@ -89,8 +89,28 @@ describe("executionContextOf", () => {
     assert.equal(other?.memberScopeUserId, undefined);
   });
 
-  it("builds an OAuth context for ChatGPT", () => {
-    const exec = executionContextOf(ctx, null, { authMethod: "oauth" }, null);
+  it("builds an OAuth context for any MCP client (MCP-010)", () => {
+    const exec = executionContextOf(
+      ctx,
+      "org:admin",
+      { authMethod: "oauth", oauthClientId: "client_claude" },
+      { name: "claude-ai", version: null },
+    );
+    assert.equal(exec?.source, "mcp");
+    assert.deepEqual(exec?.credential, {
+      method: "oauth",
+      id: "client_claude",
+    });
+    assert.equal(exec?.authority, "admin");
+  });
+
+  it("attributes the ChatGPT app's route to ChatGPT", () => {
+    const exec = executionContextOf(
+      ctx,
+      null,
+      { authMethod: "oauth", via: "chatgpt_app" },
+      null,
+    );
     assert.equal(exec?.source, "chatgpt");
     assert.equal(exec?.credential.method, "oauth");
   });

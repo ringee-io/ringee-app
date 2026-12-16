@@ -79,9 +79,10 @@ agents. A renamed or retightened tool schema breaks installed CLIs.
 
 ### MCP server (`apps/backend/src/mcp` + `packages/agent`)
 
-Transports: Streamable HTTP `POST /api/mcp` (stateless), SSE `/api/mcp/sse`,
-keyed connector URLs `/api/mcp/k/<key>/…` for clients that cannot send headers,
-and `/api/mcp/chatgpt/*` for the ChatGPT app. The tools are registered with
+Transports: Streamable HTTP `POST /api/mcp` (stateless, the canonical endpoint
+for every client), SSE `/api/mcp/sse`, keyed connector URLs `/api/mcp/k/<key>/…`
+for clients that can send neither a header nor OAuth, and `/api/mcp/chatgpt/*`
+for the ChatGPT app's own server while it migrates. The tools are registered with
 `@McpTool` in `apps/backend/src/mcp/mcp.func.ts`, and MCP clients receive the
 input schemas of `apps/backend/src/mcp/mcp.zod.ts`. `@ringee-io/agent` keeps a
 second set of schemas (validated by the CLI before it sends, and published by
@@ -94,9 +95,14 @@ required parameters and hints must match in both:
 `apps/backend/src/mcp/mcp.contract.spec.ts` refuses a breaking change to what
 MCP clients receive.
 
-Authorization is a personal API key (`ringee_sk_…`, `MCP-006`) or, for ChatGPT,
-a Clerk OAuth token. The old URLs with a user or organization UUID in the path
-answer 410 — see [SECURITY.md](SECURITY.md) and `DEBT-005`.
+Authorization is one layer with two mechanisms (`MCP-010`): a personal API key
+(`ringee_sk_…`, `MCP-006`) or an OAuth 2.1 access token from Clerk, Ringee's
+authorization server, bound to the endpoint it reached. OAuth clients discover
+it from the 401 challenge and
+`/.well-known/oauth-protected-resource/api/mcp`; Clerk must allow `openid` for
+dynamically registered clients (ChatGPT asks for it) and include the audience in
+tokens. The old URLs with a user or organization UUID in the path answer 410 —
+see [SECURITY.md](SECURITY.md) and `DEBT-005`.
 
 Business refusals carry `isError: true`, retaining JSON `ok: false` and `error`
 so the published CLI reports failure with exit code 1. Successful text payloads
@@ -269,9 +275,16 @@ that needs it.
 
 ### ChatGPT app (`apps/chatgpt-app`)
 
-OpenAI Apps SDK surface with server-rendered widget cards. Domain verification is
-served from `/.well-known/openai-apps-challenge`, excluded from the `/api` prefix
-in `main.ts`.
+OpenAI Apps SDK widget cards. The cards are built here and served by the
+canonical MCP endpoint too: `pnpm widgets:sync` copies the bundle into
+`apps/backend/src/generated/chatgpt-widgets` (a backend test fails while it is
+stale), and the card tools come from `CHATGPT_APP_CARD_TOOLS` in
+`packages/agent/src/operations/chatgpt-app.ts`, shared by both servers. The
+app's own MCP server (`chatgpt.ringee.io/mcp`) remains for connectors created
+against it: it opens `/api/mcp/chatgpt/sse` with the caller's token and returns
+the backend's 401/403 as is (`DEBT-022`). Domain verification is served from
+`/.well-known/openai-apps-challenge`, excluded from the `/api` prefix in
+`main.ts`.
 
 ### Attio app (`apps/attio`)
 

@@ -70,6 +70,38 @@ still cannot be addressed to a browser at all
 (`transport_cannot_reach_destination`). The migration above is what closes it,
 and it is also what `IVR` needs.
 
+### DEBT-022 — The ChatGPT app's own MCP server forwards its caller's token · Medium · Open
+
+**Where:** `apps/chatgpt-app/src/server` (`chatgpt.ringee.io/mcp`),
+`apps/backend/src/api/routes/mcp.chatgpt.controller.ts`
+
+**What:** connectors created against `chatgpt.ringee.io/mcp` reach Ringee
+through the app's own MCP server, which opens `/api/mcp/chatgpt/sse` with the
+OAuth token ChatGPT gave it. The MCP authorization spec asks a server not to pass
+its caller's token upstream. The backend verifies it with the shared layer
+(`MCP-010`) and the server returns the backend's 401/403 before answering, but
+that route still accepts tokens without an audience.
+
+**Direction:** ChatGPT uses the canonical endpoint, `POST /api/mcp`, which serves
+the same cards. Retire the app's server and `/api/mcp/chatgpt/*` in two steps:
+
+1. Measure the route's traffic. Its connections are the `McpUsageEvent` rows
+   with `authMethod = oauth` and `clientName = ringee-chatgpt-app`: the app's
+   server announces that name upstream and nothing else does (canonical OAuth
+   connections carry the assistant's own name; earlier builds of the server
+   sent the shared default `ringee-agent`). Wait until there are none for 30
+   days: a connector can sit idle, so a quiet week proves little.
+2. Before removing the code, make the route answer `410` with how to reconnect
+   (`https://api.ringee.io/api/mcp`), as the retired id URLs do (`DEBT-005`), so
+   an idle connector that wakes up learns what to do instead of failing
+   silently.
+
+**Rollback:** while the route exists, keep its audience check. A backend from
+before `MCP-010` accepts any opaque Clerk OAuth token there without looking at
+its audience, so rolling the API back after OAuth is enabled on the canonical
+endpoint lets canonical tokens through that route; changing the app's server
+alone does not prevent it.
+
 ### DEBT-002 — Migration state is ambiguous and partly untracked · Critical · Open
 
 **Where:** `packages/database/prisma/` — `migrations/`, `migrations-pending/`,

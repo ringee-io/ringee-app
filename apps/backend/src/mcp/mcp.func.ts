@@ -303,28 +303,51 @@ export class McpFunc {
     return { type: "personal" };
   }
 
+  /**
+   * An OAuth token granted to particular organizations (MCP-010) sees and
+   * selects only those, besides the personal workspace; any other credential
+   * sees every membership.
+   */
   @McpTool(catalogTool("list_workspaces"))
-  async listWorkspaces(ctx: OwnershipContext) {
-    return text(await this.organizationService.listWorkspaces(ctx.userId));
+  async listWorkspaces(
+    ctx: OwnershipContext,
+    _input?: unknown,
+    execution?: ExecutionContext,
+  ) {
+    return text(
+      await this.organizationService.listWorkspaces(
+        ctx.userId,
+        execution?.organizationGrants,
+      ),
+    );
   }
 
   @McpTool(catalogTool("switch_workspace"))
-  async switchWorkspace(ctx: OwnershipContext, input: SwitchWorkspaceInput) {
+  async switchWorkspace(
+    ctx: OwnershipContext,
+    input: SwitchWorkspaceInput,
+    execution?: ExecutionContext,
+  ) {
     const raw = input.workspaceId.trim();
+    const granted = execution?.organizationGrants;
 
     if (raw === "" || raw.toLowerCase() === "personal") {
       await this.organizationService.setActiveWorkspace(ctx.userId, null);
       return text({
         switched: true,
-        ...(await this.organizationService.listWorkspaces(ctx.userId)),
+        ...(await this.organizationService.listWorkspaces(ctx.userId, granted)),
       });
     }
 
     // Resolve against the user's memberships so we never trust an arbitrary id:
     // match by organization id first, then fall back to an exact (case-
-    // insensitive) name so the model can pass what the user said.
+    // insensitive) name so the model can pass what the user said. A token
+    // limited to some organizations cannot select another one: the selection
+    // is shared by every credential of the user, so it is refused before it
+    // is written.
     const memberships = await this.organizationService.listMembershipsForUser(
       ctx.userId,
+      granted,
     );
     const target =
       memberships.find((m) => m.id === raw) ??
@@ -339,7 +362,7 @@ export class McpFunc {
     await this.organizationService.setActiveWorkspace(ctx.userId, target.id);
     return text({
       switched: true,
-      ...(await this.organizationService.listWorkspaces(ctx.userId)),
+      ...(await this.organizationService.listWorkspaces(ctx.userId, granted)),
     });
   }
 

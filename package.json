@@ -18,6 +18,7 @@
     "parity:report": "node scripts/developer-platform/parity-report.mjs",
     "parity:check": "pnpm --filter @ringee-io/agent run test:catalog && pnpm --filter ./apps/backend run test:catalog && pnpm --filter ./apps/agent-cli run test:catalog && node scripts/developer-platform/parity-report.mjs --strict",
     "contracts:sync": "pnpm --filter @ringee-io/agent run contracts:sync",
+    "widgets:sync": "pnpm --filter @ringee-io/chatgpt-app run build:widgets && node apps/chatgpt-app/scripts/sync-backend-widgets.mjs",
     "docs:generate": "pnpm --filter @ringee-io/agent run docs:generate && pnpm --filter ./apps/agent-cli run docs:generate",
     "dev:frontend": "rm -rf apps/frontend/dist && pnpm --filter ./apps/frontend run dev",
     "dev:backend": "rm -rf apps/backend/dist && pnpm --filter ./apps/backend run dev",

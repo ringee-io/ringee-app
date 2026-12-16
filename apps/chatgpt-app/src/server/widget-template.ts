@@ -1,3 +1,8 @@
+import {
+  CHATGPT_CARD_MIME_TYPE,
+  chatgptCardTemplateUri,
+} from "@ringee-io/agent";
+
 /**
  * Builds the HTML resource ChatGPT renders for a component (the "MCP App" UI).
  *
@@ -9,10 +14,11 @@
  * Bundle is produced by `scripts/build-widgets.mjs` (esbuild + Tailwind) from
  * `widgets/entry.tsx`, which mounts the React components in `src/components`.
  */
-export const RESOURCE_MIME_TYPE = "text/html;profile=mcp-app";
+/** Shared with the canonical MCP endpoint, which serves the same cards. */
+export const RESOURCE_MIME_TYPE = CHATGPT_CARD_MIME_TYPE;
 
 export function widgetTemplateUri(component: string): string {
-  return `ui://ringee/${component}`;
+  return chatgptCardTemplateUri(component);
 }
 
 export interface WidgetAssets {

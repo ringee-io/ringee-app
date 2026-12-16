@@ -91,7 +91,6 @@ export const revealLead = defineOperation({
     idempotency: "none",
     billing: "provider_credits",
   },
-  ui: { component: "LeadSearchResults" },
   interfaces: {
     public: {
       status: "deferred",
@@ -153,7 +152,6 @@ export const importLeads = defineOperation({
     idempotency: "natural",
     billing: "none",
   },
-  ui: { component: "LeadSearchResults" },
   interfaces: {
     public: {
       status: "deferred",

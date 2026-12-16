@@ -7,6 +7,7 @@ describe("retired UUID MCP authorization", () => {
     const controller = new McpController(
       {} as never,
       {} as never,
+      {} as never,
     ) as unknown as {
       resolveContextById(id: string): Promise<unknown>;
       resolveOrgContext(

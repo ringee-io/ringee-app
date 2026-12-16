@@ -28,6 +28,18 @@ export function generatePersonalApiKey(): GeneratedPersonalApiKey {
   };
 }
 
+/**
+ * Whether a credential claims to be a personal API key. Decides which
+ * mechanism authenticates it on the MCP endpoint: a bearer with this prefix is
+ * checked as a key and nothing else, so a bad key never falls through to
+ * OAuth, and an OAuth token never reaches the key lookup (MCP-010).
+ */
+export function hasPersonalApiKeyPrefix(
+  value: string | undefined | null,
+): value is string {
+  return !!value && value.startsWith(PERSONAL_API_KEY_PREFIX);
+}
+
 export function isPersonalApiKeyShape(
   value: string | undefined | null,
 ): value is string {

@@ -18,9 +18,9 @@ import type { McpClientInfo } from "./personal-api-key.service";
 /** `clientInfo.name` the `ringee` CLI sends from 0.3.0 on. */
 export const RINGEE_CLI_CLIENT_NAME = "ringee-cli";
 /**
- * The name the shared agent client sent before the CLI identified itself. Over
- * a legacy connector URL it can only be the CLI; over OAuth it is the ChatGPT
- * app proxy, which is an MCP client in its own right.
+ * The name the shared agent client sends by default, and the CLI sent before
+ * it identified itself. Over a legacy connector URL it can only be the CLI.
+ * The ChatGPT app's own server announces `ringee-chatgpt-app` (DEBT-022).
  */
 const LEGACY_AGENT_CLIENT_NAME = "ringee-agent";
 
@@ -38,6 +38,12 @@ export interface McpConnectionMeta {
   authMethod: McpUsageAuthMethod;
   apiKeyId?: string | null;
   apiKeySource?: PersonalApiKeySource | null;
+  /** The OAuth client an `oauth` connection was granted to (attribution). */
+  oauthClientId?: string | null;
+  /** The organizations an `oauth` connection's token was granted, if limited. */
+  oauthOrganizations?: string[] | null;
+  /** Set when the connection is served for the ChatGPT app's endpoint. */
+  via?: "chatgpt_app";
 }
 
 export interface McpUsageStats {

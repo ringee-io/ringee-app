@@ -94,6 +94,7 @@ import {
 } from "./workspaces.js";
 
 export * from "./types.js";
+export * from "./chatgpt-app.js";
 
 /**
  * Every programmable operation (DP-202), one entry per row of

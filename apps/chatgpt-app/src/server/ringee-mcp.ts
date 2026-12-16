@@ -29,9 +29,13 @@ export function getRingeeClient(): RingeeClient {
  * it to the caller's Ringee user — or, when the Clerk session has an active
  * organization, to that organization. No account ids live in this proxy.
  *
- * Requires RINGEE_BACKEND_URL (the Ringee API origin).
+ * Requires RINGEE_BACKEND_URL (the Ringee API origin). `onHttpError` hears
+ * the status of every refused upstream request.
  */
-export function getRingeeClientForToken(token: string): RingeeClient {
+export function getRingeeClientForToken(
+  token: string,
+  onHttpError?: (status: number) => void,
+): RingeeClient {
   const backendUrl = process.env.RINGEE_BACKEND_URL;
   if (!backendUrl) {
     throw new Error(
@@ -44,7 +48,22 @@ export function getRingeeClientForToken(token: string): RingeeClient {
   const url = `${base}/api/mcp/chatgpt/sse`;
 
   // The token rides as the bearer on both the SSE stream and the POST messages.
-  return new RingeeClient({ url, apiKey: token });
+  // Every non-2xx status is reported: the SDK keeps it on a refused stream but
+  // not on a refused POST, so the caller could not tell a 401 from an outage.
+  const observedFetch: typeof fetch = async (input, init) => {
+    const response = await fetch(input, init);
+    if (!response.ok) onHttpError?.(response.status);
+    return response;
+  };
+  return new RingeeClient({
+    url,
+    apiKey: token,
+    fetch: observedFetch,
+    // The MCP client name this server announces upstream: how the backend's
+    // usage events tell its traffic apart (DEBT-022). Unique to this server —
+    // `ringee-agent` is every other agent client's default — so keep it.
+    clientName: "ringee-chatgpt-app",
+  });
 }
 
 /** Base URL where this Next app is hosted (for widget asset URLs). */

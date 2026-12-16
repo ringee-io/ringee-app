@@ -9,19 +9,18 @@ import {
   type ResolvedPersonalApiKey,
 } from "@ringee/services";
 import type { Request } from "express";
-
-const API_KEY_HEADER = "x-ringee-api-key";
-const BEARER_PREFIX = "bearer ";
+import { readAgentCredential } from "./mcp-auth.guard";
 
 export interface PersonalApiKeyRequest extends Request {
   personalApiKeyAuth: ResolvedPersonalApiKey;
 }
 
 /**
- * Authenticates the agent surfaces (MCP endpoint, CLI helpers) with a personal
- * API key, sent as `Authorization: Bearer ringee_sk_…` (or `X-Ringee-Api-Key`).
- * The ownership context comes from the stored key and the user's active
- * workspace — never from anything else the client sends.
+ * Authenticates the surfaces that take a personal API key only — the MCP SSE
+ * transport and the CLI helpers — sent as `Authorization: Bearer ringee_sk_…`
+ * (or `X-Ringee-Api-Key`). The ownership context comes from the stored key and
+ * the user's active workspace — never from anything else the client sends.
+ * The Streamable HTTP endpoint also takes OAuth: see `McpAuthGuard`.
  */
 @Injectable()
 export class PersonalApiKeyGuard implements CanActivate {
@@ -29,7 +28,7 @@ export class PersonalApiKeyGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<PersonalApiKeyRequest>();
-    const rawKey = this.readApiKey(request);
+    const rawKey = readAgentCredential(request)?.value;
     if (!rawKey) {
       context
         .switchToHttp()
@@ -42,38 +41,5 @@ export class PersonalApiKeyGuard implements CanActivate {
 
     request.personalApiKeyAuth = await this.apiKeys.authenticate(rawKey);
     return true;
-  }
-
-  private readApiKey(request: Request): string | undefined {
-    const customHeader = this.singleHeader(request.headers[API_KEY_HEADER]);
-    const authorization = this.singleHeader(request.headers.authorization);
-
-    if (customHeader && authorization) {
-      throw new UnauthorizedException(
-        "Send the API key in either X-Ringee-Api-Key or Authorization, not both",
-      );
-    }
-    if (customHeader) return customHeader;
-    if (!authorization) return undefined;
-
-    const value = authorization.trim();
-    if (
-      value.length <= BEARER_PREFIX.length ||
-      value.slice(0, BEARER_PREFIX.length).toLowerCase() !== BEARER_PREFIX
-    ) {
-      return undefined;
-    }
-    return value.slice(BEARER_PREFIX.length).trim() || undefined;
-  }
-
-  private singleHeader(
-    value: string | string[] | undefined,
-  ): string | undefined {
-    if (Array.isArray(value)) {
-      throw new UnauthorizedException(
-        "Multiple API key headers are not allowed",
-      );
-    }
-    return value?.trim() || undefined;
   }
 }

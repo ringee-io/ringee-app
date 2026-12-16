@@ -21,12 +21,13 @@
     ]
   },
   "mcp": {
-    "endpoint": "https://TODO-your-host/mcp",
+    "endpoint": "https://api.ringee.io/api/mcp",
     "transport": "streamable-http",
     "auth": {
       "type": "oauth2.1",
-      "protectedResourceMetadata": "https://TODO-your-host/.well-known/oauth-protected-resource",
-      "scopes": ["ringee:use"]
+      "protectedResourceMetadata": "https://api.ringee.io/.well-known/oauth-protected-resource/api/mcp",
+      "authorizationServer": "https://clerk.ringee.io",
+      "scopes": ["openid", "profile", "email"]
     }
   },
   "tools": [
