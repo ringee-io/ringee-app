@@ -1,6 +1,6 @@
 # Ringee CLI changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-15)
 
 - Added `ringee call <tool> --input '<JSON object>'`. A tool in the local
   catalog follows its catalog policy: it needs `--yes` when that policy asks

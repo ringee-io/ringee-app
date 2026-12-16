@@ -8,7 +8,7 @@ Keys are 1–255 characters and accept letters, digits and `._:@/+=~-`.
 | ---------- | -------------------------------------------------------------------------- |
 | Public API | `Idempotency-Key` header on `POST /api/v1/ai-voice-agents/{agentId}/calls` |
 | MCP        | `idempotencyKey` argument to `start_ai_voice_agent_call`                   |
-| Source CLI | `--idempotency-key` on `ringee voice-agents call`                          |
+| CLI 0.4.0+ | `--idempotency-key` on `ringee voice-agents call`                          |
 
 Public API keys are scoped to the authenticated integration. MCP and CLI
 keys are scoped to the authenticated user and active workspace. Use the same

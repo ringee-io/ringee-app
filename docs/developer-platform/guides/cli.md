@@ -24,11 +24,10 @@ to verify the MCP connection. Run `ringee logout` to revoke a saved terminal log
 
 ## Generic tool invocation
 
-The source CLI adds `ringee call`. From a Ringee checkout with dependencies
-installed, try it with a read tool.
+CLI 0.4.0 adds `ringee call`. Try it with a read tool.
 
 ```bash
-pnpm ringee call search_contacts --input '{"query":"acme","limit":5}' --json
+ringee call search_contacts --input '{"query":"acme","limit":5}' --json
 ```
 
 Use `--input` for a JSON object with the tool's arguments. Pass `--yes` after
@@ -37,9 +36,9 @@ confirmation requirement. A tool absent from the local catalog needs
 `--yes` unless the server explicitly marks it read-only. Include any
 confirmation fields the tool schema requires in the JSON itself.
 
-Use `--json` to consume command results in scripts. The source CLI exits 1
+Use `--json` to consume command results in scripts. Since 0.4.0 the CLI exits 1
 on a refusal, including on older servers that report it as `ok: false`.
-With the published CLI 0.3.0, [also check the JSON result for a refusal](errors.md#mcp-and-cli).
+With CLI 0.3.0 or earlier, [also check the JSON result for a refusal](errors.md#mcp-and-cli).
 
 [CLI reference](../generated/cli.md) ·
 [MCP tools and inputs](../generated/mcp-tools.md) · [Errors](errors.md)
