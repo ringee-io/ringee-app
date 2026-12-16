@@ -623,6 +623,57 @@ describe("VoiceAgentCallService.startCallForClient (HOOK-008)", () => {
     assert.equal(clientIdempotencyKey("integration-1", "k"), a);
   });
 
+  it("isolates a personal key from integration, other-user and other-workspace keys", () => {
+    const scopes = [
+      "integration-1",
+      "personal:user-1:org-1",
+      "personal:user-2:org-1",
+      "personal:user-1:org-2",
+      "personal:user-1:personal",
+    ];
+    assert.equal(
+      new Set(scopes.map((scope) => clientIdempotencyKey(scope, "same-key")))
+        .size,
+      scopes.length,
+    );
+  });
+
+  for (const source of ["agent_api", "agent_mcp"] as const) {
+    it(`preserves ${source} dispatch and queuing when starting with a client key`, async () => {
+      const inputs: Array<Record<string, any>> = [];
+      const service = Object.assign(
+        Object.create(VoiceAgentCallService.prototype),
+        {
+          agentCalls: { findByIdempotencyKey: async () => null },
+          startCall: async (
+            _ctx: unknown,
+            _agentId: string,
+            input: Record<string, unknown>,
+          ) => {
+            inputs.push(input);
+            return { id: "call", status: "queued" };
+          },
+        },
+      ) as VoiceAgentCallService;
+      await service.startCallForClient(
+        CTX,
+        "agent-1",
+        { to: TO },
+        {
+          scope: "personal:user-1:org-1",
+          idempotencyKey: "same-key",
+          dispatchSource: source,
+        },
+      );
+      assert.equal(inputs[0].dispatch.source, source);
+      assert.equal(inputs[0].dispatch.queue, true);
+      assert.equal(
+        inputs[0].idempotencyKey,
+        clientIdempotencyKey("personal:user-1:org-1", "same-key"),
+      );
+    });
+  }
+
   it("answers a retry with the original call and places nothing", async () => {
     const { service, placed, contacts, createdAgentCalls } = build({
       usable: [NUMBERS.miami],

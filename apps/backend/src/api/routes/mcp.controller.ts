@@ -43,9 +43,11 @@ export class McpController {
   //  GET /api/mcp/connection-info
   //
   //  `endpoint` / `sseEndpoint` are the API-key URLs (the recommended way to
-  //  connect): the same for everyone, the key carries the identity. `url` is
-  //  the legacy capability URL that embeds the Ringee internal IDs, kept for
-  //  clients that cannot send headers.
+  //  connect): the same for everyone, the key carries the identity. Clients
+  //  that cannot send headers get a keyed URL from `POST connector-url`. `url`
+  //  was the capability URL with the Ringee user and organization ids in it;
+  //  those answer 410 (DEBT-005), so it is always null, and it stays in the
+  //  response because the dashboard reads it.
   // ──────────────────────────────────────────────────────────────────────
 
   @Get("connection-info")
@@ -61,17 +63,12 @@ export class McpController {
       sseEndpoint: `${endpoint}/sse`,
     };
 
-    // The old id-based URL is offered only while it still works.
-    const legacy = apiConfiguration.MCP_LEGACY_UUID_URLS;
-
     if (user.activeOrgId) {
       return {
         mode: "organization" as const,
         userId: user.id,
         organizationId: user.activeOrgId,
-        url: legacy
-          ? `${baseUrl}${GLOBAL_PREFIX}/mcp/${user.id}/${user.activeOrgId}/sse`
-          : null,
+        url: null,
         ...apiKeyEndpoints,
       };
     }
@@ -80,7 +77,7 @@ export class McpController {
       mode: "freelancer" as const,
       userId: user.id,
       organizationId: null,
-      url: legacy ? `${baseUrl}${GLOBAL_PREFIX}/mcp/${user.id}/sse` : null,
+      url: null,
       ...apiKeyEndpoints,
     };
   }
@@ -141,6 +138,7 @@ export class McpController {
       `${GLOBAL_PREFIX}/mcp/k/${key}/messages`,
       res,
       keyMeta(auth),
+      auth.role,
     );
   }
 
@@ -164,6 +162,7 @@ export class McpController {
       res,
       body,
       keyMeta(auth),
+      auth.role,
     );
   }
 
@@ -214,7 +213,7 @@ export class McpController {
   @UseGuards(PersonalApiKeyGuard)
   @Get("sse")
   async apiKeySse(@Req() req: PersonalApiKeyRequest, @Res() res: Response) {
-    const { ctx, apiKey } = req.personalApiKeyAuth;
+    const { ctx, apiKey, role } = req.personalApiKeyAuth;
     await this.mcpService.openSseSession(
       ctx,
       `${GLOBAL_PREFIX}/mcp/messages`,
@@ -224,6 +223,7 @@ export class McpController {
         apiKeyId: apiKey.id,
         apiKeySource: apiKey.source,
       },
+      role,
     );
   }
 
@@ -239,12 +239,20 @@ export class McpController {
     if (!sessionId) {
       throw new HttpException("Missing sessionId", 400);
     }
-    const { ctx, apiKey } = req.personalApiKeyAuth;
-    await this.mcpService.handlePostMessage(ctx, sessionId, req, res, body, {
-      authMethod: "api_key",
-      apiKeyId: apiKey.id,
-      apiKeySource: apiKey.source,
-    });
+    const { ctx, apiKey, role } = req.personalApiKeyAuth;
+    await this.mcpService.handlePostMessage(
+      ctx,
+      sessionId,
+      req,
+      res,
+      body,
+      {
+        authMethod: "api_key",
+        apiKeyId: apiKey.id,
+        apiKeySource: apiKey.source,
+      },
+      role,
+    );
   }
 
   // ──────────────────────────────────────────────────────────────────────

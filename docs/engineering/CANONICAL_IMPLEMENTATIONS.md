@@ -5,21 +5,23 @@ Adding a second implementation of one of these is a defect, not a refactor.
 
 ## Tenancy and identity
 
-| Responsibility                        | Owner                                                                        |
-| ------------------------------------- | ---------------------------------------------------------------------------- |
-| Ownership context from a request user | `createOwnershipContext` — `packages/platform/src/auth/ownership.types.ts`   |
-| Prisma filter for a workspace         | `buildOwnershipFilter` — same file                                           |
-| Ownership fields on create            | `buildOwnershipData` — same file                                             |
-| Is a loaded row in this workspace     | `isInWorkspace` / `isSameWorkspace` / `workspaceOf` — same file (WRK-002)    |
-| Workspace member / admin, either type | `OrganizationRepository.isWorkspaceMember` / `isWorkspaceAdmin`              |
-| Member narrowing on list endpoints    | `resolveMemberFilter` — same file                                            |
-| Analytics scoping                     | `createDashboardContext` — same file                                         |
-| Current user in a controller          | `@CurrentUser()` — `platform/src/auth/clerk/current.user.ts`                 |
-| Org-admin gate                        | `@OrgAdminOnly()` / `OrgAdminGuard` — `platform/src/auth/org-admin.guard.ts` |
-| Staff gate                            | `@SuperAdminOnly()` — `apps/backend/src/api/guards/super-admin.guard.ts`     |
-| Client-side role state                | `useOrgRole()` — `packages/frontend-shared/src/hooks/use-org-role.ts`        |
-| Creating a login (+ emailed password) | `AccountProvisioningService` — `services/accounts/` (LIFE-005)               |
-| Vetting a demo request                | `DemoRequestReviewService` — `services/demo-requests/` (LIFE-004)            |
+| Responsibility                            | Owner                                                                                                                                                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ownership context from a request user     | `createOwnershipContext` — `packages/platform/src/auth/ownership.types.ts`                                                                                                                                           |
+| Prisma filter for a workspace             | `buildOwnershipFilter` — same file                                                                                                                                                                                   |
+| Ownership fields on create                | `buildOwnershipData` — same file                                                                                                                                                                                     |
+| Is a loaded row in this workspace         | `isInWorkspace` / `isSameWorkspace` / `workspaceOf` — same file (WRK-002)                                                                                                                                            |
+| Workspace member / admin, either type     | `OrganizationRepository.isWorkspaceMember` / `isWorkspaceAdmin`                                                                                                                                                      |
+| Principal, authority, source of a request | `ExecutionContext` factories (`fromIntegrationKey`, `fromPersonalKey`, `fromOAuthUser`, `fromClerkUser`) — `platform/src/auth/execution-context.ts` (DP-201); existing services still take `toOwnershipContext(ctx)` |
+| Agent credential's workspace and role     | `OrganizationService.getActiveWorkspace` (one membership read; MCP-006)                                                                                                                                              |
+| Member narrowing on list endpoints        | `resolveMemberFilter` — same file                                                                                                                                                                                    |
+| Analytics scoping                         | `createDashboardContext` — same file                                                                                                                                                                                 |
+| Current user in a controller              | `@CurrentUser()` — `platform/src/auth/clerk/current.user.ts`                                                                                                                                                         |
+| Org-admin gate                            | `@OrgAdminOnly()` / `OrgAdminGuard` — `platform/src/auth/org-admin.guard.ts`                                                                                                                                         |
+| Staff gate                                | `@SuperAdminOnly()` — `apps/backend/src/api/guards/super-admin.guard.ts`                                                                                                                                             |
+| Client-side role state                    | `useOrgRole()` — `packages/frontend-shared/src/hooks/use-org-role.ts`                                                                                                                                                |
+| Creating a login (+ emailed password)     | `AccountProvisioningService` — `services/accounts/` (LIFE-005)                                                                                                                                                       |
+| Vetting a demo request                    | `DemoRequestReviewService` — `services/demo-requests/` (LIFE-004)                                                                                                                                                    |
 
 ## Money
 
@@ -203,6 +205,8 @@ See [ANALYTICS.md](ANALYTICS.md).
 
 | Responsibility                            | Owner                                                                                                                                                                       |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Programmable contact writes               | `ContactService.createContact`, `upsertContact`, `updateContact` and `deleteConfirmed` (HOOK-009, MCP-002)                                                                  |
+| Add a note to a workspace contact         | `ContactService.addNoteForOwner` saves against the scoped parent and emits `note.created` (HOOK-012)                                                                        |
 | Reading a contacts CSV                    | `ContactService.parseContactsCsv` — Contacts, Lists and campaign leads (columns: `platform/src/dtos/csv-import.schema.ts`; Apollo/Prospeo exports: `csv-import.formats.ts`) |
 | Writing CSV rows as contacts              | `ContactService.importContacts` (Contacts page), `importParsedContacts` (also returns each row's contact id). Campaign leads still keep a copy.                             |
 | Contact lists: visibility and permissions | `ContactListService` — `services/contact-lists/` (LIST-001..LIST-004)                                                                                                       |
@@ -251,37 +255,38 @@ pick the one matching your runtime.
 
 ## Frontend
 
-| Responsibility                 | Owner                                                                                                         |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Client HTTP                    | `useApi()` → `ApiClient` — `frontend-shared/src/hooks/use.api.ts`, `lib/api.ts`                               |
-| Server-component HTTP          | `apiServer` — `frontend-shared/src/lib/api.server.ts`                                                         |
-| Device identity                | `getRingeeDeviceId` / `DEVICE_ID_HEADER` — `frontend-shared/src/realtime/device-id`                           |
-| UI primitives                  | `frontend-shared/src/components/ui`                                                                           |
-| Form controls                  | `frontend-shared/src/components/forms/form-*`                                                                 |
-| Tables                         | `useDataTable` + `config/data-table.ts`                                                                       |
-| Admin page gate                | `RoleGuard` — `frontend-shared/src/components/role-guard.tsx`                                                 |
-| AI Voice Agents nav access     | `useVoiceAgentModuleAccess` / `isNavItemAvailable` — `frontend-shared/src/hooks/use-voice-agent-access.ts`    |
-| Realtime user events           | `frontend-shared/src/realtime/user-events-client.ts`                                                          |
-| Realtime socket mount          | `AccountLockdownProvider` — `features/security/components/account-lockdown-provider.tsx`                      |
-| Inbound call offers (client)   | `features/calls/store/inbound-offers.store.ts`                                                                |
-| Manual dial, from any surface  | `useDial` — `apps/frontend/src/features/calls/hooks/use.dial.ts`                                              |
-| DNC confirmation before a dial | `confirmDncCall` → `DncPromptDialog` — `features/calls/store/dnc-prompt.store.ts`                             |
-| Public-number warning (dial)   | `confirmPublicNumberCall` → `PublicNumberPromptDialog` — `features/calls/store/public-number-prompt.store.ts` |
-| Campaign calling session UI    | `AgentSessionDialog` → `AgentWorkspace` — `features/dialer/components/`                                       |
-| Starting a campaign session    | `AgentWorkspace` (`useDialerSession`); from elsewhere `AgentSessionDialog autoStart` + `SessionStartCard`     |
-| A campaign's calling window    | `useCallingWindowText` — `features/campaigns/lib/calling-window.ts`                                           |
-| Selling the Organization plan  | `OrganizationUpgradePanel` — `frontend-shared/src/components/organization-upgrade-panel.tsx`                  |
-| Ringee logo mark (the globe)   | `RingeeMark` / `RINGEE_MARK_PATH` — `frontend-shared/src/components/ringee-mark.tsx`                          |
-| Campaign disposition write     | `useDisposeLead` — `apps/frontend/src/features/dialer/hooks/use-dispose-lead.ts`                              |
-| Campaign outcome buttons       | `DispositionGrid` — `apps/frontend/src/features/dialer/components/disposition-grid.tsx`                       |
-| Manual post-call buttons       | `PostCallView` — `packages/dialer-ui` (workspace dispositions via `DialerDataClient.listDispositions`)        |
-| Workspace dispositions (UI)    | `DispositionsPanel` (`#settings/dispositions`), `useWorkspaceDispositions` — `features/dispositions/`         |
-| Picking a campaign's set       | `DispositionPicker` — `features/dispositions/components/disposition-picker.tsx`                               |
-| Canonical outcome → label      | `useEnumLabels().outcome` — `features/call-detail/lib/labels.ts` (`calls.detail.outcomes.*`)                  |
-| Playing / saving a recording   | `decryptRecordingToBlob` / `downloadRecording` — `frontend-shared/src/lib/crypto.ts` (REC-001)                |
-| "Download recording" control   | `RecordingDownloadButton` — `features/recordings/components/recording-download-button.tsx`                    |
-| Validation 400 → `fields` map  | `validationExceptionFactory` — `apps/backend/src/api/validation-error.ts`                                     |
-| `ApiError` → sentence / fields | `describeApiError`, `fieldErrorsFrom` — `features/ai-voice-agents/lib/api-error.ts`                           |
+| Responsibility                         | Owner                                                                                                             |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Client HTTP                            | `useApi()` → `ApiClient` — `frontend-shared/src/hooks/use.api.ts`, `lib/api.ts`                                   |
+| Server-component HTTP                  | `apiServer` — `frontend-shared/src/lib/api.server.ts`                                                             |
+| Device identity                        | `getRingeeDeviceId` / `DEVICE_ID_HEADER` — `frontend-shared/src/realtime/device-id`                               |
+| UI primitives                          | `frontend-shared/src/components/ui`                                                                               |
+| Form controls                          | `frontend-shared/src/components/forms/form-*`                                                                     |
+| Tables                                 | `useDataTable` + `config/data-table.ts`                                                                           |
+| Admin page gate                        | `RoleGuard` — `frontend-shared/src/components/role-guard.tsx`                                                     |
+| AI Voice Agents nav access             | `useVoiceAgentModuleAccess` / `isNavItemAvailable` — `frontend-shared/src/hooks/use-voice-agent-access.ts`        |
+| Realtime user events                   | `frontend-shared/src/realtime/user-events-client.ts`                                                              |
+| Realtime socket mount                  | `AccountLockdownProvider` — `features/security/components/account-lockdown-provider.tsx`                          |
+| Inbound call offers (client)           | `features/calls/store/inbound-offers.store.ts`                                                                    |
+| Manual dial, from any surface          | `useDial` — `apps/frontend/src/features/calls/hooks/use.dial.ts`                                                  |
+| DNC confirmation before a dial         | `confirmDncCall` → `DncPromptDialog` — `features/calls/store/dnc-prompt.store.ts`                                 |
+| Public-number warning (dial)           | `confirmPublicNumberCall` → `PublicNumberPromptDialog` — `features/calls/store/public-number-prompt.store.ts`     |
+| Campaign calling session UI            | `AgentSessionDialog` → `AgentWorkspace` — `features/dialer/components/`                                           |
+| Starting a campaign session            | `AgentWorkspace` (`useDialerSession`); from elsewhere `AgentSessionDialog autoStart` + `SessionStartCard`         |
+| A campaign's calling window            | `useCallingWindowText` — `features/campaigns/lib/calling-window.ts`                                               |
+| Selling the Organization plan          | `OrganizationUpgradePanel` — `frontend-shared/src/components/organization-upgrade-panel.tsx`                      |
+| Ringee logo mark (the globe)           | `RingeeMark` / `RINGEE_MARK_PATH` — `frontend-shared/src/components/ringee-mark.tsx`                              |
+| Campaign disposition write             | `useDisposeLead` — `apps/frontend/src/features/dialer/hooks/use-dispose-lead.ts`                                  |
+| Campaign outcome buttons               | `DispositionGrid` — `apps/frontend/src/features/dialer/components/disposition-grid.tsx`                           |
+| Manual post-call buttons               | `PostCallView` — `packages/dialer-ui` (workspace dispositions via `DialerDataClient.listDispositions`)            |
+| Workspace dispositions (UI)            | `DispositionsPanel` (`#settings/dispositions`), `useWorkspaceDispositions` — `features/dispositions/`             |
+| Picking a campaign's set               | `DispositionPicker` — `features/dispositions/components/disposition-picker.tsx`                                   |
+| Canonical outcome → label              | `useEnumLabels().outcome` — `features/call-detail/lib/labels.ts` (`calls.detail.outcomes.*`)                      |
+| Playing / saving a recording           | `decryptRecordingToBlob` / `downloadRecording` — `frontend-shared/src/lib/crypto.ts` (REC-001)                    |
+| Recording reference for events and MCP | `callRecordingData` — `services/custom-integrations/custom-integration-event-builders.ts`; latest public mp3 only |
+| "Download recording" control           | `RecordingDownloadButton` — `features/recordings/components/recording-download-button.tsx`                        |
+| Validation 400 → `fields` map          | `validationExceptionFactory` — `apps/backend/src/api/validation-error.ts`                                         |
+| `ApiError` → sentence / fields         | `describeApiError`, `fieldErrorsFrom` — `features/ai-voice-agents/lib/api-error.ts`                               |
 
 ## Security primitives
 
@@ -303,6 +308,21 @@ pick the one matching your runtime.
 | `ringee login` device flow    | `CliAuthService` — `services/mcp-access/cli-auth.service.ts`                   |
 | MCP / CLI usage metrics       | `McpUsageService` — `services/mcp-access/mcp-usage.service.ts`                 |
 | Key / device-code generation  | `platform/src/api-keys/personal-api-key.util.ts`                               |
+
+## Programmable operations (Public API, MCP, CLI)
+
+| Responsibility                                   | Owner                                                                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Every programmable operation and its policy      | Operation catalog — `packages/agent/src/operations` (DP-202)                                                 |
+| MCP tool inputs (one schema set)                 | `packages/agent/src/schemas` (`…Shape`); the backend compiles `apps/backend/src/generated/agent-contracts`   |
+| Registering an MCP tool                          | `@McpTool(catalogTool(name))` — `apps/backend/src/mcp/mcp.tools.ts` (DP-203)                                 |
+| Structured MCP results                           | `McpSettings.build` (the text block's JSON as `structuredContent`, DP-204)                                   |
+| `TOOL_CATALOG` (CLI, ChatGPT app, prompts)       | Derived from the catalog — `packages/agent/src/tools/catalog.ts`                                             |
+| Parity matrix, MCP / CLI / OpenAPI references    | Generated: `pnpm docs:generate` → `docs/developer-platform/` (DP-206)                                        |
+| Agent workspace picker                           | `OrganizationService.listWorkspaces`                                                                         |
+| One day of activity (calls, callbacks, meetings) | `DashboardService.getDayActivity`; windows from `dayWindow` / `resolveDashboardRange` (`dashboard-range.ts`) |
+| An AI pipeline's results for one context         | `PipelineResultsService.getResults` — `services/ai-pipeline/`                                                |
+| Importing lead search results                    | `LeadSearchService.importFromJob` (picks from the job's own snapshot)                                        |
 
 ## Provider registries
 

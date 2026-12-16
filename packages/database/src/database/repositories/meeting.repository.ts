@@ -1471,8 +1471,8 @@ export class MeetingRepository {
 
   /** Cancels a meeting; its version moves so nothing planned for it runs. */
   async cancel(id: string): Promise<Meeting> {
-    return this.prisma.meeting.update({
-      where: { id },
+    const [cancelled] = await this.prisma.meeting.updateManyAndReturn({
+      where: { id, status: { not: MeetingStatus.cancelled } },
       data: {
         status: MeetingStatus.cancelled,
         cancelledAt: new Date(),
@@ -1480,6 +1480,13 @@ export class MeetingRepository {
       },
       include: { contact: true },
     });
+    return (
+      cancelled ??
+      this.prisma.meeting.findUniqueOrThrow({
+        where: { id },
+        include: { contact: true },
+      })
+    );
   }
 
   /**
@@ -1812,9 +1819,14 @@ export class MeetingRepository {
   async findByIdForOwner(
     ctx: OwnershipContext,
     id: string,
+    memberUserId?: string,
   ): Promise<Meeting | null> {
     return this.prisma.meeting.findFirst({
-      where: { id, ...buildOwnershipFilter(ctx) },
+      where: {
+        id,
+        ...buildOwnershipFilter(ctx),
+        ...(ctx.organizationId && memberUserId && { userId: memberUserId }),
+      },
     });
   }
 

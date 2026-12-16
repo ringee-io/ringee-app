@@ -135,13 +135,18 @@ describe(
         context?: OwnershipContext;
         agentId?: string;
         variables?: Record<string, string>;
+        dispatchSource?: "agent_api" | "agent_mcp";
       } = {},
     ) =>
       svc.startCallForClient(
         options.context ?? ctx,
         options.agentId ?? agent.id,
         { to, variables: options.variables },
-        { scope: options.scope ?? "integration-a", idempotencyKey: key },
+        {
+          scope: options.scope ?? "integration-a",
+          idempotencyKey: key,
+          dispatchSource: options.dispatchSource,
+        },
       );
 
     const rowsForKey = (scope: string, key: string) =>
@@ -256,6 +261,25 @@ describe(
         start(service(), "shared-key", to, { scope: "integration-b" }),
       ]);
       assert.notEqual(a.id, b.id);
+      assert.equal(provider.dials.length, 2);
+    });
+
+    it("places one call for concurrent MCP starts and separates the same REST key (DP-104)", async () => {
+      reset();
+      const to = phone();
+      const scope = `personal:${ctx.userId}:${ctx.organizationId}`;
+      const results = await Promise.all(
+        Array.from({ length: 10 }, () =>
+          start(service(), "mcp-race", to, {
+            scope,
+            dispatchSource: "agent_mcp",
+          }),
+        ),
+      );
+      assert.equal(new Set(results.map((result) => result.id)).size, 1);
+      assert.equal(provider.dials.length, 1);
+      const integration = await start(service(), "mcp-race", to);
+      assert.notEqual(integration.id, results[0].id);
       assert.equal(provider.dials.length, 2);
     });
 

@@ -205,11 +205,12 @@ export function buildCallDetailData(
 }
 
 /** The shareable recording, with the archive row's facts when one exists. */
-function callRecordingData(
-  call: Pick<CallEventDetail, "recordings" | "publicRecordings">,
-): Record<string, unknown> | undefined {
-  const shared = call.publicRecordings[0];
-  const archived = call.recordings[call.recordings.length - 1];
+export function callRecordingData(call: {
+  publicRecordings?: Pick<Recording, "url">[];
+  recordings?: Pick<Recording, "id" | "status" | "format" | "durationSec">[];
+}) {
+  const shared = call.publicRecordings?.[0];
+  const archived = call.recordings?.at(-1);
   if (!shared && !archived) return undefined;
   return {
     recordingId: archived?.id,

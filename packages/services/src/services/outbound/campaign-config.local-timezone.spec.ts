@@ -92,6 +92,7 @@ describe("campaign local-timezone configuration", () => {
       Object.create(CampaignConfigService.prototype),
       {
         getCampaignWithAuth: async () => ({ ...campaign }),
+        organizations: { isWorkspaceAdmin: async () => true },
         dispositionService: {
           listByCampaign: async () => [{ id: "disposition" }],
         },
@@ -419,6 +420,7 @@ describe("campaign lead schedule visibility", () => {
       {} as never,
       {} as never,
       {} as never,
+      { isWorkspaceAdmin: async () => true } as never,
     );
     const displayed = await service.getLeads(ctx, campaign.id);
     assert.deepEqual(

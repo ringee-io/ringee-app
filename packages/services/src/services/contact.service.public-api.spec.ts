@@ -2,12 +2,30 @@ import "reflect-metadata";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
-import { ContactService } from "./contact.service";
-import { normalizePhoneE164 } from "@ringee/platform";
+import {
+  ContactDeleteConfirmationError,
+  ContactService,
+} from "./contact.service";
+import {
+  fromIntegrationKey,
+  fromOAuthUser,
+  fromPersonalKey,
+  normalizePhoneE164,
+} from "@ringee/platform";
 
 type Row = Record<string, any>;
 
 const CTX = { userId: "user-1", organizationId: "org-1" };
+const INTEGRATION = fromIntegrationKey({
+  ...CTX,
+  integrationId: "integration-1",
+});
+const MEMBER = fromPersonalKey({
+  ...CTX,
+  role: "org:member",
+  apiKeyId: "key-1",
+  clientName: "ringee-cli",
+});
 
 /**
  * A ContactService over an in-memory phone book, so the upsert and the
@@ -81,23 +99,18 @@ function setup(initial: Row[] = []) {
         rows.set(row.id, row);
         return { contact: row, created: true };
       },
-      update: async (id: string, data: Row) => {
-        updated.push({ id, data });
-        const merged = { ...byId(id), ...stripUndefined(data) };
-        rows.set(id, merged);
-        return merged;
-      },
       // The write is conditional on the number it was found by, as the
       // repository's single UPDATE … WHERE is, and the tags go with it.
-      updateIfPhoneUnchanged: async (
+      updateForOwner: async (
         _ctx: unknown,
         id: string,
-        phone: string,
         data: Row,
         tagIds?: string[],
+        phone?: string,
       ) => {
         const row = live(byId(id));
-        if (!row || row.phoneNumber !== phone) return null;
+        if (!row || (phone !== undefined && row.phoneNumber !== phone))
+          return null;
         updated.push({ id, data });
         if (tagIds) tagSets.push({ id, tagIds });
         const merged = { ...row, ...stripUndefined(data) };
@@ -138,9 +151,6 @@ function setup(initial: Row[] = []) {
     },
     tagRepo: {
       findOwnedIds: async () => [],
-      setContactTags: async (id: string, tagIds: string[]) => {
-        tagSets.push({ id, tagIds });
-      },
     },
     validateOwnedTagIds: async (_ctx: unknown, ids?: string[]) => ids ?? [],
   }) as ContactService;
@@ -363,19 +373,16 @@ describe("ContactService.upsertContact (HOOK-009)", () => {
 
   it("gives a created contact the default source and leaves an existing one's alone", async () => {
     const fresh = setup();
-    await fresh.service.upsertContact(
-      CTX,
-      { phoneNumber: "+14155550100" },
-      { defaultSource: "api" },
-    );
+    await fresh.service.upsertContact(INTEGRATION, {
+      phoneNumber: "+14155550100",
+    });
     assert.equal(fresh.created[0]!.source, "api");
 
     const existing = setup([{ ...ADA, source: "csv_import" }]);
-    await existing.service.upsertContact(
-      CTX,
-      { phoneNumber: "+14155550100", jobTitle: "Founder" },
-      { defaultSource: "api" },
-    );
+    await existing.service.upsertContact(MEMBER, {
+      phoneNumber: "+14155550100",
+      jobTitle: "Founder",
+    });
     assert.equal(existing.updated[0]!.data.source, undefined);
     assert.equal(existing.rows.get("contact-ada")!.source, "csv_import");
   });
@@ -403,9 +410,37 @@ describe("ContactService.createContact", () => {
     assert.equal(contact.phoneNumber, "+14155550100");
     assert.equal(created.length, 1);
   });
+
+  it("attributes create and upsert to the credential when no source was supplied", async () => {
+    const { service } = setup();
+    const created = await service.createContact(INTEGRATION, {
+      phoneNumber: "+14155550100",
+    });
+    assert.equal(created.source, "api");
+    const upserted = await service.upsertContact(MEMBER, {
+      phoneNumber: "+14155550101",
+    });
+    assert.equal(upserted.contact.source, "mcp");
+    const attributed = await service.createContact(MEMBER, {
+      phoneNumber: "+14155550102",
+      source: "referral",
+    });
+    assert.equal(attributed.source, "referral");
+  });
 });
 
 describe("ContactService.updateContact", () => {
+  it("writes fields and tags together when the phone is omitted", async () => {
+    const { service, rows, tagSets } = setup([ADA]);
+    await service.updateContact(INTEGRATION, ADA.id, {
+      jobTitle: "Founder",
+      tagIds: ["tag-1"],
+    });
+    assert.equal(rows.get(ADA.id)!.jobTitle, "Founder");
+    assert.equal(rows.get(ADA.id)!.phoneNumber, ADA.phoneNumber);
+    assert.deepEqual(tagSets, [{ id: ADA.id, tagIds: ["tag-1"] }]);
+  });
+
   it("refuses a new number another request is giving a contact, through the locked write", async () => {
     const { service, rows, raceWith, updated, tagSets } = setup([ADA]);
     // Another request is creating a contact for the number and has not
@@ -478,6 +513,25 @@ describe("ContactService.updateContact", () => {
 });
 
 describe("ContactService.deleteConfirmed (HOOK-009)", () => {
+  it("requires explicit confirmation from personal-key and OAuth credentials", async () => {
+    for (const ctx of [MEMBER, fromOAuthUser({ ...CTX, role: "org:admin" })]) {
+      const { service, deleted } = setup([ADA]);
+      for (const confirm of [undefined, false]) {
+        await assert.rejects(
+          service.deleteConfirmed(ctx, ADA.id, ADA.phoneNumber, confirm),
+          (error) =>
+            error instanceof ContactDeleteConfirmationError &&
+            error.reason === "flag",
+        );
+      }
+      assert.deepEqual(deleted, []);
+      assert.equal(
+        (await service.deleteConfirmed(ctx, ADA.id, ADA.phoneNumber, true)).id,
+        ADA.id,
+      );
+    }
+  });
+
   it("deletes once the contact's own number is sent back", async () => {
     const { service, deleted } = setup([ADA]);
 

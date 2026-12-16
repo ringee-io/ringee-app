@@ -1691,12 +1691,13 @@ export class CallService implements OnModuleDestroy {
   }
 
   async listByOwnerPaginated(
-    ctx: OwnershipContext,
+    ctx: OwnershipContext & { memberScopeUserId?: string },
     options: CallHistoryFilters & {
       page?: number;
       limit?: number;
       includeMeetings?: boolean;
       includeTranscriptions?: boolean;
+      includePublicRecordings?: boolean;
       includeActivityContext?: boolean;
       orderBy?: "createdAt" | "startedAt" | "endedAt";
       sortDirection?: "asc" | "desc";
@@ -1707,7 +1708,15 @@ export class CallService implements OnModuleDestroy {
     page: number;
     totalPages: number;
   }> {
-    return this.callRepository.listByOwnerPaginated(ctx, options);
+    const filters =
+      ctx.organizationId && ctx.memberScopeUserId
+        ? {
+            ...options,
+            userId: ctx.memberScopeUserId,
+            viewerMemberId: ctx.memberScopeUserId,
+          }
+        : options;
+    return this.callRepository.listByOwnerPaginated(ctx, filters);
   }
 
   /** The Activities counts over every call the filters match (CALL-012). */

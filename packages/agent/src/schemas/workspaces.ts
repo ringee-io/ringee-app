@@ -1,25 +1,32 @@
 import { z } from "zod";
 
 /**
- * Workspace switching. ChatGPT (and any OAuth caller) authenticates once and
- * operates inside the *active* workspace — the user's Personal account or one
- * of their organizations. These tools list and change that selection without a
- * re-login; everything else is scoped to whatever is active.
+ * Workspace tool inputs (personal ⇆ organization scope).
+ *
+ * Each `…Shape` is the input the MCP server registers for one tool (DP-203):
+ * the backend compiles a generated copy of this file, so the JSON Schema MCP
+ * clients receive comes from here. The CLI and the ChatGPT app validate with
+ * the `…Schema` object built from the same shape. Changing a shape changes the
+ * published MCP contract: add, never rename or tighten
+ * (docs/developer-platform/COMPATIBILITY.md).
  */
 
-export const ListWorkspacesSchema = z.object({});
+export const ListWorkspacesShape = {};
 
-export const SwitchWorkspaceSchema = z.object({
+export const SwitchWorkspaceShape = {
   workspaceId: z
     .string()
     .min(1)
     .max(100)
     .describe(
-      "Which workspace to operate in. Pass the literal 'personal' for the " +
-        "user's own account, or an organization id from list_workspaces (an " +
-        "exact organization name also works). Applies to all subsequent actions.",
+      "Which workspace to operate in. Pass the literal 'personal' for your own " +
+        "account, or an organization id from list_workspaces (an exact " +
+        "organization name also works). Applies to all subsequent actions.",
     ),
-});
+};
+
+export const ListWorkspacesSchema = z.object(ListWorkspacesShape);
+export const SwitchWorkspaceSchema = z.object(SwitchWorkspaceShape);
 
 export type ListWorkspacesInput = z.infer<typeof ListWorkspacesSchema>;
 export type SwitchWorkspaceInput = z.infer<typeof SwitchWorkspaceSchema>;

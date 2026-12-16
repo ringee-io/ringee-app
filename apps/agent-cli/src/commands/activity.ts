@@ -5,6 +5,7 @@ import type {
   CallStatus,
   CallbackStatus,
   DayActivityCallback as CallbackEntry,
+  MeetingSummary,
 } from "@ringee-io/agent";
 import { getClient, run } from "../client.js";
 import { c, heading, json, kv, line, ok, wantsJson, warn } from "../ui.js";
@@ -70,8 +71,24 @@ export function printCallback(cb: CallbackEntry): void {
   kv("completed", cb.completedAt);
 }
 
+function printMeeting(meeting: MeetingSummary): void {
+  heading(meeting.title || meeting.meetingId);
+  kv("id", meeting.meetingId);
+  kv("at", meeting.scheduledAt);
+  kv("duration", meeting.duration);
+  kv("status", meeting.status);
+  kv("location", meeting.location);
+}
+
 export function registerActivity(program: Command): void {
   const calls = program.command("calls").description("Browse call history");
+
+  calls
+    .command("get <callId>")
+    .description("Show one call with its recording, transcript and outcomes")
+    .action((callId: string) =>
+      run(async () => json(await getClient().getCall({ callId }))),
+    );
 
   calls
     .command("list")
@@ -79,6 +96,7 @@ export function registerActivity(program: Command): void {
       "List calls with full detail — outcome, transcription and recording URL",
     )
     .option("--contact <contactId>", "filter to one contact's calls")
+    .option("--agent <id|any|none>", "filter by AI voice agent")
     .option(
       "--campaign <campaignId|none>",
       "only this campaign's calls, or 'none' for calls outside any campaign",
@@ -95,7 +113,7 @@ export function registerActivity(program: Command): void {
     .option("-l, --limit <n>", "page size (max 50)", (v) => parseInt(v, 10))
     .action((opts) =>
       run(async () => {
-        const res = await getClient().listCalls({
+        const input = {
           contactId: opts.contact,
           campaignId: opts.campaign,
           // Raw argv strings; the client's zod schema validates them.
@@ -105,7 +123,11 @@ export function registerActivity(program: Command): void {
           dateTo: opts.to,
           page: opts.page,
           limit: opts.limit,
-        });
+        };
+        const client = getClient();
+        const res = opts.agent
+          ? await client.searchCalls({ ...input, agentId: opts.agent })
+          : await client.listCalls(input);
         if (wantsJson()) return json(res);
         if (res.calls.length === 0) {
           warn("No calls matched.");
@@ -182,7 +204,7 @@ export function registerActivity(program: Command): void {
 
   const callbacks = program
     .command("callbacks")
-    .description("List and schedule callbacks");
+    .description("Manage scheduled callbacks");
 
   callbacks
     .command("list")
@@ -238,9 +260,130 @@ export function registerActivity(program: Command): void {
       }),
     );
 
-  program
+  callbacks
+    .command("cancel <callbackId>")
+    .description("Cancel a callback and its reminders")
+    .action((callbackId: string) =>
+      run(async () => {
+        const result = await getClient().cancelCallback({ callbackId });
+        if (wantsJson()) return json(result);
+        ok("Callback cancelled.");
+        kv("id", result.callbackId);
+      }),
+    );
+
+  callbacks
+    .command("reschedule <callbackId> <scheduledAt>")
+    .description("Move a callback to a future time (ISO-8601 with offset)")
+    .action((callbackId: string, scheduledAt: string) =>
+      run(async () => {
+        const result = await getClient().rescheduleCallback({
+          callbackId,
+          scheduledAt,
+        });
+        if (wantsJson()) return json(result);
+        ok("Callback rescheduled.");
+        kv("at", result.scheduledAt);
+      }),
+    );
+
+  callbacks
+    .command("complete <callbackId>")
+    .description("Mark a callback as completed")
+    .action((callbackId: string) =>
+      run(async () => {
+        const result = await getClient().completeCallback({ callbackId });
+        if (wantsJson()) return json(result);
+        ok("Callback completed.");
+        kv("id", result.callbackId);
+      }),
+    );
+
+  const meetings = program
     .command("meetings")
-    .description("Schedule meetings")
+    .description("Manage Ringee calendar meetings");
+
+  meetings
+    .command("list")
+    .description("List meetings visible in the current workspace")
+    .option("--status <status>")
+    .option("--calendar <calendarId>")
+    .option("--from <iso>", "window start (ISO-8601 with offset)")
+    .option("--to <iso>", "window end (ISO-8601 with offset)")
+    .option("--search <text>")
+    .option("--page <n>", "page number", Number)
+    .option("--limit <n>", "page size (max 50)", Number)
+    .action((opts) =>
+      run(async () => {
+        const result = await getClient().listMeetings({
+          status: opts.status,
+          calendarId: opts.calendar,
+          from: opts.from,
+          to: opts.to,
+          search: opts.search,
+          page: opts.page,
+          limit: opts.limit,
+        });
+        if (wantsJson()) return json(result);
+        heading(
+          `${result.total} meeting(s) — page ${result.page}/${result.totalPages}`,
+        );
+        result.meetings.forEach(printMeeting);
+      }),
+    );
+
+  meetings
+    .command("get <meetingId>")
+    .description("Show details of one meeting")
+    .action((meetingId: string) =>
+      run(async () => {
+        const meeting = await getClient().getMeeting({ meetingId });
+        if (wantsJson()) return json(meeting);
+        printMeeting(meeting);
+        kv("notes", meeting.notes);
+      }),
+    );
+
+  meetings
+    .command("update <meetingId>")
+    .description("Update a meeting")
+    .option("--at <iso>", "new start (ISO-8601 with offset)")
+    .option("--title <title>")
+    .option("--duration <minutes>", "duration in minutes", Number)
+    .option("--location <location>")
+    .option("--notes <notes>")
+    .action((meetingId: string, opts) =>
+      run(async () => {
+        const meeting = await getClient().updateMeeting({
+          meetingId,
+          scheduledAt: opts.at,
+          duration: opts.duration,
+          title: opts.title,
+          location: opts.location,
+          notes: opts.notes,
+        });
+        if (wantsJson()) return json(meeting);
+        printMeeting(meeting);
+      }),
+    );
+
+  meetings
+    .command("cancel <meetingId>")
+    .description("Cancel a meeting and withdraw its calendar event")
+    .option("-y, --yes", "confirm cancellation")
+    .action((meetingId: string, opts) =>
+      run(async () => {
+        if (!opts.yes) throw new Error("Cancelling a meeting requires --yes.");
+        const meeting = await getClient().cancelMeeting({
+          meetingId,
+          confirm: true,
+        });
+        if (wantsJson()) return json(meeting);
+        printMeeting(meeting);
+      }),
+    );
+
+  meetings
     .command("schedule <contactId> <scheduledAt>")
     .description("Book a meeting (scheduledAt = ISO-8601 with offset)")
     .option("--title <title>")

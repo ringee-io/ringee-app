@@ -9,6 +9,7 @@
 export * from "./config.js";
 export * from "./types/index.js";
 export * from "./schemas/index.js";
+export * from "./operations/index.js";
 export * from "./clients/index.js";
 export * from "./tools/index.js";
 export * from "./rules/index.js";

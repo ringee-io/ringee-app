@@ -421,6 +421,14 @@ export class CampaignConfigService {
     newStatus: string,
   ): Promise<Campaign> {
     this.ensureOrganization(ctx);
+    if (
+      !this.organizations ||
+      !(await this.organizations.isWorkspaceAdmin(ctx))
+    ) {
+      throw new ForbiddenException(
+        "This action is restricted to organization admins",
+      );
+    }
 
     // `Campaign.status` is a String column, so an unrecognised value would
     // otherwise be persisted verbatim and break every consumer that switches

@@ -72,6 +72,7 @@ function build() {
     {} as never,
     contactService as never,
     { releaseLeadsIfRunning: async () => undefined } as never,
+    { isWorkspaceAdmin: async () => true } as never,
   );
 
   return { service, created, leadContactIds };

@@ -101,6 +101,11 @@ call away and binds the one that took it to the meeting it was handed.
   and check `campaignMemberRepo.isMember` for non-admins before returning it.
 - Leads are claimed with `SELECT FOR UPDATE SKIP LOCKED`
   (`CampaignLeadRepository.lockNextLead`). Never hand-roll lead selection.
+- `CampaignService.addLeadsManually`, `CampaignService.deleteLead` and
+  `CampaignConfigService.transitionStatus` re-read administrator authority;
+  campaign analytics enforce workspace and campaign membership there too.
+  Keep `addContactToCampaign` as the existing
+  workspace-checked system path for CRM sync and inbound integration events.
 - Dialing must respect the calling window (`ComplianceService.isWithinCallingWindow`)
   and DNC scope. Personal and org DNC lists are never queried together.
 - Campaign calls go through the same credit, concurrency and caller-ID gates as

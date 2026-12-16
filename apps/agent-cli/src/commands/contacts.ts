@@ -2,6 +2,8 @@ import { Command } from "commander";
 import type {
   CallOutcome,
   ContactSummary,
+  ContactListSummary,
+  CreateContactInput,
   OutcomeContactSummary,
 } from "@ringee-io/agent";
 import { getClient, run } from "../client.js";
@@ -51,7 +53,116 @@ function printOutcomeContact(ct: OutcomeContactSummary): void {
   if (ct.lastCallAt) kv("last call", ct.lastCallAt);
 }
 
+function contactCreateOptions(command: Command) {
+  return command
+    .requiredOption("--phone <e164>", "phone number in E.164 (+14155552671)")
+    .option("--name <name>", "display name")
+    .option("--first <firstName>", "first name")
+    .option("--last <lastName>", "last name")
+    .option("--email <email>", "email")
+    .option("--title <jobTitle>", "job title")
+    .option("--company <organization>", "company name")
+    .option("--note <note>", "initial note");
+}
+
+function contactCreateInput(options: {
+  phone: string;
+  name?: string;
+  first?: string;
+  last?: string;
+  email?: string;
+  title?: string;
+  company?: string;
+  note?: string;
+}): CreateContactInput {
+  return {
+    phoneNumber: options.phone,
+    name: options.name,
+    firstName: options.first,
+    lastName: options.last,
+    email: options.email,
+    jobTitle: options.title,
+    organization: options.company,
+    note: options.note,
+  };
+}
+
 export function registerContacts(program: Command): void {
+  const tags = program.command("tags").description("Browse workspace tags");
+  tags
+    .command("list")
+    .description("List tags and their ids")
+    .action(() =>
+      run(async () => {
+        const result = await getClient().listTags();
+        if (wantsJson()) return json(result);
+        heading(`${result.tags.length} tag(s)`);
+        for (const tag of result.tags)
+          line(`${c.bold(tag.name)}  ${c.gray(tag.id)}`);
+      }),
+    );
+
+  const lists = program.command("lists").description("Browse contact lists");
+  const printList = (list: ContactListSummary) => {
+    line(`${c.bold(list.name)}  ${c.gray(list.id)}`);
+    kv("contacts", list.contactCount);
+    kv("description", list.description);
+  };
+  lists
+    .command("list")
+    .description("List accessible contact lists")
+    .option("--search <text>")
+    .option("--page <n>", "page number", Number)
+    .option("--limit <n>", "page size (max 50)", Number)
+    .action((opts) =>
+      run(async () => {
+        const result = await getClient().listContactLists(opts);
+        if (wantsJson()) return json(result);
+        heading(
+          `${result.total} list(s) — page ${result.page}/${result.totalPages}`,
+        );
+        result.lists.forEach(printList);
+      }),
+    );
+  lists
+    .command("get <listId>")
+    .description("Show one contact list")
+    .action((listId: string) =>
+      run(async () => {
+        const list = await getClient().getContactList({ listId });
+        if (wantsJson()) return json(list);
+        printList(list);
+      }),
+    );
+  lists
+    .command("contacts <listId>")
+    .description("List contacts in a contact list")
+    .option("--search <text>")
+    .option("--page <n>", "page number", Number)
+    .option("--limit <n>", "page size (max 50)", Number)
+    .action((listId: string, opts) =>
+      run(async () => {
+        const result = await getClient().listContactListEntries({
+          listId,
+          ...opts,
+        });
+        if (wantsJson()) return json(result);
+        heading(
+          `${result.total} contact(s) — page ${result.page}/${result.totalPages}`,
+        );
+        for (const contact of result.contacts) {
+          line(
+            `${c.bold(contact.name ?? contact.phoneNumber)}  ${c.gray(contact.id)}`,
+          );
+          kv("phone", contact.phoneNumber);
+          kv(
+            "disposition",
+            contact.disposition.label ?? contact.disposition.key,
+          );
+        }
+      }),
+    );
+
   const contacts = program
     .command("contacts")
     .description("Search, view and manage contacts");
@@ -130,37 +241,81 @@ export function registerContacts(program: Command): void {
       }),
     );
 
-  contacts
-    .command("create")
-    .description("Create a contact (phone required, E.164)")
-    .requiredOption("--phone <e164>", "phone number in E.164 (+14155552671)")
-    .option("--name <name>", "display name")
-    .option("--first <firstName>", "first name")
-    .option("--last <lastName>", "last name")
-    .option("--email <email>", "email")
-    .option("--title <jobTitle>", "job title")
-    .option("--company <organization>", "company name")
-    .option("--note <note>", "initial note")
+  contactCreateOptions(
+    contacts
+      .command("create")
+      .description("Create a contact (phone required, E.164)"),
+  ).action((opts) =>
+    run(async () => {
+      const res = await getClient().createContact(contactCreateInput(opts));
+      if (wantsJson()) return json(res);
+      if (!res.ok || !res.contact) {
+        fail(res.error || "Could not create contact.");
+        return;
+      }
+      ok("Contact created.");
+      line("");
+      printContact(res.contact);
+    }),
+  );
+
+  contactCreateOptions(
+    contacts
+      .command("upsert")
+      .description("Create or update a contact by phone number"),
+  )
+    .option("--state <region>", "state or region")
+    .option("--website <url>", "company website")
+    .option("--revenue <range>", "company revenue or range")
+    .option("--company-size <range>", "company size or range")
+    .option("--source <source>", "contact source")
+    .option(
+      "--tags <ids>",
+      "replace with comma-separated workspace tag IDs (empty string clears tags)",
+      (ids: string) =>
+        ids === "" ? [] : ids.split(",").map((id) => id.trim()),
+    )
     .action((opts) =>
       run(async () => {
-        const res = await getClient().createContact({
-          phoneNumber: opts.phone,
-          name: opts.name,
-          firstName: opts.first,
-          lastName: opts.last,
-          email: opts.email,
-          jobTitle: opts.title,
-          organization: opts.company,
-          note: opts.note,
+        const res = await getClient().upsertContact({
+          ...contactCreateInput(opts),
+          state: opts.state,
+          website: opts.website,
+          revenue: opts.revenue,
+          companySize: opts.companySize,
+          source: opts.source,
+          tagIds: opts.tags,
         });
         if (wantsJson()) return json(res);
         if (!res.ok || !res.contact) {
-          fail(res.error || "Could not create contact.");
+          fail(res.error || "Could not save contact.");
+          process.exitCode = 1;
           return;
         }
-        ok("Contact created.");
+        ok(res.created ? "Contact created." : "Contact updated.");
         line("");
         printContact(res.contact);
+      }),
+    );
+
+  contacts
+    .command("note <contactId>")
+    .description("Append a note to a contact")
+    .requiredOption("--content <text>", "note text")
+    .action((contactId: string, opts) =>
+      run(async () => {
+        const res = await getClient().addContactNote({
+          contactId,
+          content: opts.content,
+        });
+        if (wantsJson()) return json(res);
+        if (!res.ok || !res.note) {
+          fail(res.error || "Could not add contact note.");
+          process.exitCode = 1;
+          return;
+        }
+        ok("Note added.");
+        kv("note ID", res.note.id);
       }),
     );
 

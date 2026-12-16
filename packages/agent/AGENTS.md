@@ -6,14 +6,29 @@ app, and the skills under `.claude/skills` / `.agents/skills`.
 
 ## The tool catalog is a public contract
 
-`src/tools/catalog.ts` and `src/schemas/*` define what external assistants can
-call. Consumers are outside this repo (Claude, ChatGPT, the CLI on users'
+`src/operations/*`, `src/schemas/*` and the `TOOL_CATALOG` view derived from
+them (`src/tools/catalog.ts`) define what external assistants can call. Consumers are outside this repo (Claude, ChatGPT, the CLI on users'
 machines) and they cache tool definitions.
 
 - Renaming a tool, dropping a parameter or tightening a schema is **breaking**.
   Add, don't mutate.
 - Keep `src/rules/index.ts` and the skill files in step with the schemas — the
   safety rules an assistant follows are part of the contract.
+- `src/operations` is the operation catalog (DP-202): every programmable
+  operation once, with its contracts, policy and availability on the Public
+  API, MCP and the CLI. An MCP tool's name, description, input shape and hints
+  are declared there and in `src/schemas` only: the backend registers them with
+  `@McpTool(catalogTool(name))` from a generated CommonJS copy in
+  `apps/backend/src/generated/agent-contracts` (it cannot import this ESM
+  package). After changing a schema or an operation, run `pnpm contracts:sync`
+  and record the MCP baseline
+  (`UPDATE_CONTRACTS=1 pnpm --filter ./apps/backend run test:contracts`);
+  `src/contracts/backend-copy.test.ts` fails while the copy is stale, and the
+  baseline gate refuses a breaking change. `TOOL_CATALOG` is derived from the
+  catalog; do not edit it by hand.
+- Give each exclusion a non-empty reason and each deferral a decision and
+  reason. Add new public routes and curated CLI command paths to the owning
+  operation. Run `pnpm parity:check` after regenerating the contracts and docs.
 - Tests: `pnpm --filter @ringee-io/agent run test`.
 
 ## Safety rules encoded here are real
@@ -35,14 +50,20 @@ Do not relax any of these to make an agent flow shorter.
 
 The MCP transport, session handling and workspace resolution live in
 `apps/backend/src/mcp`. The routes are `@Public()` and each carries its own
-proof: a personal API key on `/api/mcp` (Streamable HTTP) and `/api/mcp/sse`
-(`MCP-006`), a Clerk OAuth token on `/api/mcp/chatgpt/*`, or the legacy
-capability URL `/api/mcp/:id/sse`, whose workspace is resolved from the path.
-Any new tool must resolve and enforce workspace scope server-side; the schema is
-not an authorization boundary.
+proof: a personal API key on `/api/mcp` (Streamable HTTP), `/api/mcp/sse` and
+the keyed connector URLs `/api/mcp/k/<key>/…` (`MCP-006`), or a Clerk OAuth
+token on `/api/mcp/chatgpt/*`. The retired URLs with a user or organization
+UUID in the path (`/api/mcp/:id/sse`, `/api/mcp/:userId/:orgId/sse`) answer 410
+and grant nothing (`DEBT-005`). Any new tool must resolve and enforce workspace
+scope server-side; the schema is not an authorization boundary.
 
 `resolveConfig` (`src/config.ts`) lets environment variables win over a saved
-`ringee login`, and the legacy `RINGEE_MCP_URL` / `RINGEE_USER_ID` variables must
-keep working — users' scripts and agent harnesses depend on them. The CLI's MCP
+`ringee login`. Keep reading every variable users' scripts and agent harnesses
+set: `RINGEE_API_KEY`, `RINGEE_MCP_URL` (a keyed connector URL, or the plain
+endpoint together with `RINGEE_API_KEY`) and `RINGEE_BACKEND_URL` +
+`RINGEE_USER_ID`. That last pair
+still builds a UUID URL, which answers 410, and it wins over a saved login; a
+source CLI wrapper now warns and prefers explicit API keys or a saved login
+(`docs/developer-platform/COMPATIBILITY.md` §5.2). The CLI's MCP
 `clientInfo.name` is `ringee-cli`; the backoffice uses it to tell CLI usage from
 other MCP clients (`MCP-008`).

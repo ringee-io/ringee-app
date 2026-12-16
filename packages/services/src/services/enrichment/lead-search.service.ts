@@ -331,6 +331,29 @@ export class LeadSearchService {
   }
 
   /**
+   * Import candidates of one of the caller's search jobs as contacts, picked
+   * by externalId from the job's stored snapshot — never from candidate data
+   * the caller sends. Null when none of the ids is in the job.
+   */
+  async importFromJob(
+    ctx: OwnershipContext,
+    jobId: string,
+    externalIds: string[],
+    opts: { tagIds?: string[] } = {},
+  ): Promise<ImportLeadsResult | null> {
+    const job = await this.getJob(jobId, ctx);
+    const snapshot = job.resultSnapshot as {
+      results?: Array<{ externalId: string }>;
+    } | null;
+    const wanted = new Set(externalIds);
+    const candidates = (snapshot?.results ?? []).filter((c) =>
+      wanted.has(c.externalId),
+    );
+    if (candidates.length === 0) return null;
+    return this.importLeads(ctx, candidates as LeadCandidate[], opts);
+  }
+
+  /**
    * Import a set of LeadCandidates from a previous search result as Contacts.
    * Performs phone-based dedup. Importing never consumes Ringee credits.
    */

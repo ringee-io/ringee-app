@@ -62,15 +62,16 @@ export class McpChatgptController {
   @Public()
   @Get("sse")
   async sse(@Req() req: Request, @Res() res: Response) {
-    const ctx = await this.resolveContext(req);
-    if (!ctx) {
+    const caller = await this.resolveCaller(req);
+    if (!caller) {
       return this.sendUnauthorized(res);
     }
     await this.mcpService.openSseSession(
-      ctx,
+      caller.ctx,
       `${GLOBAL_PREFIX}/mcp/chatgpt/messages`,
       res,
       { authMethod: "oauth" },
+      caller.role,
     );
   }
 
@@ -82,26 +83,35 @@ export class McpChatgptController {
     @Res() res: Response,
     @Body() body: unknown,
   ) {
-    const ctx = await this.resolveContext(req);
-    if (!ctx) {
+    const caller = await this.resolveCaller(req);
+    if (!caller) {
       return this.sendUnauthorized(res);
     }
     if (!sessionId) {
       throw new HttpException("Missing sessionId", 400);
     }
-    await this.mcpService.handlePostMessage(ctx, sessionId, req, res, body, {
-      authMethod: "oauth",
-    });
+    await this.mcpService.handlePostMessage(
+      caller.ctx,
+      sessionId,
+      req,
+      res,
+      body,
+      { authMethod: "oauth" },
+      caller.role,
+    );
   }
 
   // ── Auth resolution ───────────────────────────────────────────────────
 
   /**
-   * Resolve the Ringee ownership context from the request's Clerk bearer
-   * token. Returns null when the caller is unauthenticated or has no matching
-   * Ringee account (the handler then emits the OAuth challenge).
+   * Resolve the Ringee ownership context — and the caller's role in its
+   * organization, for the execution context (DP-201) — from the request's
+   * Clerk bearer token. The caller needs a Ringee account and current
+   * membership when the token selects an organization.
    */
-  private async resolveContext(req: Request): Promise<OwnershipContext | null> {
+  private async resolveCaller(
+    req: Request,
+  ): Promise<{ ctx: OwnershipContext; role: string | null } | null> {
     // ChatGPT authenticates with a Clerk OAuth access token; first-party
     // callers (e.g. the dashboard) use a session token. getAuth() defaults to
     // accepting session tokens ONLY, so an OAuth token would always come back
@@ -129,6 +139,7 @@ export class McpChatgptController {
     const orgId = "orgId" in auth ? auth.orgId : null;
 
     let organizationId: string | null = null;
+    let role: string | null = null;
     if (orgId) {
       const org = await this.organizationService.getByClerkId(orgId);
       if (!org) {
@@ -136,17 +147,19 @@ export class McpChatgptController {
         // falling back to the personal scope.
         return null;
       }
+      // The Clerk session can outlive changes to Ringee membership.
+      role = await this.organizationService.getMemberRole(user.id, org.id);
+      if (role === null) return null;
       organizationId = org.id;
     } else {
       // No org in the token. Honor the workspace the user picked via
       // switch_workspace so OAuth callers can operate inside an organization
       // and switch back to personal at will. Membership is re-validated there.
-      organizationId = await this.organizationService.getActiveWorkspaceOrgId(
-        user.id,
-      );
+      ({ organizationId, role } =
+        await this.organizationService.getActiveWorkspace(user.id));
     }
 
-    return { userId: user.id, organizationId };
+    return { ctx: { userId: user.id, organizationId }, role };
   }
 
   private sendUnauthorized(res: Response): void {

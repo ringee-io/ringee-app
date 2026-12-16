@@ -542,10 +542,16 @@ export class AiVoiceAgentCallDispatchRepository {
     ctx: OwnershipContext,
     agentCallId: string,
     now: Date,
+    memberUserId?: string,
   ): Promise<CancelResult> {
     return this.prisma.$transaction(async (tx) => {
+      const where = {
+        id: agentCallId,
+        ...buildOwnershipFilter(ctx),
+        ...(ctx.organizationId && memberUserId ? { userId: memberUserId } : {}),
+      };
       const call = await tx.aiVoiceAgentCall.findFirst({
-        where: { id: agentCallId, ...buildOwnershipFilter(ctx) },
+        where,
         select: { id: true, status: true },
       });
       if (!call) return { result: "not_found" as const };
@@ -556,8 +562,15 @@ export class AiVoiceAgentCallDispatchRepository {
           lastError: "Cancelled before it was dialed.",
         },
       });
-      if (moved.count !== 1)
-        return { result: "not_cancellable" as const, status: call.status };
+      if (moved.count !== 1) {
+        const current = await tx.aiVoiceAgentCall.findFirst({
+          where,
+          select: { status: true },
+        });
+        return current
+          ? { result: "not_cancellable" as const, status: current.status }
+          : { result: "not_found" as const };
+      }
       await tx.aiVoiceAgentCallDispatch.updateMany({
         where: {
           agentCallId,

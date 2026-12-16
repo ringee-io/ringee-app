@@ -23,6 +23,7 @@ import {
   CreateContactListDto,
   CsvImportFormat,
   CsvRowError,
+  type ExecutionContext,
   OwnershipContext,
   UpdateContactListDto,
 } from "@ringee/platform";
@@ -42,6 +43,17 @@ const OUTCOME_ORDER = Object.values(CallOutcome) as string[];
 export interface ContactListActor extends OwnershipContext {
   /** `org:admin` of the active organization. Meaningless outside one. */
   isOrgAdmin: boolean;
+}
+
+/** Integration keys read at workspace level (LIST-001 applies to people). */
+export function contactListReadActor(ctx: ExecutionContext): ContactListActor {
+  return {
+    userId: ctx.userId,
+    organizationId: ctx.organizationId,
+    isOrgAdmin:
+      ctx.actor.kind === "integration" ||
+      (ctx.authority === "admin" && !ctx.memberScopeUserId),
+  };
 }
 
 /**

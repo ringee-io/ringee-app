@@ -79,13 +79,31 @@ agents. A renamed or retightened tool schema breaks installed CLIs.
 
 ### MCP server (`apps/backend/src/mcp` + `packages/agent`)
 
-Two transports: `/api/mcp/*` (SSE) and `/api/mcp/chatgpt/*`. Tool definitions,
-Zod schemas, prompts and agent safety rules live in `@ringee-io/agent`; the
-skills under `.claude/skills/` and `.agents/skills/` are generated/installed from
-there (`pnpm agent:install-skills`, `pnpm agent:package-skills`).
+Transports: Streamable HTTP `POST /api/mcp` (stateless), SSE `/api/mcp/sse`,
+keyed connector URLs `/api/mcp/k/<key>/…` for clients that cannot send headers,
+and `/api/mcp/chatgpt/*` for the ChatGPT app. The tools are registered with
+`@McpTool` in `apps/backend/src/mcp/mcp.func.ts`, and MCP clients receive the
+input schemas of `apps/backend/src/mcp/mcp.zod.ts`. `@ringee-io/agent` keeps a
+second set of schemas (validated by the CLI before it sends, and published by
+the ChatGPT app), the tool catalog, prompts and agent safety rules; the skills
+under `.claude/skills/` and `.agents/skills/` are generated/installed from there
+(`pnpm agent:install-skills`, `pnpm agent:package-skills`). Until the two schema
+sets become one (docs/developer-platform, DP-203), a tool's parameters,
+required parameters and hints must match in both:
+`packages/agent/src/contracts/schema-drift.test.ts` enforces it, and
+`apps/backend/src/mcp/mcp.contract.spec.ts` refuses a breaking change to what
+MCP clients receive.
 
-Authorization is the workspace UUID in the URL — see
-[SECURITY.md](SECURITY.md) and `DEBT-005`.
+Authorization is a personal API key (`ringee_sk_…`, `MCP-006`) or, for ChatGPT,
+a Clerk OAuth token. The old URLs with a user or organization UUID in the path
+answer 410 — see [SECURITY.md](SECURITY.md) and `DEBT-005`.
+
+Business refusals carry `isError: true`, retaining JSON `ok: false` and `error`
+so the published CLI reports failure with exit code 1. Successful text payloads
+are unchanged. `cancel_ai_voice_agent_call` withdraws a queued call only, with
+`callId` and explicit `confirm: true`; a member cannot cancel a teammate's call.
+The source CLI provides `voice-agents cancel-call <callId> --yes` for the next
+approved release.
 
 `log_call_outcome` takes either a canonical `outcome` (as it always did) or a
 workspace `dispositionId` from `list_dispositions`; with a disposition the
@@ -97,9 +115,10 @@ assistants that cached the old schema. The CLI mirrors it:
 ### AI voice agents: list and trigger surfaces
 
 External agent surfaces expose listing and execution for existing voice-agent
-types. Lead Qualification also exposes configuration, simulation and result
-operations through public REST, MCP, the typed agent client and CLI; configuration
-changes require a current organization administrator. Other agent types are
+types. Lead Qualification also exposes configuration and result operations
+through public REST, MCP, the typed agent client and CLI; configuration changes
+require a current organization administrator. Simulation is dashboard-only:
+exposing it elsewhere is an open decision (docs/developer-platform, VA-12). Other agent types are
 created and edited in the authenticated dashboard. Access follows AGENT-011:
 organization workspaces and enrolled personal workspaces can execute agents;
 Lead Qualification configuration requires an organization.
@@ -167,6 +186,12 @@ response is the unchanged `{ id, status }`.
 A client that retries should first read `GET /api/v1/capabilities` (HOOK-011): a
 deployment that predates idempotent starts answers `404` there and ignores the
 header, so a retry would dial again.
+
+MCP/CLI use the same `startCallForClient` path, with optional `idempotencyKey`
+(`--idempotency-key` in the source CLI). The server derives the scope from user
+plus active workspace, separate from every integration key. Dispatch remains
+`agent_mcp`; REST remains `agent_api`. A keyed MCP response adds
+`idempotent_replayed`. CLI changes wait for the next approved release.
 
 ### Public REST: contacts and calls
 

@@ -64,17 +64,22 @@ credits, mint magic links, or delete data without an intentional flag.
 
 ## Configure
 
-The connection is resolved in this order — environment first, so CI and agent
-harnesses are never silently redirected by a saved login:
+The source CLI resolves connections in this order.
 
 1. `RINGEE_MCP_URL` — an explicit MCP URL (plus `RINGEE_API_KEY` if set)
-2. `RINGEE_BACKEND_URL` + `RINGEE_USER_ID` (+ `RINGEE_ORG_ID`) — legacy URL
-3. `RINGEE_API_KEY` (+ `RINGEE_BACKEND_URL`, default `https://api.ringee.io`)
-4. the credentials saved by `ringee login`
+2. `RINGEE_API_KEY` (+ `RINGEE_BACKEND_URL`, default `https://api.ringee.io`)
+3. the credentials saved by `ringee login`
+4. `RINGEE_BACKEND_URL` + `RINGEE_USER_ID` (+ `RINGEE_ORG_ID`) — retired UUID URL
 
-The legacy connector URL (`https://api.ringee.io/api/mcp/<userId>/sse`, the URL
-itself is the credential) keeps working. `ringee config show` prints which
-source is in use; `ringee config check` connects and lists the tools.
+For `RINGEE_MCP_URL`, use a connector URL created in the dashboard under
+Integrations → Connectors (`https://api.ringee.io/api/mcp/k/<key>/sse`; it
+carries a personal API key), or the plain endpoint together with
+`RINGEE_API_KEY`. Old URLs with a user or organization ID in the path
+(`/api/mcp/<userId>/sse`) answer `410 Gone`. The source CLI warns when the
+retired variable pair is set and uses an available API key or saved login.
+If you're using the published 0.3.0 release, unset `RINGEE_USER_ID` and
+`RINGEE_ORG_ID` to use your API key or saved login. `ringee config show`
+prints which source is in use. `ringee config check` connects and lists the tools.
 
 ## Run
 
@@ -82,17 +87,21 @@ In-repo (no build needed):
 
 ```bash
 pnpm ringee contacts search acme          # root convenience script
-pnpm --filter ringee dev -- config check
+pnpm dev:agent-cli config check
 ```
 
 Built / global binary:
 
 ```bash
-pnpm --filter ringee build        # bundles to dist/index.js
+pnpm build:agent-cli                     # bundles to dist/index.js
 node apps/agent-cli/dist/index.js --help  # or `ringee` once linked on PATH
 ```
 
 ## Commands
+
+See the [generated command reference](../../docs/developer-platform/generated/cli.md)
+for source commands and the [CLI quickstart](../../docs/developer-platform/guides/cli.md)
+for generic tool invocation.
 
 ```
 ringee login [--no-browser | --with-token]
@@ -149,7 +158,8 @@ ringee voice-agents list
 ringee voice-agents create-qualification --name "Sales qualification" --template bant
 ringee voice-agents update-qualification <agentId> --config qualification.json
 ringee voice-agents qualifications --min-score 80 --status completed
-ringee voice-agents call <agentId> --to +E164 [--from <numberId>] [--var name=value] --yes
+ringee voice-agents call <agentId> --to +E164 [--from <numberId>] [--var name=value] [--idempotency-key <key>] --yes
+ringee voice-agents cancel-call <callId> --yes
 ringee voice-agents call-result <callId>
 
 ringee config show | check
@@ -180,3 +190,8 @@ spends credits, mints magic links, or deletes data by accident:
   callbacks go with it; the contact and its call history survive).
 - `dnc remove` needs `--yes` — it makes a suppressed number callable again.
 - `voice-agents call` needs `--yes` — it places a real, billed phone call.
+- Reuse `--idempotency-key` when retrying the same agent call. The server scopes
+  it to your user and active workspace; a new call needs a new key. The optional
+  flag and `cancel-call` are available from source and await the next CLI release.
+- `voice-agents cancel-call` requires `--yes` and only withdraws a queued call;
+  it cannot hang up a call that has already been dialed.

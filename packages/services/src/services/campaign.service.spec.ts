@@ -85,6 +85,7 @@ function build(options: BuildOptions = {}) {
     {} as never,
     {} as never,
     leadWrites,
+    { isWorkspaceAdmin: async () => true } as never,
   );
 
   return { service, calls, createManyPayloads };

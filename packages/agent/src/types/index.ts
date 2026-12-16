@@ -112,6 +112,17 @@ export interface MutateContactResult {
   error?: string;
 }
 
+export interface AddContactNoteResult {
+  ok: boolean;
+  note?: {
+    id: string;
+    contactId: string;
+    content: string;
+    createdAt: string;
+  };
+  error?: string;
+}
+
 export interface DeleteContactResult {
   ok: boolean;
   deleted: boolean;
@@ -218,6 +229,56 @@ export interface ScheduleMeetingResult {
    */
   externalSyncStatus?: "not_required" | "pending" | "synced" | "failed";
   error?: string;
+}
+
+export interface MeetingSummary {
+  meetingId: string;
+  scheduledAt: string;
+  duration: number;
+  status: string;
+  calendarId: string | null;
+  externalSyncStatus: ScheduleMeetingResult["externalSyncStatus"];
+  title: string | null;
+  contactId: string;
+  location: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface ContactListSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  contactCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContactListEntry {
+  id: string;
+  name: string | null;
+  phoneNumber: string;
+  email: string | null;
+  company: string | null;
+  jobTitle: string | null;
+  lastCallAt: string | null;
+  doNotCall: boolean;
+  addedAt: string;
+  source: string;
+  disposition: {
+    key: string;
+    kind: string;
+    label: string | null;
+    color: string | null;
+    outcome: CallOutcome | null;
+  };
+}
+
+export interface Pagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 // ── Call sessions (magic-link dialing) ────────────────────────────────
@@ -630,6 +691,14 @@ export interface DncEntry {
   addedAt: string;
 }
 
+export interface DncCheckResult {
+  phoneNumber: string;
+  isOnDNC: boolean;
+  reason: string | null;
+  source: string | null;
+  addedAt: string | null;
+}
+
 export interface ListDncResult {
   total: number;
   page: number;
@@ -732,6 +801,14 @@ export interface AiVoiceAgentSummary {
   createdAt: string;
 }
 
+export interface AiVoiceAgentDetail extends AiVoiceAgentSummary {
+  callerNumberId: string | null;
+  updatedAt: string;
+  variables: AiVoiceAgentVariable[];
+  qualificationConfig?: unknown;
+  qualificationVersion?: number | null;
+}
+
 /** A number an agent in this workspace may be told to call from. */
 export interface AiVoiceAgentCallerNumber {
   id: string;
@@ -760,6 +837,13 @@ export interface StartAiVoiceAgentCallResult {
   callId: string;
   status: string;
   note?: string;
+  idempotent_replayed?: boolean;
+}
+
+export interface CancelAiVoiceAgentCallResult {
+  ok: true;
+  callId: string;
+  status: "cancelled";
 }
 
 export interface LeadQualificationResult {

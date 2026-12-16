@@ -1673,6 +1673,8 @@ export class CallRepository {
       limit?: number;
       includeMeetings?: boolean;
       includeTranscriptions?: boolean;
+      /** Shareable recording references for programmable call reads (DP-103). */
+      includePublicRecordings?: boolean;
       /**
        * What the Activities screen shows beside each call: its campaign, the
        * lists that hold its contact, the meeting it led to and the callback
@@ -1748,6 +1750,9 @@ export class CallRepository {
               : true,
           user: CALL_USER_SELECT,
           recordings: true,
+          ...(options.includePublicRecordings
+            ? { publicRecordings: CALL_EVENT_DETAIL_INCLUDE.publicRecordings }
+            : {}),
           // Which agent placed the call. Always selected, and deliberately
           // narrow: the history table only needs to name the agent, and the
           // rest of an agent call (summary, transcript, extracted data) is
@@ -2173,10 +2178,28 @@ export class CallRepository {
   async findEventDetailForOwner(
     ctx: OwnershipContext,
     id: string,
+    memberUserId?: string,
   ): Promise<CallEventDetail | null> {
+    const workspace = buildOwnershipFilter(ctx);
+    const memberScope =
+      ctx.organizationId && memberUserId
+        ? { ...workspace, userId: memberUserId }
+        : undefined;
     return this.prisma.call.findFirst({
-      where: { id, ...buildOwnershipFilter(ctx) },
-      include: CALL_EVENT_DETAIL_INCLUDE,
+      where: { id, ...(memberScope ?? workspace) },
+      include: {
+        ...CALL_EVENT_DETAIL_INCLUDE,
+        ...(memberScope && {
+          callbacks: {
+            ...CALL_EVENT_DETAIL_INCLUDE.callbacks,
+            where: memberScope,
+          },
+          meetings: {
+            ...CALL_EVENT_DETAIL_INCLUDE.meetings,
+            where: memberScope,
+          },
+        }),
+      },
     });
   }
 
