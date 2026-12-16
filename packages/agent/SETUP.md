@@ -33,7 +33,7 @@ from **Integrations → Connectors → API keys** as `Authorization: Bearer <key
 restart the session (or run `/reload-plugins`) so the `ringee` MCP server starts.
 
 **claude.ai** — plugins carry their MCP with them; if you are connecting Ringee
-manually instead, go to **Integrations → Connectors → Add custom connector**, enter
+manually instead, go to **Settings → Connectors → Add custom connector**, enter
 `https://api.ringee.io/api/mcp` and sign in with Ringee. The endpoint must be
 reachable from the public internet — a `localhost` URL will not work.
 

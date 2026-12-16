@@ -61,7 +61,7 @@ config only. A leaked one is revoked from the API keys list.
 - **ChatGPT** — **Settings → Apps → Create** (developer mode), server URL
   `https://api.ringee.io/api/mcp`, authentication **OAuth**, then **Connect**
   and sign in with Ringee.
-- **claude.ai** — **Integrations → Connectors → Add custom connector** with the
+- **claude.ai** — **Settings → Connectors → Add custom connector** with the
   server URL, then **Connect** and sign in with Ringee.
 - **Claude Code** — the user runs:
 
