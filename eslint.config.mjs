@@ -31,6 +31,7 @@ export default tsEslint.config(
       // Generated from packages/agent/src/{schemas,operations} by
       // `pnpm contracts:sync` (DP-203); the source is linted where it lives.
       "apps/backend/src/generated/agent-contracts/**",
+      "apps/backend/src/generated/chatgpt-widgets/**",
       // Generated from packages/agent/skills by scripts/generate-skills.mjs.
       // It ships its own file-wide eslint-disable; linting it only produces
       // an "unused disable directive" report.

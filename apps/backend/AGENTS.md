@@ -42,13 +42,14 @@ existing services. Business composition belongs in the owning service, not in
 
 Every route is authenticated by default. The layers, in order:
 
-| Need                                       | Use                                                           |
-| ------------------------------------------ | ------------------------------------------------------------- |
-| Any signed-in user                         | nothing — the global guard covers it                          |
-| Org admins only (freelancers unrestricted) | `@OrgAdminOnly()`; `@AllowOrgMember()` to re-open one handler |
-| Ringee staff                               | `@SuperAdminOnly()` (email allowlist)                         |
-| Dialer SDK agent                           | `@Public()` + `SdkSessionGuard`                               |
-| Unauthenticated                            | `@Public()` — and prove authorization another way             |
+| Need                                       | Use                                                             |
+| ------------------------------------------ | --------------------------------------------------------------- |
+| Any signed-in user                         | nothing — the global guard covers it                            |
+| Org admins only (freelancers unrestricted) | `@OrgAdminOnly()`; `@AllowOrgMember()` to re-open one handler   |
+| Ringee staff                               | `@SuperAdminOnly()` (email allowlist)                           |
+| Dialer SDK agent                           | `@Public()` + `SdkSessionGuard`                                 |
+| MCP agent (API key or OAuth, `MCP-010`)    | `@Public()` + `McpAuthGuard` (`PersonalApiKeyGuard`: keys only) |
+| Unauthenticated                            | `@Public()` — and prove authorization another way               |
 
 `@Public()` removes the only authentication on a route. Every public route must
 carry its own proof: a verified provider signature, a hashed magic-link token, an

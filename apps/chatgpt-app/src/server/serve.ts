@@ -11,7 +11,6 @@ import {
   buildProtectedResourceMetadata,
   extractBearer,
   getAuthConfig,
-  verifyAccessToken,
   wwwAuthenticate,
 } from "./auth.js";
 
@@ -26,6 +25,9 @@ import {
  * Requires the agent env (RINGEE_MCP_URL, or RINGEE_BACKEND_URL +
  * RINGEE_USER_ID [+ RINGEE_ORG_ID]). For production, enable OAuth with
  * RINGEE_REQUIRE_AUTH=true (see auth.ts / README).
+ *
+ * Being retired in favour of the canonical endpoint (`https://api.ringee.io/api/mcp`,
+ * MCP-010), which serves the same cards; kept running for existing connectors.
  */
 const PORT = Number(process.env.RINGEE_MCP_PORT ?? 4250);
 const auth = getAuthConfig();
@@ -33,6 +35,31 @@ const auth = getAuthConfig();
 function json(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "content-type": "application/json" });
   res.end(JSON.stringify(body));
+}
+
+/**
+ * Non-credentialed CORS for the MCP endpoint and its metadata, so browser
+ * clients (the MCP Inspector, web agents) can run discovery. Safe: the only
+ * credential is the bearer header, never a cookie.
+ */
+function allowCors(res: ServerResponse): void {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID",
+  );
+  res.setHeader(
+    "Access-Control-Expose-Headers",
+    "WWW-Authenticate, Mcp-Session-Id, Mcp-Protocol-Version",
+  );
+  res.setHeader("Access-Control-Max-Age", "600");
+}
+
+/** The HTTP status the backend answered when it refused the upstream connect. */
+function upstreamStatus(error: unknown): number | null {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "number" && code >= 400 && code < 600 ? code : null;
 }
 
 function text(res: ServerResponse, status: number, body: string): void {
@@ -81,6 +108,19 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 
 const httpServer = createServer(async (req, res) => {
   const url = req.url ?? "/";
+  const path = url.split("?")[0] ?? "/";
+  const isMcp = path === "/mcp" || path.startsWith("/mcp/");
+  const isResourceMetadata = path.startsWith(
+    "/.well-known/oauth-protected-resource",
+  );
+
+  if (isMcp || isResourceMetadata) allowCors(res);
+  // A preflight carries no credentials; answer it before authentication.
+  if (req.method === "OPTIONS" && (isMcp || isResourceMetadata)) {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
 
   if (req.method === "GET" && url === "/health") {
     return json(res, 200, { ok: true, service: "ringee-chatgpt-app-mcp" });
@@ -95,43 +135,76 @@ const httpServer = createServer(async (req, res) => {
     return text(res, 200, OPENAI_APPS_CHALLENGE_TOKEN);
   }
 
-  // RFC 9728 — protected resource metadata (always exposed when auth is on).
-  if (
-    req.method === "GET" &&
-    url.startsWith("/.well-known/oauth-protected-resource")
-  ) {
+  // RFC 9728 — protected resource metadata, at the path-suffixed location the
+  // challenge names and at the root (always exposed when auth is on).
+  if (req.method === "GET" && isResourceMetadata) {
     if (!auth.enabled) return json(res, 404, { error: "Auth not enabled" });
     return json(res, 200, buildProtectedResourceMetadata(auth));
   }
 
-  if (url.startsWith("/mcp")) {
+  if (isMcp) {
     // Per-request Ringee client. Stays undefined in dev (auth off), where
     // createRingeeAppServer falls back to the env-configured singleton.
     let ringeeClient: RingeeClient | undefined;
 
-    // Enforce OAuth when enabled, then forward the caller's token downstream.
+    // Enforce OAuth when enabled. The backend is the only verifier (MCP-010):
+    // open its OAuth route with the caller's token BEFORE answering anything,
+    // so a refused token is a real 401 — on `initialize` too — and ChatGPT
+    // refreshes or re-authorizes instead of seeing tool errors.
     if (auth.enabled) {
       const token = extractBearer(req);
       if (!token) {
         res.setHeader("WWW-Authenticate", wwwAuthenticate(auth));
         return json(res, 401, { error: "Unauthorized" });
       }
-      // Verify locally when JWKS/issuer are configured so we can answer with a
-      // clean 401 challenge before forwarding. The backend re-verifies the
-      // token and is the single authority on which account it maps to.
-      if (auth.jwksUrl && auth.issuer) {
-        try {
-          await verifyAccessToken(token, auth);
-        } catch (err) {
-          res.setHeader("WWW-Authenticate", wwwAuthenticate(auth));
-          return json(res, 401, {
-            error: err instanceof Error ? err.message : "Invalid token",
+      // The first refused upstream request's status: the SDK keeps it on a
+      // refused stream (`code`) but not on a refused `initialize` POST.
+      let refusedWith: number | null = null;
+      const upstream = getRingeeClientForToken(token, (status) => {
+        refusedWith ??= status;
+      });
+      // Close the per-request upstream connection however this request ends
+      // — including a client that hangs up while it is still connecting (the
+      // env singleton, used only with auth off, is never closed here).
+      let requestClosed = false;
+      res.on("close", () => {
+        requestClosed = true;
+        void upstream.close().catch(() => undefined);
+      });
+      try {
+        await upstream.connect();
+      } catch (err) {
+        void upstream.close().catch(() => undefined);
+        const status = upstreamStatus(err) ?? refusedWith;
+        if (status === 401) {
+          res.setHeader(
+            "WWW-Authenticate",
+            wwwAuthenticate(auth, {
+              description: "The access token is invalid or expired.",
+            }),
+          );
+          return json(res, 401, { error: "invalid_token" });
+        }
+        if (status === 403) {
+          return json(res, 403, {
+            error: "forbidden",
+            error_description:
+              "This Ringee account cannot connect right now. Check it in the Ringee dashboard.",
           });
         }
+        // 503: Ringee could not ask its authorization server — the token may
+        // be fine, so the client keeps it and retries.
+        return json(res, status === 503 ? 503 : 502, {
+          error: "upstream_unavailable",
+          error_description: "Ringee could not be reached. Try again shortly.",
+        });
       }
-      // Forward the token to the authenticated backend MCP, which resolves the
-      // Ringee user — or active organization — from it.
-      ringeeClient = getRingeeClientForToken(token);
+      if (requestClosed) {
+        // Connected after the client left: nobody will use this connection.
+        void upstream.close().catch(() => undefined);
+        return;
+      }
+      ringeeClient = upstream;
     }
 
     try {
@@ -155,8 +228,6 @@ const httpServer = createServer(async (req, res) => {
       res.on("close", () => {
         void transport.close();
         void server.close();
-        // Close the per-request upstream client (never the env singleton).
-        if (ringeeClient) void ringeeClient.close().catch(() => undefined);
       });
       await server.connect(transport);
       await transport.handleRequest(req, res, body);
@@ -176,7 +247,7 @@ const httpServer = createServer(async (req, res) => {
 const HOST = auth.enabled ? undefined : "127.0.0.1";
 if (!auth.enabled && process.env.NODE_ENV === "production") {
   process.stderr.write(
-    "RINGEE_REQUIRE_AUTH is not true: serving on 127.0.0.1 only. Set it (and the OAuth issuer/JWKS) to accept ChatGPT's connections.\n",
+    "RINGEE_REQUIRE_AUTH is not true: serving on 127.0.0.1 only. Set it (and RINGEE_OAUTH_ISSUER) to accept ChatGPT's connections.\n",
   );
 }
 

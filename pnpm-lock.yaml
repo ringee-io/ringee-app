@@ -367,6 +367,9 @@ importers:
       ioredis:
         specifier: ^5.8.2
         version: 5.8.2(supports-color@8.1.1)
+      jose:
+        specifier: ^5.10.0
+        version: 5.10.0
       keyv:
         specifier: ^5.5.3
         version: 5.5.3
@@ -571,10 +574,6 @@ importers:
       typescript:
         specifier: 5.7.2
         version: 5.7.2
-    optionalDependencies:
-      jose:
-        specifier: ^5.9.6
-        version: 5.10.0
 
   apps/frontend:
     dependencies:
@@ -1010,6 +1009,9 @@ importers:
       ioredis:
         specifier: ^5.8.2
         version: 5.8.2(supports-color@8.1.1)
+      jose:
+        specifier: ^5.10.0
+        version: 5.10.0
       keyv:
         specifier: ^5.5.3
         version: 5.5.3
@@ -1547,6 +1549,9 @@ importers:
       ioredis:
         specifier: ^5.8.2
         version: 5.8.2(supports-color@8.1.1)
+      jose:
+        specifier: ^5.10.0
+        version: 5.10.0
       keyv:
         specifier: ^5.5.3
         version: 5.5.3
@@ -26376,8 +26381,7 @@ snapshots:
 
   jose@4.15.9: {}
 
-  jose@5.10.0:
-    optional: true
+  jose@5.10.0: {}
 
   jose@6.2.3: {}
 

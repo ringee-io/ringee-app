@@ -70,6 +70,22 @@ still cannot be addressed to a browser at all
 (`transport_cannot_reach_destination`). The migration above is what closes it,
 and it is also what `IVR` needs.
 
+### DEBT-022 — The ChatGPT app's own MCP server forwards its caller's token · Medium · Open
+
+**Where:** `apps/chatgpt-app/src/server` (`chatgpt.ringee.io/mcp`),
+`apps/backend/src/api/routes/mcp.chatgpt.controller.ts`
+
+**What:** connectors created against `chatgpt.ringee.io/mcp` reach Ringee
+through the app's own MCP server, which opens `/api/mcp/chatgpt/sse` with the
+OAuth token ChatGPT gave it. The MCP authorization spec asks a server not to pass
+its caller's token upstream. The backend verifies it with the shared layer
+(`MCP-010`) and the server returns the backend's 401/403 before answering, but
+that route still accepts tokens issued before audiences were enabled.
+
+**Direction:** ChatGPT uses the canonical endpoint, `POST /api/mcp`, which serves
+the same cards. Retire the app's server and `/api/mcp/chatgpt/*` once
+`McpUsageEvent` shows no `oauth` connections through it.
+
 ### DEBT-002 — Migration state is ambiguous and partly untracked · Critical · Open
 
 **Where:** `packages/database/prisma/` — `migrations/`, `migrations-pending/`,

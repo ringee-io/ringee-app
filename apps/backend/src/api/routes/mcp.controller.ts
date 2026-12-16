@@ -19,11 +19,13 @@ import {
 } from "@ringee/platform";
 import { apiConfiguration } from "@ringee/configuration";
 import {
+  McpAccessService,
   PersonalApiKeyService,
-  type ResolvedPersonalApiKey,
+  type McpApiKeyCaller,
 } from "@ringee/services";
 import type { Request, Response } from "express";
 import { McpService } from "../../mcp/mcp.service";
+import { McpAuthGuard, type McpAuthRequest } from "../guards/mcp-auth.guard";
 import {
   PersonalApiKeyGuard,
   type PersonalApiKeyRequest,
@@ -36,6 +38,7 @@ export class McpController {
   constructor(
     private readonly mcpService: McpService,
     private readonly apiKeys: PersonalApiKeyService,
+    private readonly mcpAccess: McpAccessService,
   ) {}
 
   // ──────────────────────────────────────────────────────────────────────
@@ -125,20 +128,20 @@ export class McpController {
     @Res() res: Response,
     @Body() body: unknown,
   ) {
-    const auth = await this.apiKeys.authenticate(key);
-    await this.mcpService.handleStreamableRequest(auth, req, res, body);
+    const caller = await this.mcpAccess.authenticateApiKey(key);
+    await this.mcpService.handleStreamableRequest(caller, req, res, body);
   }
 
   @Public()
   @Get("k/:key/sse")
   async keySse(@Param("key") key: string, @Res() res: Response) {
-    const auth = await this.apiKeys.authenticate(key);
+    const caller = await this.mcpAccess.authenticateApiKey(key);
     await this.mcpService.openSseSession(
-      auth.ctx,
+      caller.ctx,
       `${GLOBAL_PREFIX}/mcp/k/${key}/messages`,
       res,
-      keyMeta(auth),
-      auth.role,
+      keyMeta(caller),
+      caller.role,
     );
   }
 
@@ -154,39 +157,43 @@ export class McpController {
     if (!sessionId) {
       throw new HttpException("Missing sessionId", 400);
     }
-    const auth = await this.apiKeys.authenticate(key);
+    const caller = await this.mcpAccess.authenticateApiKey(key);
     await this.mcpService.handlePostMessage(
-      auth.ctx,
+      caller.ctx,
       sessionId,
       req,
       res,
       body,
-      keyMeta(auth),
-      auth.role,
+      keyMeta(caller),
+      caller.role,
     );
   }
 
   // ──────────────────────────────────────────────────────────────────────
-  //  API-key endpoint (recommended)
-  //  POST /api/mcp            Streamable HTTP, stateless
-  //  GET  /api/mcp/sse        SSE, for clients without Streamable HTTP
+  //  The canonical MCP endpoint (MCP-010)
+  //  POST /api/mcp            Streamable HTTP, stateless — API key OR OAuth
+  //  GET  /api/mcp/sse        SSE, for clients without Streamable HTTP — API key
   //  POST /api/mcp/messages
   //
-  //  `@Public()` only to skip the Clerk guard: `PersonalApiKeyGuard` is the
-  //  proof — `Authorization: Bearer ringee_sk_…`. The workspace is the
-  //  user's active MCP workspace, re-resolved on every request.
+  //  `@Public()` only to skip the Clerk session guard. `McpAuthGuard` is the
+  //  proof on the Streamable endpoint: a personal API key
+  //  (`Authorization: Bearer ringee_sk_…`) or an OAuth access token issued
+  //  for this resource; its 401 tells OAuth clients where to sign in
+  //  (`/.well-known/oauth-protected-resource/api/mcp`). The SSE transport is
+  //  deprecated and takes API keys only (`PersonalApiKeyGuard`). The workspace
+  //  is the user's active MCP workspace, re-resolved on every request.
   // ──────────────────────────────────────────────────────────────────────
 
   @Public()
-  @UseGuards(PersonalApiKeyGuard)
+  @UseGuards(McpAuthGuard)
   @Post()
   async streamable(
-    @Req() req: PersonalApiKeyRequest,
+    @Req() req: McpAuthRequest,
     @Res() res: Response,
     @Body() body: unknown,
   ) {
     await this.mcpService.handleStreamableRequest(
-      req.personalApiKeyAuth,
+      req.mcpCaller,
       req,
       res,
       body,
@@ -362,10 +369,10 @@ function retiredConnector(): never {
   );
 }
 
-function keyMeta(auth: ResolvedPersonalApiKey) {
+function keyMeta(caller: McpApiKeyCaller) {
   return {
     authMethod: "api_key" as const,
-    apiKeyId: auth.apiKey.id,
-    apiKeySource: auth.apiKey.source,
+    apiKeyId: caller.apiKey.id,
+    apiKeySource: caller.apiKey.source,
   };
 }

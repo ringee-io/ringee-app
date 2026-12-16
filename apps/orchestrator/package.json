@@ -43,6 +43,7 @@
     "firebase-admin": "^13.5.0",
     "free-email-domains": "1.12.7",
     "ioredis": "^5.8.2",
+    "jose": "^5.10.0",
     "keyv": "^5.5.3",
     "libphonenumber-js": "^1.11.0",
     "mime": "^4.0.1",

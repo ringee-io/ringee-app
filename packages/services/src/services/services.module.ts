@@ -180,6 +180,7 @@ import {
 } from "./custom-integrations";
 import {
   CliAuthService,
+  McpAccessService,
   McpUsageService,
   PersonalApiKeyService,
 } from "./mcp-access";
@@ -353,8 +354,9 @@ const servicesProviders = [
   CustomIntegrationDeliveryService,
   CustomIntegrationFailureNotifierService,
   CustomIntegrationClickToCallService,
-  // MCP / CLI access (personal API keys, `ringee login`, usage)
+  // MCP / CLI access (personal API keys, OAuth, `ringee login`, usage)
   PersonalApiKeyService,
+  McpAccessService,
   CliAuthService,
   McpUsageService,
   // Call Sessions (magic-link dialing)

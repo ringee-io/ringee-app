@@ -305,6 +305,10 @@ pick the one matching your runtime.
 | Shared-call links (CALL-017)  | `CallShareService`, `buildSharedCallView` — `services/call-share/`             |
 | Encryption at rest            | `CryptoService` — `platform/src/crypto/`                                       |
 | Personal API keys (MCP + CLI) | `PersonalApiKeyService` — `services/mcp-access/`; guard `PersonalApiKeyGuard`  |
+| MCP auth, key or OAuth        | `McpAccessService` — `services/mcp-access/`; guard `McpAuthGuard` (MCP-010)    |
+| OAuth access tokens           | `OAuthAccessTokenVerifier` — `platform/src/auth/` (Clerk adapter)              |
+| MCP OAuth metadata/challenge  | `McpOAuthMetadata` — `apps/backend/src/mcp/mcp-oauth.metadata.ts`              |
+| ChatGPT cards on the MCP      | `CHATGPT_APP_CARD_TOOLS` (agent) + `mcp.chatgpt-cards.ts`; `pnpm widgets:sync` |
 | `ringee login` device flow    | `CliAuthService` — `services/mcp-access/cli-auth.service.ts`                   |
 | MCP / CLI usage metrics       | `McpUsageService` — `services/mcp-access/mcp-usage.service.ts`                 |
 | Key / device-code generation  | `platform/src/api-keys/personal-api-key.util.ts`                               |

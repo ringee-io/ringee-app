@@ -4,6 +4,12 @@ import { ExecutionContext, OwnershipContext } from "@ringee/platform";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import { McpFunc } from "./mcp.func";
+import {
+  CHATGPT_CARD_TEMPLATE_MIME_TYPE,
+  chatgptCardHtml,
+  chatgptCardTemplates,
+  chatgptCardTool,
+} from "./mcp.chatgpt-cards";
 import { McpToolsRepository } from "./mcp.tools.repository";
 import { HttpException } from "@nestjs/common";
 import {
@@ -70,6 +76,9 @@ Guidelines
 - AI pipeline results cover one context. Use a single campaign, the
   organization's calls outside campaigns or personal calls. Start from
   list_ai_pipelines.
+- When a client shows a tool result as an interactive card (ChatGPT), do not
+  restate the fields the card already shows. Reply with one short sentence: a
+  confirmation or the next step.
 - Keep responses concise and action-oriented.
 `.trim();
 
@@ -241,8 +250,39 @@ export class McpSettings {
       },
     );
 
+    // ChatGPT card templates (MCP-010). Other clients ignore `ui://` resources.
+    for (const template of chatgptCardTemplates()) {
+      server.registerResource(
+        template.component,
+        template.uri,
+        {
+          title: template.component,
+          mimeType: CHATGPT_CARD_TEMPLATE_MIME_TYPE,
+          _meta: {
+            "openai/widgetPrefersBorder": true,
+            ...(template.description
+              ? { "openai/widgetDescription": template.description }
+              : {}),
+          },
+        },
+        async () => ({
+          contents: [
+            {
+              uri: template.uri,
+              mimeType: CHATGPT_CARD_TEMPLATE_MIME_TYPE,
+              text: chatgptCardHtml(template.component),
+            },
+          ],
+        }),
+      );
+    }
+
     for (const entry of tools.getEntries()) {
       const { toolName, description, zod, annotations } = entry.data;
+      const card = chatgptCardTool(toolName);
+      const resultMeta = card?.templateUri
+        ? { _meta: { "openai/outputTemplate": card.templateUri } }
+        : {};
 
       const handler = async (input: Record<string, unknown>) => {
         const startedAt = Date.now();
@@ -257,6 +297,7 @@ export class McpSettings {
             content: result,
             ...(structured ? { structuredContent: structured } : {}),
             ...(refused ? { isError: true } : {}),
+            ...resultMeta,
           };
         } catch (err) {
           observer?.onToolCall(toolName, false, Date.now() - startedAt);
@@ -273,13 +314,16 @@ export class McpSettings {
         }
       };
 
-      if (zod) {
+      if (zod || card) {
+        // `registerTool` is the only registration that takes `_meta`. Without
+        // an input schema it publishes the same empty object schema as `tool`.
         server.registerTool(
           toolName,
           {
             description: description ?? `Ringee tool: ${toolName}`,
-            inputSchema: zod,
+            ...(zod ? { inputSchema: zod } : {}),
             ...(annotations ? { annotations } : {}),
+            ...(card ? { _meta: card.toolMeta } : {}),
           },
           handler as never,
         );

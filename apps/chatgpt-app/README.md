@@ -64,39 +64,52 @@ backend; results come back tagged with the component to render.
 
 ### 3. Multi-tenant (every customer, user **and** organization)
 
+> **ChatGPT now connects to the canonical endpoint**, `https://api.ringee.io/api/mcp`
+> (MCP-010): the backend serves the same cards there (`pnpm widgets:sync` copies
+> this bundle into it), and ChatGPT signs the user in with Ringee's OAuth like
+> any other MCP client. This server keeps running for connectors created against
+> `chatgpt.ringee.io/mcp` until nobody uses it.
+
 For a published app where each customer signs in with their own Ringee account,
-enable OAuth. The app authenticates the caller and **forwards their bearer
-token** to the backend's authenticated MCP endpoint (`/api/mcp/chatgpt/sse`),
-which is the single authority that maps the token to a Ringee account.
+enable OAuth. This server is a protected resource of its own
+(`<RINGEE_PUBLIC_URL>/mcp`) whose authorization server is Ringee's Clerk
+instance. It holds no verification logic: it opens the backend's OAuth MCP route
+(`/api/mcp/chatgpt/sse`) with the caller's token, and the backend's shared
+verifier decides.
 
 ```bash
 export RINGEE_REQUIRE_AUTH="true"
-export RINGEE_OAUTH_ISSUER="https://<your-clerk-domain>"      # Clerk issuer
-export RINGEE_OAUTH_JWKS_URL="https://<your-clerk-domain>/.well-known/jwks.json"
-export RINGEE_OAUTH_AUDIENCE="https://<this-app-host>"        # = RINGEE_PUBLIC_URL
-export RINGEE_PUBLIC_URL="https://<this-app-host>"
+export RINGEE_PUBLIC_URL="https://<this-app-host>"            # the resource is <this>/mcp
+export RINGEE_OAUTH_ISSUER="https://<your-clerk-domain>"      # Clerk Frontend API
+export RINGEE_OAUTH_SCOPES="openid profile email"             # offline_access is never advertised
 
-# The Ringee API origin we forward the token to.
+# The Ringee API origin the token goes to.
 export RINGEE_BACKEND_URL="https://api.ringee.io"
 ```
 
 How it resolves per request (`src/server/serve.ts`):
 
-1. No bearer token → `401 + WWW-Authenticate`, so ChatGPT runs the OAuth flow.
-2. When `RINGEE_OAUTH_JWKS_URL`/`ISSUER` are set, the token is verified locally
-   for a clean fast-fail (recommended).
-3. `getRingeeClientForToken` opens a client to `/api/mcp/chatgpt/sse` with the
-   caller's token as the bearer. No account ids ever live in this proxy.
-4. The backend (`McpChatgptController`) verifies the token with Clerk and
-   resolves it via `getByClerkId` to the Ringee **user** — or, when the Clerk
-   session has an active **organization**, to that organization. Both are
-   supported automatically; nothing extra to configure per tenant.
+1. No bearer token → `401 + WWW-Authenticate` pointing at
+   `/.well-known/oauth-protected-resource/mcp`, so ChatGPT runs the OAuth flow.
+2. `getRingeeClientForToken` opens `/api/mcp/chatgpt/sse` with the caller's
+   token **before anything is answered**. A token the backend refuses is a 401
+   with `error="invalid_token"` (ChatGPT refreshes it), an account that may not
+   act is a 403, an unreachable backend a 502.
+3. The backend (`McpChatgptController` → `McpAccessService`) verifies the Clerk
+   OAuth access token — JWT or opaque — maps it to the Ringee user that owns the
+   login, applies the same account checks as API keys and runs it in the user's
+   active workspace (`switch_workspace`). The token must have been issued for
+   this server (or before audiences were enabled): one for the canonical
+   endpoint or any other resource is refused.
+
+**Clerk settings this needs** (Clerk Dashboard → OAuth applications → Settings):
+"Default scopes for dynamic clients" must include `openid` — ChatGPT registers
+without asking for it and then requests it, which otherwise fails with
+`invalid_scope` ("We couldn't confirm the connection") — and **Include Audience**
+on, so tokens name the resource they were issued for.
 
 With auth disabled (local dev) the app keeps using the single env-configured
-account (`RINGEE_MCP_URL` / `RINGEE_USER_ID`).
-
-> The public, id-in-the-URL `McpController` is left as-is for non-ChatGPT
-> clients (e.g. Claude). ChatGPT always goes through the authenticated path.
+account (`RINGEE_MCP_URL` / `RINGEE_USER_ID`), on 127.0.0.1 only.
 
 ## How the visual components reach ChatGPT
 

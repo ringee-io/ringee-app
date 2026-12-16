@@ -283,18 +283,19 @@ function normalizeKeyName(raw: string | undefined): string {
 }
 
 /**
- * Whether an account may act through an API key: not blocked (WRK-007), and
- * not still owing the phone verification the dashboard requires.
+ * Whether an account may act through an agent credential — a personal API key
+ * or an OAuth access token (MCP-010): not blocked (WRK-007), and not still
+ * owing the phone verification the dashboard requires. Read on every request,
+ * so a block or a new requirement reaches credentials issued before it.
  */
-function assertAccountUsable(
+export function assertAccountUsable(
   user: Pick<User, "blockedAt" | "phoneRequired" | "phoneVerified">,
+  phoneMessage = "Verify your phone number in the Ringee dashboard before using API keys.",
 ): void {
   if (user.blockedAt) {
     throw new ForbiddenException("Account disabled");
   }
   if (user.phoneRequired && !user.phoneVerified) {
-    throw new ForbiddenException(
-      "Verify your phone number in the Ringee dashboard before using API keys.",
-    );
+    throw new ForbiddenException(phoneMessage);
   }
 }

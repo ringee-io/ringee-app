@@ -70,6 +70,13 @@ There is no JWT guard in this package. Authentication is Clerk
 (`ClerkAuthGuard`, in the backend); a previous unused `AuthGuard` with a
 hard-coded secret was removed. Do not reintroduce one without configuration.
 
+`auth/oauth-access-token.ts` is the provider-neutral contract for OAuth access
+tokens presented to the MCP endpoint (`MCP-010`), with the RFC 8707 resource
+helpers; `auth/clerk/clerk-oauth-access-token.verifier.ts` implements it for
+Clerk (JWT `at+jwt` via the instance's keys, opaque `oat_` via the Backend API).
+The issuer comes from the publishable key, so it needs no extra configuration.
+It does not check the audience: the endpoint that received the token does.
+
 ## Secrets and signatures
 
 - Read configuration through `@ringee/configuration`, never `process.env` for a

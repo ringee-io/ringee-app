@@ -18,7 +18,7 @@ import {
   McpConnectionMeta,
   McpUsageService,
   PersonalApiKeyService,
-  ResolvedPersonalApiKey,
+  ResolvedMcpCaller,
 } from "@ringee/services";
 import { McpFunc } from "./mcp.func";
 import { McpSettings } from "./mcp.settings";
@@ -155,36 +155,43 @@ export class McpService {
   }
 
   /**
-   * Streamable HTTP (MCP 2025-03-26+), stateless: every POST carries the API
-   * key, builds its own server for the caller's current workspace, and is
-   * answered with plain JSON. Nothing is kept in memory between requests, so
-   * this works behind any number of API instances and `switch_workspace`
-   * applies from the very next request.
+   * Streamable HTTP (MCP 2025-03-26+), stateless: every POST carries its
+   * credential — a personal API key or an OAuth access token (MCP-010) —
+   * builds its own server for the caller's current workspace, and is answered
+   * with plain JSON. Nothing is kept in memory between requests, so this works
+   * behind any number of API instances and `switch_workspace` applies from the
+   * very next request.
    */
   async handleStreamableRequest(
-    auth: ResolvedPersonalApiKey,
+    caller: ResolvedMcpCaller,
     req: IncomingMessage,
     res: ServerResponse,
     parsedBody: unknown,
   ): Promise<void> {
-    const { apiKey } = auth;
-    const ctx = toOwnershipContext(auth.ctx);
-    const meta: McpConnectionMeta = {
-      authMethod: "api_key",
-      apiKeyId: apiKey.id,
-      apiKeySource: apiKey.source,
-    };
+    const ctx = toOwnershipContext(caller.ctx);
+    const meta: McpConnectionMeta =
+      caller.method === "api_key"
+        ? {
+            authMethod: "api_key",
+            apiKeyId: caller.apiKey.id,
+            apiKeySource: caller.apiKey.source,
+          }
+        : { authMethod: "oauth", oauthClientId: caller.oauth.clientId };
 
     // Stateless: only the `initialize` request names the client. Later
-    // requests are attributed to the client that last initialized this key.
+    // requests are attributed to the client that last initialized this key;
+    // an OAuth connection keeps no such record.
     const initializing = initializeClientOf(parsedBody);
     if (initializing) {
       this.onInitialized(ctx, meta, initializing);
     }
     const client =
       initializing ??
-      (apiKey.lastClientName
-        ? { name: apiKey.lastClientName, version: apiKey.lastClientVersion }
+      (caller.method === "api_key" && caller.apiKey.lastClientName
+        ? {
+            name: caller.apiKey.lastClientName,
+            version: caller.apiKey.lastClientVersion,
+          }
         : null);
 
     const server = McpSettings.build(
@@ -199,7 +206,7 @@ export class McpService {
             durationMs,
           }),
       },
-      () => executionContextOf(ctx, auth.role, meta, client),
+      () => executionContextOf(ctx, caller.role, meta, client),
     );
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
@@ -255,8 +262,10 @@ export class McpService {
 
 /**
  * The execution context of one tool call (DP-201), from how the caller
- * authenticated: a personal key (MCP, connector URL, CLI) or the ChatGPT OAuth
- * token. Retired UUID-URL sessions carry no credential, so they get none.
+ * authenticated: a personal key (MCP, connector URL, CLI) or an OAuth access
+ * token (MCP-010) — attributed to the ChatGPT app when it came through that
+ * app's endpoint. Retired UUID-URL sessions carry no credential, so they get
+ * none.
  */
 export function executionContextOf(
   ctx: OwnershipContext,
@@ -279,7 +288,11 @@ export function executionContextOf(
           })
         : undefined;
     case "oauth":
-      return fromOAuthUser(base);
+      return fromOAuthUser({
+        ...base,
+        clientId: meta.oauthClientId ?? null,
+        source: meta.via === "chatgpt_app" ? "chatgpt" : "mcp",
+      });
     default:
       return undefined;
   }

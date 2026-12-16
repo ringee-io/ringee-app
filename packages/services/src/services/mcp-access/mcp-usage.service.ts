@@ -38,6 +38,10 @@ export interface McpConnectionMeta {
   authMethod: McpUsageAuthMethod;
   apiKeyId?: string | null;
   apiKeySource?: PersonalApiKeySource | null;
+  /** The OAuth client an `oauth` connection was granted to (attribution). */
+  oauthClientId?: string | null;
+  /** Set when the connection is served for the ChatGPT app's endpoint. */
+  via?: "chatgpt_app";
 }
 
 export interface McpUsageStats {

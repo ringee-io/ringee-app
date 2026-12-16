@@ -130,6 +130,21 @@ const apiConfiguration = {
   TELEPHONY_REQUIRE_DIAL_TOKEN: true,
   /** @deprecated UUIDs are identifiers, never MCP credentials. */
   MCP_LEGACY_UUID_URLS: false,
+  // ── MCP OAuth (MCP-010) ── all optional. The authorization server is the
+  // Clerk instance named by CLERK_PUBLISHABLE_KEY and the protected resource
+  // is `${BACKEND_URL}/api/mcp`; these only override what is published.
+  /** Issuer of the OAuth access tokens the MCP endpoint accepts. */
+  MCP_OAUTH_ISSUER: process.env.MCP_OAUTH_ISSUER,
+  /** Space/comma-separated authorization servers advertised in metadata. */
+  MCP_OAUTH_AUTHORIZATION_SERVERS: process.env.MCP_OAUTH_AUTHORIZATION_SERVERS,
+  /** Space/comma-separated scopes advertised to MCP clients. */
+  MCP_OAUTH_SCOPES: process.env.MCP_OAUTH_SCOPES,
+  /**
+   * Space/comma-separated resources of the ChatGPT app's own MCP server, whose
+   * tokens its transitional route accepts. Default: `chatgpt.<domain>` next to
+   * `api.<domain>` in BACKEND_URL, with and without `/mcp`.
+   */
+  MCP_OAUTH_CHATGPT_RESOURCES: process.env.MCP_OAUTH_CHATGPT_RESOURCES,
   // Hard per-call ceiling (minutes) for desk-phone outbound calls. Enforced as
   // a Telnyx `time_limit_secs` on the bridged call so an unattended phone can't
   // rack up runaway spend; the real cost is still settled from Telnyx CDRs.

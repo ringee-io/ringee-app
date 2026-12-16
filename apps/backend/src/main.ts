@@ -11,6 +11,7 @@ import { apiConfiguration } from "@ringee/configuration";
 import express from "express";
 import { clerkMiddleware } from "@ringee/platform";
 import { sdkCors } from "./api/sdk/sdk-cors";
+import { mcpCors } from "./mcp/mcp-cors";
 import { validationExceptionFactory } from "./api/validation-error";
 import { applyHttpServerTimeouts } from "./http-server-timeouts";
 
@@ -33,6 +34,9 @@ async function bootstrap() {
   // Dynamic, non-credentialed CORS for the browser Dialer SDK (`/api/v1/sdk/*`).
   // Registered BEFORE the static credentialed CORS so it owns SDK preflights.
   app.use(sdkCors);
+  // Non-credentialed CORS for the canonical MCP endpoint and its OAuth
+  // metadata, for browser-based MCP clients (MCP-010).
+  app.use(mcpCors);
 
   app.enableCors({
     origin: [
@@ -69,6 +73,16 @@ async function bootstrap() {
     exclude: [
       {
         path: ".well-known/openai-apps-challenge",
+        method: RequestMethod.GET,
+      },
+      // OAuth clients discover the MCP endpoint's authorization server at
+      // the origin root (RFC 9728), outside `/api` (MCP-010).
+      {
+        path: ".well-known/oauth-protected-resource",
+        method: RequestMethod.GET,
+      },
+      {
+        path: ".well-known/oauth-protected-resource/api/mcp",
         method: RequestMethod.GET,
       },
     ],

@@ -15,6 +15,12 @@ export interface RingeeMcpClientOptions {
   clientVersion?: string;
   /** Extra headers merged into both the SSE stream and POST messages. */
   headers?: Record<string, string>;
+  /**
+   * The fetch every request goes through (both transports, the SSE stream
+   * included); the headers above are still added. Lets a caller observe HTTP
+   * statuses the SDK does not surface on its errors.
+   */
+  fetch?: typeof fetch;
   /** Treat legacy Ringee `ok: false` payloads as refusals. */
   detectLegacyRefusals?: boolean;
 }
@@ -79,10 +85,13 @@ export class RingeeMcpClient {
       const headers = this.buildHeaders();
       const transportKind =
         this.opts.transport ?? inferTransport(this.opts.url);
+      const customFetch = this.opts.fetch;
+      const baseFetch = customFetch ?? fetch;
       const transport =
         transportKind === "streamable-http"
           ? new StreamableHTTPClientTransport(new URL(this.opts.url), {
               requestInit: headers ? { headers } : undefined,
+              ...(customFetch ? { fetch: customFetch } : {}),
             })
           : new SSEClientTransport(new URL(this.opts.url), {
               // Auth header on the SSE GET stream.
@@ -92,7 +101,7 @@ export class RingeeMcpClient {
                       input: string | URL | Request,
                       init?: RequestInit,
                     ) =>
-                      fetch(input, {
+                      baseFetch(input, {
                         ...init,
                         headers: { ...init?.headers, ...headers },
                       }),
@@ -100,6 +109,7 @@ export class RingeeMcpClient {
                 : undefined,
               // Auth header on the POST /messages calls.
               requestInit: headers ? { headers } : undefined,
+              ...(customFetch ? { fetch: customFetch } : {}),
             });
 
       const client = new Client({

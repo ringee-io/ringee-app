@@ -3,6 +3,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
+  CHATGPT_APP_CARD_TOOLS,
+  CHATGPT_APP_MODEL_GATED_TOOLS,
   CreateCallSessionSchema,
   CreateCallbackSchema,
   CreateContactSchema,
@@ -52,37 +54,41 @@ interface ProxyTool {
  * Tools that must NOT be callable straight from a widget button: they either
  * spend enrichment credits or are a hard double-confirmed delete. These keep
  * going through the model so their confirmation flow runs. Everything else is
- * safe to invoke directly from an explicit button click.
+ * safe to invoke directly from an explicit button click. Shared with the
+ * canonical MCP endpoint, which serves the same cards (MCP-010).
  */
-const MODEL_GATED_TOOLS = new Set<string>([
-  "delete_contact",
-  "reveal_lead",
-  "import_leads_as_contacts",
-]);
+const MODEL_GATED_TOOLS = new Set<string>(CHATGPT_APP_MODEL_GATED_TOOLS);
 
-// Same names as the backend MCP tools; schemas are the shared agent contracts.
-const PROXY_TOOLS: ProxyTool[] = [
-  { name: "list_workspaces", schema: ListWorkspacesSchema },
-  { name: "switch_workspace", schema: SwitchWorkspaceSchema },
-  { name: "search_contacts", schema: SearchContactsSchema },
-  { name: "get_contact", schema: GetContactSchema },
-  { name: "find_contacts_by_outcome", schema: FindContactsByOutcomeSchema },
-  { name: "list_calls", schema: ListCallsSchema },
-  { name: "create_contact", schema: CreateContactSchema },
-  { name: "update_contact", schema: UpdateContactSchema },
-  { name: "delete_contact", schema: DeleteContactSchema },
-  { name: "list_dispositions", schema: ListDispositionsSchema },
-  { name: "log_call_outcome", schema: LogCallOutcomeSchema },
-  { name: "create_callback", schema: CreateCallbackSchema },
-  { name: "schedule_meeting", schema: ScheduleMeetingSchema },
-  { name: "create_call_session", schema: CreateCallSessionSchema },
-  { name: "update_call_session", schema: UpdateCallSessionSchema },
-  { name: "get_call_session", schema: GetCallSessionSchema },
-  { name: "delete_call_session", schema: DeleteCallSessionSchema },
-  { name: "search_leads", schema: SearchLeadsSchema },
-  { name: "reveal_lead", schema: RevealLeadSchema },
-  { name: "import_leads_as_contacts", schema: ImportLeadsSchema },
-];
+/** The shared agent contract schema of each card tool. */
+const SCHEMAS: Record<string, z.ZodObject<z.ZodRawShape>> = {
+  list_workspaces: ListWorkspacesSchema,
+  switch_workspace: SwitchWorkspaceSchema,
+  search_contacts: SearchContactsSchema,
+  get_contact: GetContactSchema,
+  find_contacts_by_outcome: FindContactsByOutcomeSchema,
+  list_calls: ListCallsSchema,
+  create_contact: CreateContactSchema,
+  update_contact: UpdateContactSchema,
+  delete_contact: DeleteContactSchema,
+  list_dispositions: ListDispositionsSchema,
+  log_call_outcome: LogCallOutcomeSchema,
+  create_callback: CreateCallbackSchema,
+  schedule_meeting: ScheduleMeetingSchema,
+  create_call_session: CreateCallSessionSchema,
+  update_call_session: UpdateCallSessionSchema,
+  get_call_session: GetCallSessionSchema,
+  delete_call_session: DeleteCallSessionSchema,
+  search_leads: SearchLeadsSchema,
+  reveal_lead: RevealLeadSchema,
+  import_leads_as_contacts: ImportLeadsSchema,
+};
+
+// The ChatGPT card tools (shared list), same names as the backend MCP tools.
+const PROXY_TOOLS: ProxyTool[] = CHATGPT_APP_CARD_TOOLS.map((name) => {
+  const schema = SCHEMAS[name];
+  if (!schema) throw new Error(`No schema for the ChatGPT card tool ${name}.`);
+  return { name, schema };
+});
 
 /** Distinct component templates referenced by the catalog. */
 function uniqueComponents(): string[] {

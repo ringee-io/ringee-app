@@ -27,9 +27,6 @@
     "tailwind-merge": "^3.0.2",
     "zod": "^4.1.12"
   },
-  "optionalDependencies": {
-    "jose": "^5.9.6"
-  },
   "devDependencies": {
     "@tailwindcss/cli": "^4.0.0",
     "@tailwindcss/postcss": "^4.0.0",

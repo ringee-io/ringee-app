@@ -73,11 +73,11 @@ and the Ringee skills/MCP work directly with both:
 
 **a) Connect the Ringee MCP** (gives Claude the tools)
 
-claude.ai → **Settings → Connectors → Add custom connector** → paste your Ringee
-MCP URL (the public HTTPS SSE URL from `GET /api/mcp/connection-info`). Optionally
-set OAuth client id/secret under Advanced. The MCP must be reachable from
-Anthropic's cloud (public internet), not just localhost. Available on Free/Pro/
-Max/Team/Enterprise (Free = 1 connector).
+claude.ai → **Settings → Connectors → Add custom connector** → enter
+`https://api.ringee.io/api/mcp` → **Connect** and sign in with your Ringee account
+(OAuth, MCP-010; Claude registers itself, no client id/secret needed). The MCP
+must be reachable from Anthropic's cloud (public internet), not just localhost.
+Available on Free/Pro/Max/Team/Enterprise (Free = 1 connector).
 
 **b) Upload the Ringee skills** (gives the `/comandos`)
 
@@ -101,10 +101,19 @@ connector's tools; sensitive/destructive actions still ask for confirmation.
 
 ## 3. ChatGPT App (Apps SDK)
 
-The app **is** an MCP server (`apps/chatgpt-app/src/server`) that proxies the
-Ringee tools and renders them as visual components. The components are compiled to
-a widget bundle and **inlined** into each tool's HTML resource
-(`text/html;profile=mcp-app`), so the MCP server is the only thing you deploy.
+ChatGPT connects to the canonical Ringee MCP endpoint, `https://api.ringee.io/api/mcp`
+(MCP-010): OAuth sign-in with Ringee's Clerk instance, every tool, and the visual
+components for the card tools. The components live in `apps/chatgpt-app`, are
+compiled to a widget bundle and **inlined** into each card's HTML resource
+(`text/html;profile=mcp-app`). The backend serves a copy of that bundle:
+
+```bash
+pnpm widgets:sync   # builds the bundle and copies it into apps/backend/src/generated/chatgpt-widgets
+```
+
+A backend test fails while the copy is stale. The app's own MCP server
+(`apps/chatgpt-app/src/server`, `chatgpt.ringee.io/mcp`) keeps serving connectors
+created against it until nobody uses it.
 
 ### Build the widgets
 
@@ -123,39 +132,40 @@ Test with the MCP Inspector (`npx @modelcontextprotocol/inspector`) pointed at
 `http://localhost:4250/mcp`, or expose it with `ngrok http 4250` and add it as a
 connector in ChatGPT (Settings → Connectors / Developer mode).
 
-### Add authentication (required for a public app)
+### Authentication (required for a public app)
 
-ChatGPT requires OAuth 2.1 for connectors that touch user data. The protocol
-surface is wired (`src/server/auth.ts`, `serve.ts`): `.well-known/oauth-protected-resource`,
-the `401 + WWW-Authenticate` challenge, and JWKS token verification. To enable:
+ChatGPT requires OAuth 2.1 for connectors that touch user data. The backend is
+the protected resource: `POST /api/mcp` answers `401` with a challenge pointing at
+`/.well-known/oauth-protected-resource/api/mcp`, which names Clerk
+(`https://clerk.ringee.io`) as the authorization server. Personal API keys keep
+working on the same endpoint. In the Clerk Dashboard → **OAuth applications →
+Settings**:
 
-```bash
-pnpm --filter @ringee-io/chatgpt-app add jose   # signature verification
-# .env:
-RINGEE_REQUIRE_AUTH=true
-RINGEE_PUBLIC_URL=https://www.ringee.io
-RINGEE_OAUTH_ISSUER=https://auth.ringee.io
-RINGEE_OAUTH_JWKS_URL=https://auth.ringee.io/.well-known/jwks.json
-RINGEE_OAUTH_AUDIENCE=https://www.ringee.io/mcp
-```
-
-Use Clerk (already Ringee's IdP) or any OAuth 2.1 server that supports PKCE and
-publishes JWKS + authorization-server metadata.
+- **Default scopes for dynamic clients** must include `openid`. ChatGPT
+  registers without asking for it and then requests it; without it the
+  authorize step fails with `invalid_scope` and ChatGPT says "We couldn't
+  confirm the connection".
+- **Include Audience** on, so each token names the endpoint it was issued for.
+- **Publish CIMD support** on (ChatGPT and Claude prefer Client ID Metadata
+  Documents); keep **Publish DCR support** on for older clients.
 
 ### Deploy (HTTPS)
+
+Nothing extra: the cards ship with the API. The app's own server is only needed
+for connectors created against it:
 
 ```bash
 docker build -f apps/chatgpt-app/Dockerfile -t ringee-chatgpt-mcp .
 docker run -p 4250:4250 --env-file apps/chatgpt-app/.env ringee-chatgpt-mcp
 ```
 
-Put it behind HTTPS (Fly.io / Render / Railway / your own ingress). The connector
-URL is `https://<host>/mcp`. (`apps/chatgpt-app/vercel.json` optionally deploys the
-component _gallery_ for design review — not needed for the app itself.)
+(`apps/chatgpt-app/vercel.json` optionally deploys the component _gallery_ for
+design review — not needed for the app itself.)
 
 ### Submit to OpenAI
 
-1. In ChatGPT **developer mode**, create an app and point it at your MCP URL.
+1. In ChatGPT **developer mode**, create an app with the MCP URL
+   `https://api.ringee.io/api/mcp` and OAuth authentication.
 2. Fill the listing from `apps/chatgpt-app/app-metadata.json` (name, descriptions,
    categories, icon, privacy/terms URLs, support email — replace the `TODO`s).
 3. Verify each tool renders its component and that sensitive/destructive actions

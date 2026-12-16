@@ -161,6 +161,11 @@ function McpCard({
               )
             })}
           </p>
+          {endpoint && (
+            <p className='text-muted-foreground text-xs'>
+              {t('mcp.oauthHint')}
+            </p>
+          )}
         </div>
 
         <ApiKeysSection endpoint={endpoint} />

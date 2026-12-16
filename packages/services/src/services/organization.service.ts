@@ -38,8 +38,9 @@ export class OrganizationService {
 
   /**
    * Redis key holding the user's chosen MCP workspace (an organization id).
-   * Absent = personal scope. This is how OAuth callers (ChatGPT), whose tokens
-   * never carry an active organization, pick which workspace they operate in.
+   * Absent = personal scope. This is how agent credentials — personal API keys
+   * and OAuth access tokens, which carry no active organization — pick which
+   * workspace they operate in (MCP-006, MCP-010).
    */
   private static workspaceKey(userId: string): string {
     return `mcp:workspace:${userId}`;

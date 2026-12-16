@@ -98,6 +98,8 @@ reviews:
     - "!apps/sdk-playground/ui-gallery/gallery.js.map"
     - "!apps/frontend/public/sw.js"
     - "!apps/frontend/public/workbox-*.js"
+    # The ChatGPT card bundle, copied from apps/chatgpt-app by `pnpm widgets:sync`.
+    - "!apps/backend/src/generated/chatgpt-widgets/**"
     - "!**/*.map"
     # Binary assets.
     - "!**/*.{png,jpg,jpeg,gif,ico,webp,avif,mp3,mp4,wav,pdf,woff,woff2,ttf,eot}"
