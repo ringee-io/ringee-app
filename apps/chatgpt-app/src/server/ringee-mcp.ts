@@ -55,7 +55,15 @@ export function getRingeeClientForToken(
     if (!response.ok) onHttpError?.(response.status);
     return response;
   };
-  return new RingeeClient({ url, apiKey: token, fetch: observedFetch });
+  return new RingeeClient({
+    url,
+    apiKey: token,
+    fetch: observedFetch,
+    // The MCP client name this server announces upstream: how the backend's
+    // usage events tell its traffic apart (DEBT-022). Unique to this server —
+    // `ringee-agent` is every other agent client's default — so keep it.
+    clientName: "ringee-chatgpt-app",
+  });
 }
 
 /** Base URL where this Next app is hosted (for widget asset URLs). */

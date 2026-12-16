@@ -94,7 +94,9 @@ export class ClerkOAuthAccessTokenVerifier extends OAuthAccessTokenVerifier {
 
   constructor(options: ClerkOAuthVerifierOptions) {
     super();
-    this.issuer = options.issuer ? options.issuer.replace(/\/+$/, "") : null;
+    this.issuer = options.issuer
+      ? withoutTrailingSlashes(options.issuer)
+      : null;
     this.secretKey = options.secretKey || null;
     this.jwksGetter = options.jwks;
     this.fetchImpl = options.fetch ?? fetch;
@@ -283,6 +285,17 @@ export class ClerkOAuthAccessTokenVerifier extends OAuthAccessTokenVerifier {
     }
     this.opaqueVerdicts.set(key, verdict);
   }
+}
+
+/**
+ * `value` without its trailing `/`s. A loop rather than `/\/+$/`: that regex
+ * restarts at every `/` of a run that does not end the string, which is
+ * quadratic on a long run of them (CodeQL `js/polynomial-redos`).
+ */
+function withoutTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
 }
 
 function jwtFailure(error: unknown): Error {

@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpException,
+  NotFoundException,
   Post,
   Query,
   Req,
@@ -32,7 +33,8 @@ const GLOBAL_PREFIX = "/api";
  * must have been issued for the app's server (`chatgptAppResources`): one for
  * the canonical endpoint or any other resource is refused, so each endpoint
  * takes only its own tokens. Transitionally, a token without an audience is
- * accepted (issued before audiences were enabled).
+ * accepted, whenever it was issued: Clerk omits the audience while Include
+ * Audience is off or when a client sends no `resource`.
  *
  * `@Public()` skips the Clerk session guard so the 401 can carry an OAuth
  * challenge. A Clerk session token is not an MCP credential and is refused.
@@ -47,10 +49,20 @@ export class McpChatgptController {
 
   // ── OAuth discovery (RFC 9728 protected-resource metadata) ────────────
 
+  /**
+   * Describes the ChatGPT app's own server — the resource whose tokens this
+   * route accepts — the same document that server publishes.
+   */
   @Public()
   @Get(".well-known/oauth-protected-resource")
   oauthProtectedResource() {
-    return this.oauth.document(this.oauth.chatgptResource);
+    const resource = this.oauth.chatgptAppResource;
+    if (!resource) {
+      throw new NotFoundException(
+        "No OAuth resource is configured for the ChatGPT app.",
+      );
+    }
+    return this.oauth.document(resource);
   }
 
   // ── MCP transport ─────────────────────────────────────────────────────
@@ -129,14 +141,11 @@ export class McpChatgptController {
     }
   }
 
+  /** Points OAuth clients at the app's own server, whose tokens this route takes. */
   private challenge(res: Response, refused?: string): void {
     res.setHeader(
       "WWW-Authenticate",
-      this.oauth.challenge(
-        this.oauth.chatgptResource,
-        refused,
-        `${this.oauth.chatgptResource}/.well-known/oauth-protected-resource`,
-      ),
+      this.oauth.challenge(this.oauth.chatgptAppResource, refused),
     );
   }
 }
@@ -145,6 +154,7 @@ function oauthMeta(caller: McpOAuthCaller) {
   return {
     authMethod: "oauth" as const,
     oauthClientId: caller.oauth.clientId,
+    oauthOrganizations: caller.oauth.organizations,
     via: "chatgpt_app" as const,
   };
 }

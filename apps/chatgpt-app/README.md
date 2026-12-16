@@ -99,8 +99,9 @@ How it resolves per request (`src/server/serve.ts`):
    OAuth access token — JWT or opaque — maps it to the Ringee user that owns the
    login, applies the same account checks as API keys and runs it in the user's
    active workspace (`switch_workspace`). The token must have been issued for
-   this server (or before audiences were enabled): one for the canonical
-   endpoint or any other resource is refused.
+   this server, or carry no audience at all (Clerk issues those while Include
+   Audience is off): one for the canonical endpoint or any other resource is
+   refused.
 
 **Clerk settings this needs** (Clerk Dashboard → OAuth applications → Settings):
 "Default scopes for dynamic clients" must include `openid` — ChatGPT registers

@@ -24,7 +24,12 @@ const oauthCaller: ResolvedMcpCaller = {
   user: { id: "user-1" } as never,
   ctx: { userId: "user-1", organizationId: "org-1" },
   role: "org:member",
-  oauth: { clientId: "client_claude", tokenId: "jti-1", scopes: ["profile"] },
+  oauth: {
+    clientId: "client_claude",
+    tokenId: "jti-1",
+    scopes: ["profile"],
+    organizations: ["org_clerk_1"],
+  },
 };
 
 const keyCaller: ResolvedMcpCaller = {
@@ -136,11 +141,14 @@ describe("Streamable HTTP endpoint with either credential (MCP-010)", () => {
     });
     assert.equal(exec?.authority, "member");
     assert.equal(exec?.memberScopeUserId, "user-1");
+    // The workspace tools receive the token's organization grants.
+    assert.deepEqual(exec?.organizationGrants, ["org_clerk_1"]);
 
     const connect_ = usage.find((event) => event.kind === "connect");
     assert.deepEqual(connect_?.meta, {
       authMethod: "oauth",
       oauthClientId: "client_claude",
+      oauthOrganizations: ["org_clerk_1"],
     });
     assert.deepEqual(connect_?.client, { name: "claude-ai", version: "1.0.0" });
     assert.ok(usage.some((event) => event.kind === "tool"));

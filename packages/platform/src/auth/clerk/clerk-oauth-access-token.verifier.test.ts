@@ -329,6 +329,21 @@ describe("ClerkOAuthAccessTokenVerifier — JWT access tokens", () => {
     );
     expect((error as OAuthAccessTokenError).reason).toBe("unsupported");
   });
+
+  it("matches an issuer configured with trailing slashes", async () => {
+    const slashed = verifier({ issuer: `${ISSUER}//` });
+    expect(slashed.issuer).toBe(ISSUER);
+    await expect(
+      slashed.verify(await sign(accessClaims())),
+    ).resolves.toMatchObject({ subject: "user_123" });
+  });
+
+  it("trims the issuer in linear time on a long run of slashes", () => {
+    const started = Date.now();
+    verifier({ issuer: `x${"/".repeat(100_000)}x` });
+    // The old /\/+$/ took seconds here (CodeQL js/polynomial-redos).
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
 });
 
 describe("ClerkOAuthAccessTokenVerifier — opaque access tokens", () => {

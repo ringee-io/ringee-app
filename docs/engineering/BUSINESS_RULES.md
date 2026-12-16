@@ -1879,12 +1879,14 @@ and telephony rules.
 
 An OAuth token must name the endpoint it reached (RFC 8707 audience). The
 canonical endpoint requires its own resource and refuses a token without one;
-the ChatGPT app's transitional route accepts only tokens issued for that app's
-own server (or issued before audiences existed), so neither endpoint accepts the
-other's tokens, nor a token for any other resource. A token that names
-organizations — picked on the consent screen — acts only in those, besides the
-personal workspace. A Clerk session token is not an MCP credential. Every 401 carries the challenge OAuth clients discover sign-in
-from (`resource_metadata`, RFC 9728). OAuth grants no Ringee-specific scopes:
+the ChatGPT app's transitional route accepts tokens issued for that app's own
+server and tokens without an audience — Clerk issues those while Include
+Audience is off or when a client sends no `resource`, whenever they were issued
+— so neither endpoint accepts the other's tokens, nor a token for any other
+resource. A token that names organizations — picked on the consent screen —
+acts, lists and switches only within those, besides the personal workspace. A
+Clerk session token is not an MCP credential. Every 401 carries the challenge
+OAuth clients discover sign-in from (`resource_metadata`, RFC 9728). OAuth grants no Ringee-specific scopes:
 access comes from the person's consent to the client.
 
 - **Source of truth:** `packages/services/src/services/mcp-access/mcp-access.service.ts`,

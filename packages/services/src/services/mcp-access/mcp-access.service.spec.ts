@@ -183,6 +183,7 @@ describe("McpAccessService — one credential, one mechanism (MCP-010)", () => {
       clientId: "client_chatgpt",
       tokenId: "jti-1",
       scopes: ["openid", "profile", "email"],
+      organizations: null,
     });
   });
 
@@ -231,7 +232,7 @@ describe("McpAccessService — audiences (RFC 8707)", () => {
       false,
     ],
     ["ChatGPT app token on its own route", [CHATGPT], legacy, true],
-    ["token issued before audiences, on the ChatGPT route", [], legacy, true],
+    ["token without an audience, on the ChatGPT route", [], legacy, true],
     ["canonical token on the ChatGPT route", [CANONICAL], legacy, false],
     [
       "ChatGPT app token for its earlier resource, on its own route",
@@ -314,7 +315,7 @@ describe("McpAccessService — organizations granted at consent", () => {
   const granted = (organizations: string[] | null) => async () =>
     verified({ organizations });
 
-  it("acts in an organization the person granted", async () => {
+  it("acts in an organization the person granted, and hands the grants on", async () => {
     const { service } = setup({
       token: granted(["org_clerk_a"]),
       orgs,
@@ -322,6 +323,8 @@ describe("McpAccessService — organizations granted at consent", () => {
     });
     const caller = await service.authenticateOAuthToken("eyJ.x.y", canonical);
     assert.deepEqual(caller.ctx, { userId: "user-1", organizationId: "org-1" });
+    assert.ok(caller.method === "oauth");
+    assert.deepEqual(caller.oauth.organizations, ["org_clerk_a"]);
   });
 
   it("refuses an active organization the token was not granted", async () => {

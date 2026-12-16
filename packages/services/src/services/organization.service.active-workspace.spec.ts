@@ -112,3 +112,72 @@ describe("OrganizationService.listWorkspaces", () => {
     assert.equal(picker.workspaces[0]!.active, true);
   });
 });
+
+describe("OrganizationService.listWorkspaces with organization grants (MCP-010)", () => {
+  const ORG_B = "33333333-3333-4333-8333-333333333333";
+  function withClerkIds(stored: string | null) {
+    const keys = new Map<string, string>();
+    if (stored) keys.set(`mcp:workspace:${USER}`, stored);
+    const redis = {
+      get: async (key: string) => keys.get(key) ?? null,
+      del: async (key: string) => {
+        keys.delete(key);
+      },
+    } as unknown as RedisService;
+    const memberships = [
+      { id: ORG, clerkId: "org_clerk_a", name: "Acme" },
+      { id: ORG_B, clerkId: "org_clerk_b", name: "Globex" },
+    ];
+    const repo = {
+      isMember: async (_userId: string, organizationId: string) =>
+        memberships.some((m) => m.id === organizationId),
+      findMembershipsByUserId: async () =>
+        memberships.map((organization) => ({
+          role: "org:member",
+          organization: { ...organization, slug: null, imageUrl: null },
+        })),
+    } as unknown as OrganizationRepository;
+    return new OrganizationService(repo, redis);
+  }
+
+  it("lists every membership for a credential that is not limited", async () => {
+    const picker = await withClerkIds(ORG).listWorkspaces(USER);
+    assert.deepEqual(
+      picker.workspaces.map((w) => w.id),
+      ["personal", ORG, ORG_B],
+    );
+  });
+
+  it("lists only the granted organizations, besides personal", async () => {
+    const picker = await withClerkIds(ORG).listWorkspaces(USER, [
+      "org_clerk_a",
+    ]);
+    assert.deepEqual(
+      picker.workspaces.map((w) => w.id),
+      ["personal", ORG],
+    );
+    assert.equal(picker.active, ORG);
+    // The identity provider's id never reaches the picker.
+    assert.ok(picker.workspaces.every((w) => !("clerkId" in w)));
+  });
+
+  it("reads an empty grant list as no organization at all, not as unlimited", async () => {
+    const service = withClerkIds(null);
+    const picker = await service.listWorkspaces(USER, []);
+    assert.deepEqual(
+      picker.workspaces.map((w) => w.id),
+      ["personal"],
+    );
+    assert.deepEqual(await service.listMembershipsForUser(USER, []), []);
+  });
+
+  it("filters the memberships a switch can resolve against", async () => {
+    const memberships = await withClerkIds(null).listMembershipsForUser(USER, [
+      "org_clerk_b",
+    ]);
+    assert.deepEqual(
+      memberships.map((m) => m.id),
+      [ORG_B],
+    );
+  });
+});

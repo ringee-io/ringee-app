@@ -145,6 +145,18 @@ describe("fromOAuthUser", () => {
     expect(ctx.authority).toBe("owner");
     expect(ctx.memberScopeUserId).toBeUndefined();
   });
+
+  it("carries the organizations the token was granted, and nothing when none", () => {
+    const base = { userId: "user-1", organizationId: null, role: null };
+    expect(
+      fromOAuthUser({ ...base, organizationGrants: ["org_a"] })
+        .organizationGrants,
+    ).toEqual(["org_a"]);
+    expect(
+      "organizationGrants" in
+        fromOAuthUser({ ...base, organizationGrants: null }),
+    ).toBe(false);
+  });
 });
 
 describe("fromClerkUser", () => {

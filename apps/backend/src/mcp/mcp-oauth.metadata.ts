@@ -37,15 +37,9 @@ export class McpOAuthMetadata {
     return canonicalResource(`${this.base}/api/mcp`) ?? `${this.base}/api/mcp`;
   }
 
-  /** The ChatGPT app's route on this server, while it migrates. */
-  get chatgptResource(): string {
-    return `${this.resource}/chatgpt`;
-  }
-
   /**
    * The resources of the ChatGPT app's own MCP server, the only ones whose
-   * tokens its route here accepts (besides tokens issued before audiences
-   * existed). Configured, or `chatgpt.<domain>` beside `api.<domain>` — how
+   * tokens its route here accepts (besides tokens without any audience). Configured, or `chatgpt.<domain>` beside `api.<domain>` — how
    * every environment names the two hosts — with and without `/mcp`, since
    * the app published its bare origin as its resource before.
    */
@@ -62,6 +56,16 @@ export class McpOAuthMetadata {
     if (first !== "api" || domain.length < 2) return [];
     const origin = `${url.protocol}//chatgpt.${domain.join(".")}`;
     return [`${origin}/mcp`, origin];
+  }
+
+  /**
+   * What the ChatGPT app's route publishes and challenges with: the app's own
+   * server (its current resource), whose tokens the route accepts — not the
+   * route itself, whose own URL no token is issued for. Null when no such
+   * server is known; the route then takes only tokens without an audience.
+   */
+  get chatgptAppResource(): string | null {
+    return this.chatgptAppResources[0] ?? null;
   }
 
   get authorizationServers(): string[] {
@@ -105,18 +109,13 @@ export class McpOAuthMetadata {
    * a credential was presented and refused: `error="invalid_token"` tells an
    * OAuth client to refresh or re-authorize, not to start over.
    *
-   * `metadataUrl` overrides where the metadata is said to live, for a route
-   * that publishes it at its own path.
+   * A null `resource` challenges without pointing anywhere to sign in.
    */
-  challenge(
-    resource: string,
-    refused?: string,
-    metadataUrl = this.metadataUrl(resource),
-  ): string {
+  challenge(resource: string | null, refused?: string): string {
     const params = ['realm="Ringee"'];
-    if (this.oauthOffered) {
+    if (this.oauthOffered && resource) {
       params.push(
-        `resource_metadata="${metadataUrl}"`,
+        `resource_metadata="${this.metadataUrl(resource)}"`,
         `scope="${this.scopes.join(" ")}"`,
       );
     }

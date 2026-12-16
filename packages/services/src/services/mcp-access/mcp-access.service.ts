@@ -29,9 +29,10 @@ export type McpTokenAudience =
   | { mustInclude: string }
   /**
    * The ChatGPT app's endpoint, during its migration: the token must name one
-   * of the app's own resources, or none at all — issued before audiences were
-   * enabled. A token for any other resource, the canonical endpoint included,
-   * is refused, so neither endpoint accepts the other's tokens.
+   * of the app's own resources, or none at all — Clerk issues a token without
+   * an audience while Include Audience is off or when the client sends no
+   * `resource`. A token for any other resource, the canonical endpoint
+   * included, is refused, so neither endpoint accepts the other's tokens.
    */
   | { oneOf: readonly string[]; orUnbound: true };
 
@@ -62,6 +63,11 @@ export interface McpOAuthCaller extends McpCallerBase {
     clientId: string | null;
     tokenId: string | null;
     scopes: string[];
+    /**
+     * The identity provider's ids of the organizations the token was granted,
+     * or null when it names none. The workspace tools honor them too.
+     */
+    organizations: string[] | null;
   };
 }
 
@@ -190,6 +196,7 @@ export class McpAccessService {
         clientId: verified.clientId,
         tokenId: verified.tokenId,
         scopes: verified.scopes,
+        organizations: verified.organizations,
       },
     };
   }

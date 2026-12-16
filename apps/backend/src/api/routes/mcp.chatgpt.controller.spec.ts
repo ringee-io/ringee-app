@@ -2,7 +2,11 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import type { Request, Response } from "express";
 import { McpChatgptController } from "./mcp.chatgpt.controller";
 
@@ -11,6 +15,7 @@ const CHATGPT_APP = "https://chatgpt.example.test/mcp";
 
 function harness(
   authenticate: (token: string, audience: unknown) => Promise<unknown>,
+  appResource: string | null = CHATGPT_APP,
 ) {
   const calls: unknown[][] = [];
   const authCalls: unknown[][] = [];
@@ -27,10 +32,10 @@ function harness(
     } as never,
     {
       resource: CANONICAL,
-      chatgptResource: `${CANONICAL}/chatgpt`,
-      chatgptAppResources: [CHATGPT_APP],
-      challenge: (_resource: string, refused?: string, url?: string) =>
-        `Bearer resource_metadata="${url}"${refused ? ', error="invalid_token"' : ""}`,
+      chatgptAppResources: appResource ? [appResource] : [],
+      chatgptAppResource: appResource,
+      challenge: (resource: string | null, refused?: string) =>
+        `Bearer resource_metadata="${resource}-meta"${refused ? ', error="invalid_token"' : ""}`,
       document: (resource: string) => ({ resource }),
     } as never,
   );
@@ -51,7 +56,12 @@ const caller = {
   user: { id: "user-1" },
   ctx: { userId: "user-1", organizationId: "org-1" },
   role: "org:member",
-  oauth: { clientId: "client_chatgpt", tokenId: "jti-1", scopes: [] },
+  oauth: {
+    clientId: "client_chatgpt",
+    tokenId: "jti-1",
+    scopes: [],
+    organizations: null,
+  },
 };
 
 describe("McpChatgptController (MCP-010)", () => {
@@ -74,6 +84,7 @@ describe("McpChatgptController (MCP-010)", () => {
         {
           authMethod: "oauth",
           oauthClientId: "client_chatgpt",
+          oauthOrganizations: null,
           via: "chatgpt_app",
         },
         "org:member",
@@ -100,7 +111,7 @@ describe("McpChatgptController (MCP-010)", () => {
       assert.deepEqual(authCalls, []);
       assert.match(
         sent["WWW-Authenticate"] ?? "",
-        /resource_metadata="https:\/\/api\.example\.test\/api\/mcp\/chatgpt\/\.well-known\/oauth-protected-resource"/,
+        /resource_metadata="https:\/\/chatgpt\.example\.test\/mcp-meta"/,
       );
     }
   });
@@ -134,10 +145,15 @@ describe("McpChatgptController (MCP-010)", () => {
     assert.equal(headers["WWW-Authenticate"], undefined);
   });
 
-  it("publishes its own protected-resource metadata", () => {
+  it("publishes the app server's metadata, the resource it accepts tokens for", () => {
     const { controller } = harness(async () => caller);
     assert.deepEqual(controller.oauthProtectedResource(), {
-      resource: `${CANONICAL}/chatgpt`,
+      resource: CHATGPT_APP,
     });
+    assert.throws(
+      () =>
+        harness(async () => caller, null).controller.oauthProtectedResource(),
+      NotFoundException,
+    );
   });
 });

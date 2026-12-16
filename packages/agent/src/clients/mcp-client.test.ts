@@ -81,3 +81,113 @@ test("tool discovery uses the server's hint from later pages", async () => {
   assert.deepEqual(await client.findTool("preview"), tool);
   assert.deepEqual(visited, [undefined, "page-two"]);
 });
+
+/**
+ * A minimal MCP server over SSE. The first `stalled` streams it receives are
+ * left waiting forever (no message endpoint); later ones complete the
+ * `initialize` handshake. `streams` resolves each stream's open and close.
+ */
+async function sseServer(stalled: number) {
+  const { createServer } = await import("node:http");
+  const opened: Array<() => void> = [];
+  const closed: Array<() => void> = [];
+  const nextOpen = () => new Promise<void>((resolve) => opened.push(resolve));
+  const nextClose = () => new Promise<void>((resolve) => closed.push(resolve));
+  const streams: Array<{ write: (chunk: string) => void }> = [];
+  let served = 0;
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (req.method === "GET") {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const index = served++;
+      req.on("close", () => closed.shift()?.());
+      if (index < stalled) {
+        res.write(": waiting\n\n");
+      } else {
+        streams[index] = res;
+        res.write(`event: endpoint\ndata: /messages?s=${index}\n\n`);
+      }
+      opened.shift()?.();
+      return;
+    }
+    let body = "";
+    req.on("data", (chunk) => (body += chunk));
+    req.on("end", () => {
+      res.writeHead(202).end();
+      const message = JSON.parse(body) as {
+        id?: number;
+        method: string;
+        params?: { protocolVersion: string };
+      };
+      if (message.method === "initialize") {
+        streams[Number(url.searchParams.get("s"))]?.write(
+          `event: message\ndata: ${JSON.stringify({
+            jsonrpc: "2.0",
+            id: message.id,
+            result: {
+              protocolVersion: message.params?.protocolVersion,
+              capabilities: {},
+              serverInfo: { name: "test", version: "0" },
+            },
+          })}\n\n`,
+        );
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+  return {
+    url: `http://127.0.0.1:${port}/api/mcp/chatgpt/sse`,
+    nextOpen,
+    nextClose,
+    stop: async () => {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+test("close() abandons a connection that is still being established", async () => {
+  const server = await sseServer(1);
+  try {
+    const client = new RingeeMcpClient({ url: server.url });
+    const opened = server.nextOpen();
+    const dropped = server.nextClose();
+    const connecting = client.connect();
+    await opened; // the server holds the stream
+    await client.close();
+    await assert.rejects(connecting, /closed before it was established/);
+    await dropped; // and the stream in flight was dropped
+  } finally {
+    await server.stop();
+  }
+});
+
+test("connects again right after closing a pending connection", async () => {
+  const server = await sseServer(1);
+  try {
+    const client = new RingeeMcpClient({ url: server.url });
+    const opened = server.nextOpen();
+    const first = client.connect().catch(() => undefined);
+    await opened;
+    await client.close();
+    await client.connect(); // a fresh attempt, not the abandoned one
+    await first;
+    await client.close();
+  } finally {
+    await server.stop();
+  }
+});
+
+test("reports refused requests to a caller-provided fetch", async () => {
+  const statuses: number[] = [];
+  const client = new RingeeMcpClient({
+    url: "http://127.0.0.1:9/api/mcp",
+    fetch: async () => {
+      statuses.push(401);
+      return new Response("{}", { status: 401 });
+    },
+  });
+  await assert.rejects(client.connect());
+  assert.ok(statuses.length > 0, "every request goes through the given fetch");
+});

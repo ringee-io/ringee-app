@@ -163,9 +163,10 @@ const httpServer = createServer(async (req, res) => {
       const upstream = getRingeeClientForToken(token, (status) => {
         refusedWith ??= status;
       });
-      // Close the per-request upstream connection however this request ends
-      // — including a client that hangs up while it is still connecting (the
-      // env singleton, used only with auth off, is never closed here).
+      // Close the per-request upstream connection however this request ends —
+      // including a client that hangs up while it is still connecting, which
+      // abandons the connection in flight (the env singleton, used only with
+      // auth off, is never closed here).
       let requestClosed = false;
       res.on("close", () => {
         requestClosed = true;
@@ -175,6 +176,8 @@ const httpServer = createServer(async (req, res) => {
         await upstream.connect();
       } catch (err) {
         void upstream.close().catch(() => undefined);
+        // The client left and the connection was abandoned: nobody to answer.
+        if (requestClosed) return;
         const status = upstreamStatus(err) ?? refusedWith;
         if (status === 401) {
           res.setHeader(

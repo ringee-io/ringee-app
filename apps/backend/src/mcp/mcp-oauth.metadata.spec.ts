@@ -34,10 +34,7 @@ describe("McpOAuthMetadata (MCP-010)", () => {
   it("names the canonical endpoint as the resource and Clerk as its authorization server", () => {
     const oauth = metadata();
     assert.equal(oauth.resource, "https://api.example.test/api/mcp");
-    assert.equal(
-      oauth.chatgptResource,
-      "https://api.example.test/api/mcp/chatgpt",
-    );
+    assert.equal(oauth.chatgptAppResource, "https://chatgpt.example.test/mcp");
     assert.deepEqual(oauth.document(oauth.resource), {
       resource: "https://api.example.test/api/mcp",
       authorization_servers: ["https://clerk.example.test"],
@@ -65,6 +62,13 @@ describe("McpOAuthMetadata (MCP-010)", () => {
     const oauth = metadata();
     assert.deepEqual(oauth.scopes, ["profile", "email"]);
     assert.deepEqual(oauth.authorizationServers, ["https://auth.example.test"]);
+  });
+
+  it("challenges without a sign-in pointer when there is no resource to name", () => {
+    const oauth = metadata();
+    assert.equal(oauth.challenge(null), 'Bearer realm="Ringee"');
+    config.BACKEND_URL = "https://backend.example.test";
+    assert.equal(oauth.chatgptAppResource, null);
   });
 
   it("offers no OAuth sign-in when no authorization server is configured", () => {

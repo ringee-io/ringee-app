@@ -58,6 +58,8 @@ export class RingeeMcpError extends Error {
 export class RingeeMcpClient {
   private client: Client | null = null;
   private connecting: Promise<void> | null = null;
+  /** Abandons the connection being established, if any (see `close`). */
+  private abortConnect: ((reason: Error) => void) | null = null;
 
   constructor(private readonly opts: RingeeMcpClientOptions) {
     if (!opts.url) {
@@ -117,7 +119,19 @@ export class RingeeMcpClient {
         version: this.opts.clientVersion ?? "0.1.0",
       });
 
-      await client.connect(transport);
+      // `close()` while connecting must not wait for the server: it rejects
+      // this race and closes the transport, which drops the request in flight.
+      const abandoned = new Promise<never>((_, reject) => {
+        this.abortConnect = reject;
+      });
+      try {
+        await Promise.race([client.connect(transport), abandoned]);
+      } catch (error) {
+        await transport.close().catch(() => undefined);
+        throw error;
+      } finally {
+        this.abortConnect = null;
+      }
       this.client = client;
     })();
 
@@ -208,6 +222,19 @@ export class RingeeMcpClient {
   }
 
   async close(): Promise<void> {
+    const pending = this.connecting;
+    if (pending) {
+      // Still connecting: give up on it now rather than when the server
+      // answers, and return only once that attempt has let go of its
+      // transport, so a `connect()` right after this starts afresh.
+      this.abortConnect?.(
+        new RingeeMcpError(
+          "The connection was closed before it was established.",
+        ),
+      );
+      await pending.catch(() => undefined);
+      if (this.connecting === pending) this.connecting = null;
+    }
     if (this.client) {
       await this.client.close().catch(() => undefined);
       this.client = null;

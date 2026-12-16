@@ -127,11 +127,22 @@ export class OrganizationService {
   }
 
   /** Organizations the user can switch into (resolved memberships only). */
+  /**
+   * `onlyOrganizations` (identity-provider organization ids) narrows the list
+   * to the organizations an OAuth token was granted (MCP-010); omitted or
+   * null, every membership is listed.
+   */
   async listMembershipsForUser(
     userId: string,
+    onlyOrganizations?: readonly string[] | null,
   ): Promise<UserWorkspaceMembership[]> {
-    const memberships =
-      await this.organizationRepository.findMembershipsByUserId(userId);
+    const memberships = (
+      await this.organizationRepository.findMembershipsByUserId(userId)
+    ).filter(
+      (m) =>
+        !onlyOrganizations ||
+        onlyOrganizations.includes(m.organization.clerkId),
+    );
     return memberships.map((m) => ({
       id: m.organization.id,
       name: m.organization.name,
@@ -166,12 +177,16 @@ export class OrganizationService {
 
   /**
    * The workspaces an agent credential can act in — the personal scope plus
-   * every organization the user belongs to — with the active one flagged
+   * every organization the user belongs to, or only those an OAuth token was
+   * granted (`onlyOrganizations`, MCP-010) — with the active one flagged
    * (MCP-006). What `list_workspaces` and `switch_workspace` return.
    */
-  async listWorkspaces(userId: string): Promise<WorkspacePicker> {
+  async listWorkspaces(
+    userId: string,
+    onlyOrganizations?: readonly string[] | null,
+  ): Promise<WorkspacePicker> {
     const [memberships, activeOrgId] = await Promise.all([
-      this.listMembershipsForUser(userId),
+      this.listMembershipsForUser(userId, onlyOrganizations),
       this.getActiveWorkspaceOrgId(userId),
     ]);
 

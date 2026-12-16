@@ -67,9 +67,10 @@ export class McpService {
     let server: McpServer | null = null;
     const clientOf = () => toClientInfo(server?.server.getClientVersion());
 
-    // Tools read `session.ctx` when they run, not the ctx the stream opened
-    // with: an identity-authenticated session follows the user's active
-    // workspace (see handlePostMessage).
+    // Tools read `session.ctx` and `session.meta` when they run, not what the
+    // stream opened with: an identity-authenticated session follows the
+    // user's active workspace and the credential of the message being handled
+    // — an OAuth token's organization grants included (see handlePostMessage).
     const session = {
       transport,
       ctx: toOwnershipContext(ctx),
@@ -82,16 +83,17 @@ export class McpService {
       this.tools,
       {
         onToolCall: (toolName, success, durationMs) =>
-          this.usage.recordToolCall(session.ctx, meta, clientOf(), {
+          this.usage.recordToolCall(session.ctx, session.meta, clientOf(), {
             toolName,
             success,
             durationMs,
           }),
       },
-      () => executionContextOf(session.ctx, session.role, meta, clientOf()),
+      () =>
+        executionContextOf(session.ctx, session.role, session.meta, clientOf()),
     );
     server.server.oninitialized = () =>
-      this.onInitialized(session.ctx, meta, clientOf());
+      this.onInitialized(session.ctx, session.meta, clientOf());
     session.server = server;
     this.sessions.set(transport.sessionId, session);
 
@@ -149,6 +151,9 @@ export class McpService {
     if (session.meta.authMethod !== "url") {
       session.ctx = toOwnershipContext(ctx);
       session.role = role;
+      // The message's own credential decides what its tools may do: another
+      // token of the same user can be narrower than the one that opened it.
+      session.meta = caller;
     }
 
     await session.transport.handlePostMessage(req, res, parsedBody);
@@ -176,7 +181,11 @@ export class McpService {
             apiKeyId: caller.apiKey.id,
             apiKeySource: caller.apiKey.source,
           }
-        : { authMethod: "oauth", oauthClientId: caller.oauth.clientId };
+        : {
+            authMethod: "oauth",
+            oauthClientId: caller.oauth.clientId,
+            oauthOrganizations: caller.oauth.organizations,
+          };
 
     // Stateless: only the `initialize` request names the client. Later
     // requests are attributed to the client that last initialized this key;
@@ -292,6 +301,7 @@ export function executionContextOf(
         ...base,
         clientId: meta.oauthClientId ?? null,
         source: meta.via === "chatgpt_app" ? "chatgpt" : "mcp",
+        organizationGrants: meta.oauthOrganizations ?? null,
       });
     default:
       return undefined;
