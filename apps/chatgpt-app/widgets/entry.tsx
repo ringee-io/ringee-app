@@ -2,7 +2,7 @@
  * Widget bundle entry — the browser build that ChatGPT runs inside its iframe.
  *
  * One bundle serves every component; the active one is selected by the
- * `data-component` attribute on the mount node (set by the MCP server's HTML
+ * `data-component` attribute on the mount node (set by the card's HTML
  * resource). The component reads its data from `window.openai.toolOutput` and
  * re-renders on host updates.
  *
@@ -10,8 +10,9 @@
  * component's loading skeleton — never the mock/demo data (mock is only used
  * standalone, in the local gallery).
  *
- * Built by `scripts/build-widgets.mjs` into `dist/widgets/widget.js` and inlined
- * into the resource by `src/server/mcp-server.ts`.
+ * Built by `scripts/build-widgets.mjs` into `dist/widgets/widget.js`, copied into
+ * the backend by `pnpm widgets:sync` and inlined into each card's resource by
+ * `apps/backend/src/mcp/mcp.chatgpt-cards.ts`.
  */
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

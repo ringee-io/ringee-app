@@ -8,9 +8,9 @@ import {
 import { WIDGET_CSS, WIDGET_JS } from "../generated/chatgpt-widgets";
 
 /**
- * ChatGPT cards on the canonical MCP endpoint (MCP-010): the same tool
- * metadata and HTML templates the ChatGPT app's own server publishes, so
- * ChatGPT renders the same cards whichever endpoint it is connected to.
+ * ChatGPT cards on the canonical MCP endpoint (MCP-010): each card tool's
+ * Apps SDK metadata and the HTML template its result renders with, built from
+ * the card bundle `apps/chatgpt-app` compiles (`pnpm widgets:sync`).
  * Everything here is `openai/*` metadata and `ui://` resources, which other
  * MCP clients ignore; no tool result changes.
  */

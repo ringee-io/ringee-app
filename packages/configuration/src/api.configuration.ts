@@ -139,12 +139,6 @@ const apiConfiguration = {
   MCP_OAUTH_AUTHORIZATION_SERVERS: process.env.MCP_OAUTH_AUTHORIZATION_SERVERS,
   /** Space/comma-separated scopes advertised to MCP clients. */
   MCP_OAUTH_SCOPES: process.env.MCP_OAUTH_SCOPES,
-  /**
-   * Space/comma-separated resources of the ChatGPT app's own MCP server, whose
-   * tokens its transitional route accepts. Default: `chatgpt.<domain>` next to
-   * `api.<domain>` in BACKEND_URL, with and without `/mcp`.
-   */
-  MCP_OAUTH_CHATGPT_RESOURCES: process.env.MCP_OAUTH_CHATGPT_RESOURCES,
   // Hard per-call ceiling (minutes) for desk-phone outbound calls. Enforced as
   // a Telnyx `time_limit_secs` on the bridged call so an unattended phone can't
   // rack up runaway spend; the real cost is still settled from Telnyx CDRs.

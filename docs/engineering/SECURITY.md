@@ -43,8 +43,6 @@ legitimately, in six groups:
 5. **MCP transports** — `POST /api/mcp` = `McpAuthGuard`: a hashed, unrevoked
    personal key or a verified OAuth access token issued for this endpoint
    (`MCP-010`); `/api/mcp/sse` = `PersonalApiKeyGuard` (keys only);
-   `/api/mcp/chatgpt/*` = a verified OAuth access token issued for the
-   ChatGPT app's own server, or one without an audience at all;
    `/api/mcp/k/:key/*` verifies a personal API key. The
    protected-resource metadata under `/.well-known/oauth-protected-resource` is
    public by nature. Legacy UUID URLs return 410 and grant no access.

@@ -23,7 +23,7 @@ export function renderToolCatalog(): string {
 
 /**
  * The shared system prompt for any agent operating Ringee. Used by the Claude
- * Skills, the ChatGPT App server, and as a reference for slash commands.
+ * Skills and the CLI, and as a reference for slash commands.
  */
 export function buildSystemPrompt(opts: { currentDate?: string } = {}): string {
   const date = opts.currentDate ?? new Date().toISOString();

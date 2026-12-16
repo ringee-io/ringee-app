@@ -1,12 +1,11 @@
 /**
  * How ChatGPT renders Ringee tool results as cards (OpenAI Apps SDK).
  *
- * One list for every server that speaks to ChatGPT — the canonical MCP endpoint
- * (`apps/backend`, MCP-010) and the ChatGPT app's own server
- * (`apps/chatgpt-app`) — so a card looks and behaves the same through either.
- * A tool's card component is declared on its operation (`ui.component`); this
- * file only says which tools ChatGPT renders and which of them a card's buttons
- * may call directly. Other MCP clients ignore `openai/*` metadata.
+ * ChatGPT connects to the canonical MCP endpoint (`apps/backend`, MCP-010),
+ * which serves the cards `apps/chatgpt-app` builds. A tool's card component is
+ * declared on its operation (`ui.component`); this file only says which tools
+ * ChatGPT renders and which of them a card's buttons may call directly. Other
+ * MCP clients ignore `openai/*` metadata.
  */
 
 /** Tools whose results ChatGPT renders with their operation's card. */

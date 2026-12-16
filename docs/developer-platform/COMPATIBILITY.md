@@ -27,7 +27,7 @@ edit a workflow, re-enter a credential or re-register a webhook.
 | Scripts and apps using Custom Integration keys                          | Same as n8n                                                                 | §3, §4.1         | Same rules                                                  |
 | Webhook receivers (any Custom Integration)                              | Signed outbound events                                                      | §3.8             | No change                                                   |
 | MCP clients (claude.ai connectors, Claude Code plugin, other MCP hosts) | `/api/mcp`, `/api/mcp/sse`, `/api/mcp/k/:key/*`                             | §4.2             | Additively (new tools, `structuredContent`)                 |
-| ChatGPT app                                                             | `/api/mcp` (OAuth, cards), `/api/mcp/chatgpt/*`, agent-package schemas      | §4.4             | Follows the catalog automatically                           |
+| ChatGPT app                                                             | `/api/mcp` (OAuth, cards), agent-package schemas                            | §4.4             | Follows the catalog automatically                           |
 | CLI `ringee` 0.3.0 installs and scripts                                 | MCP tools + `/api/cli/auth/*`                                               | §4.3             | Must keep working; new commands only in a new release       |
 | Dialer SDK `@ringee/dialer-sdk`                                         | `/api/v1/sdk/*` (publishable key, origin, OTP)                              | §4.5             | No; any `/api/v1` middleware must exclude `/api/v1/sdk/*`   |
 | Chrome extension                                                        | `/api/extension/*` and a few shared routes                                  | §4.6             | No                                                          |
@@ -215,9 +215,10 @@ service. Changing either is an owner decision (plan, decision D-08).
   the published tools and the behavior of older clients.
 - Transports: Streamable HTTP `POST /api/mcp` (stateless; a personal API key
   or an OAuth access token, MCP-010), SSE `/api/mcp/sse`, key-in-path
-  `/api/mcp/k/:key/*`, ChatGPT `/api/mcp/chatgpt/*`. The 401 on `POST /api/mcp`
-  now carries an OAuth challenge (`resource_metadata`); its status and body for
-  API-key clients are unchanged.
+  `/api/mcp/k/:key/*`. The ChatGPT app's own route `/api/mcp/chatgpt/*` was
+  retired with its server (DEBT-022) and answers 410 like the legacy UUID URLs.
+  The 401 on `POST /api/mcp` carries an OAuth challenge (`resource_metadata`);
+  its status and body for API-key clients are unchanged.
 - ChatGPT card metadata (`openai/*` `_meta`, `ui://ringee/*` resources) is
   additive: other clients ignore it, and the tool snapshot is unchanged.
 - Legacy UUID URLs answer 410 with a migration message; this is current
@@ -242,16 +243,12 @@ service. Changing either is an owner decision (plan, decision D-08).
 ### 4.4 ChatGPT app
 
 ChatGPT connects to the canonical endpoint `POST /api/mcp` with OAuth (MCP-010),
-which serves the same cards for the tools in
-`packages/agent/src/operations/chatgpt-app.ts`. The app's own server remains
-for connectors created against it (DEBT-022). It
-registers proxy tools with the agent package's schemas and catalog components;
-model-gated tools keep their confirmation flow. It inherits catalog changes, so
-catalog edits are reviewed as ChatGPT-visible contract changes. Since DP-203 the
-schemas it publishes are the server's own: seven constraints widen (it accepts
-what the server accepts), the `outcomes` list narrows to the server's limit of
-11, and parameter descriptions take the server's wording. It ships with its next
-deploy.
+which serves the cards for the tools in
+`packages/agent/src/operations/chatgpt-app.ts`; model-gated tools keep their
+confirmation flow. ChatGPT receives the server's tools and schemas like any
+other MCP client: the app's own proxy server and its route `/api/mcp/chatgpt/*`
+were retired (DEBT-022). It inherits catalog changes, so catalog edits are
+reviewed as ChatGPT-visible contract changes.
 
 ### 4.5 Dialer SDK
 

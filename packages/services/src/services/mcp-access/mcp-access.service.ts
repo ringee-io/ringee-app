@@ -21,20 +21,11 @@ import {
 } from "./personal-api-key.service";
 
 /**
- * Which resources a token may be bound to (RFC 8707) on the endpoint it
- * reached. Each MCP endpoint accepts only its own tokens (MCP-010).
+ * Which resource a token must be bound to (RFC 8707) on the endpoint it
+ * reached: the endpoint's own. A token without an audience, or issued for any
+ * other resource, is refused (MCP-010).
  */
-export type McpTokenAudience =
-  /** The token must name this resource; a token without an audience is refused. */
-  | { mustInclude: string }
-  /**
-   * The ChatGPT app's endpoint, during its migration: the token must name one
-   * of the app's own resources, or none at all — Clerk issues a token without
-   * an audience while Include Audience is off or when the client sends no
-   * `resource`. A token for any other resource, the canonical endpoint
-   * included, is refused, so neither endpoint accepts the other's tokens.
-   */
-  | { oneOf: readonly string[]; orUnbound: true };
+export type McpTokenAudience = { mustInclude: string };
 
 /** A credential exactly as the request carried it. */
 export interface McpCredential {
@@ -206,9 +197,5 @@ function audienceAccepted(
   audiences: readonly string[],
   rule: McpTokenAudience,
 ): boolean {
-  if ("mustInclude" in rule) {
-    return audienceIncludes(audiences, rule.mustInclude);
-  }
-  if (audiences.length === 0) return rule.orUnbound;
-  return rule.oneOf.some((resource) => audienceIncludes(audiences, resource));
+  return audienceIncludes(audiences, rule.mustInclude);
 }

@@ -3,7 +3,7 @@
 Two distribution targets:
 
 1. **Claude Code plugin** → the Ringee plugin marketplace (this repo).
-2. **ChatGPT App** → the Apps SDK MCP server (deployed + submitted to OpenAI).
+2. **ChatGPT App** → the Ringee API's MCP endpoint and its cards (submitted to OpenAI).
 
 Both sit on top of the existing Ringee backend/MCP — no business logic is duplicated.
 
@@ -111,9 +111,8 @@ compiled to a widget bundle and **inlined** into each card's HTML resource
 pnpm widgets:sync   # builds the bundle and copies it into apps/backend/src/generated/chatgpt-widgets
 ```
 
-A backend test fails while the copy is stale. The app's own MCP server
-(`apps/chatgpt-app/src/server`, `chatgpt.ringee.io/mcp`) keeps serving connectors
-created against it until nobody uses it.
+A backend test fails while the copy is stale. There is no separate ChatGPT
+server: ChatGPT talks to the API like any other MCP client.
 
 ### Build the widgets
 
@@ -121,16 +120,16 @@ created against it until nobody uses it.
 pnpm --filter @ringee-io/chatgpt-app build:widgets   # → dist/widgets/{widget.js,widget.css}
 ```
 
-### Run locally & test
+### Preview & test
 
 ```bash
-cp apps/chatgpt-app/.env.example apps/chatgpt-app/.env   # set RINGEE_MCP_URL
-pnpm --filter @ringee-io/chatgpt-app mcp:prod            # builds widgets + serves :4250/mcp
+pnpm dev:chatgpt-app   # http://localhost:4202 — every card with sample data
 ```
 
-Test with the MCP Inspector (`npx @modelcontextprotocol/inspector`) pointed at
-`http://localhost:4250/mcp`, or expose it with `ngrok http 4250` and add it as a
-connector in ChatGPT (Settings → Connectors / Developer mode).
+To see real results, point the MCP Inspector (`npx @modelcontextprotocol/inspector`)
+at a running backend's `/api/mcp` with a personal API key
+(`Authorization: Bearer ringee_sk_…`); card tools return their `openai/*`
+metadata and `ui://ringee/*` templates there.
 
 ### Authentication (required for a public app)
 
@@ -151,16 +150,9 @@ Settings**:
 
 ### Deploy (HTTPS)
 
-Nothing extra: the cards ship with the API. The app's own server is only needed
-for connectors created against it:
-
-```bash
-docker build -f apps/chatgpt-app/Dockerfile -t ringee-chatgpt-mcp .
-docker run -p 4250:4250 --env-file apps/chatgpt-app/.env ringee-chatgpt-mcp
-```
-
-(`apps/chatgpt-app/vercel.json` optionally deploys the component _gallery_ for
-design review — not needed for the app itself.)
+Nothing extra: the cards ship with the API (run `pnpm widgets:sync` and commit
+the copy after changing a card). `apps/chatgpt-app/vercel.json` optionally
+deploys the component _gallery_ for design review — not needed for the app.
 
 ### Submit to OpenAI
 

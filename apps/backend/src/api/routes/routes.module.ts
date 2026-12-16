@@ -60,7 +60,6 @@ import { MobileController } from "./mobile.controller";
 import { CustomIntegrationsController } from "./custom-integrations.controller";
 import { CustomIntegrationsWebhookController } from "./custom-integrations.webhook.controller";
 import { McpController } from "./mcp.controller";
-import { McpChatgptController } from "./mcp.chatgpt.controller";
 import { CliAuthController } from "./cli-auth.controller";
 import { PersonalApiKeyController } from "./personal-api-key.controller";
 import { CallSessionController } from "./call-session.controller";
@@ -151,9 +150,6 @@ import { McpAuthGuard } from "../guards/mcp-auth.guard";
     MobileController,
     CustomIntegrationsController,
     CustomIntegrationsWebhookController,
-    // Register the static /mcp/chatgpt routes BEFORE McpController's
-    // /mcp/:id/* param routes, or "chatgpt" would be captured as an :id.
-    McpChatgptController,
     McpController,
     CliAuthController,
     PersonalApiKeyController,

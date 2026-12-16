@@ -58,7 +58,7 @@ const chartConfig = {
 const AUTH_LABEL: Record<AgentAuthMethod, string> = {
   api_key: 'API key',
   url: 'Legacy URL',
-  oauth: 'OAuth (ChatGPT app)'
+  oauth: 'OAuth (ChatGPT, Claude…)'
 };
 
 const SURFACE_LABEL: Record<AgentSurface, string> = { mcp: 'MCP', cli: 'CLI' };

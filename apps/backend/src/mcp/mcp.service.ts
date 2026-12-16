@@ -272,8 +272,7 @@ export class McpService {
 /**
  * The execution context of one tool call (DP-201), from how the caller
  * authenticated: a personal key (MCP, connector URL, CLI) or an OAuth access
- * token (MCP-010) — attributed to the ChatGPT app when it came through that
- * app's endpoint. Retired UUID-URL sessions carry no credential, so they get
+ * token (MCP-010). Retired UUID-URL sessions carry no credential, so they get
  * none.
  */
 export function executionContextOf(
@@ -300,7 +299,6 @@ export function executionContextOf(
       return fromOAuthUser({
         ...base,
         clientId: meta.oauthClientId ?? null,
-        source: meta.via === "chatgpt_app" ? "chatgpt" : "mcp",
         organizationGrants: meta.oauthOrganizations ?? null,
       });
     default:

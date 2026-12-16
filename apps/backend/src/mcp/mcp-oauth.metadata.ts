@@ -37,37 +37,6 @@ export class McpOAuthMetadata {
     return canonicalResource(`${this.base}/api/mcp`) ?? `${this.base}/api/mcp`;
   }
 
-  /**
-   * The resources of the ChatGPT app's own MCP server, the only ones whose
-   * tokens its route here accepts (besides tokens without any audience). Configured, or `chatgpt.<domain>` beside `api.<domain>` — how
-   * every environment names the two hosts — with and without `/mcp`, since
-   * the app published its bare origin as its resource before.
-   */
-  get chatgptAppResources(): string[] {
-    const configured = list(apiConfiguration.MCP_OAUTH_CHATGPT_RESOURCES);
-    if (configured.length) return configured;
-    let url: URL;
-    try {
-      url = new URL(this.base);
-    } catch {
-      return [];
-    }
-    const [first, ...domain] = url.hostname.split(".");
-    if (first !== "api" || domain.length < 2) return [];
-    const origin = `${url.protocol}//chatgpt.${domain.join(".")}`;
-    return [`${origin}/mcp`, origin];
-  }
-
-  /**
-   * What the ChatGPT app's route publishes and challenges with: the app's own
-   * server (its current resource), whose tokens the route accepts — not the
-   * route itself, whose own URL no token is issued for. Null when no such
-   * server is known; the route then takes only tokens without an audience.
-   */
-  get chatgptAppResource(): string | null {
-    return this.chatgptAppResources[0] ?? null;
-  }
-
   get authorizationServers(): string[] {
     const configured = list(apiConfiguration.MCP_OAUTH_AUTHORIZATION_SERVERS);
     if (configured.length) {

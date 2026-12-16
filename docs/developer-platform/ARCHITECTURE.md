@@ -43,7 +43,7 @@ credential, route, tool, command and event working.
 ### Resulting shape
 
 ```text
- Public API /api/v1           CLI `ringee`                       MCP /api/mcp, /api/mcp/chatgpt
+ Public API /api/v1           CLI `ringee`                       MCP /api/mcp
  cik_live_ key                ringee login → ringee_sk_          ringee_sk_ key · connector URL · Clerk OAuth
  CustomIntegrationApiKeyGuard  (operations over MCP,              PersonalApiKeyGuard · OAuth guard
                                auth over /api/cli/auth/*)
@@ -128,7 +128,7 @@ Factories, one per credential, called by the existing guards or services:
 | -------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `fromIntegrationKey` | `CustomIntegrationApiKeyGuard`              | Workspace from the stored integration (HOOK-007); no member narrowing; authority computed live only where a service needs admin (as today)              |
 | `fromPersonalKey`    | `McpService` (Streamable HTTP and SSE)      | Active workspace re-resolved per request (MCP-006); member narrowing for members; `source` is `cli` when `clientInfo.name === "ringee-cli"`, else `mcp` |
-| `fromOAuthUser`      | ChatGPT MCP controller                      | As `fromPersonalKey`, `source: "chatgpt"`                                                                                                               |
+| `fromOAuthUser`      | `McpService` (Streamable HTTP)              | As `fromPersonalKey`, `source: "mcp"`; the credential names the OAuth client (MCP-010)                                                                  |
 | `fromClerkUser`      | Dashboard controllers, optional and gradual | Same as `createOwnershipContext(user)` plus `resolveMemberFilter(user)`                                                                                 |
 
 Notes:
@@ -248,8 +248,9 @@ is added beside the owners (`CANONICAL_IMPLEMENTATIONS.md`).
   policy, and for a tool its bundled catalog does not know it falls back to the
   server's annotations: anything not `readOnlyHint: true` needs `--yes`. Exit code
   1 on any refusal, JSON on stdout with `--json`.
-- **ChatGPT app.** Keeps proxying; it already uses the agent package's schemas
-  and catalog, so it follows automatically.
+- **ChatGPT app.** Connects to the canonical endpoint with OAuth (MCP-010) and
+  renders the catalog's cards, so it follows automatically; its own proxy
+  server was retired (DEBT-022).
 
 ### 4.6 Error model
 
