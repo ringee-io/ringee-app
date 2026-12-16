@@ -27,11 +27,11 @@ or parse the text block. An error can also carry a `code`, for example
 `call_not_cancellable`. Input validation and protocol failures can use the
 MCP error response instead.
 
-The source CLI reports failures on stderr and exits 1. With `--json`, its
+Since 0.4.0 the CLI reports failures on stderr and exits 1. With `--json`, its
 generic `ringee call` prints Ringee's refusal object on stdout when
 the server supplies one. Curated commands also preserve legacy `ok: false`
 objects on stdout when an older server returns them as tool results.
-With published CLI 0.3.0, also check JSON stdout for `ok: false`. That release
+With CLI 0.3.0 or earlier, also check JSON stdout for `ok: false`. That release
 can exit 0 when an older server omits `isError`.
 
 [Public API reference](../generated/openapi.json) ·

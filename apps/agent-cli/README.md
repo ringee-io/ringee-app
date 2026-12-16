@@ -64,7 +64,7 @@ credits, mint magic links, or delete data without an intentional flag.
 
 ## Configure
 
-The source CLI resolves connections in this order.
+The CLI resolves connections in this order.
 
 1. `RINGEE_MCP_URL` — an explicit MCP URL (plus `RINGEE_API_KEY` if set)
 2. `RINGEE_API_KEY` (+ `RINGEE_BACKEND_URL`, default `https://api.ringee.io`)
@@ -75,10 +75,10 @@ For `RINGEE_MCP_URL`, use a connector URL created in the dashboard under
 Integrations → Connectors (`https://api.ringee.io/api/mcp/k/<key>/sse`; it
 carries a personal API key), or the plain endpoint together with
 `RINGEE_API_KEY`. Old URLs with a user or organization ID in the path
-(`/api/mcp/<userId>/sse`) answer `410 Gone`. The source CLI warns when the
+(`/api/mcp/<userId>/sse`) answer `410 Gone`. Since 0.4.0 the CLI warns when the
 retired variable pair is set and uses an available API key or saved login.
-If you're using the published 0.3.0 release, unset `RINGEE_USER_ID` and
-`RINGEE_ORG_ID` to use your API key or saved login. `ringee config show`
+On 0.3.0 or earlier, unset `RINGEE_USER_ID` and `RINGEE_ORG_ID` to use your
+API key or saved login. `ringee config show`
 prints which source is in use. `ringee config check` connects and lists the tools.
 
 ## Run

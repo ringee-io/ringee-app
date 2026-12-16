@@ -13,7 +13,7 @@ as the work it records.
 | 2 — Foundation          | Implemented 2026-12-10, branch `feat/developer-platform-phase-2` | DP-201…DP-207 in commit `32b69949`. Per-tool MCP output schemas and DP-208 remain open.      |
 | 3 — Contacts pilot      | Implemented locally 2026-12-10                                   | [Phase 3 results](#phase-3-results). Staging verification awaits deployment approval.        |
 | 4 — Expansion waves     | Waves A and B implemented locally 2026-12-11                     | [Phase 4 results](#phase-4-results). Wave C requires D-10 and D-11.                          |
-| 5 — Enforcement and DX  | DP-501–DP-505 implemented locally                                | [Phase 5 results](#phase-5-results). Release needs D-12. DP-506 remains optional.            |
+| 5 — Enforcement and DX  | DP-501–DP-505 implemented locally                                | [Phase 5 results](#phase-5-results). CLI 0.4.0 release approved (D-12). DP-506 optional.     |
 
 ## Milestones
 
@@ -545,7 +545,7 @@ are tracked separately from this local implementation.
 | DP-501 | `AGENTS.md` rule and PR checklist                  | 5     | Implemented locally                                         |     |
 | DP-502 | CI rules for undeclared adapters                   | 5     | Implemented locally                                         |     |
 | DP-503 | Developer quickstarts and guides                   | 5     | Implemented locally                                         |     |
-| DP-504 | CLI improvements and 0.4.0 release notes           | 5     | Implemented locally. Release awaits D-12.                   |     |
+| DP-504 | CLI improvements and 0.4.0 release notes           | 5     | Merged. 0.4.0 publishes when `release/cli-0.4.0` merges.    |     |
 | DP-505 | MCP descriptions and instructions from the catalog | 5     | Implemented locally                                         |     |
 | DP-506 | Public API request log (optional)                  | 5     | Awaits a decision on the table and migration                |     |
 
@@ -564,7 +564,7 @@ are tracked separately from this local implementation.
 | D-09 | Idempotency scope for personal keys                          | Prepared; rollout approval pending | 2026-12-10 | Authenticated user + workspace; separate integration namespace        |
 | D-10 | Public exposure of sensitive groups; dialer link on MCP/CLI  | Pending                            |            |                                                                       |
 | D-11 | Webhook subscription API (with manual migration)             | Pending                            |            |                                                                       |
-| D-12 | CLI release policy and publish approval                      | Pending                            |            |                                                                       |
+| D-12 | CLI release policy and publish approval                      | Release approved                   | 2026-12-15 | Release 0.4.0; npm environment approval not added                     |
 | D-13 | Callback external id (with manual migration)                 | Pending                            |            |                                                                       |
 | D-14 | Split `McpFunc` per resource                                 | Pending                            |            |                                                                       |
 | D-15 | New optional parameters on published MCP tools               | Product decision pending           |            | Optional properties must preserve the old fallback's accepted values. |
