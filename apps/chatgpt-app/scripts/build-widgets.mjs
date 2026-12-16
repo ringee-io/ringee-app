@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Build the ChatGPT widget bundle: one self-contained JS module that mounts the
- * Ringee components, plus the compiled Tailwind CSS. Both are inlined into the
- * MCP HTML resources at serve time (see src/server/mcp-server.ts).
+ * Ringee components, plus the compiled Tailwind CSS. `pnpm widgets:sync` copies
+ * both into the backend, which inlines them into the cards' MCP HTML resources
+ * (apps/backend/src/mcp/mcp.chatgpt-cards.ts).
  *
  *   pnpm --filter @ringee-io/chatgpt-app build:widgets
  *

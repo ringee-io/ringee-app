@@ -12,7 +12,6 @@ const KEYS = [
   "BACKEND_URL",
   "MCP_OAUTH_AUTHORIZATION_SERVERS",
   "MCP_OAUTH_SCOPES",
-  "MCP_OAUTH_CHATGPT_RESOURCES",
 ] as const;
 let saved: Record<string, unknown> = {};
 
@@ -21,7 +20,6 @@ beforeEach(() => {
   config.BACKEND_URL = "https://api.example.test/";
   config.MCP_OAUTH_AUTHORIZATION_SERVERS = undefined;
   config.MCP_OAUTH_SCOPES = undefined;
-  config.MCP_OAUTH_CHATGPT_RESOURCES = undefined;
 });
 afterEach(() => {
   for (const key of KEYS) config[key] = saved[key] as never;
@@ -34,7 +32,6 @@ describe("McpOAuthMetadata (MCP-010)", () => {
   it("names the canonical endpoint as the resource and Clerk as its authorization server", () => {
     const oauth = metadata();
     assert.equal(oauth.resource, "https://api.example.test/api/mcp");
-    assert.equal(oauth.chatgptAppResource, "https://chatgpt.example.test/mcp");
     assert.deepEqual(oauth.document(oauth.resource), {
       resource: "https://api.example.test/api/mcp",
       authorization_servers: ["https://clerk.example.test"],
@@ -67,8 +64,6 @@ describe("McpOAuthMetadata (MCP-010)", () => {
   it("challenges without a sign-in pointer when there is no resource to name", () => {
     const oauth = metadata();
     assert.equal(oauth.challenge(null), 'Bearer realm="Ringee"');
-    config.BACKEND_URL = "https://backend.example.test";
-    assert.equal(oauth.chatgptAppResource, null);
   });
 
   it("offers no OAuth sign-in when no authorization server is configured", () => {
@@ -79,21 +74,6 @@ describe("McpOAuthMetadata (MCP-010)", () => {
       oauth.challenge(oauth.resource, "Invalid API key"),
       'Bearer realm="Ringee", error="invalid_token", error_description="Invalid API key"',
     );
-  });
-
-  it("names the ChatGPT app's own server beside the API host, or as configured", () => {
-    assert.deepEqual(metadata().chatgptAppResources, [
-      "https://chatgpt.example.test/mcp",
-      "https://chatgpt.example.test",
-    ]);
-    config.BACKEND_URL = "https://backend.example.test";
-    assert.deepEqual(metadata().chatgptAppResources, []);
-    config.MCP_OAUTH_CHATGPT_RESOURCES =
-      "https://assistant.example.test/mcp, https://assistant.example.test";
-    assert.deepEqual(metadata().chatgptAppResources, [
-      "https://assistant.example.test/mcp",
-      "https://assistant.example.test",
-    ]);
   });
 
   it("is served at the origin root, both path-suffixed and plain", () => {

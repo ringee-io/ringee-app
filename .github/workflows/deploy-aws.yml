@@ -22,7 +22,6 @@ on:
     paths:
       - "apps/backend/**"
       - "apps/orchestrator/**"
-      - "apps/chatgpt-app/**"
       - "packages/**"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -87,8 +86,6 @@ jobs:
             dockerfile: apps/backend/Dockerfile.compose
           - image: orchestrator
             dockerfile: apps/orchestrator/Dockerfile.compose
-          - image: chatgpt-mcp
-            dockerfile: apps/chatgpt-app/Dockerfile
     steps:
       - uses: actions/checkout@v4
 
@@ -170,23 +167,20 @@ jobs:
           {
             echo "api=$(register api ringee/api)"
             echo "orchestrator=$(register orchestrator ringee/orchestrator)"
-            echo "chatgpt=$(register chatgpt-mcp ringee/chatgpt-mcp)"
           } >> "$GITHUB_OUTPUT"
 
       - name: Update the services
         env:
           API: ${{ steps.revisions.outputs.api }}
           ORCHESTRATOR: ${{ steps.revisions.outputs.orchestrator }}
-          CHATGPT: ${{ steps.revisions.outputs.chatgpt }}
         run: |
           aws ecs update-service --cluster "$CLUSTER" --service api --task-definition "$API" >/dev/null
           aws ecs update-service --cluster "$CLUSTER" --service orchestrator --task-definition "$ORCHESTRATOR" >/dev/null
-          aws ecs update-service --cluster "$CLUSTER" --service chatgpt-mcp --task-definition "$CHATGPT" >/dev/null
-          aws ecs wait services-stable --cluster "$CLUSTER" --services api orchestrator chatgpt-mcp
+          aws ecs wait services-stable --cluster "$CLUSTER" --services api orchestrator
           # The circuit breaker may have rolled a service back to the previous
           # revision; "stable" alone would hide that.
           failed=0
-          for pair in "api=$API" "orchestrator=$ORCHESTRATOR" "chatgpt-mcp=$CHATGPT"; do
+          for pair in "api=$API" "orchestrator=$ORCHESTRATOR"; do
             service=${pair%%=*}
             running=$(aws ecs describe-services --cluster "$CLUSTER" --services "$service" \
               --query "services[0].deployments[?status=='PRIMARY'] | [0].taskDefinition" --output text)

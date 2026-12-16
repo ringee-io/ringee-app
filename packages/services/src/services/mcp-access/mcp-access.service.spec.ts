@@ -13,9 +13,6 @@ import {
 import { McpAccessService, type McpTokenAudience } from "./mcp-access.service";
 
 const CANONICAL = "https://api.example.test/api/mcp";
-const CHATGPT = "https://chatgpt.example.test/mcp";
-/** What the ChatGPT app published as its resource before it named `/mcp`. */
-const CHATGPT_ORIGIN = "https://chatgpt.example.test";
 const KEY = `ringee_sk_${"a".repeat(64)}`;
 
 const user = (overrides: Record<string, unknown> = {}) => ({
@@ -98,10 +95,6 @@ function setup(options: Setup = {}) {
 }
 
 const canonical: McpTokenAudience = { mustInclude: CANONICAL };
-const legacy: McpTokenAudience = {
-  oneOf: [CHATGPT, CHATGPT_ORIGIN],
-  orUnbound: true,
-};
 const status = (code: number) => (error: unknown) =>
   (error as { getStatus(): number }).getStatus() === code;
 
@@ -187,10 +180,10 @@ describe("McpAccessService — one credential, one mechanism (MCP-010)", () => {
     });
   });
 
-  it("never hands a personal key to the authorization server on an OAuth-only route", async () => {
+  it("never hands a personal key to the authorization server as an OAuth token", async () => {
     const { service, calls } = setup();
     await assert.rejects(
-      service.authenticateOAuthToken(KEY, legacy),
+      service.authenticateOAuthToken(KEY, canonical),
       UnauthorizedException,
     );
     assert.deepEqual(calls.verify, []);
@@ -226,24 +219,9 @@ describe("McpAccessService — audiences (RFC 8707)", () => {
       false,
     ],
     [
-      "ChatGPT app token on the canonical endpoint",
-      [CHATGPT],
+      "token for the retired ChatGPT app server on the canonical endpoint",
+      ["https://chatgpt.example.test/mcp"],
       canonical,
-      false,
-    ],
-    ["ChatGPT app token on its own route", [CHATGPT], legacy, true],
-    ["token without an audience, on the ChatGPT route", [], legacy, true],
-    ["canonical token on the ChatGPT route", [CANONICAL], legacy, false],
-    [
-      "ChatGPT app token for its earlier resource, on its own route",
-      [CHATGPT_ORIGIN],
-      legacy,
-      true,
-    ],
-    [
-      "token for another resource on the ChatGPT route",
-      ["https://other.example.test/mcp"],
-      legacy,
       false,
     ],
     [

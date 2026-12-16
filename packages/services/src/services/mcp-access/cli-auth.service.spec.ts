@@ -369,7 +369,7 @@ describe("McpUsageService.surfaceOf", () => {
       McpUsageService.surfaceOf(client, { authMethod: "url" }),
       "cli",
     );
-    // Over OAuth the same name is the ChatGPT app proxy.
+    // Over OAuth the same name is not the CLI, which signs in with a key.
     assert.equal(
       McpUsageService.surfaceOf(client, { authMethod: "oauth" }),
       "mcp",

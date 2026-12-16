@@ -81,12 +81,10 @@ agents. A renamed or retightened tool schema breaks installed CLIs.
 
 Transports: Streamable HTTP `POST /api/mcp` (stateless, the canonical endpoint
 for every client), SSE `/api/mcp/sse`, keyed connector URLs `/api/mcp/k/<key>/…`
-for clients that can send neither a header nor OAuth, and `/api/mcp/chatgpt/*`
-for the ChatGPT app's own server while it migrates. The tools are registered with
+for clients that can send neither a header nor OAuth. The tools are registered with
 `@McpTool` in `apps/backend/src/mcp/mcp.func.ts`, and MCP clients receive the
 input schemas of `apps/backend/src/mcp/mcp.zod.ts`. `@ringee-io/agent` keeps a
-second set of schemas (validated by the CLI before it sends, and published by
-the ChatGPT app), the tool catalog, prompts and agent safety rules; the skills
+second set of schemas (validated by the CLI before it sends), the tool catalog, prompts and agent safety rules; the skills
 under `.claude/skills/` and `.agents/skills/` are generated/installed from there
 (`pnpm agent:install-skills`, `pnpm agent:package-skills`). Until the two schema
 sets become one (docs/developer-platform, DP-203), a tool's parameters,
@@ -275,15 +273,16 @@ that needs it.
 
 ### ChatGPT app (`apps/chatgpt-app`)
 
-OpenAI Apps SDK widget cards. The cards are built here and served by the
-canonical MCP endpoint too: `pnpm widgets:sync` copies the bundle into
+OpenAI Apps SDK widget cards. ChatGPT connects to the canonical MCP endpoint
+(`POST /api/mcp`, OAuth, `MCP-010`) like any other client, and the backend
+serves the cards built here: `pnpm widgets:sync` copies the bundle into
 `apps/backend/src/generated/chatgpt-widgets` (a backend test fails while it is
 stale), and the card tools come from `CHATGPT_APP_CARD_TOOLS` in
-`packages/agent/src/operations/chatgpt-app.ts`, shared by both servers. The
-app's own MCP server (`chatgpt.ringee.io/mcp`) remains for connectors created
-against it: it opens `/api/mcp/chatgpt/sse` with the caller's token and returns
-the backend's 401/403 as is (`DEBT-022`). Domain verification is served from
-`/.well-known/openai-apps-challenge`, excluded from the `/api` prefix in
+`packages/agent/src/operations/chatgpt-app.ts`. There is no separate ChatGPT
+server: the app's own (`chatgpt.ringee.io/mcp`) and its route
+`/api/mcp/chatgpt/*` were retired (`DEBT-022`). This package also keeps a local
+gallery of the cards (`pnpm dev:chatgpt-app`). Domain verification is served
+from `/.well-known/openai-apps-challenge`, excluded from the `/api` prefix in
 `main.ts`.
 
 ### Attio app (`apps/attio`)

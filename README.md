@@ -131,9 +131,9 @@ pnpm ringee config check
 pnpm ringee contacts search acme
 pnpm ringee leads search --title "VP Sales" --country US
 
-# ChatGPT App: polished component gallery + the MCP endpoint
-pnpm dev:chatgpt-app          # http://localhost:4202 (UI preview)
-pnpm chatgpt-app:mcp          # http://localhost:4250/mcp (connect ChatGPT here)
+# ChatGPT App: ChatGPT connects to the API's /api/mcp; these are its cards
+pnpm dev:chatgpt-app          # http://localhost:4202 (card gallery)
+pnpm widgets:sync             # rebuild the cards and copy them into the API
 
 # Install the Claude Skills into a project's .claude/ (Claude Code)
 pnpm agent:install-skills
@@ -159,8 +159,9 @@ The skills create `/ringee`, `/ringee-prospect`, `/ringee-contacts`,
 the skill zips (Settings → Customize → Skills). The `/ringee…` commands then work
 in chat. See [`PUBLISHING.md`](PUBLISHING.md).
 
-**ChatGPT App** — an Apps SDK MCP server (`apps/chatgpt-app`) with inlined visual
-widgets, an OAuth 2.1 scaffold and a Dockerfile.
+**ChatGPT App** — ChatGPT connects to the API's MCP endpoint
+(`https://api.ringee.io/api/mcp`) with OAuth 2.1, and the API renders results as
+the visual cards built in `apps/chatgpt-app`.
 
 See [`PUBLISHING.md`](PUBLISHING.md) for the full publish runbook, plus
 [`packages/agent/README.md`](packages/agent/README.md),

@@ -137,7 +137,7 @@ async function sseServer(stalled: number) {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as { port: number };
   return {
-    url: `http://127.0.0.1:${port}/api/mcp/chatgpt/sse`,
+    url: `http://127.0.0.1:${port}/api/mcp/sse`,
     nextOpen,
     nextClose,
     stop: async () => {

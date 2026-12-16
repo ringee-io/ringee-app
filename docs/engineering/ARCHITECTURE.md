@@ -17,7 +17,7 @@ pnpm workspaces (`pnpm@10.16.1`), roots `apps/*` and `packages/*`.
 | `apps/frontend`          | `frontend`               | Next.js 15 dashboard, port 4200, React 19, App Router.                                                                                        |
 | `apps/browser-extension` | `browser-extension`      | Chrome extension (click-to-dial, side panel, offscreen WebRTC).                                                                               |
 | `apps/agent-cli`         | `ringee`                 | Published CLI driving the Ringee MCP tools.                                                                                                   |
-| `apps/chatgpt-app`       | `@ringee-io/chatgpt-app` | ChatGPT Apps SDK surface + widget renderer.                                                                                                   |
+| `apps/chatgpt-app`       | `@ringee-io/chatgpt-app` | ChatGPT card components: the widget bundle the MCP endpoint serves (`pnpm widgets:sync`) and a local gallery.                                 |
 | `apps/attio`             | `ringee-io`              | Attio CRM app (own SDK, own rules — see `apps/attio/AGENTS.md`).                                                                              |
 | `apps/hubspot`           | —                        | HubSpot developer project: the HubSpot app's OAuth scopes, redirect URLs and webhooks (`hs project upload`; see `apps/hubspot/AGENTS.md`).    |
 | `apps/sdk-playground`    | —                        | Static playgrounds exercising the published Dialer SDK bundle.                                                                                |

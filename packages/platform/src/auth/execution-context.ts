@@ -149,9 +149,8 @@ export function fromPersonalKey(input: {
 /**
  * An OAuth access token on an MCP endpoint (MCP-010), from any client: the
  * same workspace rule and authority as a personal key. `source` says which
- * surface it came through (`chatgpt` for the ChatGPT app's endpoint, `mcp`
- * otherwise) and `clientId` which OAuth client the person connected — both
- * attribution only.
+ * surface it came through (`mcp` unless given) and `clientId` which OAuth
+ * client the person connected (ChatGPT, Claude, …) — both attribution only.
  */
 export function fromOAuthUser(input: {
   userId: string;

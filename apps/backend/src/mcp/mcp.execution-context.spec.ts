@@ -104,17 +104,6 @@ describe("executionContextOf", () => {
     assert.equal(exec?.authority, "admin");
   });
 
-  it("attributes the ChatGPT app's route to ChatGPT", () => {
-    const exec = executionContextOf(
-      ctx,
-      null,
-      { authMethod: "oauth", via: "chatgpt_app" },
-      null,
-    );
-    assert.equal(exec?.source, "chatgpt");
-    assert.equal(exec?.credential.method, "oauth");
-  });
-
   it("gives a session without a credential none", () => {
     assert.equal(
       executionContextOf(ctx, null, { authMethod: "url" }, null),
