@@ -200,9 +200,10 @@ export class CampaignLeadRepository {
 
   async findByIdWithContact(
     id: string,
+    campaignId?: string,
   ): Promise<CampaignLeadWithFullContact | null> {
     const lead = await this.prisma.campaignLead.findUnique({
-      where: { id },
+      where: { id, campaignId },
       include: {
         contact: { select: LEAD_CONTACT_FULL_SELECT },
       },

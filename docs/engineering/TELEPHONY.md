@@ -363,11 +363,12 @@ live call; once that call completes, the held lead follows the campaign's retry
 delay or becomes exhausted at its attempt cap, and the attempt keeps its
 recorded metrics. Cleanup waits for the persisted hangup count and compares it
 under the lead lock before clearing the assignment. Attempt finalization and its
-lead counter increment commit together. If the call has ended but its attempt
-has not finalized, reconciliation defers to a later pass. Ended sessions retaining an assignment
-remain eligible for cleanup retries, and a restart settles that assignment first.
-An offline session does not
-wait for a disposition prompt it can no longer display. Account cleanup stops if
+lead counter increment commit together. If hangup persisted the end of the linked
+call before closing its attempt, offline cleanup and restart finalize it through
+the same compare-and-set as the webhook. Retry policy uses the updated attempt
+count. If the campaign lead was deleted, the guarded stop clears the retained
+session reference. Ended sessions with assignments remain eligible for cleanup
+retries, and a restart settles that assignment first. Account cleanup stops if
 the locked user row shows calling has been enabled again.
 
 `DialerOrchestrationService` polls every 500 ms **in the API process**

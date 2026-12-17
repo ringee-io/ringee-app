@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { PrismaService } from "../prisma.service";
 import {
+  AgentSession,
   CallAttempt,
   CallAttemptStatus,
   Campaign,
@@ -601,6 +602,41 @@ export class CallAttemptRepository {
     return count > 0;
   }
 
+  async findEndedCallsAwaitingAttemptFinalization(
+    session: Pick<
+      AgentSession,
+      "id" | "campaignId" | "userId" | "organizationId"
+    >,
+    leadId: string,
+  ) {
+    return this.prisma.callAttempt.findMany({
+      where: {
+        agentSessionId: session.id,
+        campaignLeadId: leadId,
+        campaignId: session.campaignId,
+        agentUserId: session.userId,
+        status: { in: LIVE_ATTEMPT_STATUSES },
+        call: {
+          endedAt: { not: null },
+          userId: session.userId,
+          organizationId: session.organizationId,
+        },
+      },
+      select: {
+        id: true,
+        sessionStartedAt: true,
+        call: {
+          select: {
+            id: true,
+            answeredAt: true,
+            endedAt: true,
+            hangupCause: true,
+          },
+        },
+      },
+    });
+  }
+
   async findUnconfirmedDialForSession(
     agentSessionId: string,
   ): Promise<CallAttempt | null> {
@@ -799,7 +835,11 @@ export class CallAttemptRepository {
    */
   async markEndedIf(
     id: string,
-    options: { callId?: string; assignment?: CampaignAttemptAssignment } = {},
+    options: {
+      callId?: string;
+      endedAt?: Date;
+      assignment?: CampaignAttemptAssignment;
+    } = {},
   ): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       if (options.assignment)
@@ -822,7 +862,10 @@ export class CallAttemptRepository {
           status: { in: LIVE_ATTEMPT_STATUSES },
           ...(options.callId ? { callId: options.callId } : {}),
         },
-        data: { status: CallAttemptStatus.ended, endedAt: new Date() },
+        data: {
+          status: CallAttemptStatus.ended,
+          endedAt: options.endedAt ?? new Date(),
+        },
       });
       if (!result.count) return false;
       // Qualification attempts reserve their count at creation, before dialing.
