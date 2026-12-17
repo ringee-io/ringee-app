@@ -41,6 +41,28 @@
   "sidebar": {
     "openQuickCall": "Llamada rápida",
     "support": "Soporte",
+    "updates": {
+      "label": "Novedades",
+      "dismiss": "Ocultar novedad",
+      "dismissError": "No se pudo ocultar la novedad. Inténtalo de nuevo.",
+      "watchVideo": "Ver video",
+      "openFeature": "Probar",
+      "admin": {
+        "newUpdate": "Crear anuncio de producto",
+        "title": "Novedad del panel lateral",
+        "useCallSharingExample": "Usar el ejemplo de compartir llamadas",
+        "appLink": "Enlace dentro de Ringee (opcional)",
+        "invalidAppLink": "Ingresa una ruta de Ringee como /dashboard/activities.",
+        "linkLabel": "Texto del enlace",
+        "videoLink": "Enlace de YouTube (opcional)",
+        "invalidVideoLink": "Ingresa un enlace válido a un video de YouTube."
+      },
+      "callSharing": {
+        "title": "Compartir llamadas",
+        "description": "Envía la grabación o la transcripción por enlace.",
+        "linkLabel": "Ir a Actividades"
+      }
+    },
     "outreachLocked": "Disponible para organizaciones",
     "outreachLockedDescription": "Mejora tu plan para desbloquear las herramientas de prospección.",
     "upgradeNow": "Mejorar ahora",

@@ -328,6 +328,37 @@ describe("OfferPresenter", () => {
     assert.equal(presented.cta.label, "Claim $10");
   });
 
+  it("includes a configured walkthrough only for sidebar updates", () => {
+    const videoUrl = "https://youtu.be/WiHE9RFmECc";
+    const offer = makeOffer({
+      placement: "SIDEBAR",
+      actionConfig: { type: "INTERNAL_ACTION", videoUrl: ` ${videoUrl} ` },
+    });
+    const context = personalContext(300);
+    const reward = calculator.compute({
+      offer,
+      context,
+      claimedUserIds: new Set(),
+    });
+    const present = (current: typeof offer) =>
+      presenter.present({
+        offer: current,
+        context,
+        reward,
+        participation: null,
+      });
+
+    assert.equal(present(offer).action.videoUrl, videoUrl);
+    assert.equal(
+      present({ ...offer, actionConfig: {} }).action.videoUrl,
+      undefined,
+    );
+    assert.equal(
+      present({ ...offer, placement: "TOP_BANNER" }).action.videoUrl,
+      undefined,
+    );
+  });
+
   it("never leaks an unknown token into the rendered copy", () => {
     const offer = makeOffer({
       displayConfig: { title: "Hello {{nope}} world" },

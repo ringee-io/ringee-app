@@ -41,6 +41,28 @@
   "sidebar": {
     "openQuickCall": "Snel bellen",
     "support": "Ondersteuning",
+    "updates": {
+      "label": "Wat is er nieuw?",
+      "dismiss": "Update verbergen",
+      "dismissError": "De update kon niet worden verborgen. Probeer het opnieuw.",
+      "watchVideo": "Video bekijken",
+      "openFeature": "Probeer het",
+      "admin": {
+        "newUpdate": "Nieuwe productupdate",
+        "title": "Update in de zijbalk",
+        "useCallSharingExample": "Gebruik het voorbeeld voor gesprekken delen",
+        "appLink": "Link in Ringee (optioneel)",
+        "invalidAppLink": "Voer een Ringee-pad in, zoals /dashboard/activities.",
+        "linkLabel": "Linktekst",
+        "videoLink": "YouTube-link (optioneel)",
+        "invalidVideoLink": "Voer een geldige link naar een YouTube-video in."
+      },
+      "callSharing": {
+        "title": "Gesprekken delen",
+        "description": "Stuur een link naar de opname of het transcript.",
+        "linkLabel": "Open Activiteiten"
+      }
+    },
     "outreachLocked": "Beschikbaar voor organisaties",
     "outreachLockedDescription": "Upgrade om outreach-tools te ontgrendelen.",
     "upgradeNow": "Upgraden",

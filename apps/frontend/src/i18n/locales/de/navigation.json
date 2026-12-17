@@ -41,6 +41,28 @@
   "sidebar": {
     "openQuickCall": "Schnellanruf",
     "support": "Support",
+    "updates": {
+      "label": "Neuigkeiten",
+      "dismiss": "Neuigkeit ausblenden",
+      "dismissError": "Die Neuigkeit konnte nicht ausgeblendet werden. Versuch es erneut.",
+      "watchVideo": "Video ansehen",
+      "openFeature": "Ausprobieren",
+      "admin": {
+        "newUpdate": "Produktneuigkeit erstellen",
+        "title": "Neuigkeit in der Seitenleiste",
+        "useCallSharingExample": "Beispiel zum Teilen von Anrufen verwenden",
+        "appLink": "Link in Ringee (optional)",
+        "invalidAppLink": "Gib einen Ringee-Pfad wie /dashboard/activities ein.",
+        "linkLabel": "Linktext",
+        "videoLink": "YouTube-Link (optional)",
+        "invalidVideoLink": "Gib einen gültigen Link zu einem YouTube-Video ein."
+      },
+      "callSharing": {
+        "title": "Anrufe teilen",
+        "description": "Sende einen Link zur Aufzeichnung oder zum Transkript.",
+        "linkLabel": "Aktivitäten öffnen"
+      }
+    },
     "outreachLocked": "Für Organisationen verfügbar",
     "outreachLockedDescription": "Upgrade, um Outreach-Tools freizuschalten.",
     "upgradeNow": "Jetzt upgraden",

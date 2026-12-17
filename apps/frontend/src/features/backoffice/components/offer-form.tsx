@@ -2,7 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import {
+  sidebarUpdateHref,
+  youtubeVideoId
+} from '@/features/offers/lib/sidebar-update-links';
 import {
   Card,
   CardContent,
@@ -120,7 +125,10 @@ const EMPTY_CONFIGS: Record<ConfigKey, string> = {
   frequencyConfig: '{\n  "dismissible": true\n}'
 };
 
-function initialState(offer?: OfferDetail): FormState {
+function initialState(
+  offer: OfferDetail | undefined,
+  placement: OfferPlacement
+): FormState {
   if (!offer) {
     return {
       slug: '',
@@ -129,7 +137,7 @@ function initialState(offer?: OfferDetail): FormState {
       title: '',
       description: '',
       status: 'DRAFT',
-      placement: 'TOP_BANNER',
+      placement,
       audienceType: 'BOTH',
       priority: '50',
       startsAt: '',
@@ -177,14 +185,19 @@ function initialState(offer?: OfferDetail): FormState {
  */
 export function OfferForm({
   offer,
+  initialPlacement = 'TOP_BANNER',
   onSaved
 }: {
   offer?: OfferDetail;
+  initialPlacement?: OfferPlacement;
   onSaved?: (offer: OfferDetail) => void;
 }) {
+  const t = useTranslations('navigation.sidebar.updates');
   const api = useBackofficeApi();
   const router = useRouter();
-  const [state, setState] = useState<FormState>(() => initialState(offer));
+  const [state, setState] = useState<FormState>(() =>
+    initialState(offer, initialPlacement)
+  );
   const [saving, setSaving] = useState(false);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -196,44 +209,84 @@ export function OfferForm({
       configs: { ...current.configs, [key]: value }
     }));
 
-  /** Per-block JSON errors, so a typo is caught before it reaches the API. */
-  const jsonErrors = useMemo(() => {
+  const { configs, jsonErrors } = useMemo(() => {
+    const parsedConfigs: Partial<Record<ConfigKey, Record<string, unknown>>> =
+      {};
     const errors: Partial<Record<ConfigKey, string>> = {};
     for (const field of CONFIG_FIELDS) {
-      const raw = state.configs[field.key].trim();
-      if (!raw) continue;
       try {
-        const parsed = JSON.parse(raw);
+        const parsed = JSON.parse(state.configs[field.key].trim() || '{}');
         if (
           typeof parsed !== 'object' ||
           parsed === null ||
           Array.isArray(parsed)
         ) {
           errors[field.key] = 'Must be a JSON object.';
+        } else {
+          parsedConfigs[field.key] = parsed;
         }
       } catch (error) {
         errors[field.key] =
           error instanceof Error ? error.message : 'Invalid JSON.';
       }
     }
-    return errors;
+    return { configs: parsedConfigs, jsonErrors: errors };
   }, [state.configs]);
+
+  const isSidebar = state.placement === 'SIDEBAR';
+  const action = configs.actionConfig;
+  const link = typeof action?.href === 'string' ? action.href : '';
+  const linkLabel =
+    typeof action?.hrefLabel === 'string' ? action.hrefLabel : '';
+  const videoLink = typeof action?.videoUrl === 'string' ? action.videoUrl : '';
+  const invalidLink = isSidebar && !!link.trim() && !sidebarUpdateHref(link);
+  const invalidVideo =
+    isSidebar && !!videoLink.trim() && !youtubeVideoId(videoLink);
+
+  function setUpdateAction(
+    field: 'href' | 'hrefLabel' | 'videoUrl',
+    value: string
+  ) {
+    setConfig(
+      'actionConfig',
+      JSON.stringify({ ...action, [field]: value }, null, 2)
+    );
+  }
+
+  function fillCallSharingExample() {
+    const title = t('callSharing.title');
+    setState((current) => ({
+      ...current,
+      slug: 'call-sharing',
+      name: title,
+      title,
+      description: t('callSharing.description'),
+      configs: {
+        ...current.configs,
+        actionConfig: JSON.stringify(
+          {
+            ...action,
+            type: 'INTERNAL_ACTION',
+            href: '/dashboard/activities',
+            hrefLabel: t('callSharing.linkLabel')
+          },
+          null,
+          2
+        )
+      }
+    }));
+  }
 
   const hasJsonError = Object.keys(jsonErrors).length > 0;
   const canSave =
     !hasJsonError &&
+    !invalidLink &&
+    !invalidVideo &&
     state.slug.trim() &&
     state.name.trim() &&
     state.title.trim();
 
   const buildBody = (): OfferWriteBody => {
-    const configs = Object.fromEntries(
-      CONFIG_FIELDS.map((field) => [
-        field.key,
-        JSON.parse(state.configs[field.key].trim() || '{}')
-      ])
-    );
-
     return {
       slug: state.slug.trim(),
       name: state.name.trim(),
@@ -276,11 +329,29 @@ export function OfferForm({
     <div className='space-y-4'>
       <Card>
         <CardHeader>
-          <CardTitle>{offer ? 'Edit offer' : 'New offer'}</CardTitle>
-          <CardDescription>
-            An offer is configuration. Nothing here needs a deploy — the engine
-            reads these fields directly.
-          </CardDescription>
+          {isSidebar ? (
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+              <CardTitle>{t('admin.title')}</CardTitle>
+              {!offer && (
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='outline'
+                  onClick={fillCallSharingExample}
+                >
+                  {t('admin.useCallSharingExample')}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              <CardTitle>{offer ? 'Edit offer' : 'New offer'}</CardTitle>
+              <CardDescription>
+                An offer is configuration. Nothing here needs a deploy — the
+                engine reads these fields directly.
+              </CardDescription>
+            </>
+          )}
         </CardHeader>
         <CardContent className='space-y-4'>
           <div className='grid gap-4 sm:grid-cols-2'>
@@ -419,6 +490,75 @@ export function OfferForm({
               </p>
             </div>
           </div>
+
+          {isSidebar && (
+            <div className='grid gap-4 sm:grid-cols-2'>
+              <div className='grid content-start gap-1.5'>
+                <Label htmlFor='offer-update-link'>{t('admin.appLink')}</Label>
+                <Input
+                  id='offer-update-link'
+                  value={link}
+                  placeholder='/dashboard/activities'
+                  disabled={!!jsonErrors.actionConfig}
+                  aria-invalid={invalidLink}
+                  aria-describedby={
+                    invalidLink ? 'offer-update-link-error' : undefined
+                  }
+                  onChange={(event) =>
+                    setUpdateAction('href', event.target.value)
+                  }
+                />
+                {invalidLink && (
+                  <p
+                    id='offer-update-link-error'
+                    className='text-destructive text-xs'
+                  >
+                    {t('admin.invalidAppLink')}
+                  </p>
+                )}
+              </div>
+              <div className='grid content-start gap-1.5'>
+                <Label htmlFor='offer-update-link-label'>
+                  {t('admin.linkLabel')}
+                </Label>
+                <Input
+                  id='offer-update-link-label'
+                  value={linkLabel}
+                  disabled={!!jsonErrors.actionConfig}
+                  onChange={(event) =>
+                    setUpdateAction('hrefLabel', event.target.value)
+                  }
+                />
+              </div>
+              <div className='grid gap-1.5 sm:col-span-2'>
+                <Label htmlFor='offer-update-video'>
+                  {t('admin.videoLink')}
+                </Label>
+                <Input
+                  type='url'
+                  id='offer-update-video'
+                  value={videoLink}
+                  placeholder='https://www.youtube.com/watch?v=…'
+                  disabled={!!jsonErrors.actionConfig}
+                  aria-invalid={invalidVideo}
+                  aria-describedby={
+                    invalidVideo ? 'offer-update-video-error' : undefined
+                  }
+                  onChange={(event) =>
+                    setUpdateAction('videoUrl', event.target.value)
+                  }
+                />
+                {invalidVideo && (
+                  <p
+                    id='offer-update-video-error'
+                    className='text-destructive text-xs'
+                  >
+                    {t('admin.invalidVideoLink')}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
             <div className='grid gap-1.5'>

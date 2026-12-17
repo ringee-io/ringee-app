@@ -41,6 +41,28 @@
   "sidebar": {
     "openQuickCall": "Open Quick call",
     "support": "Support",
+    "updates": {
+      "label": "What's new",
+      "dismiss": "Dismiss update",
+      "dismissError": "Couldn't dismiss the update. Try again.",
+      "watchVideo": "Watch video",
+      "openFeature": "Try it",
+      "admin": {
+        "newUpdate": "New product update",
+        "title": "Sidebar update",
+        "useCallSharingExample": "Use call sharing example",
+        "appLink": "In-app link (optional)",
+        "invalidAppLink": "Enter an in-app path like /dashboard/activities.",
+        "linkLabel": "Link label",
+        "videoLink": "YouTube link (optional)",
+        "invalidVideoLink": "Enter a valid link to a YouTube video."
+      },
+      "callSharing": {
+        "title": "Share calls",
+        "description": "Send a link to the recording or transcript.",
+        "linkLabel": "Open Activities"
+      }
+    },
     "outreachLocked": "Available for organization level",
     "outreachLockedDescription": "Upgrade to unlock outreach tools.",
     "upgradeNow": "Upgrade now",
