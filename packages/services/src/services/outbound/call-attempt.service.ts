@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import {
-  Call,
+  type Call,
   CallAttemptRepository,
   CallRepository,
   CampaignLeadRepository,
@@ -33,6 +33,12 @@ import { CustomIntegrationOutboundService } from "../custom-integrations/custom-
 import { PendingActionService } from "../ai-pipeline/pending-action.service";
 import { ContactService } from "../contact.service";
 import { dialableE164, type OwnershipContext } from "@ringee/platform";
+import {
+  recordCampaignAttemptHangup,
+  type CampaignLegCall,
+} from "./campaign-attempt-hangup";
+
+export type { CampaignLegCall } from "./campaign-attempt-hangup";
 
 /**
  * The device a campaign session dials from, as the one-call-at-a-time lease
@@ -42,12 +48,6 @@ import { dialableE164, type OwnershipContext } from "@ringee/platform";
 export function campaignDialDeviceId(agentSessionId: string): string {
   return `campaign-agent:${agentSessionId}`;
 }
-
-/** The fields of a `Call` row the campaign lifecycle reads. */
-export type CampaignLegCall = Pick<
-  Call,
-  "id" | "userId" | "answeredAt" | "endedAt" | "hangupCause"
->;
 
 /** Where an assignment that never became a call leaves the agent. */
 export type UndialedOutcome =
@@ -64,16 +64,6 @@ export interface DialBlocked {
    * failed.
    */
   leadSkipped?: boolean;
-}
-
-/** Seconds the agent actually talked: from answer to hangup. */
-function talkSeconds(call: CampaignLegCall): number {
-  if (!call.answeredAt) return 0;
-  const end = call.endedAt ? new Date(call.endedAt) : new Date();
-  const seconds = Math.round(
-    (end.getTime() - new Date(call.answeredAt).getTime()) / 1000,
-  );
-  return Math.max(0, seconds);
 }
 
 @Injectable()
@@ -267,18 +257,11 @@ export class CallAttemptService {
       }
 
       case "call.hangup": {
-        const talkSec = talkSeconds(call);
-        const endedHere = await this.attemptRepo.markEndedIf(attempt.id, {
-          callId: call.id,
-        });
-        // Duration and cause come from this webhook alone, so they are written
-        // even when the agent's disposition ended the attempt first.
-        const firstMetrics = await this.attemptRepo.recordCallMetricsOnce(
+        const { endedHere, talkToAdd } = await recordCampaignAttemptHangup(
+          this.attemptRepo,
           attempt.id,
-          call.id,
-          { durationSec: talkSec, hangupCause: call.hangupCause ?? null },
+          call,
         );
-        const talkToAdd = firstMetrics ? talkSec : 0;
 
         if (!endedHere) {
           if (talkToAdd > 0 && attempt.agentSessionId && currentIncarnation) {

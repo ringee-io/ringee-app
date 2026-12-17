@@ -21,6 +21,7 @@ import { RedisService } from "@ringee/platform";
 import { randomUUID } from "node:crypto";
 import { UserService } from "../user.service";
 import { SSEBridgeService } from "./sse-bridge.service";
+import { recordCampaignAttemptHangup } from "./campaign-attempt-hangup";
 const HEARTBEAT_STALE_MS = 30_000; // 30 seconds
 const STREAM_SETUP_LEASE_SECONDS = 120;
 export { DIAL_DISPATCH_TIMEOUT_MS };
@@ -595,10 +596,17 @@ export class AgentSessionService {
       )
         return false;
       const [lead, campaign] = await Promise.all([
-        this.leads.findByIdWithContact(leadId),
+        this.leads.findByIdWithContact(leadId, session.campaignId),
         this.campaigns.findById(session.campaignId),
       ]);
-      if (!lead || !campaign || lead.campaignId !== campaign.id) return false;
+      if (!campaign || campaign.organizationId !== session.organizationId)
+        return false;
+      if (!lead) {
+        // currentLeadId can outlive a deleted campaign lead. The usual stop
+        // fence can clear the reference while protecting a concurrently linked call.
+        if (await this.sessionRepo.endIfUnchanged(session)) return true;
+        continue;
+      }
       const result = await this.sessionRepo.endAssignmentIfUnchanged(session, {
         leadId,
         attempts: lead.attempts,
@@ -613,8 +621,40 @@ export class AgentSessionService {
             }),
       });
       if (result.outcome === "ended") return true;
-      if (result.outcome === "awaiting_finalization") return false;
+      if (
+        result.outcome === "awaiting_finalization" &&
+        !(await this.finalizeEndedCalls(session, leadId))
+      )
+        return false;
     }
+  }
+
+  /** The hangup can persist the call and be interrupted before closing its attempt. */
+  private async finalizeEndedCalls(session: AgentSession, leadId: string) {
+    const attempts =
+      await this.attemptRepo.findEndedCallsAwaitingAttemptFinalization(
+        session,
+        leadId,
+      );
+    for (const attempt of attempts) {
+      if (!attempt.call?.endedAt) continue;
+      const { endedHere, talkToAdd } = await recordCampaignAttemptHangup(
+        this.attemptRepo,
+        attempt.id,
+        attempt.call,
+      );
+      if (
+        (endedHere || talkToAdd > 0) &&
+        attempt.sessionStartedAt?.getTime() === session.startedAt.getTime()
+      )
+        await this.incrementStats(
+          session.id,
+          { callsAttempted: endedHere ? 1 : 0, totalTalkSec: talkToAdd },
+          session.startedAt,
+        );
+    }
+    // Lead retry/exhaustion uses the attempt count after finalization commits.
+    return attempts.length > 0;
   }
 
   /**

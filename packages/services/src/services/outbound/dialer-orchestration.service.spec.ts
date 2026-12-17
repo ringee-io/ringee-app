@@ -323,13 +323,25 @@ function createWorld(
   const credit = { balance: 50, getBalance: async () => credit.balance };
   /** Calls the database shows as up for the agent. */
   const liveCalls: Array<{ id: string; toNumber: string }> = [];
+  const endedCalls = new Map<
+    string,
+    {
+      id: string;
+      answeredAt: Date | null;
+      endedAt: Date;
+      hangupCause: string | null;
+    }
+  >();
   const user = { canCall: true, freeCallTrial: false };
 
   const copySession = (s: SessionRow) => ({ ...s });
   const liveForSession = (id: string) =>
     [...attempts.values()].some(
       (a) =>
-        a.agentSessionId === id && a.callId && LIVE_ATTEMPT.includes(a.status),
+        a.agentSessionId === id &&
+        a.callId &&
+        !endedCalls.has(a.callId) &&
+        LIVE_ATTEMPT.includes(a.status),
     );
   const sameSnapshot = (s: SessionRow, previous: SessionRow) =>
     s.startedAt.getTime() === previous.startedAt.getTime() &&
@@ -849,10 +861,12 @@ function createWorld(
       });
       return true;
     },
-    findByIdWithContact: async (id: string) => {
+    findByIdWithContact: async (id: string, campaignId?: string) => {
       await roundTrip();
       const l = leads.get(id);
-      return l ? copyLead(l) : null;
+      return l && (!campaignId || l.campaignId === campaignId)
+        ? copyLead(l)
+        : null;
     },
     releaseLock: async (
       id: string,
@@ -997,6 +1011,19 @@ function createWorld(
       await roundTrip();
       return liveForSession(id);
     },
+    findEndedCallsAwaitingAttemptFinalization: async (
+      session: SessionRow,
+      leadId: string,
+    ) =>
+      [...attempts.values()].flatMap((attempt) => {
+        const call = attempt.callId ? endedCalls.get(attempt.callId) : null;
+        return attempt.agentSessionId === session.id &&
+          attempt.campaignLeadId === leadId &&
+          LIVE_ATTEMPT.includes(attempt.status) &&
+          call
+          ? [{ ...attempt, call }]
+          : [];
+      }),
     create: async (
       data: Parameters<CallAttemptService["createAttempt"]>[0],
     ) => {
@@ -1103,14 +1130,21 @@ function createWorld(
     },
     markEndedIf: async (
       id: string,
-      opts: { callId?: string; assignment?: CampaignAttemptAssignment } = {},
+      opts: {
+        callId?: string;
+        endedAt?: Date;
+        assignment?: CampaignAttemptAssignment;
+      } = {},
     ) => {
       await roundTrip();
       assertAssignment(opts.assignment);
       const a = attempts.get(id);
       if (!a || !LIVE_ATTEMPT.includes(a.status)) return false;
       if (opts.callId && a.callId !== opts.callId) return false;
-      Object.assign(a, { status: "ended", endedAt: new Date() });
+      Object.assign(a, {
+        status: "ended",
+        endedAt: opts.endedAt ?? new Date(),
+      });
       const lead = leads.get(a.campaignLeadId)!;
       lead.attempts++;
       lead.lastCallAt = new Date();
@@ -1341,6 +1375,7 @@ function createWorld(
     user,
     events,
     leaseReleases,
+    endedCalls,
     sessions,
     leads,
     attempts,
@@ -3448,6 +3483,73 @@ describe("CallAttemptService lifecycle", () => {
             before + world.campaign.retryDelayMin * 60_000,
         );
     }
+  });
+
+  it("restarts an offline session when hangup saved the call but left its campaign attempt open", async () => {
+    const { world, attemptId } = await dialedAndAnswered();
+    world.session().lastHeartbeat = new Date(Date.now() - 60_000);
+    await world.agentSessionService.cleanupStaleSessions();
+    assert.equal(world.session().status, "offline");
+    assert.equal(world.session().currentLeadId, "lead-1");
+
+    const endedAt = new Date();
+    const ended = {
+      id: "call-1",
+      userId: "user-1",
+      answeredAt: new Date(endedAt.getTime() - 42_000),
+      endedAt,
+      hangupCause: "normal_clearing",
+    };
+    world.endedCalls.set(ended.id, ended);
+
+    const beforeRetry = Date.now();
+    const restarted = await world.agentSessionService.startSession({
+      campaignId: "campaign-1",
+      userId: "user-1",
+      organizationId: "org-1",
+      waitForEvents: true,
+    });
+    assert.equal(restarted.endedAt, null);
+    assert.equal(restarted.currentLeadId, null);
+    assert.equal(world.attempts.get(attemptId)!.status, "ended");
+    assert.deepEqual(world.attempts.get(attemptId)!.endedAt, endedAt);
+    assert.equal(world.attempts.get(attemptId)!.durationSec, 42);
+    assert.equal(world.lead("lead-1").attempts, 1);
+    assert.equal(world.lead("lead-1").lockedBy, null);
+    assert.ok(
+      world.lead("lead-1").nextCallAt!.getTime() >=
+        beforeRetry + world.campaign.retryDelayMin * 60_000,
+    );
+
+    await world.callAttemptService.handleWebhookEvent(
+      attemptId,
+      "call.hangup",
+      ended,
+    );
+    assert.equal(world.lead("lead-1").attempts, 1);
+    assert.equal(world.session().currentLeadId, null);
+    await world.agentSessionService.activateAfterEvents(
+      restarted.id,
+      restarted.startedAt,
+    );
+    await world.runTick();
+    assert.equal(world.session().currentLeadId, "lead-2");
+  });
+
+  it("restarts an offline session whose retained lead has been deleted", async () => {
+    const { world, attemptId } = await dialedAndAnswered();
+    world.session().lastHeartbeat = new Date(Date.now() - 60_000);
+    await world.agentSessionService.cleanupStaleSessions();
+    world.leads.delete("lead-1");
+    world.attempts.delete(attemptId);
+
+    const restarted = await world.agentSessionService.startSession({
+      campaignId: "campaign-1",
+      userId: "user-1",
+      organizationId: "org-1",
+    });
+    assert.equal(restarted.status, "ready");
+    assert.equal(restarted.currentLeadId, null);
   });
 
   it("does not postpone an undialed assignment merely because the lead has earlier attempts", async () => {

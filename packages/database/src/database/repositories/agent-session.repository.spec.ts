@@ -145,11 +145,13 @@ async function withDatabase(
         status "${schema}"."AgentSessionStatus" NOT NULL, "currentLeadId" uuid, "lastHeartbeat" timestamp(3) NOT NULL DEFAULT now(), "startedAt" timestamp(3) NOT NULL DEFAULT now(), "endedAt" timestamp(3), "reservedAt" timestamp(3),
         "eventStreamId" uuid, "callsAttempted" integer NOT NULL DEFAULT 0, "callsConnected" integer NOT NULL DEFAULT 0, "totalTalkSec" integer NOT NULL DEFAULT 0,
         "createdAt" timestamp(3) NOT NULL DEFAULT now(), "updatedAt" timestamp(3) NOT NULL DEFAULT now(), UNIQUE ("campaignId","userId"))`,
-      `CREATE TABLE "${schema}"."Call" (id uuid PRIMARY KEY, "endedAt" timestamp(3), "outcomeRevision" integer NOT NULL DEFAULT 0, "dispositionId" uuid)`,
+      `CREATE TABLE "${schema}"."Call" (id uuid PRIMARY KEY, "endedAt" timestamp(3), "outcomeRevision" integer NOT NULL DEFAULT 0, "dispositionId" uuid,
+        "userId" uuid, "organizationId" uuid, "answeredAt" timestamp(3), "hangupCause" text)`,
       `CREATE TABLE "${schema}"."CampaignLead" (id uuid PRIMARY KEY, "campaignId" uuid, "contactId" uuid, "listId" uuid, "userId" uuid, priority integer NOT NULL DEFAULT 0, metadata jsonb, "phoneTimezone" text, "phoneTimezonePhone" text, "phoneTimezoneVersion" text, status "${schema}"."CampaignLeadStatus" NOT NULL, "lockedBy" uuid, "lockedAt" timestamp(3), attempts integer NOT NULL DEFAULT 0, "lastCallAt" timestamp(3), "nextCallAt" timestamp(3), "deadAt" timestamp(3), "createdAt" timestamp(3) NOT NULL DEFAULT now(), "updatedAt" timestamp(3) NOT NULL DEFAULT now())`,
       `CREATE TABLE "${schema}"."CallAttempt" (id uuid PRIMARY KEY, "campaignId" uuid, "agentSessionId" uuid, "sessionStartedAt" timestamp(3), "sessionReservedAt" timestamp(3), "agentUserId" uuid, "campaignLeadId" uuid, "callId" uuid, status "${schema}"."CallAttemptStatus" NOT NULL,
         "attemptNumber" integer NOT NULL DEFAULT 1, "initiatedAt" timestamp(3) NOT NULL DEFAULT now(), "ringStartedAt" timestamp(3), "answeredAt" timestamp(3), "endedAt" timestamp(3), "dispositionedAt" timestamp(3), "hangupCause" text, "durationSec" integer,
-        "dispositionId" uuid, "dispositionCode" text, "dispositionNote" text, "dispositionOutcome" "${schema}"."CallOutcome", "createdAt" timestamp(3) NOT NULL DEFAULT now(), "updatedAt" timestamp(3) NOT NULL DEFAULT now())`,
+        "dispositionId" uuid, "dispositionCode" text, "dispositionNote" text, "dispositionOutcome" "${schema}"."CallOutcome", "createdAt" timestamp(3) NOT NULL DEFAULT now(), "updatedAt" timestamp(3) NOT NULL DEFAULT now(),
+        "qualificationKey" text, "qualificationAgentCallId" uuid)`,
     ])
       await prisma.$executeRawUnsafe(sql);
     await prisma.$executeRaw`INSERT INTO "User" (id) VALUES (${input.userId}::uuid)`;
@@ -289,17 +291,19 @@ it(
       const terminal = randomUUID();
       const attempt = randomUUID();
       await prisma.$executeRawUnsafe(
-        `INSERT INTO "${schema}"."CampaignLead" (id,status,"lockedBy","lockedAt") VALUES ($1::uuid,'locked',$2::uuid,now()),($3::uuid,'locked',$2::uuid,now()),($4::uuid,'dnc',$2::uuid,now())`,
+        `INSERT INTO "${schema}"."CampaignLead" (id,status,"lockedBy","lockedAt","campaignId") VALUES ($1::uuid,'locked',$2::uuid,now(),$5::uuid),($3::uuid,'locked',$2::uuid,now(),$5::uuid),($4::uuid,'dnc',$2::uuid,now(),$5::uuid)`,
         lead,
         session.id,
         orphan,
         terminal,
+        input.campaignId,
       );
       await prisma.$executeRawUnsafe(
-        `INSERT INTO "${schema}"."CallAttempt" (id,"agentSessionId","campaignLeadId",status) VALUES ($1::uuid,$2::uuid,$3::uuid,'created')`,
+        `INSERT INTO "${schema}"."CallAttempt" (id,"agentSessionId","campaignLeadId",status,"campaignId") VALUES ($1::uuid,$2::uuid,$3::uuid,'created',$4::uuid)`,
         attempt,
         session.id,
         lead,
+        input.campaignId,
       );
       const broken = new AgentSessionRepository({
         $transaction: (run: (tx: unknown) => unknown) =>
@@ -1059,7 +1063,7 @@ it(
         const attemptId = randomUUID();
         const callId = randomUUID();
         await prisma.$executeRaw`UPDATE "AgentSession" SET "currentLeadId"=${leadId}::uuid,"endedAt"=NOW() AT TIME ZONE 'UTC' WHERE id=${session.id}::uuid`;
-        await prisma.$executeRaw`INSERT INTO "CampaignLead" (id,status,"lockedBy","lockedAt",attempts) VALUES (${leadId}::uuid,'locked',${session.id}::uuid,NOW() AT TIME ZONE 'UTC',${attempts - 1})`;
+        await prisma.$executeRaw`INSERT INTO "CampaignLead" (id,status,"lockedBy","lockedAt",attempts,"campaignId") VALUES (${leadId}::uuid,'locked',${session.id}::uuid,NOW() AT TIME ZONE 'UTC',${attempts - 1},${input.campaignId}::uuid)`;
         await prisma.$executeRaw`INSERT INTO "Call" (id,"endedAt") VALUES (${callId}::uuid,NOW() AT TIME ZONE 'UTC')`;
         await prisma.$executeRaw`INSERT INTO "CallAttempt" (id,"agentSessionId","campaignLeadId","callId",status,"attemptNumber") VALUES (${attemptId}::uuid,${session.id}::uuid,${leadId}::uuid,${callId}::uuid,'dialing',${attempts})`;
         await prisma.$executeRaw`UPDATE "AgentSession" SET "lastHeartbeat"=(NOW() AT TIME ZONE 'UTC') - interval '1 minute' WHERE id=${session.id}::uuid`;
@@ -1362,6 +1366,7 @@ async function endedAssignment(
   prisma: PrismaClient,
   repo: AgentSessionRepository,
   input: { campaignId: string; userId: string; organizationId: string },
+  { finalize = true } = {},
 ) {
   const session = (await repo.restartIfUnchanged(input, null, "ready"))!;
   const leadId = randomUUID();
@@ -1387,17 +1392,19 @@ async function endedAssignment(
     attemptNumber: 1,
   }))!;
   assert.ok(attempt);
-  await prisma.$executeRaw`INSERT INTO "Call" (id,"endedAt") VALUES (${callId}::uuid,NOW() AT TIME ZONE 'UTC')`;
+  await prisma.$executeRaw`INSERT INTO "Call" (id,"endedAt","userId","organizationId") VALUES (${callId}::uuid,NOW() AT TIME ZONE 'UTC',${input.userId}::uuid,${input.organizationId}::uuid)`;
   assert.ok(await attempts.linkCallIfUnlinked(attempt.id, callId));
-  assert.ok(await attempts.markEndedIf(attempt.id, { callId }));
-  assert.ok(
-    await repo.transitionIf(session.id, { from: ["reserved"] }, "wrap_up"),
-  );
-  await new CampaignLeadRepository(prisma as never).advanceIfHeldBy(
-    leadId,
-    session.id,
-    "wrap_up",
-  );
+  if (finalize) {
+    assert.ok(await attempts.markEndedIf(attempt.id, { callId }));
+    assert.ok(
+      await repo.transitionIf(session.id, { from: ["reserved"] }, "wrap_up"),
+    );
+    await new CampaignLeadRepository(prisma as never).advanceIfHeldBy(
+      leadId,
+      session.id,
+      "wrap_up",
+    );
+  }
   return {
     session: (await repo.findById(session.id))!,
     leadId,
@@ -1573,31 +1580,46 @@ for (const reassigned of [false, true]) {
 }
 
 it(
-  "defers assignment cleanup until an ended call's attempt finalizes",
+  "recovers an ended call's pending attempt before releasing its offline assignment",
   { skip: !socket },
   () =>
     withDatabase(async (prisma, repo, input) => {
-      const f = await endedAssignment(prisma, repo, input);
-      await prisma.callAttempt.update({
-        where: { id: f.attempt.id },
-        data: { status: "answered" },
-      });
+      const f = await endedAssignment(prisma, repo, input, { finalize: false });
+      const attempts = new CallAttemptRepository(prisma as never);
       const stopped = (await repo.endIfUnchanged(f.session, true))!;
       const retry = {
         leadId: f.leadId,
-        attempts: 1,
+        attempts: 0,
         status: "queued" as const,
       };
       assert.deepEqual(await repo.endAssignmentIfUnchanged(stopped, retry), {
         outcome: "awaiting_finalization",
       });
       assert.deepEqual(await repo.findById(stopped.id), stopped);
-      await prisma.callAttempt.update({
-        where: { id: f.attempt.id },
-        data: { status: "ended" },
-      });
+      assert.deepEqual(
+        await attempts.findEndedCallsAwaitingAttemptFinalization(
+          { ...stopped, organizationId: randomUUID() },
+          f.leadId,
+        ),
+        [],
+      );
+      const [pending] =
+        await attempts.findEndedCallsAwaitingAttemptFinalization(
+          stopped,
+          f.leadId,
+        );
+      assert.equal(pending?.id, f.attempt.id);
+      assert.ok(pending.call?.endedAt);
+      const end = { callId: pending.call.id, endedAt: pending.call.endedAt };
+      assert.equal(await attempts.markEndedIf(pending.id, end), true);
+      assert.equal(await attempts.markEndedIf(pending.id, end), false);
       assert.equal(
-        (await repo.endAssignmentIfUnchanged(stopped, retry)).outcome,
+        (
+          await repo.endAssignmentIfUnchanged(stopped, {
+            ...retry,
+            attempts: 1,
+          })
+        ).outcome,
         "ended",
       );
       assert.equal((await repo.findById(stopped.id))!.currentLeadId, null);
@@ -1616,7 +1638,7 @@ it(
         `CREATE TYPE "${schema}"."CallbackAgentKind" AS ENUM ('agreed','recovery')`,
       );
       await prisma.$executeRawUnsafe(`CREATE TABLE "CallbackTask" (
-      id uuid PRIMARY KEY, "creationKey" text UNIQUE, "userId" uuid NOT NULL, "organizationId" uuid, "contactId" uuid NOT NULL, "callId" uuid, "campaignLeadId" uuid,
+      id uuid PRIMARY KEY, "creationKey" text UNIQUE, "userId" uuid NOT NULL, "organizationId" uuid, "contactId" uuid NOT NULL, "callId" uuid, "campaignLeadId" uuid, "qualificationSourceCallId" uuid UNIQUE,
       "scheduledAt" timestamp(3) NOT NULL, note text, status "${schema}"."CallbackStatus" NOT NULL DEFAULT 'scheduled', "completedAt" timestamp(3), "attemptCount" integer NOT NULL DEFAULT 0,
       "followUpId" uuid, "sourceRevision" integer, "objectiveAttempt" integer, "dispatchCommittedAt" timestamp(3), "agentCallbackKind" "${schema}"."CallbackAgentKind", "agentId" uuid, "handoffId" uuid, "agentCallbackKey" text,
       "notBefore" timestamp(3), "claimToken" uuid, "leaseExpiresAt" timestamp(3), "dialTries" integer NOT NULL DEFAULT 0, "dialReservedAt" timestamp(3), "agentCallId" uuid, reason text, "lastError" text,

@@ -77,7 +77,7 @@ export class AgentSessionRepository {
         },
       });
       if (!changed.count) return null;
-      await this.releaseAssignments(tx, previous.id);
+      await this.releaseAssignments(tx, previous);
       return tx.agentSession.findUnique({ where: { id: previous.id } });
     });
   }
@@ -137,7 +137,7 @@ export class AgentSessionRepository {
         const [lead] = await tx.$queryRaw<
           Array<{ attempts: number; lockedBy: string | null }>
         >`
-          SELECT "attempts", "lockedBy" FROM "CampaignLead" WHERE "id" = ${assignmentRetry.leadId}::uuid FOR UPDATE`;
+          SELECT "attempts", "lockedBy" FROM "CampaignLead" WHERE "id" = ${assignmentRetry.leadId}::uuid AND "campaignId" = ${previous.campaignId}::uuid FOR UPDATE`;
         if (!lead || lead.attempts !== assignmentRetry.attempts)
           return { outcome: "changed" };
         // A provider hangup can precede attempt finalization. The terminal
@@ -221,7 +221,7 @@ export class AgentSessionRepository {
             nextCallAt,
           },
         });
-      if (!preserveLiveLead) await this.releaseAssignments(tx, previous.id);
+      if (!preserveLiveLead) await this.releaseAssignments(tx, previous);
       const session = await tx.agentSession.findUnique({
         where: { id: previous.id },
       });
@@ -255,11 +255,12 @@ export class AgentSessionRepository {
 
   private async releaseAssignments(
     tx: Prisma.TransactionClient,
-    sessionId: string,
+    session: Pick<AgentSession, "id" | "campaignId">,
   ) {
     await tx.callAttempt.deleteMany({
       where: {
-        agentSessionId: sessionId,
+        agentSessionId: session.id,
+        campaignId: session.campaignId,
         callId: null,
         status: { in: ["created", "dialing"] },
       },
@@ -268,7 +269,8 @@ export class AgentSessionRepository {
     // the session: that lead never made it into currentLeadId.
     await tx.campaignLead.updateMany({
       where: {
-        lockedBy: sessionId,
+        lockedBy: session.id,
+        campaignId: session.campaignId,
         status: { in: ["locked", "dialing", "in_call", "wrap_up"] },
         callAttempts: { none: { call: { endedAt: null } } },
       },

@@ -104,7 +104,7 @@ async function setup(
   for (const sql of [
     `CREATE TYPE "${schema}"."CampaignLeadStatus" AS ENUM ('pending','queued','locked','dialing','in_call','wrap_up','dispositioned','scheduled','completed','dnc','exhausted')`,
     `CREATE TYPE "${schema}"."CallAttemptStatus" AS ENUM ('created','dialing','ringing','answered','in_call','ended','dispositioned')`,
-    `CREATE TABLE "${schema}"."Campaign" (id uuid PRIMARY KEY, status text NOT NULL DEFAULT 'active', "organizationId" uuid, timezone text NOT NULL DEFAULT 'America/New_York', "workStartMin" integer NOT NULL DEFAULT 540, "workEndMin" integer NOT NULL DEFAULT 1020, "workDays" integer[] NOT NULL DEFAULT ARRAY[1,2,3,4,5])`,
+    `CREATE TABLE "${schema}"."Campaign" (id uuid PRIMARY KEY, status text NOT NULL DEFAULT 'active', "organizationId" uuid, timezone text NOT NULL DEFAULT 'America/New_York', "workStartMin" integer NOT NULL DEFAULT 540, "workEndMin" integer NOT NULL DEFAULT 1020, "workDays" integer[] NOT NULL DEFAULT ARRAY[1,2,3,4,5], "qualificationSettings" jsonb)`,
     `CREATE TABLE "${schema}"."Contact" (id uuid PRIMARY KEY, "phoneNumber" text NOT NULL, "organizationId" uuid, "deletedAt" timestamp(3))`,
     `CREATE TABLE "${schema}"."DNCEntry" (id uuid PRIMARY KEY, "phoneNumber" text, "organizationId" uuid)`,
     `CREATE TABLE "${schema}"."PendingAction" (id uuid PRIMARY KEY, "organizationId" uuid, "contactId" uuid)`,
