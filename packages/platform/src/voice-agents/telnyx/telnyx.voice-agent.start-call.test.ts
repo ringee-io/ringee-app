@@ -153,4 +153,32 @@ describe("Telnyx outbound agent call: answering-machine detection", () => {
       supports_unauthenticated_web_calls: true,
     });
   });
+
+  it("treats closing an assistant that no longer exists as done", async () => {
+    // The test-session sweep keeps a session open until the close succeeds;
+    // a deleted assistant answered 404 to it forever.
+    const posts: unknown[] = [];
+    const notFound = Object.assign(new Error("Resource not found"), {
+      getStatus: () => 404,
+    });
+    const service = new TelnyxVoiceAgentService(
+      {
+        get: vi.fn(async () => {
+          throw notFound;
+        }),
+        post: vi.fn(async (path: string) => {
+          posts.push(path);
+          throw notFound;
+        }),
+      } as unknown as TelnyxClient,
+      {} as TelnyxKnowledgeStore,
+    );
+
+    await service.configureTestAccess("assistant-gone", { enabled: false });
+    expect(posts).toEqual([]);
+    // Opening one is still an error: there is nothing to test.
+    await expect(
+      service.configureTestAccess("assistant-gone", { enabled: true }),
+    ).rejects.toBe(notFound);
+  });
 });
