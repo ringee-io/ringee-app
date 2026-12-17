@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import {
   Card,
   CardContent,
@@ -48,6 +49,7 @@ const STATUS_TABS: { value: OfferStatus | 'all'; label: string }[] = [
 ];
 
 export function OffersTable() {
+  const t = useTranslations('navigation.sidebar.updates.admin');
   const api = useBackofficeApi();
   const [status, setStatus] = useState<OfferStatus | 'all'>('all');
   const [search, setSearch] = useState('');
@@ -104,12 +106,20 @@ export function OffersTable() {
                 )}
               </CardDescription>
             </div>
-            <Button size='sm' asChild>
-              <Link href='/backoffice/offers/new'>
-                <IconPlus className='size-4' />
-                New offer
-              </Link>
-            </Button>
+            <div className='flex flex-wrap gap-2'>
+              <Button size='sm' variant='outline' asChild>
+                <Link href='/backoffice/offers/new?placement=SIDEBAR'>
+                  <IconPlus className='size-4' />
+                  {t('newUpdate')}
+                </Link>
+              </Button>
+              <Button size='sm' asChild>
+                <Link href='/backoffice/offers/new'>
+                  <IconPlus className='size-4' />
+                  New offer
+                </Link>
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent className='space-y-4'>

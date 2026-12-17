@@ -143,6 +143,8 @@ export interface OfferActionConfig {
   href?: string;
   /** Label for that link, e.g. "Write your review". */
   hrefLabel?: string;
+  /** Optional YouTube walkthrough for the sidebar placement. */
+  videoUrl?: string;
 }
 
 // ── Reward ────────────────────────────────────────────────────────
@@ -239,6 +241,7 @@ export interface PresentedOffer {
     submitLabel: string | null;
     href: string | null;
     hrefLabel: string | null;
+    videoUrl?: string;
     allowedDomains: string[];
   };
   requiresApproval: boolean;

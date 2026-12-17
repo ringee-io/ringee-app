@@ -41,6 +41,28 @@
   "sidebar": {
     "openQuickCall": "Appel rapide",
     "support": "Assistance",
+    "updates": {
+      "label": "Nouveautés",
+      "dismiss": "Masquer la nouveauté",
+      "dismissError": "Impossible de masquer la nouveauté. Réessayez.",
+      "watchVideo": "Voir la vidéo",
+      "openFeature": "Essayer",
+      "admin": {
+        "newUpdate": "Nouvelle annonce produit",
+        "title": "Nouveauté dans la barre latérale",
+        "useCallSharingExample": "Utiliser l’exemple de partage d’appels",
+        "appLink": "Lien dans Ringee (facultatif)",
+        "invalidAppLink": "Saisissez un chemin Ringee comme /dashboard/activities.",
+        "linkLabel": "Texte du lien",
+        "videoLink": "Lien YouTube (facultatif)",
+        "invalidVideoLink": "Saisissez un lien valide vers une vidéo YouTube."
+      },
+      "callSharing": {
+        "title": "Partager des appels",
+        "description": "Envoyez un lien vers l’enregistrement ou la transcription.",
+        "linkLabel": "Ouvrir Activités"
+      }
+    },
     "outreachLocked": "Disponible pour les organisations",
     "outreachLockedDescription": "Mettez à niveau pour débloquer les outils de prospection.",
     "upgradeNow": "Mettre à niveau",

@@ -63,6 +63,7 @@ export interface Offer {
     submitLabel: string | null;
     href: string | null;
     hrefLabel: string | null;
+    videoUrl?: string;
     allowedDomains: string[];
   };
   requiresApproval: boolean;

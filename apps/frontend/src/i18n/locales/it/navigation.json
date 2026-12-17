@@ -41,6 +41,28 @@
   "sidebar": {
     "openQuickCall": "Chiamata rapida",
     "support": "Supporto",
+    "updates": {
+      "label": "Novità",
+      "dismiss": "Nascondi novità",
+      "dismissError": "Impossibile nascondere la novità. Riprova.",
+      "watchVideo": "Guarda il video",
+      "openFeature": "Prova",
+      "admin": {
+        "newUpdate": "Nuovo annuncio di prodotto",
+        "title": "Novità nella barra laterale",
+        "useCallSharingExample": "Usa l’esempio di condivisione delle chiamate",
+        "appLink": "Link in Ringee (facoltativo)",
+        "invalidAppLink": "Inserisci un percorso di Ringee come /dashboard/activities.",
+        "linkLabel": "Testo del link",
+        "videoLink": "Link YouTube (facoltativo)",
+        "invalidVideoLink": "Inserisci un link valido a un video di YouTube."
+      },
+      "callSharing": {
+        "title": "Condividi le chiamate",
+        "description": "Invia un link alla registrazione o alla trascrizione.",
+        "linkLabel": "Apri Attività"
+      }
+    },
     "outreachLocked": "Disponibile per le organizzazioni",
     "outreachLockedDescription": "Effettua l'upgrade per sbloccare gli strumenti di prospecting.",
     "upgradeNow": "Esegui l'upgrade",

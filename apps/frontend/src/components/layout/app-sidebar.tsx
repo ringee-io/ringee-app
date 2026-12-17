@@ -52,6 +52,7 @@ import {
   IconTopologyStar3
 } from '@tabler/icons-react';
 import { useIsSuperAdmin } from '@/features/backoffice/lib/use-is-super-admin';
+import { SidebarUpdates } from '@/features/offers/components/sidebar-updates';
 import { useSettingsDialogStore } from '@/features/settings/store/settings-dialog.store';
 
 import { SignOutButton } from '@clerk/nextjs';
@@ -213,10 +214,13 @@ export default function AppSidebar({ useMock }: { useMock?: boolean }) {
   const tNav = useTranslations('navigation');
   const tRotation = useTranslations('numberRotation');
   const tCommon = useTranslations('common');
+  const supportTitle = tNav('sidebar.support');
+  const supportLabel = `${supportTitle} — ${SUPPORT_EMAIL}`;
 
   const { user } = useMock
     ? {
         user: {
+          id: 'mock',
           imageUrl: '/edison.jpg',
           fullName: 'Edison J. Padilla',
           emailAddresses: [{ emailAddress: 'edisonjpp@gmail.com' }]
@@ -285,7 +289,7 @@ export default function AppSidebar({ useMock }: { useMock?: boolean }) {
         </SidebarMenuButton>
       </SidebarHeader>
 
-      <SidebarContent className='overflow-x-hidden'>
+      <SidebarContent className='overflow-x-hidden group-data-[collapsible=icon]:overflow-y-auto'>
         {sidebarNavGroups.map((group) => {
           const isOrgOnly = ORG_ONLY_GROUPS.includes(group.label);
           const isLocked = isOrgOnly && !hasActiveOrg;
@@ -449,6 +453,12 @@ export default function AppSidebar({ useMock }: { useMock?: boolean }) {
             </SidebarGroup>
           );
         })}
+        {!useMock && user && (
+          <SidebarUpdates
+            key={`${user.id}:${activeOrg?.id ?? 'personal'}`}
+            onNavigate={closeMobileSidebar}
+          />
+        )}
       </SidebarContent>
 
       <SidebarFooter>
@@ -457,13 +467,14 @@ export default function AppSidebar({ useMock }: { useMock?: boolean }) {
             <SidebarMenuButton
               asChild
               size='lg'
-              tooltip={`${tNav('sidebar.support')} — ${SUPPORT_EMAIL}`}
+              className='group-data-[collapsible=icon]:justify-center'
+              tooltip={supportLabel}
             >
-              <a href={`mailto:${SUPPORT_EMAIL}`}>
-                <IconMail className='size-4' />
-                <div className='grid flex-1 text-left leading-tight'>
+              <a href={`mailto:${SUPPORT_EMAIL}`} aria-label={supportLabel}>
+                <IconMail aria-hidden='true' className='size-4' />
+                <div className='grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden'>
                   <span className='truncate text-sm font-medium'>
-                    {tNav('sidebar.support')}
+                    {supportTitle}
                   </span>
                   <span className='text-muted-foreground truncate text-xs'>
                     {SUPPORT_EMAIL}

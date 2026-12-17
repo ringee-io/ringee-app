@@ -36,6 +36,8 @@ export class OfferPresenter {
     const display = readConfig<OfferDisplayConfig>(offer.displayConfig);
     const action = readConfig<OfferActionConfig>(offer.actionConfig);
     const frequency = readConfig<OfferFrequencyConfig>(offer.frequencyConfig);
+    const videoUrl =
+      typeof action.videoUrl === "string" ? action.videoUrl.trim() : "";
 
     const variant: OfferCopy =
       (context.workspace.type === "organization"
@@ -82,6 +84,7 @@ export class OfferPresenter {
         submitLabel: action.submitLabel ?? null,
         href: action.href ?? null,
         hrefLabel: action.hrefLabel ?? null,
+        ...(offer.placement === "SIDEBAR" && videoUrl ? { videoUrl } : {}),
         allowedDomains: action.allowedDomains ?? [],
       },
       requiresApproval: offer.requiresApproval,
