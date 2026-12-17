@@ -1374,12 +1374,19 @@ export class CallRepository {
     });
   }
 
+  /**
+   * Notes a carrier event Ringee does not act on, on the call it belongs to.
+   * The carrier sends events in parallel, so one (`call.bridged`) can arrive
+   * before the `call.initiated` that creates the row, or belong to a leg Ringee
+   * never stored. Neither is an error: false, and the webhook still succeeds
+   * instead of a 500 that makes the carrier redeliver it.
+   */
   async logEvent(
     callControlId: string,
     eventType: string,
     details?: any,
-  ): Promise<Call> {
-    return this.prisma.call.update({
+  ): Promise<boolean> {
+    const { count } = await this.prisma.call.updateMany({
       where: { callControlId },
       data: {
         lastEventType: eventType,
@@ -1389,6 +1396,7 @@ export class CallRepository {
             : Prisma.JsonNull,
       },
     });
+    return count > 0;
   }
 
   /**

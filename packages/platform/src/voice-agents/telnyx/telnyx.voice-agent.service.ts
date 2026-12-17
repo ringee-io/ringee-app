@@ -237,6 +237,10 @@ export class TelnyxVoiceAgentService implements VoiceAgentProvider {
     // would come back with no time limit and recording off, and stay that way
     // until the next full save. Carry the current values through.
     const current = await this.readAssistant(assistantId);
+    // An assistant that no longer exists takes no calls at all: closing it is
+    // already done. Without this the test-session sweep retried the close
+    // every five minutes, for days (production, 2026-12-14..17).
+    if (!current && !options.enabled) return;
     const telephony = current?.telephony_settings ?? {};
 
     await this.telnyxClient.post(`/ai/assistants/${assistantId}`, {

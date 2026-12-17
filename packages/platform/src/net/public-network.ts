@@ -2,7 +2,7 @@ import { lookup } from "node:dns/promises";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
-import { Readable, Transform, pipeline } from "node:stream";
+import { Readable, Transform, finished, pipeline } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
 /**
@@ -135,9 +135,7 @@ export function requestPublic(
           const body =
             status === 204 || status === 205 || status === 304
               ? null
-              : (Readable.toWeb(
-                  decodedBody(res, maxBodyBytes),
-                ) as unknown as ReadableStream<Uint8Array>);
+              : toWebStream(decodedBody(res, maxBodyBytes));
           const response = new Response(body, {
             status,
             statusText: res.statusMessage,
@@ -160,6 +158,61 @@ export function requestPublic(
     if (init.body !== undefined) req.write(init.body);
     req.end();
   });
+}
+
+/**
+ * A Node body as a WHATWG stream that tolerates being cancelled with data
+ * still buffered.
+ *
+ * `Readable.toWeb` does not: when the reader cancels (a redirect's body is
+ * discarded unread), a chunk already buffered in the Node stream is emitted on
+ * the next tick and enqueued into the closed controller. That throws from an
+ * event handler, outside any promise, and terminates the process — one
+ * uncompressed redirect from a requester's website took the orchestrator down
+ * on every retry (production, 2026-12-12..17).
+ */
+function toWebStream(source: Readable): ReadableStream<Uint8Array> {
+  let open = true;
+  return new ReadableStream<Uint8Array>(
+    {
+      start(controller) {
+        source.pause();
+        source.on("data", (chunk: Buffer) => {
+          if (!open) return;
+          try {
+            // Copy, so the chunk does not pin a pooled buffer.
+            controller.enqueue(new Uint8Array(chunk));
+          } catch {
+            open = false;
+            source.destroy();
+            return;
+          }
+          if ((controller.desiredSize ?? 0) <= 0) source.pause();
+        });
+        finished(source, (error) => {
+          if (!open) return;
+          open = false;
+          // A body cut short reads as a complete one, as with `Readable.toWeb`.
+          if (!error || error.code === "ERR_STREAM_PREMATURE_CLOSE") {
+            controller.close();
+          } else {
+            controller.error(error);
+          }
+        });
+      },
+      pull() {
+        source.resume();
+      },
+      cancel() {
+        open = false;
+        source.destroy();
+      },
+    },
+    {
+      highWaterMark: source.readableHighWaterMark,
+      size: (chunk) => chunk.byteLength,
+    },
+  );
 }
 
 /** The response body decompressed, failing once it passes `maxBytes`. */
