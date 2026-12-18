@@ -60,6 +60,7 @@
     "fine": "Access by email after approval."
   },
   "tour": {
+    "start": "Start interactive tour",
     "frame": "Interactive Ringee tour: call a prospect and book a demo meeting",
     "caption": "Interactive tour. Click through a call at your own pace.",
     "full": "Watch the full demo"

@@ -97,8 +97,8 @@ function useLightDocument() {
 }
 
 /**
- * Blocks marked `data-rv` (its value is a base delay in ms) rise 18 px and come
- * into focus once, as they cross 90% of the screen; siblings follow 70 ms apart.
+ * Blocks marked `data-rv` (its value is a base delay in ms) rise 18 px once
+ * they cross 90% of the screen; siblings follow 70 ms apart.
  * Section lines (`.rx`) draw from the centre. Whatever is already on screen when
  * the page wakes up stays as it is, and reduced motion hides nothing.
  */
@@ -113,27 +113,33 @@ function useReveal(root: RefObject<HTMLDivElement | null>) {
       return;
 
     const fold = window.innerHeight * 0.9;
-    const below = (node: HTMLElement) =>
-      node.getBoundingClientRect().top >= fold;
-    const pending: HTMLElement[] = [];
+    const blocks = page.querySelectorAll<HTMLElement>('[data-rv]');
+    const lines = page.querySelectorAll<HTMLElement>(`.${s.rx}`);
+    const below = new Set(
+      [...blocks, ...lines].filter(
+        (node) => node.getBoundingClientRect().top >= fold
+      )
+    );
+    const pending = new Set<HTMLElement>();
     const order = new Map<Element | null, number>();
 
-    page.querySelectorAll<HTMLElement>('[data-rv]').forEach((node) => {
+    blocks.forEach((node) => {
       const k = order.get(node.parentElement) ?? 0;
       order.set(node.parentElement, k + 1);
+      if (!below.has(node)) return;
       const base = Number(node.dataset.rv) || 0;
       node.style.setProperty('--rv-d', `${base + Math.min(k, 7) * 70}ms`);
-      if (!below(node)) return;
       node.setAttribute('data-rv-wait', '');
-      pending.push(node);
+      pending.add(node);
     });
-    page.querySelectorAll<HTMLElement>(`.${s.rx}`).forEach((node) => {
-      if (node.closest(`.${s.hero}`) || !below(node)) return;
+    lines.forEach((node) => {
+      if (!below.has(node) || node.closest(`.${s.hero}`)) return;
       node.dataset.rx = 'wait';
-      if (!pending.includes(node)) pending.push(node);
+      pending.add(node);
     });
 
     const reveal = (node: HTMLElement) => {
+      pending.delete(node);
       observer.unobserve(node);
       if (node.dataset.rx === 'wait') node.dataset.rx = 'in';
       if (node.hasAttribute('data-rv-wait')) {
@@ -152,6 +158,7 @@ function useReveal(root: RefObject<HTMLDivElement | null>) {
     // The last strip of the page never crosses that line: at the very end,
     // everything still waiting comes in.
     const end = () => {
+      if (pending.size === 0) return;
       const { scrollHeight } = document.documentElement;
       if (window.scrollY + window.innerHeight >= scrollHeight - 4)
         pending.forEach(reveal);

@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight, Play, Plus, Star } from 'lucide-react';
 import { SupportChat } from '@/components/layout/support-chat';
 import { AskAi } from '../components/ask-ai';
@@ -12,6 +12,7 @@ import { cx, landingText } from './copy';
 import { DemoVideo, WatchDemo } from './demo';
 import { FollowUpFlow } from './follow-up';
 import { Header } from './header';
+import { InteractiveTour } from './interactive-tour';
 import { IntegrationsDiagram } from './integrations';
 import { PricingActions } from './pricing';
 import { LandingShell } from './shell';
@@ -20,13 +21,6 @@ import { TopBanner } from './top-banner';
 import { VoiceSample } from './voice';
 import { Wordmark } from './wordmark';
 import s from './landing.module.css';
-
-/** The Supademo click-through of a call that ends with a demo booked. */
-const TOUR_URL =
-  'https://app.supademo.com/embed/cmxsv4xya0bs1qmigl1kg5cwy?embed_v=2';
-
-/** The opening rises in on first paint, each block a little after the last. */
-const delay = (ms: number) => ({ '--rv-d': `${ms}ms` }) as CSSProperties;
 
 /** Customers on the strip, each at the height that matches the others optically. */
 const CUSTOMERS: Array<{ name: string; maxHeight: number; maxWidth?: number }> =
@@ -99,13 +93,11 @@ export function LandingPage({ className }: { className?: string }) {
         <section className={cx(s.w, s.hero)}>
           <div className={cx(s.hz, s.rx)}>
             <div className={s.hzL}>
-              <p className={cx(s.eyb, s.enter)} style={delay(0)}>
-                {t('hero.eyebrow')}
-              </p>
-              <h1 className={cx(s.h1, s.enter)} style={delay(70)}>
+              <p className={s.eyb}>{t('hero.eyebrow')}</p>
+              <h1 className={s.h1}>
                 {t('hero.title')} <em>{t('hero.accent')}</em>
               </h1>
-              <div className={cx(s.priceL, s.enter)} style={delay(140)}>
+              <div className={s.priceL}>
                 <a className={cx(s.lk, s.dim)} href='#team-pricing'>
                   <span>
                     {t('hero.price', { price: PRICING.organization.price })}
@@ -115,10 +107,8 @@ export function LandingPage({ className }: { className?: string }) {
               </div>
             </div>
             <div className={s.hzR}>
-              <p className={cx(s.lede, s.enter)} style={delay(140)}>
-                {t('hero.lede')}
-              </p>
-              <div className={cx(s.actsW, s.enter)} style={delay(210)}>
+              <p className={s.lede}>{t('hero.lede')}</p>
+              <div className={s.actsW}>
                 <div className={s.acts}>
                   <a
                     className={s.btn}
@@ -140,16 +130,9 @@ export function LandingPage({ className }: { className?: string }) {
             </div>
           </div>
 
-          <div className={s.tourC}>
-            <div className={cx(s.sdmP, s.enterShot)} style={delay(280)}>
-              <iframe
-                src={TOUR_URL}
-                title={t('tour.frame')}
-                allow='fullscreen'
-                allowFullScreen
-              />
-            </div>
-            <div className={cx(s.hcCap, s.enter)} style={delay(520)}>
+          <div className={s.tourC} id='product-tour'>
+            <InteractiveTour title={t('tour.frame')} label={t('tour.start')} />
+            <div className={s.hcCap}>
               <span>{t('tour.caption')}</span>
               <WatchDemo className={s.lk}>
                 <span>{t('tour.full')}</span>
@@ -163,21 +146,15 @@ export function LandingPage({ className }: { className?: string }) {
             role='group'
             aria-label={t('clients.label')}
           >
-            <p className={s.enter} style={delay(600)}>
-              {t('clients.teams')}
-            </p>
+            <p data-rv=''>{t('clients.teams')}</p>
             <ul>
-              {CUSTOMERS.map((customer, k) => {
+              {CUSTOMERS.map((customer) => {
                 const company = TRUSTED_COMPANIES.find(
                   (item) => item.name === customer.name
                 );
                 if (!company) return null;
                 return (
-                  <li
-                    key={customer.name}
-                    className={s.enter}
-                    style={delay(640 + k * 70)}
-                  >
+                  <li key={customer.name} data-rv=''>
                     <Image
                       src={company.darkLogo}
                       alt={company.name}
@@ -194,11 +171,7 @@ export function LandingPage({ className }: { className?: string }) {
               })}
             </ul>
           </div>
-          <p
-            className={cx(s.whof, s.enter)}
-            style={delay(900)}
-            id='who-its-for'
-          >
+          <p className={s.whof} id='who-its-for' data-rv=''>
             {t.rich('clients.whoFor', {
               sales: (chunks) => <a href='/use-cases/sdr-teams'>{chunks}</a>,
               agencies: (chunks) => <a href='/use-cases/agencies'>{chunks}</a>,

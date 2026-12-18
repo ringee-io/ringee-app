@@ -2,7 +2,6 @@
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { capturePageview } from '@ringee/frontend-shared/lib/analytics/posthog';
 
 /**
  * PostHog Web Analytics pageviews (Stage 4B), for every route — marketing,
@@ -14,7 +13,19 @@ import { capturePageview } from '@ringee/frontend-shared/lib/analytics/posthog';
 export function PostHogPageviews() {
   const pathname = usePathname();
   useEffect(() => {
-    capturePageview();
+    if (!process.env.NEXT_PUBLIC_POSTHOG_KEY || pathname.startsWith('/c/'))
+      return;
+
+    let current = true;
+    void import('@ringee/frontend-shared/lib/analytics/posthog').then(
+      ({ capturePageview }) => {
+        if (current && window.location.pathname === pathname) capturePageview();
+      },
+      () => undefined
+    );
+    return () => {
+      current = false;
+    };
   }, [pathname]);
   return null;
 }
