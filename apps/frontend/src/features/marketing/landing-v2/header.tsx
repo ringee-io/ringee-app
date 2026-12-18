@@ -22,7 +22,7 @@ import {
 } from '../site';
 import { cx } from './copy';
 import { RingeeLogo } from './logo';
-import { ThemeSwitch, useShell } from './shell';
+import { useShell } from './shell';
 import s from './landing.module.css';
 
 type MenuName = 'product' | 'resources';
@@ -295,10 +295,6 @@ export function Header() {
                   title={t('machine')}
                   note={t('machineNote')}
                 />
-              </div>
-              <div className={s.mnF}>
-                <span>{t('theme')}</span>
-                <ThemeSwitch />
               </div>
             </>
           )}

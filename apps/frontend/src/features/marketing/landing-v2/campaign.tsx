@@ -69,8 +69,8 @@ function Avatar({
 
 /**
  * "Who's next on your list?": three moments of a calling day, each as one
- * product card with a second one floating over it. The cards follow the
- * page's theme, so they read as part of the page rather than a dark slab.
+ * product card with a second one floating over it, light like the page, so
+ * they read as part of it rather than a dark slab.
  */
 export function CampaignTabs() {
   const t = useTranslations('campaign');

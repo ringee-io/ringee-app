@@ -53,23 +53,6 @@
   line-height: 28px;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color 0.3s,
-    color 0.3s;
-}
-.lp.isDark {
-  --bg: #0a0a0a;
-  --ink: #f7f8f4;
-  --ink2: #b3c4bc;
-  --line: rgba(247, 248, 244, 0.12);
-  --line2: rgba(247, 248, 244, 0.24);
-  --card: #141414;
-  --em: #8be3bb;
-  --em-h: #adf2d2;
-  --on-em: #0d1916;
-  --tint: rgba(255, 255, 255, 0.08);
-  --band: #000000;
-  color-scheme: dark;
 }
 :where(.lp) a {
   color: inherit;
@@ -498,47 +481,6 @@
 .mi .tl .ic {
   width: 17px;
   height: 17px;
-}
-.mnF {
-  grid-column: 1 / -1;
-  margin-top: 8px;
-  padding: 12px 10px 0;
-  border-top: 1px solid var(--line);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 14px;
-  color: var(--ink2);
-}
-.seg {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--tint);
-  gap: 2px;
-}
-.seg button {
-  height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 9px;
-  background: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink2);
-  cursor: pointer;
-}
-.seg button[aria-pressed='true'] {
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
-}
-.seg .ic {
-  width: 15px;
-  height: 15px;
 }
 .menuBtn {
   display: none;
@@ -1587,9 +1529,6 @@
   opacity: 0.72;
   filter: grayscale(1);
 }
-.isDark .cl img {
-  filter: grayscale(1) invert(1);
-}
 .whof {
   padding: 0 48px 16px;
   font-size: 15px;
@@ -1962,8 +1901,8 @@
 /*
  * The cards beside the tabs. One product card per tab with a second one
  * floating over it, on a soft dotted stage. They use the dashboard's light
- * tokens, and its dark ones when the page is dark, so they read as part of
- * the page. The panes share one grid cell: the stage takes the tallest.
+ * tokens, like the page, so they read as part of it. The panes share one
+ * grid cell: the stage takes the tallest.
  */
 .cs {
   --p-bg: #ffffff;
@@ -1995,24 +1934,6 @@
   font-size: 15px;
   line-height: 22px;
   overflow: hidden;
-}
-.lp.isDark .cs {
-  --p-bg: #0a0a0a;
-  --p-fg: #fafafa;
-  --p-card: #171717;
-  --p-muted: #262626;
-  --p-mfg: #a1a1a1;
-  --p-border: rgba(255, 255, 255, 0.1);
-  --p-ok: #5ee0ad;
-  --p-ok-soft: rgba(0, 188, 125, 0.16);
-  --p-wa: #ffd230;
-  --p-wa-soft: rgba(254, 154, 0, 0.16);
-  --p-note: #2a2412;
-  --p-note-line: rgba(255, 210, 48, 0.24);
-  --p-note-mfg: #e3c66e;
-  --p-dots: rgba(255, 255, 255, 0.07);
-  --p-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.8);
-  --p-lift: 0 36px 64px -30px rgba(0, 0, 0, 0.9);
 }
 .csP {
   grid-area: 1 / 1;
@@ -2181,22 +2102,6 @@
 .csAv[data-tone='amber'] {
   --avb: #faeecd;
   --avf: #8a5100;
-}
-.lp.isDark .csAv[data-tone='mint'] {
-  --avb: rgba(0, 188, 125, 0.2);
-  --avf: #7ee8bd;
-}
-.lp.isDark .csAv[data-tone='rose'] {
-  --avb: rgba(244, 63, 94, 0.2);
-  --avf: #fda4b4;
-}
-.lp.isDark .csAv[data-tone='sky'] {
-  --avb: rgba(59, 130, 246, 0.2);
-  --avf: #a5c4fd;
-}
-.lp.isDark .csAv[data-tone='amber'] {
-  --avb: rgba(245, 158, 11, 0.2);
-  --avf: #fcd476;
 }
 .csPill {
   height: 26px;
@@ -2600,9 +2505,6 @@
 .atLogo {
   height: 20px;
   width: auto;
-}
-.isDark .atLogo {
-  filter: invert(1);
 }
 .rg .rgLogo {
   width: 84px;
