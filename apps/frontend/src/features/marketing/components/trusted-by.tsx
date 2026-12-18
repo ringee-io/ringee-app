@@ -233,6 +233,8 @@ const COMPANIES: Company[] = [
   // }
 ];
 
+export { COMPANIES as TRUSTED_COMPANIES };
+
 function Logo({ company }: { company: Company }) {
   const t = useTranslations('marketing.home.trustedBy');
   const alt = t('logo', { name: company.name });
