@@ -27,6 +27,8 @@ export const CHROME_EXTENSION_URL =
 /** Short demo: driving Ringee from Claude over the MCP server. */
 export const DEMO_VIDEO_ID = '5yjDOIjfBPM';
 export const DEMO_VIDEO_URL = `https://www.youtube.com/watch?v=${DEMO_VIDEO_ID}`;
+/** Full product demo: booking a meeting during a call, step by step. */
+export const FULL_DEMO_VIDEO_ID = 'K7X2cR38P2U';
 /** Public developer + content resources (live on their own subdomains). */
 export const DOCS_URL = 'https://docs.ringee.io';
 export const BLOG_URL = 'https://blog.ringee.io';
