@@ -39,11 +39,7 @@ const actionClass =
 
 export function SidebarUpdates({ onNavigate }: { onNavigate: () => void }) {
   const { offers, loading, remove } = useOffers('SIDEBAR');
-  const update = offers.find(
-    (offer) =>
-      offer.reward.type === 'NONE' &&
-      offer.action.type !== 'EXTERNAL_URL_SUBMISSION'
-  );
+  const update = offers[0];
 
   if (loading || !update) return null;
 
@@ -88,13 +84,13 @@ function SidebarUpdate({
   useEffect(() => {
     if (!visible || impressionSent.current) return;
     impressionSent.current = true;
-    void api.track(update.slug, 'impression').catch(() => undefined);
-  }, [api, update.slug, visible]);
+    void api.track(update.id, 'impression').catch(() => undefined);
+  }, [api, update.id, visible]);
 
   async function dismiss() {
     setDismissing(true);
     try {
-      await api.dismiss(update.slug);
+      await api.dismiss(update.id);
       onDismissed();
     } catch {
       toast.error(t('dismissError'));
@@ -103,7 +99,7 @@ function SidebarUpdate({
   }
 
   const trackClick = () => {
-    void api.track(update.slug, 'clicked').catch(() => undefined);
+    void api.track(update.id, 'clicked').catch(() => undefined);
   };
 
   const card = (

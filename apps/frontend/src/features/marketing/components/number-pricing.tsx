@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { MarketingLink as Link } from '@/features/marketing/components/marketing-link';
 import {
   ArrowRight,
   Check,

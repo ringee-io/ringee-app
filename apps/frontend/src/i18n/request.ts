@@ -18,12 +18,13 @@ import { loadMessages } from './messages';
 export default getRequestConfig(async () => {
   const headerStore = await headers();
   const cookieStore = await cookies();
+  const fromPath = headerStore.get('x-ringee-locale');
   const fromCookie = cookieStore.get(COOKIE_NAME)?.value;
 
   let locale = DEFAULT_LOCALE;
 
-  if (headerStore.get('x-ringee-locale') === 'es') {
-    locale = 'es';
+  if (fromPath === 'en' || fromPath === 'es') {
+    locale = fromPath;
   } else if (fromCookie && isSupportedLocale(fromCookie)) {
     locale = fromCookie;
   } else {

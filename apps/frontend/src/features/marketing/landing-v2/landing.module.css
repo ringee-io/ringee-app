@@ -27,8 +27,22 @@
 :global(html):has(.tour[open]) {
   overflow: hidden !important;
 }
+/* Going between the preview's pages, the light home and the dark request
+   page, one fades into the other. Both opt in; any other page loads as usual,
+   and so does a browser without cross-document view transitions. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+:global(html):has(.lp)::view-transition-old(root),
+:global(html):has(.lp)::view-transition-new(root) {
+  animation-duration: 0.55s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
 
 .lp {
+  --frame-width: 1202px;
   --bg: #ffffff;
   --ink: #102a24;
   --ink2: #455e55;
@@ -44,6 +58,11 @@
   --ivory: #f7f8f4;
   --serif: var(--font-editorial), 'Newsreader', Georgia, serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --field: #ffffff;
+  --hint: rgba(69, 94, 85, 0.62);
+  --raise:
+    0 1px 2px rgba(16, 42, 36, 0.04), 0 32px 64px -32px rgba(16, 42, 36, 0.24);
+  --lift: 0 20px 40px -28px rgba(16, 42, 36, 0.34);
   min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
@@ -53,6 +72,26 @@
   line-height: 28px;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+}
+/* The dark theme, for the request page: the home's palette on near-black,
+   mint for actions. */
+.lp.isDark {
+  --bg: #0a0a0a;
+  --ink: #f7f8f4;
+  --ink2: #b3c4bc;
+  --line: rgba(247, 248, 244, 0.12);
+  --line2: rgba(247, 248, 244, 0.24);
+  --card: #141414;
+  --em: #8be3bb;
+  --em-h: #adf2d2;
+  --on-em: #0d1916;
+  --tint: rgba(255, 255, 255, 0.08);
+  --band: #000000;
+  --field: #0f0f0f;
+  --hint: rgba(179, 196, 188, 0.55);
+  --raise: 0 1px 2px rgba(0, 0, 0, 0.5), 0 40px 80px -36px rgba(0, 0, 0, 0.9);
+  --lift: 0 24px 48px -28px rgba(0, 0, 0, 0.9);
+  color-scheme: dark;
 }
 :where(.lp) a {
   color: inherit;
@@ -94,7 +133,7 @@
 
 /* Grid: the frame, its rails, and the line on each section border. */
 .w {
-  max-width: 1202px;
+  max-width: var(--frame-width);
   margin: 0 auto;
   border-left: 1px solid var(--line);
   border-right: 1px solid var(--line);
@@ -117,8 +156,7 @@
   position: absolute;
   z-index: 2;
   top: -6px;
-  left: -6px;
-  right: -6px;
+  inset-inline: clamp(-6px, calc((var(--frame-width) - 100vw) / 2), 0px);
   height: 11px;
   pointer-events: none;
   background:
@@ -536,21 +574,53 @@
   padding: 4px 32px 8px;
 }
 
-/* Opening · the Supademo tour of a call that ends with a demo booked. Its
-   box follows Supademo's own embed: the recording's 3024 × 1722 plus 40 px
-   above and below for the player's controls. */
-.sdmP {
+/* The poster and player share the recording's 3024 × 1722 frame, with
+   40 px above and below for the player's controls. */
+.tourFrame {
   position: relative;
   box-sizing: content-box;
   aspect-ratio: 3024 / 1722;
   padding: 40px 0;
 }
-.sdmP iframe {
+.tourFrame iframe {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   border: 0;
+}
+.tourPoster {
+  position: absolute;
+  inset: 40px 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #121b18;
+}
+.tourPoster img {
+  object-fit: cover;
+}
+.tourPoster:focus-visible {
+  outline: 2px solid var(--em);
+  outline-offset: 4px;
+}
+.tourPlay {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #ffffff4d;
+  border-radius: 999px;
+  background: #121b18;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tourPoster:is(:hover, :focus-visible) .tourPlay {
+  border-color: #fff;
 }
 .hcCap {
   min-height: 44px;
@@ -1528,6 +1598,9 @@
   height: auto;
   opacity: 0.72;
   filter: grayscale(1);
+}
+.isDark .cl img {
+  filter: grayscale(1) invert(1);
 }
 .whof {
   padding: 0 48px 16px;
@@ -3462,19 +3535,16 @@
   height: 16px;
 }
 
-/* Motion. The opening rises in as soon as it paints; everything below comes
-   into focus once, as it scrolls into view (the shell marks it). Section lines
-   draw from the centre and the agent's waveform grows. */
+/* Content below the fold enters as it scrolls into view. Section lines draw
+   from the centre and the agent's waveform grows. */
 @keyframes rvIn {
   from {
     opacity: 0;
     translate: 0 18px;
-    filter: blur(5px);
   }
   to {
     opacity: 1;
     translate: none;
-    filter: none;
   }
 }
 @keyframes rvShot {
@@ -3482,13 +3552,11 @@
     opacity: 0;
     translate: 0 36px;
     scale: 0.985;
-    filter: blur(6px);
   }
   to {
     opacity: 1;
     translate: none;
     scale: none;
-    filter: none;
   }
 }
 @keyframes rxDraw {
@@ -4307,6 +4375,393 @@
   }
   .fuW {
     min-width: 720px;
+  }
+}
+
+/*
+ * The request page (`/landingv2/request-demo`): the opening holds the form
+ * beside what happens after it is sent, then the customers' own words. Same
+ * frame, lines and motion as the home; the form card is the one raised object.
+ */
+.rq {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+}
+.rqL {
+  padding: 56px 40px 56px 48px;
+}
+.rqL .h1 {
+  font-size: 60px;
+}
+.rqL .h1 em {
+  font-size: 54px;
+}
+.rqL .lede {
+  margin-top: 24px;
+}
+.rqH {
+  margin-top: 44px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink2);
+}
+.rqSteps {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 22px;
+  max-width: 540px;
+}
+.rqSteps li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.rqSteps i {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--line2);
+  display: grid;
+  place-items: center;
+  color: var(--em);
+}
+.rqSteps b {
+  display: block;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.rqSteps p {
+  margin-top: 2px;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--ink2);
+}
+.rqMore {
+  margin-top: 36px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+}
+.rqR {
+  padding: 40px 40px 56px 0;
+}
+.rqCard {
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--raise);
+}
+.rqCard > h2 {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.rqCard > p {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink2);
+}
+.rqForm {
+  margin-top: 24px;
+  font-size: 15px;
+  line-height: 22px;
+}
+/* The form's own fields, in the page's tokens. */
+.rqInput,
+.rqPhone {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 15px;
+  transition:
+    border-color 0.16s var(--ease),
+    box-shadow 0.16s var(--ease);
+}
+select.rqInput {
+  padding-right: 40px;
+  cursor: pointer;
+}
+.rqInput::placeholder,
+.rqPhone :global(.PhoneInputInput)::placeholder {
+  color: var(--hint);
+}
+.rqInput:hover,
+.rqPhone:hover {
+  border-color: color-mix(in srgb, var(--ink) 36%, transparent);
+}
+.rqInput:focus-visible,
+.rqPhone:focus-within {
+  outline: none;
+  border-color: var(--em);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--em) 18%, transparent);
+}
+.rqPhone {
+  display: flex;
+  align-items: center;
+}
+.rqPhone :global(.PhoneInputInput) {
+  height: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.rqPhone :global(.PhoneInputInput):focus-visible {
+  outline: none;
+}
+.rqInput.rqInvalid,
+.rqPhone.rqInvalid {
+  border-color: #d92d20;
+}
+.isDark .rqInput.rqInvalid,
+.isDark .rqPhone.rqInvalid {
+  border-color: #f97066;
+}
+.rqInput.rqInvalid:focus-visible,
+.rqPhone.rqInvalid:focus-within {
+  box-shadow: 0 0 0 3px rgba(217, 45, 32, 0.14);
+}
+.rqSubmit {
+  width: 100%;
+  height: 52px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--em);
+  color: var(--on-em);
+  font-size: 16px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: background-color 0.16s var(--ease);
+}
+.rqSubmit:hover {
+  background: var(--em-h);
+}
+.rqSubmit svg {
+  transition: transform 0.16s var(--ease);
+}
+.rqSubmit:hover svg {
+  transform: translateX(3px);
+}
+.rqSubmit:disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Customers' own words: an email in large type, then the reviews as cards. */
+.tmF {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  margin: 0;
+}
+.tmQ {
+  padding: 16px 40px 48px 48px;
+}
+.tmSrc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink2);
+}
+.tmSrc .ic {
+  width: 16px;
+  height: 16px;
+}
+.tmQ blockquote {
+  margin: 18px 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 44px;
+  line-height: 52px;
+  letter-spacing: -0.012em;
+  white-space: pre-line;
+}
+.tmQ blockquote p + p {
+  margin-top: 12px;
+}
+.tmB {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 20px;
+  padding: 16px 48px 48px 40px;
+}
+.tmWho {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--ink2);
+}
+.tmWho strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+.tmAv {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.tmShot {
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 16px 32px -20px rgba(16, 42, 36, 0.3);
+}
+.tmG {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0 48px 32px;
+  list-style: none;
+}
+.tmC {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  transition:
+    border-color 0.2s var(--ease),
+    box-shadow 0.2s var(--ease),
+    translate 0.2s var(--ease);
+}
+.tmC:hover {
+  border-color: var(--line2);
+  box-shadow: var(--lift);
+  translate: 0 -2px;
+}
+.tmTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.tmTp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.tmTpM {
+  width: 16px;
+  height: 16px;
+}
+.tmC h3 {
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+.tmC p {
+  font-size: 16px;
+  line-height: 25px;
+  color: var(--ink2);
+}
+.tmC footer {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.tmC footer .lk {
+  font-size: 15px;
+}
+
+@media (max-width: 1120px) {
+  .rq {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+  }
+  .rqL .h1 {
+    font-size: 52px;
+  }
+  .rqL .h1 em {
+    font-size: 46px;
+  }
+  .rqCard {
+    padding: 28px 24px;
+  }
+}
+@media (max-width: 900px) {
+  .rq,
+  .tmF {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rqL {
+    padding: 48px 24px 8px;
+  }
+  .rqR {
+    padding: 24px 16px 48px;
+  }
+  .tmQ {
+    padding: 8px 24px 24px;
+  }
+  .tmQ blockquote {
+    font-size: 34px;
+    line-height: 42px;
+  }
+  .tmB {
+    padding: 0 24px 40px;
+  }
+  .tmG {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 16px 32px;
+  }
+}
+@media (max-width: 600px) {
+  .rqL .h1 {
+    font-size: 42px;
+  }
+  .rqL .h1 em {
+    font-size: 38px;
+  }
+  .rqCard {
+    padding: 24px 18px;
   }
 }
 

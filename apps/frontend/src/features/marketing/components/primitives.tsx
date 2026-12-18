@@ -14,7 +14,10 @@ export function Container({
   className?: string;
 }) {
   return (
-    <div className={cn('mx-auto w-full max-w-6xl px-6 lg:px-8', className)}>
+    <div
+      data-marketing-container
+      className={cn('mx-auto w-full max-w-6xl px-6 lg:px-8', className)}
+    >
       {children}
     </div>
   );
@@ -31,7 +34,11 @@ export function Section({
   id?: string;
 }) {
   return (
-    <section id={id} className={cn('py-16 sm:py-24', className)}>
+    <section
+      id={id}
+      data-marketing-section
+      className={cn('py-16 sm:py-24', className)}
+    >
       {children}
     </section>
   );
@@ -40,7 +47,10 @@ export function Section({
 /** Small uppercase category label that sits above a heading. */
 export function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <p className='text-sm font-semibold tracking-wide text-emerald-600 uppercase dark:text-emerald-400'>
+    <p
+      data-marketing-eyebrow
+      className='text-sm font-semibold tracking-wide text-emerald-600 uppercase dark:text-emerald-400'
+    >
       {children}
     </p>
   );
@@ -78,6 +88,7 @@ export function SectionHeading({
   const Heading = as;
   return (
     <div
+      data-marketing-heading
       className={cn(
         'flex flex-col gap-4',
         align === 'center' ? 'mx-auto max-w-3xl text-center' : 'max-w-3xl'
@@ -109,6 +120,7 @@ export function Card({
   return (
     <div
       id={id}
+      data-marketing-panel
       className={cn(
         'border-border/70 bg-card text-card-foreground rounded-2xl border p-6 shadow-sm',
         className
@@ -176,6 +188,7 @@ export function ButtonLink({
   return (
     <Link
       href={href}
+      data-marketing-action={variant}
       className={cn(base, sizes, styles, className)}
       {...externalProps}
     >

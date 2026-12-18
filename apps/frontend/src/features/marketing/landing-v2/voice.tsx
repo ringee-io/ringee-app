@@ -17,6 +17,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { cx } from './copy';
+import { LandingLink } from './navigate';
 import { AUDIO_EVENT, announcePlayback } from './shell';
 import s from './landing.module.css';
 
@@ -234,10 +235,10 @@ export function VoiceSample() {
           <p className={s.vm} data-rv=''>
             {t('plan')}
           </p>
-          <a className={s.lk} href='/ai-voice-agents' data-rv=''>
+          <LandingLink className={s.lk} href='/ai-voice-agents' data-rv=''>
             <span>{t('setup')}</span>
             <ArrowUpRight className={s.ic} aria-hidden />
-          </a>
+          </LandingLink>
         </div>
         <div className={s.vzR} data-rv='160'>
           <div className={s.tx} aria-label={t('transcriptLabel')} role='group'>

@@ -18,6 +18,7 @@ import {
   type LucideIcon
 } from 'lucide-react';
 import { cx } from './copy';
+import { LandingLink } from './navigate';
 import s from './landing.module.css';
 
 /**
@@ -189,10 +190,10 @@ export function FollowUpFlow() {
 
       <div className={s.fuN} data-rv=''>
         <p>{t.rich('fine', bold)}</p>
-        <a className={s.lk} href='/ai-voice-agents'>
+        <LandingLink className={s.lk} href='/ai-voice-agents'>
           <span>{t('setup')}</span>
           <ArrowRight className={s.ic} aria-hidden />
-        </a>
+        </LandingLink>
       </div>
     </div>
   );

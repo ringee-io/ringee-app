@@ -6,19 +6,20 @@ import { X } from 'lucide-react';
 import { MarketingTopBanner } from '../components/banner-top';
 import { MARKETING_VIDEOS } from '../content/videos';
 import { cx } from './copy';
-import { announcePlayback } from './shell';
+import { announcePlayback, useShell } from './shell';
 import s from './landing.module.css';
 
 /** The main home's product tour, "The whole calling stack in 40 seconds". */
 const VIDEO = MARKETING_VIDEOS['ringee-commercial'];
 
 /**
- * The main site's top banner, in its light art like the page. A click opens the
+ * The main site's top banner, in the page's theme. A click opens the
  * 40-second product tour in a dialog like the demo's; the player mounts only
  * while the dialog is open, so closing it stops the video.
  */
 export function TopBanner() {
   const t = useTranslations('banner');
+  const { theme } = useShell();
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const player = useRef<HTMLVideoElement>(null);
@@ -49,7 +50,7 @@ export function TopBanner() {
   return (
     <>
       <MarketingTopBanner
-        theme='light'
+        theme={theme}
         label={t('open')}
         onOpen={() => setOpen(true)}
       />

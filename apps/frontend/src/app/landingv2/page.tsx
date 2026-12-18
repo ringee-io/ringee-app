@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/features/marketing/seo';
 import { LandingPage } from '@/features/marketing/landing-v2/landing';
+import { LANDING_HOME } from '@/features/marketing/landing-v2/paths';
 import {
   LANDING_COPY,
   LANDING_LOCALE
@@ -15,16 +16,12 @@ const editorial = Newsreader({
   variable: '--font-editorial'
 });
 
-// A preview of the new home: English only for now, kept out of search.
-export const metadata: Metadata = {
-  ...buildMetadata({
-    title: LANDING_COPY.meta.title,
-    description: LANDING_COPY.meta.description,
-    locale: LANDING_LOCALE,
-    path: '/'
-  }),
-  robots: { index: false, follow: false }
-};
+export const metadata: Metadata = buildMetadata({
+  title: LANDING_COPY.meta.title,
+  description: LANDING_COPY.meta.description,
+  locale: LANDING_LOCALE,
+  path: LANDING_HOME
+});
 
 export default function LandingV2() {
   return (

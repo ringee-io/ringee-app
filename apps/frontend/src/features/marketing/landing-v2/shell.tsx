@@ -12,9 +12,14 @@ import {
   type RefObject
 } from 'react';
 import { cx } from './copy';
+import { useArrival } from './navigate';
 import s from './landing.module.css';
 
+/** Each page of the preview has one theme, fixed: the home is light. */
+export type LandingTheme = 'light' | 'dark';
+
 type Shell = {
+  theme: LandingTheme;
   demoOpen: boolean;
   openDemo: () => void;
   closeDemo: () => void;
@@ -36,14 +41,21 @@ export function announcePlayback(source: string) {
 }
 
 /**
- * The page root: the demo dialog's open state and the motion that brings each
- * block into focus as it scrolls into view. The page is light only.
+ * The page root: its theme, the demo dialog's open state and the motion that
+ * brings each block into focus as it scrolls into view. The theme is the
+ * page's, with no switch: the home is light, the request page dark. It is in
+ * the server's markup, so the page paints in it from the first frame.
  */
 export function LandingShell({
   className,
+  theme = 'light',
+  arriveAt,
   children
 }: {
   className?: string;
+  theme?: LandingTheme;
+  /** The element a visitor arriving from another page glides down to. */
+  arriveAt?: string;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -51,17 +63,22 @@ export function LandingShell({
   const openDemo = useCallback(() => setDemoOpen(true), []);
   const closeDemo = useCallback(() => setDemoOpen(false), []);
 
-  useLightDocument();
+  useArrival(arriveAt);
+  useDocumentTheme(theme);
   useReveal(root);
 
   const value = useMemo(
-    () => ({ demoOpen, openDemo, closeDemo }),
-    [demoOpen, openDemo, closeDemo]
+    () => ({ theme, demoOpen, openDemo, closeDemo }),
+    [theme, demoOpen, openDemo, closeDemo]
   );
 
   return (
     <ShellContext.Provider value={value}>
-      <div ref={root} lang='en' className={cx(className, s.lp)}>
+      <div
+        ref={root}
+        lang='en'
+        className={cx(className, s.lp, theme === 'dark' && s.isDark)}
+      >
         {children}
       </div>
     </ShellContext.Provider>
@@ -69,12 +86,12 @@ export function LandingShell({
 }
 
 /**
- * The page is light only. Menus that render outside the page root, like Ask
- * AI, read the document's class, so the document is light while the page is
- * open, whatever the visitor's dashboard theme, and goes back as it was on the
- * way out.
+ * Menus that render outside the page root, like Ask AI, read the document's
+ * class, so the document takes the page's theme while the page is open,
+ * whatever the visitor's dashboard theme, and goes back as it was on the way
+ * out.
  */
-function useLightDocument() {
+function useDocumentTheme(theme: LandingTheme) {
   useEffect(() => {
     const html = document.documentElement;
     const saved = {
@@ -83,9 +100,9 @@ function useLightDocument() {
     };
     // After the theme provider's own effect, which runs after this one.
     const frame = requestAnimationFrame(() => {
-      html.classList.remove('dark');
-      html.classList.add('light');
-      html.style.colorScheme = 'light';
+      html.classList.toggle('dark', theme === 'dark');
+      html.classList.toggle('light', theme === 'light');
+      html.style.colorScheme = theme;
     });
     return () => {
       cancelAnimationFrame(frame);
@@ -93,12 +110,12 @@ function useLightDocument() {
       html.classList.toggle('light', !saved.dark);
       html.style.colorScheme = saved.scheme;
     };
-  }, []);
+  }, [theme]);
 }
 
 /**
- * Blocks marked `data-rv` (its value is a base delay in ms) rise 18 px and come
- * into focus once, as they cross 90% of the screen; siblings follow 70 ms apart.
+ * Blocks marked `data-rv` (its value is a base delay in ms) rise 18 px once
+ * they cross 90% of the screen; siblings follow 70 ms apart.
  * Section lines (`.rx`) draw from the centre. Whatever is already on screen when
  * the page wakes up stays as it is, and reduced motion hides nothing.
  */
@@ -113,27 +130,33 @@ function useReveal(root: RefObject<HTMLDivElement | null>) {
       return;
 
     const fold = window.innerHeight * 0.9;
-    const below = (node: HTMLElement) =>
-      node.getBoundingClientRect().top >= fold;
-    const pending: HTMLElement[] = [];
+    const blocks = page.querySelectorAll<HTMLElement>('[data-rv]');
+    const lines = page.querySelectorAll<HTMLElement>(`.${s.rx}`);
+    const below = new Set(
+      [...blocks, ...lines].filter(
+        (node) => node.getBoundingClientRect().top >= fold
+      )
+    );
+    const pending = new Set<HTMLElement>();
     const order = new Map<Element | null, number>();
 
-    page.querySelectorAll<HTMLElement>('[data-rv]').forEach((node) => {
+    blocks.forEach((node) => {
       const k = order.get(node.parentElement) ?? 0;
       order.set(node.parentElement, k + 1);
+      if (!below.has(node)) return;
       const base = Number(node.dataset.rv) || 0;
       node.style.setProperty('--rv-d', `${base + Math.min(k, 7) * 70}ms`);
-      if (!below(node)) return;
       node.setAttribute('data-rv-wait', '');
-      pending.push(node);
+      pending.add(node);
     });
-    page.querySelectorAll<HTMLElement>(`.${s.rx}`).forEach((node) => {
-      if (node.closest(`.${s.hero}`) || !below(node)) return;
+    lines.forEach((node) => {
+      if (!below.has(node) || node.closest(`.${s.hero}`)) return;
       node.dataset.rx = 'wait';
-      if (!pending.includes(node)) pending.push(node);
+      pending.add(node);
     });
 
     const reveal = (node: HTMLElement) => {
+      pending.delete(node);
       observer.unobserve(node);
       if (node.dataset.rx === 'wait') node.dataset.rx = 'in';
       if (node.hasAttribute('data-rv-wait')) {
@@ -152,6 +175,7 @@ function useReveal(root: RefObject<HTMLDivElement | null>) {
     // The last strip of the page never crosses that line: at the very end,
     // everything still waiting comes in.
     const end = () => {
+      if (pending.size === 0) return;
       const { scrollHeight } = document.documentElement;
       if (window.scrollY + window.innerHeight >= scrollHeight - 4)
         pending.forEach(reveal);

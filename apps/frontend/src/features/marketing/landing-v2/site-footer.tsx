@@ -7,6 +7,7 @@ import {
   ROADMAP_URL
 } from '../site';
 import { cx, landingText } from './copy';
+import { LandingLink } from './navigate';
 import s from './landing.module.css';
 
 /** Six columns, then the legal strip. */
@@ -85,9 +86,9 @@ export function SiteFooter() {
             <nav key={column.title} aria-label={column.title} data-rv=''>
               <h3>{column.title}</h3>
               {column.links.map(([label, href]) => (
-                <a key={href} href={href}>
+                <LandingLink key={href} href={href}>
                   {label}
-                </a>
+                </LandingLink>
               ))}
             </nav>
           ))}
@@ -95,10 +96,10 @@ export function SiteFooter() {
         <div className={cx(s.ftB, s.rx)} data-rv=''>
           <span>{t('footer.copyright', { year })}</span>
           <nav aria-label={t('footer.legal')}>
-            <a href='/privacy'>{t('footer.privacy')}</a>
-            <a href='/terms'>{t('footer.terms')}</a>
-            <a href='/security'>{t('footer.security')}</a>
-            <a href='/support'>{t('footer.support')}</a>
+            <LandingLink href='/privacy'>{t('footer.privacy')}</LandingLink>
+            <LandingLink href='/terms'>{t('footer.terms')}</LandingLink>
+            <LandingLink href='/security'>{t('footer.security')}</LandingLink>
+            <LandingLink href='/support'>{t('footer.support')}</LandingLink>
           </nav>
           <nav aria-label={t('footer.social')}>
             <a href={GITHUB_URL} target='_blank' rel='noopener noreferrer'>

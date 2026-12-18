@@ -60,6 +60,7 @@
     "fine": "Access by email after approval."
   },
   "tour": {
+    "start": "Start interactive tour",
     "frame": "Interactive Ringee tour: call a prospect and book a demo meeting",
     "caption": "Interactive tour. Click through a call at your own pace.",
     "full": "Watch the full demo"
@@ -508,5 +509,43 @@
     "terms": "Terms",
     "social": "Social",
     "copyright": "© {year} Ringee"
+  },
+  "request": {
+    "meta": {
+      "title": "Request access — Ringee",
+      "description": "Request your Ringee account. We review every request and email you access, usually within one business day. No sales call to book."
+    },
+    "eyebrow": "Request access",
+    "title": "Your Ringee account,",
+    "accent": "without a sales call.",
+    "lede": "Tell us a little about your team. We review every request, set up your account and email you access, usually within one business day.",
+    "next": "What happens next",
+    "review": "We review your request",
+    "reviewText": "Use your work email. When its domain matches your company’s website, the review is fastest.",
+    "email": "Your access arrives by email",
+    "emailText": "If we approve it, we create your login and email it to you. If something can’t be verified, we tell you what to send.",
+    "call": "Make your first call",
+    "callText": "From your browser, the Chrome extension or the mobile apps. Invite your team when you’re ready.",
+    "formTitle": "Tell us about your team",
+    "formNote": "All fields are required.",
+    "submit": "Request access",
+    "notice": "We use these details only to review your request and set up your account. No spam.",
+    "closingTitle": "We’ll answer either way",
+    "closingText": "Send the form and we’ll email you your access, or what we need to approve it.",
+    "back": "Back to the form"
+  },
+  "reviews": {
+    "eyebrow": "Wall of love",
+    "title": "In their own words",
+    "intro": "What customers wrote about Ringee, exactly as they wrote it. Public reviews link to where they were posted.",
+    "email": "Email",
+    "subject": "Subject: {subject}",
+    "viewEmail": "View the email",
+    "emailTitle": "{name}’s email",
+    "close": "Close",
+    "read": "Read on Trustpilot",
+    "readLabel": "Read {name}’s review on Trustpilot",
+    "all": "Read every review",
+    "trustpilot": "Ringee on Trustpilot"
   }
 }

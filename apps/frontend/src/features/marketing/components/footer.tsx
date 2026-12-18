@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import type { MarketingLocale } from '../locale';
 import { MarketingLink as Link } from './marketing-link';
 import {
   IconBrandGithub,
@@ -12,8 +14,14 @@ import { GITHUB_URL, SITE_NAME, siteText } from '../site';
 import { getMarketingLocale } from '../locale.server';
 import { marketingNavigation } from '../navigation';
 
-export async function MarketingFooter() {
-  const locale = await getMarketingLocale();
+export async function MarketingFooter({
+  closing,
+  locale: requestedLocale
+}: {
+  closing?: ReactNode;
+  locale?: MarketingLocale;
+} = {}) {
+  const locale = requestedLocale ?? (await getMarketingLocale());
   const text = (value: string) => siteText(value, locale);
   const { footerColumns } = marketingNavigation(locale);
   const year = new Date().getFullYear();
@@ -21,7 +29,7 @@ export async function MarketingFooter() {
     <footer>
       {/* The call to action stands on the giant logo, which sinks behind the
           border below. A page with its own CtaSection replaces this one. */}
-      <CtaSection placement='footer' />
+      {closing ?? <CtaSection placement='footer' />}
       <FooterWordmark />
       <div className='border-border/40 border-t'>
         <Container className='py-14'>

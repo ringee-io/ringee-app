@@ -85,6 +85,7 @@ export function N8nLink({
   return (
     <MarketingLink
       href={destination}
+      data-marketing-action={variant === 'plain' ? undefined : variant}
       download={download}
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       onClick={() =>
