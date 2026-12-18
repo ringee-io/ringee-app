@@ -16,6 +16,7 @@ import { IntegrationsDiagram } from './integrations';
 import { PricingActions } from './pricing';
 import { LandingShell } from './shell';
 import { SiteFooter } from './site-footer';
+import { TopBanner } from './top-banner';
 import { VoiceSample } from './voice';
 import { Wordmark } from './wordmark';
 import s from './landing.module.css';
@@ -92,6 +93,7 @@ export function LandingPage({ className }: { className?: string }) {
 
   return (
     <LandingShell className={className}>
+      <TopBanner />
       <Header />
       <main id='top'>
         <section className={cx(s.w, s.hero)}>

@@ -67,6 +67,11 @@
     "caption": "Interactive tour. Click through a call at your own pace.",
     "full": "Watch the full demo"
   },
+  "banner": {
+    "open": "Watch Ringee in 40 seconds",
+    "video": "Ringee in 40 seconds",
+    "close": "Close"
+  },
   "demo": {
     "video": "Ringee demo: how to book a meeting during a call",
     "dialog": "Ringee demo: a call with Ana Ríos that ends with the meeting booked",

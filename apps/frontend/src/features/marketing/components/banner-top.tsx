@@ -414,7 +414,22 @@ function BannerArt({ p, className }: { p: BannerPalette; className: string }) {
   );
 }
 
-export function MarketingTopBanner() {
+/**
+ * A page that owns its theme (the /landingv2 preview) pins the art with
+ * `theme`, since it sets the document's `dark` class only after it hydrates,
+ * and can open its own video with `onOpen` instead of the Manual Dialer one.
+ */
+export function MarketingTopBanner({
+  theme,
+  onOpen,
+  label
+}: {
+  theme?: 'light' | 'dark';
+  /** Replaces the Manual Dialer preview. */
+  onOpen?: () => void;
+  /** The banner's accessible name when `onOpen` opens something else. */
+  label?: string;
+} = {}) {
   const locale = useMarketingLocale();
   const text = (value: string) => siteText(value, locale);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -423,8 +438,8 @@ export function MarketingTopBanner() {
     <>
       <button
         type='button'
-        onClick={() => setPreviewOpen(true)}
-        aria-label={text('Preview Ringee Manual Dialer')}
+        onClick={() => (onOpen ? onOpen() : setPreviewOpen(true))}
+        aria-label={label ?? text('Preview Ringee Manual Dialer')}
         aria-haspopup='dialog'
         // The art's own top fade is dropped — nothing sits above the band here.
         // It dissolves downward instead, so it butts against the navbar with no
@@ -437,14 +452,24 @@ export function MarketingTopBanner() {
         }}
         className='group relative block h-[132px] w-full shrink-0 cursor-pointer overflow-hidden focus-visible:ring-2 focus-visible:ring-emerald-500/50 focus-visible:outline-none focus-visible:ring-inset sm:h-[168px] lg:h-[212px] xl:h-[248px]'
       >
-        <BannerArt p={LIGHT} className='dark:hidden' />
-        <BannerArt p={DARK} className='hidden dark:block' />
+        {theme === 'light' ? (
+          <BannerArt p={LIGHT} className='' />
+        ) : theme === 'dark' ? (
+          <BannerArt p={DARK} className='' />
+        ) : (
+          <>
+            <BannerArt p={LIGHT} className='dark:hidden' />
+            <BannerArt p={DARK} className='hidden dark:block' />
+          </>
+        )}
       </button>
 
-      <ManualDialerPreview
-        open={previewOpen}
-        onClose={() => setPreviewOpen(false)}
-      />
+      {!onOpen && (
+        <ManualDialerPreview
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+        />
+      )}
     </>
   );
 }
