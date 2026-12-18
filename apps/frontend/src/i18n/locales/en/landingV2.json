@@ -439,6 +439,7 @@
     "perMonth": "per month",
     "difference": "Difference in subscription alone",
     "differenceValue": "{amount} per month",
+    "differenceMore": "{amount} more per month with Ringee",
     "same": "No difference at this price",
     "note": "Illustrative subscription comparison, not a quote. Excludes calls, numbers and AI usage.",
     "noteSolo": "With one person, the comparison is against Freelancer. Voice agents require Organization."

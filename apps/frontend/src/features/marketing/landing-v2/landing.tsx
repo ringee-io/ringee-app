@@ -143,7 +143,7 @@ export function LandingPage({ className }: { className?: string }) {
               <iframe
                 src={TOUR_URL}
                 title={t('tour.frame')}
-                allow='clipboard-write; fullscreen'
+                allow='fullscreen'
                 allowFullScreen
               />
             </div>

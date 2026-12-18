@@ -30,6 +30,12 @@ export function PricingActions() {
   const ringee = solo ? PRICING.freelancer.price : PRICING.organization.price;
   const most = Math.max(other, ringee, 1);
   const difference = other - ringee;
+  const differenceText =
+    difference > 0
+      ? t('differenceValue', { amount: money.format(difference) })
+      : difference < 0
+        ? t('differenceMore', { amount: money.format(-difference) })
+        : t('same');
   const bar = (value: number) => ({
     transform: `scaleX(${Math.max(0.015, value / most)})`
   });
@@ -133,11 +139,7 @@ export function PricingActions() {
           </div>
           <div className={s.cres}>
             <span>{t('difference')}</span>
-            <strong>
-              {difference > 0
-                ? t('differenceValue', { amount: money.format(difference) })
-                : t('same')}
-            </strong>
+            <strong>{differenceText}</strong>
           </div>
           <p className={s.cnote}>{solo ? t('noteSolo') : t('note')}</p>
         </div>

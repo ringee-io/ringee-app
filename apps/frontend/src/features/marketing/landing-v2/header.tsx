@@ -112,10 +112,11 @@ export function Header() {
   }, []);
 
   // Escape closes the open menu first, then the mobile navigation, and gives
-  // focus back to the control that opened it.
+  // focus back to the control that opened it. An Escape a nested menu already
+  // handled (Ask the AI, a Radix layer) closes only that menu.
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (open) {
         setOpen(null);
         bar.current
