@@ -7,10 +7,9 @@ import {
   ROADMAP_URL
 } from '../site';
 import { cx, landingText } from './copy';
-import { ThemeSwitch } from './shell';
 import s from './landing.module.css';
 
-/** Six columns, then the legal strip with the page's theme switch. */
+/** Six columns, then the legal strip. */
 export function SiteFooter() {
   const t = landingText();
   const year = new Date().getFullYear();
@@ -121,7 +120,6 @@ export function SiteFooter() {
               Reddit
             </a>
           </nav>
-          <ThemeSwitch />
         </div>
       </div>
     </footer>

@@ -11,16 +11,10 @@ import {
   type ReactNode,
   type RefObject
 } from 'react';
-import { useTranslations } from 'next-intl';
-import { Moon, Sun } from 'lucide-react';
 import { cx } from './copy';
 import s from './landing.module.css';
 
-type Theme = 'light' | 'dark';
-
 type Shell = {
-  theme: Theme;
-  setTheme: (theme: Theme) => void;
   demoOpen: boolean;
   openDemo: () => void;
   closeDemo: () => void;
@@ -42,8 +36,8 @@ export function announcePlayback(source: string) {
 }
 
 /**
- * The page root: its light or dark theme, the demo dialog's open state and
- * the motion that brings each block into focus as it scrolls into view.
+ * The page root: the demo dialog's open state and the motion that brings each
+ * block into focus as it scrolls into view. The page is light only.
  */
 export function LandingShell({
   className,
@@ -53,97 +47,53 @@ export function LandingShell({
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const [theme, setTheme] = useState<Theme>('light');
   const [demoOpen, setDemoOpen] = useState(false);
   const openDemo = useCallback(() => setDemoOpen(true), []);
   const closeDemo = useCallback(() => setDemoOpen(false), []);
 
-  useDocumentTheme(theme);
+  useLightDocument();
   useReveal(root);
 
   const value = useMemo(
-    () => ({ theme, setTheme, demoOpen, openDemo, closeDemo }),
-    [theme, demoOpen, openDemo, closeDemo]
+    () => ({ demoOpen, openDemo, closeDemo }),
+    [demoOpen, openDemo, closeDemo]
   );
 
   return (
     <ShellContext.Provider value={value}>
-      <div
-        ref={root}
-        lang='en'
-        className={cx(className, s.lp, theme === 'dark' && s.isDark)}
-      >
+      <div ref={root} lang='en' className={cx(className, s.lp)}>
         {children}
       </div>
     </ShellContext.Provider>
   );
 }
 
-/** The page's light/dark switch, in the Resources menu and the footer. */
-export function ThemeSwitch() {
-  const t = useTranslations('nav');
-  const { theme, setTheme } = useShell();
-  return (
-    <span className={s.seg}>
-      <button
-        type='button'
-        aria-pressed={theme === 'light'}
-        onClick={(event) => {
-          event.stopPropagation();
-          setTheme('light');
-        }}
-      >
-        <Sun className={s.ic} aria-hidden />
-        {t('light')}
-      </button>
-      <button
-        type='button'
-        aria-pressed={theme === 'dark'}
-        onClick={(event) => {
-          event.stopPropagation();
-          setTheme('dark');
-        }}
-      >
-        <Moon className={s.ic} aria-hidden />
-        {t('dark')}
-      </button>
-    </span>
-  );
-}
-
 /**
- * The page owns its theme (light by default, as designed). Menus that render
- * outside the page root, like Ask AI, read the document's class, so it follows
- * the page while the page is open and goes back as it was on the way out.
+ * The page is light only. Menus that render outside the page root, like Ask
+ * AI, read the document's class, so the document is light while the page is
+ * open, whatever the visitor's dashboard theme, and goes back as it was on the
+ * way out.
  */
-function useDocumentTheme(theme: Theme) {
-  const before = useRef<{ dark: boolean; scheme: string } | null>(null);
-
+function useLightDocument() {
   useEffect(() => {
     const html = document.documentElement;
-    before.current = {
+    const saved = {
       dark: html.classList.contains('dark'),
       scheme: html.style.colorScheme
     };
+    // After the theme provider's own effect, which runs after this one.
+    const frame = requestAnimationFrame(() => {
+      html.classList.remove('dark');
+      html.classList.add('light');
+      html.style.colorScheme = 'light';
+    });
     return () => {
-      const saved = before.current;
-      if (!saved) return;
+      cancelAnimationFrame(frame);
       html.classList.toggle('dark', saved.dark);
       html.classList.toggle('light', !saved.dark);
       html.style.colorScheme = saved.scheme;
     };
   }, []);
-
-  useEffect(() => {
-    const html = document.documentElement;
-    // After the theme provider's own effect, which runs after this one.
-    const frame = requestAnimationFrame(() => {
-      html.classList.toggle('dark', theme === 'dark');
-      html.classList.toggle('light', theme === 'light');
-      html.style.colorScheme = theme;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [theme]);
 }
 
 /**
