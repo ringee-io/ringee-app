@@ -6,7 +6,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import ClerkAppProvider from '@/components/layout/clerk-app-provider';
-import { ActiveCallModal, DialerProvider, type DialerSlots } from '@ringee/dialer-ui';
+import {
+  ActiveCallModal,
+  DialerProvider,
+  type DialerSlots
+} from '@ringee/dialer-ui';
 import {
   DEFAULT_WORKSPACE_LABELS,
   type DialerWorkspaceLabels
@@ -46,7 +50,10 @@ const VIEW = {
     ]
   },
   recording: null,
-  livePartial: { track: 'outbound', text: 'El jueves a las diez me viene bien.' }
+  livePartial: {
+    track: 'outbound',
+    text: 'El jueves a las diez me viene bien.'
+  }
 };
 
 function json(body: unknown, status = 200) {
@@ -61,8 +68,7 @@ if (typeof window !== 'undefined' && !(window as any).__zzLanding) {
 
   // Thursday 5 November 2026, 09:40 in the browser's zone.
   const RealDate = Date;
-  const offset =
-    new RealDate(2026, 10, 5, 9, 40, 0).getTime() - RealDate.now();
+  const offset = new RealDate(2026, 10, 5, 9, 40, 0).getTime() - RealDate.now();
   class FakeDate extends RealDate {
     constructor(...args: any[]) {
       if (args.length === 0) super(RealDate.now() + offset);
