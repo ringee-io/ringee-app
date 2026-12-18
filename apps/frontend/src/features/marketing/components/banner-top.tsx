@@ -15,9 +15,14 @@
  */
 import { useMarketingLocale } from '../locale.client';
 import { siteText } from '../site';
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 
-import { ManualDialerPreview } from './manual-dialer-preview';
+const ManualDialerPreview = dynamic(
+  () =>
+    import('./manual-dialer-preview').then((mod) => mod.ManualDialerPreview),
+  { ssr: false }
+);
 
 type Stop = { offset: number; color: string; opacity: number };
 

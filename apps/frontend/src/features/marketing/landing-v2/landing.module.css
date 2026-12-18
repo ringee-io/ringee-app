@@ -29,6 +29,7 @@
 }
 
 .lp {
+  --frame-width: 1202px;
   --bg: #ffffff;
   --ink: #102a24;
   --ink2: #455e55;
@@ -94,7 +95,7 @@
 
 /* Grid: the frame, its rails, and the line on each section border. */
 .w {
-  max-width: 1202px;
+  max-width: var(--frame-width);
   margin: 0 auto;
   border-left: 1px solid var(--line);
   border-right: 1px solid var(--line);
@@ -117,8 +118,7 @@
   position: absolute;
   z-index: 2;
   top: -6px;
-  left: -6px;
-  right: -6px;
+  inset-inline: clamp(-6px, calc((var(--frame-width) - 100vw) / 2), 0px);
   height: 11px;
   pointer-events: none;
   background:
@@ -536,21 +536,53 @@
   padding: 4px 32px 8px;
 }
 
-/* Opening · the Supademo tour of a call that ends with a demo booked. Its
-   box follows Supademo's own embed: the recording's 3024 × 1722 plus 40 px
-   above and below for the player's controls. */
-.sdmP {
+/* The poster and player share the recording's 3024 × 1722 frame, with
+   40 px above and below for the player's controls. */
+.tourFrame {
   position: relative;
   box-sizing: content-box;
   aspect-ratio: 3024 / 1722;
   padding: 40px 0;
 }
-.sdmP iframe {
+.tourFrame iframe {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   border: 0;
+}
+.tourPoster {
+  position: absolute;
+  inset: 40px 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #121b18;
+}
+.tourPoster img {
+  object-fit: cover;
+}
+.tourPoster:focus-visible {
+  outline: 2px solid var(--em);
+  outline-offset: 4px;
+}
+.tourPlay {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #ffffff4d;
+  border-radius: 999px;
+  background: #121b18;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tourPoster:is(:hover, :focus-visible) .tourPlay {
+  border-color: #fff;
 }
 .hcCap {
   min-height: 44px;
@@ -3462,33 +3494,16 @@
   height: 16px;
 }
 
-/* Motion. The opening rises in as soon as it paints; everything below comes
-   into focus once, as it scrolls into view (the shell marks it). Section lines
-   draw from the centre and the agent's waveform grows. */
+/* Content below the fold enters as it scrolls into view. Section lines draw
+   from the centre and the agent's waveform grows. */
 @keyframes rvIn {
   from {
     opacity: 0;
     translate: 0 18px;
-    filter: blur(5px);
   }
   to {
     opacity: 1;
     translate: none;
-    filter: none;
-  }
-}
-@keyframes rvShot {
-  from {
-    opacity: 0;
-    translate: 0 36px;
-    scale: 0.985;
-    filter: blur(6px);
-  }
-  to {
-    opacity: 1;
-    translate: none;
-    scale: none;
-    filter: none;
   }
 }
 @keyframes rxDraw {
@@ -3498,12 +3513,6 @@
   to {
     transform: none;
   }
-}
-.enter {
-  animation: rvIn 0.9s var(--ease) var(--rv-d, 0ms) both;
-}
-.enterShot {
-  animation: rvShot 1.15s var(--ease) var(--rv-d, 0ms) both;
 }
 .hero .rx::before {
   animation: rxDraw 1.4s var(--ease) both;

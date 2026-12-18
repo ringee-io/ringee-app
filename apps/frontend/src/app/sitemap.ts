@@ -27,6 +27,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const staticPaths: { path: string; priority: number }[] = [
     { path: '/', priority: 1 },
+    { path: '/landingv2', priority: 0.9 },
     { path: '/ai-voice-agents', priority: 0.9 },
     { path: '/pricing', priority: 0.9 },
     { path: '/phone-numbers', priority: 0.9 },
