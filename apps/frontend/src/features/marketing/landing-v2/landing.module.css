@@ -365,6 +365,9 @@
   align-items: center;
   gap: 2px;
 }
+.navCta {
+  display: none;
+}
 .nv {
   height: 44px;
   padding: 0 13px;
@@ -4799,6 +4802,12 @@ select.rqInput {
   }
   .nav[data-open='true'] {
     display: flex;
+  }
+  .navCta {
+    display: inline-flex;
+    flex-shrink: 0;
+    justify-content: center;
+    margin-bottom: 8px;
   }
   .nav .nv {
     width: 100%;

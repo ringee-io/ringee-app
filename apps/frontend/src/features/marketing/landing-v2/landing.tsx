@@ -6,7 +6,8 @@ import { WALL_OF_LOVE } from '../content/wall-of-love';
 import { PRICING } from '../site';
 import { Assistants } from './assistants';
 import { CampaignTabs } from './campaign';
-import { cx, landingText, LANDING_REQUEST_URL } from './copy';
+import { cx, LANDING_REQUEST_URL } from './copy';
+import { landingText } from './copy.server';
 import { CustomerLogos } from './customers';
 import { DemoVideo, WatchDemo } from './demo';
 import { FollowUpFlow } from './follow-up';
@@ -29,8 +30,8 @@ import s from './landing.module.css';
  * accepts the demo while the call is still live. Every product picture is a
  * faithful replica with fictitious data until real captures exist.
  */
-export function LandingPage({ className }: { className?: string }) {
-  const t = landingText();
+export async function LandingPage({ className }: { className?: string }) {
+  const t = await landingText();
   const bold = { b: (chunks: ReactNode) => <b>{chunks}</b> };
   const review = WALL_OF_LOVE.find(
     (entry) => entry.id === 'trustpilot-muhammad-uzair'

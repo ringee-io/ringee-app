@@ -1,4 +1,14 @@
 {
+  "nav": {
+    "byoc": "Utilisez votre propre opérateur",
+    "byocNote": "Connectez votre opérateur téléphonique ou votre PBX",
+    "dialerSdk": "Dialer SDK",
+    "dialerSdkNote": "Intégrez le composeur à votre application",
+    "selfHosted": "Auto-hébergement",
+    "selfHostedNote": "Hébergez Ringee sur votre propre infrastructure",
+    "machine": "Version pour agents",
+    "machineNote": "Explorez les outils de Ringee pour les agents IA"
+  },
   "category": "Composeur commercial et agents vocaux IA",
   "lead": "Fixez le rendez-vous",
   "accent": "avant de raccrocher.",

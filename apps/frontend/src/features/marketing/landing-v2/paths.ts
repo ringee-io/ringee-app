@@ -1,12 +1,9 @@
-export const LANDING_HOME = '/landingv2';
-export const LANDING_REQUEST_URL = `${LANDING_HOME}/request-demo`;
+export { REQUEST_DEMO_URL as LANDING_REQUEST_URL } from '../site';
 
-export function isLandingPath(path: string) {
-  return path === LANDING_HOME || path.startsWith(`${LANDING_HOME}/`);
-}
+export const LANDING_HOME = '/';
 
 const PAGES = new Set([
-  '/',
+  LANDING_HOME,
   '/about',
   '/apps',
   '/byoc',
@@ -34,13 +31,8 @@ const COLLECTIONS = new Set([
   'use-cases'
 ]);
 
-/** Resolve links between marketing pages within the preview. */
-export function landingHref(href: string) {
-  if (!href.startsWith('/') || href.startsWith('//')) return href;
-
-  const path = href.split(/[?#]/, 1)[0];
+/** Paths that render a LandingShell and can take part in its view transition. */
+export function isLandingPath(path: string) {
   const [, section] = path.split('/');
-  if (!PAGES.has(path) && !COLLECTIONS.has(section)) return href;
-
-  return `${LANDING_HOME}${path === '/' ? '' : path}${href.slice(path.length)}`;
+  return PAGES.has(path) || COLLECTIONS.has(section);
 }

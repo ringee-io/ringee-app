@@ -11,11 +11,12 @@ import {
   type ReactNode,
   type RefObject
 } from 'react';
+import { useMarketingLocale } from '../locale.client';
 import { cx } from './copy';
 import { useArrival } from './navigate';
 import s from './landing.module.css';
 
-/** Each page of the preview has one theme, fixed: the home is light. */
+/** Each marketing page has a fixed theme: the home is light. */
 export type LandingTheme = 'light' | 'dark';
 
 type Shell = {
@@ -59,6 +60,7 @@ export function LandingShell({
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const locale = useMarketingLocale();
   const [demoOpen, setDemoOpen] = useState(false);
   const openDemo = useCallback(() => setDemoOpen(true), []);
   const closeDemo = useCallback(() => setDemoOpen(false), []);
@@ -76,7 +78,7 @@ export function LandingShell({
     <ShellContext.Provider value={value}>
       <div
         ref={root}
-        lang='en'
+        lang={locale}
         className={cx(className, s.lp, theme === 'dark' && s.isDark)}
       >
         {children}

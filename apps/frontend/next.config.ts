@@ -48,6 +48,16 @@ const baseConfig: NextConfig = {
   // Gzip/Brotli the HTML and other text responses from the standalone server
   // so the document payload (flagged as oversized) ships compressed.
   compress: true,
+  async redirects() {
+    return [
+      { source: '/landingv2', destination: '/', permanent: true },
+      {
+        source: '/landingv2/:path*',
+        destination: '/:path*',
+        permanent: true
+      }
+    ];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

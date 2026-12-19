@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import { cn } from '@ringee/frontend-shared/lib/utils';
+import { MarketingLink } from './marketing-link';
 
 /**
  * "Human | Machine" — which rendering of the site you are reading.
@@ -36,7 +36,7 @@ export function RenderingSwitch({
       {TABS.map((tab) => {
         const isActive = tab.id === active;
         return (
-          <Link
+          <MarketingLink
             key={tab.id}
             href={tab.href}
             aria-current={isActive ? 'page' : undefined}
@@ -61,7 +61,7 @@ export function RenderingSwitch({
                   : 'bg-transparent'
               )}
             />
-          </Link>
+          </MarketingLink>
         );
       })}
     </nav>

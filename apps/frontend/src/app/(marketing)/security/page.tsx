@@ -12,6 +12,7 @@ import {
 
 import { buildMetadata } from '@/features/marketing/seo';
 import { DetailLayout } from '@/features/marketing/components/detail-layout';
+import { MarketingLink } from '@/features/marketing/components/marketing-link';
 import {
   Card,
   Container,
@@ -170,12 +171,12 @@ export default function SecurityPage() {
             align='left'
           />
           <div className='mt-6'>
-            <a
+            <MarketingLink
               href='/self-hosted'
               className='text-primary text-sm font-semibold'
             >
               Learn about self-hosting →
-            </a>
+            </MarketingLink>
           </div>
         </Container>
       </Section>

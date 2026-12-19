@@ -1,4 +1,14 @@
 {
+  "nav": {
+    "byoc": "Usa il tuo operatore",
+    "byocNote": "Collega il tuo operatore telefonico o il tuo centralino",
+    "dialerSdk": "Dialer SDK",
+    "dialerSdkNote": "Integra il dialer nella tua app",
+    "selfHosted": "Self-hosting",
+    "selfHostedNote": "Ospita Ringee sulla tua infrastruttura",
+    "machine": "Versione per agenti",
+    "machineNote": "Scopri gli strumenti di Ringee per gli agenti IA"
+  },
   "category": "Dialer per le vendite e agenti vocali IA",
   "lead": "Fissa l’incontro",
   "accent": "prima di riagganciare.",

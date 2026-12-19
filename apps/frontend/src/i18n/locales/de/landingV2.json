@@ -1,4 +1,14 @@
 {
+  "nav": {
+    "byoc": "Eigener Telefonanbieter",
+    "byocNote": "Verbinde deinen Telefonanbieter oder deine Telefonanlage",
+    "dialerSdk": "Dialer SDK",
+    "dialerSdkNote": "Integriere den Dialer in deine eigene App",
+    "selfHosted": "Selbst hosten",
+    "selfHostedNote": "Betreibe Ringee auf deiner eigenen Infrastruktur",
+    "machine": "Ansicht für Agenten",
+    "machineNote": "Entdecke die Ringee-Tools für KI-Agenten"
+  },
   "category": "Vertriebsdialer und KI-Sprachagenten",
   "lead": "Termin vereinbaren,",
   "accent": "bevor du auflegst.",

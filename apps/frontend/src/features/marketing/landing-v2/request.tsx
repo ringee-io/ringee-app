@@ -4,7 +4,8 @@ import { SupportChat } from '@/components/layout/support-chat';
 import { AskAi } from '../components/ask-ai';
 import { RequestDemoForm } from '../components/request-demo-form';
 import { PRICING } from '../site';
-import { cx, enterDelay as delay, landingText, LANDING_HOME } from './copy';
+import { cx, enterDelay as delay, LANDING_HOME } from './copy';
+import { landingText } from './copy.server';
 import { CustomerLogos } from './customers';
 import { DemoVideo, WatchDemo } from './demo';
 import { Header } from './header';
@@ -34,14 +35,13 @@ const STEPS: Array<{ key: 'review' | 'email' | 'call'; icon: ReactNode }> = [
 ];
 
 /**
- * The preview's request page: the real `/request-demo` form, which posts the
- * same request, in the home's frame but dark: the light home fades into it
+ * The access form in the home's frame: the light home fades into it
  * and back (`@view-transition` in the stylesheet). The opening holds the form
  * beside what happens after it is sent, then the customers, their own words,
  * the access questions and a way back to the form.
  */
-export function RequestPage({ className }: { className?: string }) {
-  const t = landingText();
+export async function RequestPage({ className }: { className?: string }) {
+  const t = await landingText();
 
   return (
     <LandingShell className={className} theme='dark' arriveAt='request'>

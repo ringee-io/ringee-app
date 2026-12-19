@@ -1,5 +1,7 @@
 import { ArrowRight, Plus } from 'lucide-react';
-import { cx, landingText } from './copy';
+import { faqJsonLd, JsonLd } from '../components/json-ld';
+import { cx } from './copy';
+import { landingText } from './copy.server';
 import { LandingLink } from './navigate';
 import s from './landing.module.css';
 
@@ -47,12 +49,16 @@ export function Arrow() {
 }
 
 /** "Before you start": the title on the left, the questions on the right. */
-export function Faq({
+export async function Faq({
   questions = QUESTIONS
 }: {
   questions?: readonly Question[];
 }) {
-  const t = landingText();
+  const t = await landingText();
+  const faqs = questions.map((key) => ({
+    question: t(`faq.${key}`),
+    answer: t(`faq.${key}Answer`)
+  }));
   return (
     <section className={cx(s.w, s.sec)} id='faq'>
       <div className={cx(s.fq, s.rx)}>
@@ -69,17 +75,18 @@ export function Faq({
           </LandingLink>
         </div>
         <div>
-          {questions.map((key) => (
-            <details key={key} data-rv=''>
+          {faqs.map(({ question, answer }) => (
+            <details key={question} data-rv=''>
               <summary>
-                {t(`faq.${key}`)}
+                {question}
                 <Plus className={s.ic} aria-hidden />
               </summary>
-              <p>{t(`faq.${key}Answer`)}</p>
+              <p>{answer}</p>
             </details>
           ))}
         </div>
       </div>
+      <JsonLd data={faqJsonLd(faqs)} />
     </section>
   );
 }

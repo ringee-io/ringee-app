@@ -6,13 +6,14 @@ import {
   GITHUB_URL,
   ROADMAP_URL
 } from '../site';
-import { cx, landingText } from './copy';
+import { cx } from './copy';
+import { landingText } from './copy.server';
 import { LandingLink } from './navigate';
 import s from './landing.module.css';
 
 /** Six columns, then the legal strip. */
-export function SiteFooter() {
-  const t = landingText();
+export async function SiteFooter() {
+  const t = await landingText();
   const year = new Date().getFullYear();
   const columns: Array<{ title: string; links: Array<[string, string]> }> = [
     {
@@ -22,6 +23,7 @@ export function SiteFooter() {
         [t('footer.dialer'), '/sales-dialer'],
         [t('footer.campaigns'), '/features/campaigns'],
         [t('footer.numbers'), '/phone-numbers'],
+        [t('nav.byoc'), '/byoc'],
         [t('footer.recording'), '/features/call-recording'],
         [t('footer.features'), '/features']
       ]
@@ -51,6 +53,7 @@ export function SiteFooter() {
       title: t('footer.resources'),
       links: [
         [t('footer.docs'), DOCS_URL],
+        [t('nav.dialerSdk'), '/dialer-sdk'],
         [t('footer.blog'), BLOG_URL],
         [t('footer.roadmap'), ROADMAP_URL],
         [t('footer.extension'), CHROME_EXTENSION_URL],
@@ -73,6 +76,7 @@ export function SiteFooter() {
         [t('footer.reviews'), '/wall-of-love'],
         [t('footer.security'), '/security'],
         [t('footer.openSource'), '/open-source'],
+        [t('nav.selfHosted'), '/self-hosted'],
         [t('footer.support'), '/support']
       ]
     }

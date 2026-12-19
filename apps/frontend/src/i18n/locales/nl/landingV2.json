@@ -1,4 +1,14 @@
 {
+  "nav": {
+    "byoc": "Gebruik je eigen provider",
+    "byocNote": "Verbind je telefonieprovider of telefooncentrale",
+    "dialerSdk": "Dialer SDK",
+    "dialerSdkNote": "Integreer de dialer in je eigen app",
+    "selfHosted": "Zelf hosten",
+    "selfHostedNote": "Host Ringee op je eigen infrastructuur",
+    "machine": "Agentweergave",
+    "machineNote": "Ontdek de Ringee-tools voor AI-agents"
+  },
   "category": "Salesdialer en AI-spraakagenten",
   "lead": "Plan de afspraak",
   "accent": "voor je ophangt.",

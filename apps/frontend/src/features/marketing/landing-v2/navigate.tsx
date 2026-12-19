@@ -8,10 +8,12 @@ import {
   type ComponentProps,
   type MouseEvent
 } from 'react';
-import { isLandingPath, landingHref } from './paths';
+import { localizedHref } from '../locale';
+import { useMarketingLocale } from '../locale.client';
+import { isLandingPath } from './paths';
 
 /**
- * Moving between the preview's pages without reloading: the light home and the
+ * Moving between marketing pages without reloading: the light home and the
  * dark request page swap in place, and one fades into the other. The click
  * starts a view transition whose new state is the next page as it arrives,
  * already at its top (or at the section its link names); the arriving page
@@ -127,7 +129,7 @@ const modified = (event: MouseEvent) =>
   event.altKey;
 
 /**
- * A link to another page of the preview. A link to a section of the same page
+ * A link to another marketing page. A link to a section of the same page
  * (`#…`) stays a plain anchor; a modified click opens a tab as usual.
  */
 export function LandingLink({
@@ -137,9 +139,11 @@ export function LandingLink({
 }: Omit<ComponentProps<'a'>, 'href'> & { href: string }) {
   const navigate = useLandingNavigate();
   const pathname = usePathname();
-  const target = landingHref(href);
+  const locale = useMarketingLocale();
+  const target = href.startsWith('/es/') ? href : localizedHref(href, locale);
   const [destination] = target.split(/[?#]/, 1);
-  if (!isLandingPath(destination))
+  // Crossing the Spanish URL boundary refreshes the document's locale.
+  if (!isLandingPath(destination) || pathname.startsWith('/es/'))
     return <a href={target} onClick={onClick} {...props} />;
 
   const changesPage = pathname !== destination;

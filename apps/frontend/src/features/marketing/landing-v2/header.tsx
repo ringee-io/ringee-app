@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   ArrowRight,
+  Cable,
   ChevronDown,
   Globe,
   List,
@@ -50,7 +51,7 @@ function Item({
  * Sticky header. "Request access" joins it once the opening's button has gone
  * past the top, and leaves while any other access button is on screen.
  *
- * On another page of the preview, `home` is the home's path: the logo and the
+ * On an interior page, `home` is the home's path: the logo and the
  * section links lead back to it. The request page itself goes without the
  * button (`request={false}`).
  */
@@ -184,6 +185,14 @@ export function Header({
             setMobile(false);
           }}
         >
+          {request && (
+            <LandingLink
+              className={cx(s.btn, s.sm, s.navCta)}
+              href={LANDING_REQUEST_URL}
+            >
+              {t('request')} <ArrowRight className={s.ic} aria-hidden />
+            </LandingLink>
+          )}
           {menu(
             'product',
             t('product'),
@@ -224,6 +233,12 @@ export function Header({
                   title={t('numbers')}
                   note={t('numbersNote')}
                   icon={<Globe className={s.ic} aria-hidden />}
+                />
+                <Item
+                  href='/byoc'
+                  title={t('byoc')}
+                  note={t('byocNote')}
+                  icon={<Cable className={s.ic} aria-hidden />}
                 />
               </div>
               <div>
@@ -306,12 +321,22 @@ export function Header({
                 <p className={s.mnH}>{t('developers')}</p>
                 <Item href={DOCS_URL} title={t('docs')} note={t('docsNote')} />
                 <Item
+                  href='/dialer-sdk'
+                  title={t('dialerSdk')}
+                  note={t('dialerSdkNote')}
+                />
+                <Item
                   href='/open-source'
                   title={t('openSource')}
                   note={t('openSourceNote', { license: SOURCE_LICENSE.name })}
                 />
                 <Item
-                  href='/llms.txt'
+                  href='/self-hosted'
+                  title={t('selfHosted')}
+                  note={t('selfHostedNote')}
+                />
+                <Item
+                  href='/machine'
                   title={t('machine')}
                   note={t('machineNote')}
                 />

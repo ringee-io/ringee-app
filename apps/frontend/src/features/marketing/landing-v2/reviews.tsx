@@ -8,7 +8,8 @@ import {
   type WallEntry
 } from '../content/wall-of-love';
 import { TRUSTPILOT_URL } from '../site';
-import { cx, landingText, LANDING_LOCALE } from './copy';
+import { cx } from './copy';
+import { getLandingCopy, landingText } from './copy.server';
 import { LandingLink } from './navigate';
 import { Arrow, Heading } from './parts';
 import s from './landing.module.css';
@@ -75,15 +76,15 @@ function Stars({ rating, label }: { rating: number; label: string }) {
  * its screenshot as proof; the Trustpilot reviews follow as cards. Other
  * networks stay on `/wall-of-love`.
  */
-export function Reviews() {
-  const t = landingText();
+export async function Reviews() {
+  const t = await landingText();
+  const { locale } = await getLandingCopy();
   const featured = WALL_OF_LOVE.filter(isEmail).find(
     (entry) => entry.id === FEATURED_ID
   );
   // The page's own language first, then the wall's order.
   const reviews = WALL_OF_LOVE.filter(isReview).sort(
-    (a, b) =>
-      Number(b.lang === LANDING_LOCALE) - Number(a.lang === LANDING_LOCALE)
+    (a, b) => Number(b.lang === locale) - Number(a.lang === locale)
   );
 
   return (

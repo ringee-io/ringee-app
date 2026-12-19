@@ -6,7 +6,6 @@ import {
 } from '@/features/marketing/locale';
 
 import { SITE_LAST_MODIFIED, SITE_URL } from '@/features/marketing/site';
-import { LANDING_HOME } from '@/features/marketing/landing-v2/paths';
 import { FEATURES } from '@/features/marketing/content/features';
 import { INTEGRATIONS } from '@/features/marketing/content/integrations';
 import { USE_CASES } from '@/features/marketing/content/use-cases';
@@ -28,7 +27,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const staticPaths: { path: string; priority: number }[] = [
     { path: '/', priority: 1 },
-    { path: LANDING_HOME, priority: 0.9 },
     { path: '/ai-voice-agents', priority: 0.9 },
     { path: '/pricing', priority: 0.9 },
     { path: '/phone-numbers', priority: 0.9 },

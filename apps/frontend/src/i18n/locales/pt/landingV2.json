@@ -1,4 +1,14 @@
 {
+  "nav": {
+    "byoc": "Use sua própria operadora",
+    "byocNote": "Conecte sua operadora de telefonia ou seu PABX",
+    "dialerSdk": "Dialer SDK",
+    "dialerSdkNote": "Integre o discador ao seu próprio app",
+    "selfHosted": "Hospedagem própria",
+    "selfHostedNote": "Hospede a Ringee na sua própria infraestrutura",
+    "machine": "Versão para agentes",
+    "machineNote": "Explore as ferramentas da Ringee para agentes de IA"
+  },
   "category": "Discador de vendas e agentes de voz com IA",
   "lead": "Agende a reunião",
   "accent": "antes de desligar.",
