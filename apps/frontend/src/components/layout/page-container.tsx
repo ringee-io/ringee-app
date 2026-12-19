@@ -11,7 +11,7 @@ export default function PageContainer({
   return (
     <>
       {scrollable ? (
-        <ScrollArea className='h-[calc(100dvh-52px)]'>
+        <ScrollArea className='h-[calc(100dvh-52px-var(--dashboard-banner-height,0px))]'>
           <div className='mb-24 flex flex-1 p-4 md:mb-0 md:px-6'>
             {children}
           </div>

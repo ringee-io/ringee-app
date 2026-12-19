@@ -1,5 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { NextRequest, NextResponse } from 'next/server';
+import { isLandingPath } from '@/features/marketing/landing-v2/paths';
 
 const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
@@ -20,6 +21,8 @@ export default clerkMiddleware(async (auth, req: NextRequest) => {
     req.nextUrl.pathname.startsWith('/es/')
   ) {
     headers.set('x-ringee-locale', 'es');
+  } else if (isLandingPath(req.nextUrl.pathname)) {
+    headers.set('x-ringee-locale', 'en');
   }
   // A shared call's URL is its credential (CALL-017): the root layout leaves
   // the third-party analytics off these pages, so the token never reaches them.

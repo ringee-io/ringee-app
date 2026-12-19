@@ -18,6 +18,7 @@ import {
   HermesLogo
 } from '../components/agent-logos';
 import { cx } from './copy';
+import { LandingLink } from './navigate';
 import s from './landing.module.css';
 
 const ASSISTANTS: Array<{
@@ -110,10 +111,10 @@ export function Assistants() {
           <li>{t.rich('account', bold)}</li>
           <li>{t.rich('scope', bold)}</li>
         </ul>
-        <a className={s.lk} href='/integrations/mcp' data-rv=''>
+        <LandingLink className={s.lk} href='/integrations/mcp' data-rv=''>
           <span>{t('connect')}</span>
           <ArrowRight className={s.ic} aria-hidden />
-        </a>
+        </LandingLink>
       </div>
       <div className={s.iaR}>
         <div

@@ -1,12 +1,39 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode
+} from 'react';
 import { usePathname } from 'next/navigation';
 
 import { useMarketingLocale } from '../locale.client';
 import { cn } from '@ringee/frontend-shared/lib/utils';
 
 type TocItem = { id: string; text: string };
+
+export const PageTocContext = createContext(true);
+
+export function PageTocLayout({ children }: { children: ReactNode }) {
+  const enabled = useContext(PageTocContext);
+  if (!enabled) return <div className='min-w-0'>{children}</div>;
+
+  return (
+    <div className='min-w-0 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-10'>
+      <aside
+        data-toc-exclude
+        className='hidden lg:sticky lg:top-[6.25rem] lg:block lg:self-start lg:pt-8'
+      >
+        <div className='border-border/70 bg-background/80 supports-[backdrop-filter]:bg-background/70 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-2xl border px-4 py-5 shadow-[0_18px_45px_-30px_rgba(0,0,0,0.55)] backdrop-blur'>
+          <PageToc />
+        </div>
+      </aside>
+      <div className='min-w-0'>{children}</div>
+    </div>
+  );
+}
 
 /** Turn heading text into a stable, URL-safe anchor id. */
 function slugify(text: string): string {
@@ -60,7 +87,7 @@ function collectHeadings(): TocItem[] {
  * renders a compact docs-style rail. Renders nothing when a page has too few
  * sections to be worth indexing.
  */
-export function PageToc() {
+function PageToc() {
   const pathname = usePathname();
   const label =
     useMarketingLocale() === 'es' ? 'En esta página' : 'On this page';

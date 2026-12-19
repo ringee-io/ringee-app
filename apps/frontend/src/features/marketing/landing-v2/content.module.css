@@ -1,0 +1,213 @@
+/* Adapt the shared marketing content to the preview's rails and palette. */
+.banner > button {
+  height: clamp(84px, 10vw, 144px);
+}
+
+.main {
+  --gutter: clamp(20px, 4vw, 48px);
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card-foreground: var(--ink);
+  --primary: var(--em);
+  --primary-foreground: var(--on-em);
+  --secondary: var(--tint);
+  --secondary-foreground: var(--ink);
+  --muted: var(--tint);
+  --muted-foreground: var(--ink2);
+  --accent: var(--ivory);
+  --accent-foreground: var(--ink);
+  --border: var(--line2);
+  --input: var(--line2);
+  --ring: var(--em);
+  --font-sans: var(--font-inter), 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --spacing: 0.25rem;
+  --text-base: 1rem;
+  --text-sm: 0.875rem;
+  --text-lg: 1.125rem;
+}
+
+.content {
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.content [data-marketing-container] {
+  padding-inline: var(--gutter);
+}
+
+.content > [data-marketing-container] {
+  max-width: none;
+}
+
+.content [data-marketing-detail] {
+  max-width: none;
+  padding-inline: var(--gutter);
+  padding-bottom: 0;
+}
+
+.content [data-marketing-detail] [data-marketing-container] {
+  padding-inline: 0;
+}
+
+.content [data-marketing-section] {
+  padding-block: clamp(32px, 5vw, 64px);
+  background: transparent;
+}
+
+.content [data-marketing-section]:not(:has(h1)) {
+  border-top: 1px solid var(--line);
+}
+
+.content [data-marketing-section] > [data-marketing-container]:has(> h1) {
+  max-width: none;
+  text-align: start;
+}
+
+.content h1 {
+  max-inline-size: 22ch;
+  font-size: clamp(2.375rem, 5.5vw, 4.5rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.content h1 em {
+  font-family: var(--serif);
+  font-weight: 500;
+  letter-spacing: -0.012em;
+}
+
+.content :is(h1 + p, h1 + div > p) {
+  max-inline-size: 60ch;
+}
+
+.content [data-marketing-eyebrow] {
+  color: var(--em);
+  font-size: 13px;
+  line-height: 16px;
+  letter-spacing: 0.12em;
+}
+
+.content [data-marketing-heading] :is(h2, h3),
+.content [data-cta='page'] h2 {
+  font-size: clamp(1.875rem, 3.6vw, 3rem);
+  font-weight: 550;
+  line-height: 1.1;
+  letter-spacing: -0.032em;
+}
+
+.content [data-marketing-panel] {
+  border-color: var(--line);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.content a > [data-marketing-panel] {
+  transition:
+    border-color 0.16s var(--ease),
+    background-color 0.16s var(--ease);
+}
+
+.content a:is(:hover, :focus-visible) > [data-marketing-panel] {
+  border-color: var(--em);
+  background: var(--ivory);
+}
+
+.content [data-marketing-action] {
+  min-height: 44px;
+  height: auto;
+  padding-block: 10px;
+  border-radius: 10px;
+  box-shadow: none;
+  text-align: center;
+  transition: background-color 0.16s var(--ease);
+}
+
+.content [data-marketing-action='primary'] {
+  background: var(--em);
+  color: var(--on-em);
+}
+
+.content [data-marketing-action='primary']:hover {
+  background: var(--em-h);
+}
+
+.content [data-marketing-action='secondary']:hover {
+  background: var(--ivory);
+}
+
+.content [data-marketing-container]:has(> [data-marketing-faqs]) {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: clamp(24px, 4vw, 48px);
+  max-width: none;
+}
+
+.content
+  [data-marketing-container]:has(> [data-marketing-faqs])
+  > :first-child {
+  position: static;
+  margin: 0;
+  text-align: start;
+}
+
+.content [data-marketing-faqs] {
+  gap: 0;
+  margin-top: 0;
+  border-top: 1px solid var(--line);
+}
+
+.content [data-marketing-faqs] details {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.content [data-marketing-faqs] summary {
+  min-height: 48px;
+  padding-block: 14px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.content [data-marketing-faqs] summary:hover {
+  color: var(--em);
+}
+
+.content [data-marketing-faqs] details > p {
+  margin: 0;
+  padding-bottom: 20px;
+}
+
+.content [data-cta='page'] {
+  border-top: 1px solid var(--line);
+  padding-bottom: 0;
+}
+
+.closing {
+  border-top: 1px solid var(--line);
+}
+
+.invite > p {
+  margin: 16px auto 0;
+}
+
+.main:has([data-cta='page']) .closing {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.main:has([data-cta='page']) .invite {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .content [data-marketing-container]:has(> [data-marketing-faqs]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

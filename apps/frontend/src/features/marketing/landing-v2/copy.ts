@@ -1,5 +1,8 @@
+import type { CSSProperties } from 'react';
 import { createTranslator } from 'next-intl';
 import copy from '@/i18n/locales/en/landingV2.json';
+
+export { LANDING_HOME, LANDING_REQUEST_URL } from './paths';
 
 /**
  * The new home is English-only for now: its copy lives in
@@ -18,3 +21,7 @@ export type LandingText = ReturnType<typeof landingText>;
 export function cx(...names: Array<string | false | null | undefined>) {
   return names.filter(Boolean).join(' ');
 }
+
+/** An opening block rises in on first paint, this long after the page. */
+export const enterDelay = (ms: number) =>
+  ({ '--rv-d': `${ms}ms` }) as CSSProperties;

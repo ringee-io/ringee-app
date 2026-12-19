@@ -145,12 +145,33 @@ function Field({
 }
 
 /**
+ * Class names that dress the form for another page, like the new home's
+ * request page. Each one replaces the default it names.
+ */
+export type RequestDemoFormClassNames = {
+  input?: string;
+  phone?: string;
+  invalid?: string;
+  submit?: string;
+};
+
+/**
  * The /request-demo form. Public — posts to the backend's unauthenticated
  * `POST /demo-requests` endpoint, which stores the request and emails both
  * the Ringee team and the requester. The team vets the profile and creates
  * the account directly — no meeting is scheduled.
  */
-export function RequestDemoForm() {
+export function RequestDemoForm({
+  classNames,
+  submitLabel = 'Get free access',
+  notice = 'We review every request personally and only use these details to set up your account — no spam, no sharing with third parties.'
+}: {
+  classNames?: RequestDemoFormClassNames;
+  submitLabel?: string;
+  notice?: string;
+} = {}) {
+  const input = classNames?.input ?? inputClass;
+  const invalid = classNames?.invalid ?? errorInputClass;
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success'>(
     'idle'
   );
@@ -250,7 +271,7 @@ export function RequestDemoForm() {
             type='text'
             autoComplete='given-name'
             placeholder='Jane'
-            className={cn(inputClass, errors.firstName && errorInputClass)}
+            className={cn(input, errors.firstName && invalid)}
             {...register('firstName')}
           />
         </Field>
@@ -264,7 +285,7 @@ export function RequestDemoForm() {
             type='text'
             autoComplete='family-name'
             placeholder='Doe'
-            className={cn(inputClass, errors.lastName && errorInputClass)}
+            className={cn(input, errors.lastName && invalid)}
             {...register('lastName')}
           />
         </Field>
@@ -280,7 +301,7 @@ export function RequestDemoForm() {
           type='email'
           autoComplete='email'
           placeholder='jane@acme.com'
-          className={cn(inputClass, errors.email && errorInputClass)}
+          className={cn(input, errors.email && invalid)}
           {...register('email')}
         />
       </Field>
@@ -306,8 +327,8 @@ export function RequestDemoForm() {
               onBlur={field.onBlur}
               placeholder='Enter your phone number'
               className={cn(
-                phoneInputClass,
-                errors.phoneNumber && errorInputClass
+                classNames?.phone ?? phoneInputClass,
+                errors.phoneNumber && invalid
               )}
             />
           )}
@@ -326,7 +347,7 @@ export function RequestDemoForm() {
           autoComplete='url'
           inputMode='url'
           placeholder='acme.com or linkedin.com/in/janedoe'
-          className={cn(inputClass, errors.companyWebsite && errorInputClass)}
+          className={cn(input, errors.companyWebsite && invalid)}
           {...register('companyWebsite')}
         />
       </Field>
@@ -341,9 +362,9 @@ export function RequestDemoForm() {
             <select
               id='demo-users'
               className={cn(
-                inputClass,
+                input,
                 'appearance-none pr-10',
-                errors.numberOfUsers && errorInputClass
+                errors.numberOfUsers && invalid
               )}
               defaultValue=''
               {...register('numberOfUsers')}
@@ -372,9 +393,9 @@ export function RequestDemoForm() {
             <select
               id='demo-referral'
               className={cn(
-                inputClass,
+                input,
                 'appearance-none pr-10',
-                errors.referralSource && errorInputClass
+                errors.referralSource && invalid
               )}
               defaultValue=''
               {...register('referralSource')}
@@ -423,7 +444,10 @@ export function RequestDemoForm() {
       <button
         type='submit'
         disabled={status === 'submitting'}
-        className='focus-visible:ring-offset-background inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 text-sm font-semibold text-white shadow-lg shadow-emerald-700/20 transition-all hover:bg-emerald-700/90 hover:shadow-xl hover:shadow-emerald-700/30 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60'
+        className={
+          classNames?.submit ??
+          'focus-visible:ring-offset-background inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 text-sm font-semibold text-white shadow-lg shadow-emerald-700/20 transition-all hover:bg-emerald-700/90 hover:shadow-xl hover:shadow-emerald-700/30 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60'
+        }
       >
         {status === 'submitting' ? (
           <>
@@ -432,15 +456,14 @@ export function RequestDemoForm() {
           </>
         ) : (
           <>
-            Get free access
+            {submitLabel}
             <ArrowRight className='h-4 w-4' aria-hidden />
           </>
         )}
       </button>
 
       <p className='text-muted-foreground text-center text-xs text-pretty'>
-        We review every request personally and only use these details to set up
-        your account — no spam, no sharing with third parties.
+        {notice}
       </p>
     </form>
   );

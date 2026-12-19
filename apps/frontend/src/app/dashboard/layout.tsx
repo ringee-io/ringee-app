@@ -1,6 +1,7 @@
 import KBar from '@ringee/frontend-shared/components/kbar';
 import AppMainSidebar from '@/components/layout/app.main.sidebar';
 import ClerkAppProvider from '@/components/layout/clerk-app-provider';
+import { DashboardOfferBanner } from '@/components/layout/dashboard-offer-banner';
 // import Header from '@/components/layout/header';
 import {
   SidebarInset,
@@ -11,7 +12,6 @@ import { DialerShortcutView } from '@/features/calls/components/dialer.shortcut.
 import { VoiceAgentsRail } from '@/features/ai-voice-agents/automations/components/voice-agents-rail';
 import { OnboardingGuideWrapper } from '@/features/onboarding/components/onboarding-guide-wrapper';
 import { AccountLockdownProvider } from '@/features/security';
-import { OfferBanner } from '@/features/offers';
 import { CreditBalanceLoader } from '@/features/credit/components/credit-balance-loader';
 import { cookies } from 'next/headers';
 import { currentUser } from '@clerk/nextjs/server';
@@ -45,10 +45,9 @@ export default async function DashboardLayout({
             {/* min-w-0: the page shrinks beside the voice agents strip
                 instead of pushing it off screen. */}
             <SidebarInset className='min-w-0'>
-              {/* Above the header on purpose: an offer banner shifts the whole
-                  dashboard down rather than competing with the toolbar. Renders
-                  nothing when no offer applies. */}
-              <OfferBanner placement='TOP_BANNER' />
+              {/* The banner sits above the toolbar and reports its height to
+                  PageContainer. */}
+              <DashboardOfferBanner />
               {/* <Header /> */}
               {/* The toolbar and the gap below fit the 52px that PageContainer
                   reserves above its scroll area. */}

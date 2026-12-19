@@ -59,7 +59,10 @@ export function FaqSection({
             description={description}
           />
         )}
-        <div className={cn('flex flex-col gap-3', !split && 'mt-10')}>
+        <div
+          data-marketing-faqs
+          className={cn('flex flex-col gap-3', !split && 'mt-10')}
+        >
           {faqs.map((faq) => (
             <details
               key={faq.question}

@@ -3,8 +3,9 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, ChevronDown } from 'lucide-react';
-import { PRICING, REQUEST_DEMO_URL } from '../site';
-import { cx } from './copy';
+import { PRICING } from '../site';
+import { cx, LANDING_REQUEST_URL } from './copy';
+import { LandingLink } from './navigate';
 import s from './landing.module.css';
 
 const money = new Intl.NumberFormat('en-US', {
@@ -44,9 +45,9 @@ export function PricingActions() {
   return (
     <>
       <div className={s.prA} data-rv=''>
-        <a className={s.btn} href={REQUEST_DEMO_URL} data-access>
+        <LandingLink className={s.btn} href={LANDING_REQUEST_URL} data-access>
           {t('request')} <ArrowRight className={s.ic} aria-hidden />
-        </a>
+        </LandingLink>
         <button
           type='button'
           className={s.lk}
@@ -57,12 +58,12 @@ export function PricingActions() {
           <span>{t('compare')}</span>
           <ChevronDown className={cx(s.ic, s.cv)} aria-hidden />
         </button>
-        <a className={cx(s.lk, s.dim)} href='/phone-numbers'>
+        <LandingLink className={cx(s.lk, s.dim)} href='/phone-numbers'>
           <span>{t('rates')}</span>
-        </a>
-        <a className={cx(s.lk, s.dim)} href='/pricing'>
+        </LandingLink>
+        <LandingLink className={cx(s.lk, s.dim)} href='/pricing'>
           <span>{t('details')}</span>
-        </a>
+        </LandingLink>
       </div>
       <div className={s.calc} id={`${id}-calc`} hidden={!open}>
         <div>

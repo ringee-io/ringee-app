@@ -13,15 +13,10 @@ import {
   X
 } from 'lucide-react';
 import { AskAi } from '../components/ask-ai';
-import {
-  CONTACT_PHONE,
-  DOCS_URL,
-  REQUEST_DEMO_URL,
-  SIGN_IN_URL,
-  SOURCE_LICENSE
-} from '../site';
-import { cx } from './copy';
+import { CONTACT_PHONE, DOCS_URL, SIGN_IN_URL, SOURCE_LICENSE } from '../site';
+import { cx, LANDING_REQUEST_URL } from './copy';
 import { RingeeLogo } from './logo';
+import { LandingLink } from './navigate';
 import { useShell } from './shell';
 import s from './landing.module.css';
 
@@ -41,21 +36,33 @@ function Item({
   icon?: ReactNode;
 }) {
   return (
-    <a className={s.mi} href={href}>
+    <LandingLink className={s.mi} href={href}>
       {icon && <span className={s.tl}>{icon}</span>}
       <span>
         <b>{title}</b>
         <small>{note}</small>
       </span>
-    </a>
+    </LandingLink>
   );
 }
 
 /**
  * Sticky header. "Request access" joins it once the opening's button has gone
  * past the top, and leaves while any other access button is on screen.
+ *
+ * On another page of the preview, `home` is the home's path: the logo and the
+ * section links lead back to it. The request page itself goes without the
+ * button (`request={false}`).
  */
-export function Header() {
+export function Header({
+  home = '',
+  request = true,
+  pageLinks = false
+}: {
+  home?: string;
+  request?: boolean;
+  pageLinks?: boolean;
+}) {
   const t = useTranslations('nav');
   const { openDemo } = useShell();
   const bar = useRef<HTMLElement>(null);
@@ -70,7 +77,7 @@ export function Header() {
     if (!page) return;
     const update = () => {
       const hero = page.querySelector('[data-hero-cta]');
-      const past = hero ? hero.getBoundingClientRect().bottom < BAR : false;
+      const past = !hero || hero.getBoundingClientRect().bottom < BAR;
       const height = window.innerHeight;
       const anyIn = Array.from(page.querySelectorAll('[data-access]')).some(
         (button) => {
@@ -158,9 +165,13 @@ export function Header() {
     >
       <div className={cx(s.w, s.hdIn)}>
         <div className={s.hdL}>
-          <a href='#top' className={s.logo} aria-label={t('home')}>
+          <LandingLink
+            href={home || '#top'}
+            className={s.logo}
+            aria-label={t('home')}
+          >
             <RingeeLogo />
-          </a>
+          </LandingLink>
         </div>
         <nav
           id='landing-nav'
@@ -245,15 +256,24 @@ export function Header() {
               </div>
             </>
           )}
-          <a className={s.nv} href='#ai-voice-agents'>
+          <LandingLink
+            className={s.nv}
+            href={pageLinks ? '/ai-voice-agents' : `${home}#ai-voice-agents`}
+          >
             {t('voiceAgents')}
-          </a>
-          <a className={s.nv} href='#integrations'>
+          </LandingLink>
+          <LandingLink
+            className={s.nv}
+            href={pageLinks ? '/integrations' : `${home}#integrations`}
+          >
             {t('integrations')}
-          </a>
-          <a className={s.nv} href='#team-pricing'>
+          </LandingLink>
+          <LandingLink
+            className={s.nv}
+            href={pageLinks ? '/pricing' : `${home}#team-pricing`}
+          >
             {t('pricing')}
-          </a>
+          </LandingLink>
           {menu(
             'resources',
             t('resources'),
@@ -300,9 +320,14 @@ export function Header() {
           )}
         </nav>
         <div className={s.hdR}>
-          <a className={cx(s.btn, s.sm, s.hdCta)} href={REQUEST_DEMO_URL}>
-            {t('request')} <ArrowRight className={s.ic} aria-hidden />
-          </a>
+          {request && (
+            <LandingLink
+              className={cx(s.btn, s.sm, s.hdCta)}
+              href={LANDING_REQUEST_URL}
+            >
+              {t('request')} <ArrowRight className={s.ic} aria-hidden />
+            </LandingLink>
+          )}
           <a className={s.login} href={SIGN_IN_URL}>
             {t('login')}
           </a>

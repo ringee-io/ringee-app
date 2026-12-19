@@ -11,7 +11,7 @@ import {
   IconShieldCheck
 } from '@tabler/icons-react';
 import Image from 'next/image';
-import Link from 'next/link';
+import { MarketingLink as Link } from '@/features/marketing/components/marketing-link';
 
 const SUPPORT_EMAIL = 'hello@ringee.io';
 

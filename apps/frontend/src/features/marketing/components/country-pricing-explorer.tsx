@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
+import { MarketingLink as Link } from '@/features/marketing/components/marketing-link';
 import { ArrowRight, Search } from 'lucide-react';
 
 /**

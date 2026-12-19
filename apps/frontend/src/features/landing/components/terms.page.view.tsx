@@ -1,6 +1,7 @@
 'use client';
 
 import { Separator } from '@ringee/frontend-shared/components/ui/separator';
+import { MarketingLink } from '@/features/marketing/components/marketing-link';
 
 export default function TermsPageView() {
   return (
@@ -95,12 +96,12 @@ export default function TermsPageView() {
       </p>
       <p className='mb-6'>
         Your use of Ringee.io is also governed by our{' '}
-        <a
+        <MarketingLink
           href='/privacy'
           className='text-primary underline underline-offset-4'
         >
           Privacy Policy
-        </a>
+        </MarketingLink>
         , which describes how we handle your personal data and communication
         records.
       </p>

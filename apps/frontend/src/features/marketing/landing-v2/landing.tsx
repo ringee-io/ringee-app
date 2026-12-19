@@ -1,18 +1,20 @@
-import Image from 'next/image';
-import type { CSSProperties, ReactNode } from 'react';
-import { ArrowRight, ArrowUpRight, Play, Plus, Star } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ArrowUpRight, Play, Star } from 'lucide-react';
 import { SupportChat } from '@/components/layout/support-chat';
 import { AskAi } from '../components/ask-ai';
-import { TRUSTED_COMPANIES } from '../components/trusted-by';
 import { WALL_OF_LOVE } from '../content/wall-of-love';
-import { PRICING, REQUEST_DEMO_URL } from '../site';
+import { PRICING } from '../site';
 import { Assistants } from './assistants';
 import { CampaignTabs } from './campaign';
-import { cx, landingText } from './copy';
+import { cx, landingText, LANDING_REQUEST_URL } from './copy';
+import { CustomerLogos } from './customers';
 import { DemoVideo, WatchDemo } from './demo';
 import { FollowUpFlow } from './follow-up';
 import { Header } from './header';
+import { InteractiveTour } from './interactive-tour';
+import { LandingLink } from './navigate';
 import { IntegrationsDiagram } from './integrations';
+import { Arrow, Faq, Heading } from './parts';
 import { PricingActions } from './pricing';
 import { LandingShell } from './shell';
 import { SiteFooter } from './site-footer';
@@ -20,62 +22,6 @@ import { TopBanner } from './top-banner';
 import { VoiceSample } from './voice';
 import { Wordmark } from './wordmark';
 import s from './landing.module.css';
-
-/** The Supademo click-through of a call that ends with a demo booked. */
-const TOUR_URL =
-  'https://app.supademo.com/embed/cmxsv4xya0bs1qmigl1kg5cwy?embed_v=2';
-
-/** The opening rises in on first paint, each block a little after the last. */
-const delay = (ms: number) => ({ '--rv-d': `${ms}ms` }) as CSSProperties;
-
-/** Customers on the strip, each at the height that matches the others optically. */
-const CUSTOMERS: Array<{ name: string; maxHeight: number; maxWidth?: number }> =
-  [
-    { name: 'Addiuva', maxHeight: 32 },
-    { name: 'Digital Cambium', maxHeight: 34 },
-    { name: 'FraudOps', maxHeight: 28 },
-    { name: 'HandelNine', maxHeight: 28 },
-    { name: 'Isle Cebu', maxHeight: 18, maxWidth: 190 }
-  ];
-
-const QUESTIONS = [
-  'solo',
-  'cost',
-  'ai',
-  'carrier',
-  'install',
-  'access'
-] as const;
-
-function Heading({
-  eyebrow,
-  title,
-  intro
-}: {
-  eyebrow: string;
-  title: string;
-  intro: string;
-}) {
-  return (
-    <div className={cx(s.sh, s.rx)}>
-      <div>
-        <p className={s.eyb} data-rv=''>
-          {eyebrow}
-        </p>
-        <h2 className={s.h2} data-rv=''>
-          {title}
-        </h2>
-      </div>
-      <p className={s.intro} data-rv='140'>
-        {intro}
-      </p>
-    </div>
-  );
-}
-
-function Arrow() {
-  return <ArrowRight className={s.ic} aria-hidden />;
-}
 
 /**
  * The new ringee.io home, «Book the meeting before you hang up», from the
@@ -99,13 +45,11 @@ export function LandingPage({ className }: { className?: string }) {
         <section className={cx(s.w, s.hero)}>
           <div className={cx(s.hz, s.rx)}>
             <div className={s.hzL}>
-              <p className={cx(s.eyb, s.enter)} style={delay(0)}>
-                {t('hero.eyebrow')}
-              </p>
-              <h1 className={cx(s.h1, s.enter)} style={delay(70)}>
+              <p className={s.eyb}>{t('hero.eyebrow')}</p>
+              <h1 className={s.h1}>
                 {t('hero.title')} <em>{t('hero.accent')}</em>
               </h1>
-              <div className={cx(s.priceL, s.enter)} style={delay(140)}>
+              <div className={s.priceL}>
                 <a className={cx(s.lk, s.dim)} href='#team-pricing'>
                   <span>
                     {t('hero.price', { price: PRICING.organization.price })}
@@ -115,19 +59,17 @@ export function LandingPage({ className }: { className?: string }) {
               </div>
             </div>
             <div className={s.hzR}>
-              <p className={cx(s.lede, s.enter)} style={delay(140)}>
-                {t('hero.lede')}
-              </p>
-              <div className={cx(s.actsW, s.enter)} style={delay(210)}>
+              <p className={s.lede}>{t('hero.lede')}</p>
+              <div className={s.actsW}>
                 <div className={s.acts}>
-                  <a
+                  <LandingLink
                     className={s.btn}
-                    href={REQUEST_DEMO_URL}
+                    href={LANDING_REQUEST_URL}
                     data-access
                     data-hero-cta
                   >
                     {t('hero.request')} <Arrow />
-                  </a>
+                  </LandingLink>
                   <WatchDemo className={s.pl}>
                     <i>
                       <Play className={cx(s.ic, s.f)} aria-hidden />
@@ -140,16 +82,9 @@ export function LandingPage({ className }: { className?: string }) {
             </div>
           </div>
 
-          <div className={s.tourC}>
-            <div className={cx(s.sdmP, s.enterShot)} style={delay(280)}>
-              <iframe
-                src={TOUR_URL}
-                title={t('tour.frame')}
-                allow='fullscreen'
-                allowFullScreen
-              />
-            </div>
-            <div className={cx(s.hcCap, s.enter)} style={delay(520)}>
+          <div className={s.tourC} id='product-tour'>
+            <InteractiveTour title={t('tour.frame')} label={t('tour.start')} />
+            <div className={s.hcCap}>
               <span>{t('tour.caption')}</span>
               <WatchDemo className={s.lk}>
                 <span>{t('tour.full')}</span>
@@ -158,51 +93,20 @@ export function LandingPage({ className }: { className?: string }) {
             </div>
           </div>
 
-          <div
-            className={cx(s.cl, s.rx)}
-            role='group'
-            aria-label={t('clients.label')}
-          >
-            <p className={s.enter} style={delay(600)}>
-              {t('clients.teams')}
-            </p>
-            <ul>
-              {CUSTOMERS.map((customer, k) => {
-                const company = TRUSTED_COMPANIES.find(
-                  (item) => item.name === customer.name
-                );
-                if (!company) return null;
-                return (
-                  <li
-                    key={customer.name}
-                    className={s.enter}
-                    style={delay(640 + k * 70)}
-                  >
-                    <Image
-                      src={company.darkLogo}
-                      alt={company.name}
-                      width={company.width}
-                      height={company.height}
-                      sizes='190px'
-                      style={{
-                        maxHeight: customer.maxHeight,
-                        maxWidth: customer.maxWidth
-                      }}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-          <p
-            className={cx(s.whof, s.enter)}
-            style={delay(900)}
-            id='who-its-for'
-          >
+          <CustomerLogos />
+          <p className={s.whof} id='who-its-for' data-rv=''>
             {t.rich('clients.whoFor', {
-              sales: (chunks) => <a href='/use-cases/sdr-teams'>{chunks}</a>,
-              agencies: (chunks) => <a href='/use-cases/agencies'>{chunks}</a>,
-              solo: (chunks) => <a href='/use-cases/freelancers'>{chunks}</a>
+              sales: (chunks) => (
+                <LandingLink href='/use-cases/sdr-teams'>{chunks}</LandingLink>
+              ),
+              agencies: (chunks) => (
+                <LandingLink href='/use-cases/agencies'>{chunks}</LandingLink>
+              ),
+              solo: (chunks) => (
+                <LandingLink href='/use-cases/freelancers'>
+                  {chunks}
+                </LandingLink>
+              )
             })}
           </p>
         </section>
@@ -215,19 +119,22 @@ export function LandingPage({ className }: { className?: string }) {
           />
           <CampaignTabs />
           <div className={s.more} data-rv=''>
-            <a className={s.lk} href='/sales-dialer'>
+            <LandingLink className={s.lk} href='/sales-dialer'>
               <span>{t('campaign.explore')}</span>
               <Arrow />
-            </a>
-            <a className={cx(s.lk, s.dim)} href='/features/outbound-calling'>
+            </LandingLink>
+            <LandingLink
+              className={cx(s.lk, s.dim)}
+              href='/features/outbound-calling'
+            >
               <span>{t('campaign.countries')}</span>
-            </a>
-            <a className={cx(s.lk, s.dim)} href='/phone-numbers'>
+            </LandingLink>
+            <LandingLink className={cx(s.lk, s.dim)} href='/phone-numbers'>
               <span>{t('campaign.numbers')}</span>
-            </a>
-            <a className={cx(s.lk, s.dim)} href='/features'>
+            </LandingLink>
+            <LandingLink className={cx(s.lk, s.dim)} href='/features'>
               <span>{t('campaign.features')}</span>
-            </a>
+            </LandingLink>
           </div>
         </section>
 
@@ -250,10 +157,10 @@ export function LandingPage({ className }: { className?: string }) {
           />
           <IntegrationsDiagram />
           <div className={s.igA} data-rv=''>
-            <a className={s.lk} href='/integrations'>
+            <LandingLink className={s.lk} href='/integrations'>
               <span>{t('integrations.see')}</span>
               <Arrow />
-            </a>
+            </LandingLink>
             <p>{t('integrations.also')}</p>
           </div>
         </section>
@@ -317,9 +224,13 @@ export function LandingPage({ className }: { className?: string }) {
                   <span>{t('quote.read')}</span>
                   <ArrowUpRight className={s.ic} aria-hidden />
                 </a>
-                <a className={cx(s.lk, s.dim)} href='/wall-of-love' data-rv=''>
+                <LandingLink
+                  className={cx(s.lk, s.dim)}
+                  href='/wall-of-love'
+                  data-rv=''
+                >
                   <span>{t('quote.more')}</span>
-                </a>
+                </LandingLink>
               </figcaption>
             </figure>
           </section>
@@ -370,40 +281,19 @@ export function LandingPage({ className }: { className?: string }) {
           <PricingActions />
         </section>
 
-        <section className={cx(s.w, s.sec)} id='faq'>
-          <div className={cx(s.fq, s.rx)}>
-            <div className={s.fqL}>
-              <p className={s.eyb} data-rv=''>
-                {t('faq.eyebrow')}
-              </p>
-              <h2 className={s.h2} data-rv=''>
-                {t('faq.title')}
-              </h2>
-              <a className={s.lk} href='/support' data-rv=''>
-                <span>{t('faq.support')}</span>
-                <Arrow />
-              </a>
-            </div>
-            <div>
-              {QUESTIONS.map((key) => (
-                <details key={key} data-rv=''>
-                  <summary>
-                    {t(`faq.${key}`)}
-                    <Plus className={s.ic} aria-hidden />
-                  </summary>
-                  <p>{t(`faq.${key}Answer`)}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
+        <Faq />
 
         <section className={cx(s.w, s.cz, s.rx)}>
           <h2 data-rv=''>{t('closing.title')}</h2>
           <p data-rv=''>{t('closing.text')}</p>
-          <a className={s.btn} href={REQUEST_DEMO_URL} data-access data-rv=''>
+          <LandingLink
+            className={s.btn}
+            href={LANDING_REQUEST_URL}
+            data-access
+            data-rv=''
+          >
             {t('closing.request')} <Arrow />
-          </a>
+          </LandingLink>
           <p className={s.fine} data-rv=''>
             {t('closing.fine')}
           </p>
