@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { localizedHref, marketingLocaleFromPath } from '../locale';
 import { useMarketingLocale } from '../locale.client';
-import { isLandingPath } from './paths';
+import { LANDING_REQUEST_URL, isLandingPath } from './paths';
 
 /**
  * Moving between marketing pages without reloading: the light home and the
@@ -153,6 +153,7 @@ export function LandingLink({
     const englishFallback =
       destination.startsWith('/') &&
       !destination.startsWith('//') &&
+      destination !== LANDING_REQUEST_URL &&
       locale === 'es' &&
       marketingLocaleFromPath(destination) === 'en';
     return (

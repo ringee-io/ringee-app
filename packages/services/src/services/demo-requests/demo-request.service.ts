@@ -3,6 +3,7 @@ import { DemoRequestRepository } from "@ringee/database";
 import {
   OrchestratorService,
   ResendProvider,
+  sanitizeAcquisitionLandingPath,
   wasEmailAccepted,
 } from "@ringee/platform";
 import { apiConfiguration } from "@ringee/configuration";
@@ -89,10 +90,15 @@ export class DemoRequestService {
       return { ok: true };
     }
 
-    const request = await this.demoRequestRepository.create(data);
-    await this.analytics.recordAccessRequest(request.id, request.createdAt, {
-      landingPath: input.landingPath,
-      channel: input.acquisitionChannel,
+    const request = await this.demoRequestRepository.create({
+      ...data,
+      ...(this.analytics.enabled && {
+        landingPath: sanitizeAcquisitionLandingPath(input.landingPath),
+        acquisitionChannel:
+          ["organic_search", "paid", "referral", "direct", "campaign"].find(
+            (channel) => channel === input.acquisitionChannel,
+          ) ?? "unknown",
+      }),
     });
 
     // The confirmation goes first, so it reaches the requester before the

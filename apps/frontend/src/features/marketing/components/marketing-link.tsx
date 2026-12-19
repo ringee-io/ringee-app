@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ComponentProps } from 'react';
 import { localizedHref, marketingLocaleFromPath } from '../locale';
 import { useMarketingLocale } from '../locale.client';
+import { REQUEST_DEMO_URL } from '../site';
 
 /**
  * App Router preserves layouts on client navigation. Crossing the marketing
@@ -22,14 +23,15 @@ export function MarketingLink({ href, ...props }: ComponentProps<typeof Link>) {
       props.hrefLang || marketingLocaleFromPath(path) === 'es'
         ? href
         : localizedHref(href, locale);
-    const targetLocale = marketingLocaleFromPath(target.split(/[?#]/, 1)[0]);
+    const destination = target.split(/[?#]/, 1)[0];
+    const targetLocale = marketingLocaleFromPath(destination);
     if (targetLocale !== locale) {
       return (
         <a {...props} href={target}>
           {props.children}
-          {locale === 'es' && !props.hrefLang && (
-            <small className='ml-1 opacity-70'>(EN)</small>
-          )}
+          {locale === 'es' &&
+            destination !== REQUEST_DEMO_URL &&
+            !props.hrefLang && <small className='ml-1 opacity-70'>(EN)</small>}
         </a>
       );
     }

@@ -36,6 +36,8 @@ const VERIFIED: DemoRequest = {
   teamNotifiedAt: null,
   clerkUserId: null,
   accountCreatedAt: null,
+  landingPath: null,
+  acquisitionChannel: null,
   notifiedAt: null,
   createdAt: new Date("2026-10-10T12:00:00Z"),
 };

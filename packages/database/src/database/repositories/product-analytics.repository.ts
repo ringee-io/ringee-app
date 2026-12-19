@@ -526,6 +526,28 @@ export class ProductAnalyticsRepository {
     });
   }
 
+  submittedAccessRequestsAfter(
+    cursor: ProductAnalyticsCursorPosition,
+    upTo: Date,
+    take: number,
+  ) {
+    return this.prisma.demoRequest.findMany({
+      where: {
+        acquisitionChannel: { not: null },
+        createdAt: { lte: upTo },
+        ...after("createdAt", cursor),
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take,
+      select: {
+        id: true,
+        createdAt: true,
+        landingPath: true,
+        acquisitionChannel: true,
+      },
+    });
+  }
+
   approvedAccessRequestsAfter(
     cursor: ProductAnalyticsCursorPosition,
     upTo: Date,
@@ -533,6 +555,7 @@ export class ProductAnalyticsRepository {
   ) {
     return this.prisma.demoRequest.findMany({
       where: {
+        acquisitionChannel: { not: null },
         accountCreatedAt: { lte: upTo },
         ...after("accountCreatedAt", cursor),
       },

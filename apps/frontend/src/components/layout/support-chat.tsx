@@ -3,7 +3,7 @@
 import { CrispChat } from '@ringee/frontend-shared/components/crisp-chat';
 import { MessageCircle } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { useLocale } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { getIntercomAppId } from './intercom-config';
 
@@ -20,16 +20,14 @@ const IntercomChat = dynamic(
  */
 export function SupportChat() {
   const [activated, setActivated] = useState(false);
-  const locale = useLocale();
+  const t = useTranslations('common');
   if (!getIntercomAppId()) return <CrispChat />;
   if (activated) return <IntercomChat openOnMount />;
 
   return (
     <button
       type='button'
-      aria-label={
-        locale.startsWith('es') ? 'Abrir chat de soporte' : 'Open support chat'
-      }
+      aria-label={t('openSupportChat')}
       className='fixed right-5 bottom-5 z-50 grid size-12 place-items-center rounded-full bg-emerald-700 text-white shadow-lg focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2'
       onClick={() => setActivated(true)}
     >

@@ -11,6 +11,8 @@ export interface CreateDemoRequestData {
   numberOfUsers: string;
   referralSource: string;
   country?: string | null;
+  landingPath?: string | null;
+  acquisitionChannel?: string | null;
 }
 
 /**

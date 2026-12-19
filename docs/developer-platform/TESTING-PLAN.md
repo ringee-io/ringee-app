@@ -60,7 +60,7 @@ integrationId, data`; AI-call events carry `agent`, `externalId`, `user`, `call`
 
 ### 2.3 Template replay
 
-For each of the twelve commercial templates, replay currently checks operation
+For each distributed commercial template, replay currently checks operation
 names against the route fixture, emitted event names and literal `!==` capability
 guards (including the known D-07 exceptions). Other guards, including `=== true`
 refusals, are not checked. This needs no n8n instance. It does not

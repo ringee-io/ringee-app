@@ -89,6 +89,7 @@ const RETENTION_MS = 30 * 24 * 60 * 60_000;
 
 type ProjectionSource =
   | "signups"
+  | "access_request_submissions"
   | "access_request_approvals"
   | "organizations"
   | "credit_topups"
@@ -101,6 +102,7 @@ type ProjectionSource =
 
 const PROJECTION_SOURCES: ProjectionSource[] = [
   "signups",
+  "access_request_submissions",
   "access_request_approvals",
   "organizations",
   "credit_topups",
@@ -137,9 +139,9 @@ const RESOLUTION_RESULTS = new Set([
  * orchestrator drain ships them with the original time and a UUID derived from
  * the evidence key, which the provider deduplicates on.
  *
- * Nothing here can fail, slow or retry a call, booking, activation or charge:
- * every public method swallows its own failures, and with no project
- * configured nothing is stored or sent.
+ * Delivery is independent of calls, bookings, activations and charges. A
+ * paid-subscription webhook can retry recording its fact before acknowledging
+ * receipt. With no project configured nothing is stored or sent.
  */
 @Injectable()
 export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
@@ -185,64 +187,27 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  recordAccessRequest(
-    id: string,
-    occurredAt: Date,
-    attribution: { landingPath?: string | null; channel?: string | null },
-  ): Promise<void> {
-    const { landingPath, channel } = attribution;
-    const knownChannel = [
-      "organic_search",
-      "paid",
-      "referral",
-      "direct",
-      "campaign",
-    ].find((value) => value === channel);
-    const safePath =
-      landingPath &&
-      landingPath.length <= 64 &&
-      /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+){0,3})?$/.test(landingPath) &&
-      !/\d{6}|^\/(?:c|auth|dashboard|backoffice|infra|api|cli)(?:\/|$)/.test(
-        landingPath,
-      );
-
-    return this.record({
-      event: "access_request_submitted",
-      key: id,
-      occurredAt,
-      workspace: null,
-      properties: {
-        access_request_id: id,
-        landing_path: safePath ? landingPath : null,
-        acquisition_channel: knownChannel ?? "unknown",
-      },
-    });
-  }
-
+  /** Persist before acknowledging the signed payment delivery so failures replay. */
   async recordOrganizationSubscriptionPaid(
     invoiceId: string,
     userId: string,
     occurredAt: Date,
   ): Promise<void> {
     if (!this.enabled) return;
-    try {
-      const request = await this.repo.approvedAccessRequestForUser(
-        userId,
-        occurredAt,
-      );
-      if (!request) return;
-      await this.record({
+    const request = await this.repo.approvedAccessRequestForUser(
+      userId,
+      occurredAt,
+    );
+    if (!request) return;
+    await this.repo.recordMany([
+      this.toRow({
         event: "organization_subscription_paid",
         key: invoiceId,
         occurredAt,
         workspace: null,
         properties: { access_request_id: request.id },
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Subscription acquisition attribution failed: ${normalizeErrorCode(error)}`,
-      );
-    }
+      }),
+    ]);
   }
 
   /** The stored shape of a fact: envelope, allowlisted properties, groups. */
@@ -508,10 +473,13 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
     upTo: Date,
   ): Promise<number> {
     const stored = await this.repo.getCursor(source);
-    // First run: start from now rather than replaying history the provider
-    // never had. Backfills are an explicit, separate decision.
+    // Acquisition reads only rows marked at submission. Start before those
+    // rows so submissions and approvals before the worker starts are covered.
+    const trackedAccessRequests =
+      source === "access_request_submissions" ||
+      source === "access_request_approvals";
     const cursor: ProductAnalyticsCursorPosition = stored ?? {
-      at: upTo,
+      at: trackedAccessRequests ? new Date(0) : upTo,
       id: null,
     };
     const lateKey = `${source}:late`;
@@ -572,6 +540,27 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
             occurredAt: row.createdAt,
             workspace: { userId: row.id, organizationId: null },
             humanUserId: row.id,
+          })),
+          last: lastOf(rows, (row) => row.createdAt),
+        };
+      }
+      case "access_request_submissions": {
+        const rows = await this.repo.submittedAccessRequestsAfter(
+          cursor,
+          upTo,
+          take,
+        );
+        return {
+          facts: rows.map((row) => ({
+            event: "access_request_submitted" as const,
+            key: row.id,
+            occurredAt: row.createdAt,
+            workspace: null,
+            properties: {
+              access_request_id: row.id,
+              landing_path: row.landingPath,
+              acquisition_channel: row.acquisitionChannel,
+            },
           })),
           last: lastOf(rows, (row) => row.createdAt),
         };

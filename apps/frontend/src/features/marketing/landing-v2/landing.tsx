@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { ArrowUpRight, Play, Star } from 'lucide-react';
-import { SupportChat } from '@/components/layout/support-chat';
 import { AskAi } from '../components/ask-ai';
 import { WALL_OF_LOVE } from '../content/wall-of-love';
 import type { MarketingLocale } from '../locale';
@@ -365,10 +364,7 @@ export async function LandingPage({
       </main>
       <SiteFooter locale={locale} />
       <DemoVideo />
-      {/* The same floating controls as the rest of the marketing site:
-          Ask AI centred at the bottom, the support chat in its corner. */}
       <AskAi />
-      <SupportChat />
     </LandingShell>
   );
 }

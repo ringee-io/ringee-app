@@ -1812,7 +1812,7 @@ describe("n8n template replay (COMPATIBILITY §3.9)", () => {
     ).nodes,
   }));
 
-  it("reads all twelve commercial templates", () => {
+  it("matches the commercial template inventory", () => {
     assert.equal(files.length, contract.templates.count);
   });
 

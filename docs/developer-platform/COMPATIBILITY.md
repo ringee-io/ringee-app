@@ -159,10 +159,11 @@ lead.qualified, lead.disqualified`.
   `call.outcome.updated` is not published for agent-only outcomes, so templates
   wait and read the result.
 
-### 3.9 The twelve commercial templates
+### 3.9 Commercial workflow templates
 
-Read from `../n8n-nodes-ringee/workflows/commercial/*/workflow.json` (the
-website copies on `main` are prettier-formatted equivalents).
+Ringee distributes these templates under
+`apps/frontend/public/integrations/n8n/workflows/commercial/`. The first twelve
+were sourced from `../n8n-nodes-ringee/workflows/commercial/*/workflow.json`.
 
 | Template                         | Ringee operations                                                                    | Trigger events                      | Direct capability check |
 | -------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------- | ----------------------- |
@@ -178,6 +179,7 @@ website copies on `main` are prettier-formatted equivalents).
 | 10 Authorized payment reminders  | Same as 02                                                                           | —                                   | Yes                     |
 | 11 Controlled sheet calling      | Same as 02                                                                           | —                                   | Yes                     |
 | 12 Sales call performance report | Call Get Many                                                                        | —                                   | No                      |
+| 13 Odoo contact call review      | Call Get                                                                             | —                                   | No                      |
 
 ### 3.10 Unreleased candidate (0.2.0-rc.1)
 

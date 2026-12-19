@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type {
   FollowUpActivationRepository,
+  ProductAnalyticsCursorPosition,
   ProductAnalyticsRepository,
 } from "@ringee/database";
 import type {
@@ -318,6 +319,7 @@ describe("ProductAnalyticsService — projection", () => {
     const { service, recorded } = build({
       repo: {
         organizationsAfter: none,
+        submittedAccessRequestsAfter: none,
         approvedAccessRequestsAfter: none,
         topupsAfter: none,
         grantsAfter: none,
@@ -363,24 +365,87 @@ describe("ProductAnalyticsService — access acquisition", () => {
   const requestId = "55555555-5555-4555-8555-555555555555";
   const occurredAt = new Date("2026-12-19T10:00:00Z");
 
-  it("keeps the public path and channel and drops private paths", async () => {
-    const { service, recorded } = build();
-    await service.recordAccessRequest(requestId, occurredAt, {
-      landingPath: "/es/numero-de-estados-unidos",
-      channel: "organic_search",
-    });
-    await service.recordAccessRequest(requestId, occurredAt, {
-      landingPath: "/c/private?email=example@example.invalid",
-      channel: "made-up",
-    });
-    assert.equal(recorded[0]?.properties.access_request_id, requestId);
+  it("preserves exact public paths and drops arbitrary user-supplied slugs", () => {
+    const { service } = build();
+    const path = (landingPath: string) =>
+      service.toRow({
+        event: "access_request_submitted",
+        key: requestId,
+        occurredAt,
+        workspace: null,
+        properties: { landing_path: landingPath },
+      }).properties.landing_path;
+    const guide = "/guides/ringee-open-source-self-hosted-security";
+    assert.equal(path(guide), guide);
     assert.equal(
-      recorded[0]?.properties.landing_path,
+      path("/es/numero-de-estados-unidos"),
       "/es/numero-de-estados-unidos",
     );
-    assert.equal(recorded[0]?.properties.acquisition_channel, "organic_search");
-    assert.equal(recorded[1]?.properties.landing_path, null);
-    assert.equal(recorded[1]?.properties.acquisition_channel, "unknown");
+    assert.equal(path("/guides/internal-customer-label"), null);
+    assert.equal(path(`${guide}?token=example`), null);
+    assert.equal(path("/c/private"), null);
+  });
+
+  it("projects requests and approvals before the first tick and retries missing facts", async () => {
+    const now = new Date(occurredAt.getTime() + 3 * 60_000);
+    const accountCreatedAt = new Date(occurredAt.getTime() + 20_000);
+    const cursors = new Map<string, ProductAnalyticsCursorPosition>();
+    const cohort = {
+      id: requestId,
+      createdAt: occurredAt,
+      landingPath: "/guides/ringee-open-source-self-hosted-security",
+      acquisitionChannel: "organic_search",
+    };
+    const recorded: Row[] = [];
+    let failOnce = true;
+    const { service } = build({
+      repo: {
+        getCursor: async (source: string) => cursors.get(source) ?? null,
+        saveCursor: async (
+          source: string,
+          cursor: ProductAnalyticsCursorPosition,
+        ) => {
+          if (source.startsWith("access_request_")) cursors.set(source, cursor);
+        },
+        submittedAccessRequestsAfter: async (
+          { at }: ProductAnalyticsCursorPosition,
+          upTo: Date,
+        ) => (at < occurredAt && occurredAt <= upTo ? [cohort] : []),
+        approvedAccessRequestsAfter: async (
+          { at }: ProductAnalyticsCursorPosition,
+          upTo: Date,
+        ) =>
+          at < accountCreatedAt && accountCreatedAt <= upTo
+            ? [{ id: requestId, accountCreatedAt }]
+            : [],
+        recordMany: async (rows: Row[]) => {
+          if (failOnce && rows[0]?.event === "access_request_submitted") {
+            failOnce = false;
+            throw new Error("outbox unavailable");
+          }
+          recorded.push(...rows);
+          return rows.length;
+        },
+      },
+    });
+    await service.project(now);
+    await service.project(now);
+    assert.deepEqual(
+      recorded.map(({ event }) => event),
+      ["access_request_approved"],
+    );
+    await service.project(now);
+    const [approval, submission] = recorded;
+    assert.equal(recorded.length, 2);
+    assert.equal(approval?.occurredAt, accountCreatedAt);
+    assert.equal(approval?.properties.access_request_id, requestId);
+    assert.equal(submission?.occurredAt, occurredAt);
+    assert.equal(submission?.properties.access_request_id, requestId);
+    assert.equal(submission?.properties.landing_path, cohort.landingPath);
+    assert.equal(
+      submission?.properties.acquisition_channel,
+      cohort.acquisitionChannel,
+    );
   });
 
   it("links payments to the approved request and keys retries by invoice", async () => {
@@ -409,6 +474,30 @@ describe("ProductAnalyticsService — access acquisition", () => {
     assert.equal(recorded[0]?.id, recorded[1]?.id);
     assert.equal(recorded[0]?.properties.access_request_id, requestId);
     assert.equal(recorded[0]?.properties.invoice_id, undefined);
+  });
+
+  it("lets the webhook retry payer lookup and outbox errors", async () => {
+    const failure = new Error("Database temporarily unavailable");
+    const fail = async () => {
+      throw failure;
+    };
+    for (const repo of [
+      { approvedAccessRequestForUser: fail },
+      {
+        approvedAccessRequestForUser: async () => ({ id: requestId }),
+        recordMany: fail,
+      },
+    ]) {
+      const { service } = build({ repo });
+      await assert.rejects(
+        service.recordOrganizationSubscriptionPaid(
+          "invoice-1",
+          PERSONAL.userId,
+          occurredAt,
+        ),
+        failure,
+      );
+    }
   });
 });
 

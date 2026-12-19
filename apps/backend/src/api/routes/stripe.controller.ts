@@ -18,6 +18,7 @@ import type Stripe from "stripe";
 import {
   createOwnershipContext,
   CurrentUser,
+  normalizeErrorCode,
   OrgAdminOnly,
   Public,
   StripeService,
@@ -855,30 +856,34 @@ export class StripeController {
 
         case "invoice.payment_succeeded": {
           const invoice = event.data.object as Stripe.Invoice;
+          const payment = this.stripeService.getOrganizationSubscriptionPayment(
+            invoice,
+            event.created,
+          );
+          if (payment) {
+            try {
+              await this.productAnalytics.recordOrganizationSubscriptionPaid(
+                payment.invoiceId,
+                payment.userId,
+                payment.paidAt,
+              );
+            } catch (error) {
+              // Retry this notification without changing the settled payment.
+              console.error(
+                "Could not persist subscription payment analytics:",
+                normalizeErrorCode(error),
+              );
+              return res.status(HttpStatus.SERVICE_UNAVAILABLE).send({
+                received: false,
+              });
+            }
+            break;
+          }
           const sub = invoice.parent?.subscription_details?.subscription;
           const subscriptionId =
             typeof sub === "string" ? sub : (sub?.id ?? null);
           const billingReason = (invoice as { billing_reason?: string })
             .billing_reason;
-          const subscriptionMetadata =
-            invoice.parent?.subscription_details?.metadata;
-          if (
-            subscriptionId &&
-            invoice.id &&
-            (billingReason === "subscription_create" ||
-              billingReason === "subscription_cycle") &&
-            invoice.status === "paid" &&
-            invoice.amount_paid > 0 &&
-            subscriptionMetadata?.type === "organization" &&
-            subscriptionMetadata.userId
-          ) {
-            const paidAt = invoice.status_transitions?.paid_at ?? event.created;
-            await this.productAnalytics.recordOrganizationSubscriptionPaid(
-              invoice.id,
-              subscriptionMetadata.userId,
-              new Date(paidAt * 1_000),
-            );
-          }
 
           // Credit BOTH the first paid cycle and every recurring cycle. Owner +
           // amount come from the finalized INVOICE snapshot, so a later change

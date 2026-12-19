@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node --test scripts/*.test.mjs",
+    "test": "node --test scripts/*.test.mjs && tsx scripts/sync-analytics-landing-paths.ts",
+    "analytics:sync-paths": "tsx scripts/sync-analytics-landing-paths.ts --write",
     "dev": "dotenv -e ../../.env -- next dev -p 4200",
     "generate:skills": "node scripts/generate-skills.mjs",
     "prebuild": "node scripts/generate-skills.mjs",
@@ -131,6 +132,7 @@
     "lint-staged": "^15.2.11",
     "prettier": "3.4.2",
     "prettier-plugin-tailwindcss": "^0.6.11",
+    "tsx": "4.22.4",
     "tw-animate-css": "^1.2.4"
   },
   "overrides": {

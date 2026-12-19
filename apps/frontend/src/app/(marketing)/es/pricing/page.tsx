@@ -56,6 +56,7 @@ export default function SpanishPricingPage() {
           `Empieza con el plan Freelancer o reúne a todo el equipo en Organization por ${teamPrice}. Paga los números, las llamadas y el uso de voz y modelo aparte, según el consumo.`
         ]}
         primaryLabel='Solicitar acceso'
+        secondaryLabel='Ver precios'
       />
       <NamedSection title='Elige un plan'>
         <div className='grid gap-4 sm:grid-cols-2'>
@@ -63,8 +64,7 @@ export default function SpanishPricingPage() {
             <Card key={plan.name}>
               <h3 className='text-lg font-semibold'>{plan.name}</h3>
               <p className='mt-3 text-3xl font-semibold'>
-                ${'$'}
-                {plan.price}
+                {`$${plan.price}`}
                 <span className='text-muted-foreground text-base font-normal'>
                   {' '}
                   al mes
