@@ -13,6 +13,8 @@ import './globals.css';
 import './theme.css';
 import Script from 'next/script';
 import { PostHogPageviews } from '@/components/analytics/posthog-pageviews';
+import { GoogleAnalytics } from '@/components/analytics/google-analytics';
+import { SITE_DEFINITION } from '@/features/marketing/site';
 
 const META_THEME_COLORS = {
   light: '#ffffff',
@@ -21,11 +23,10 @@ const META_THEME_COLORS = {
 
 export const metadata: Metadata = {
   title: {
-    default: 'Ringee — Affordable Outbound Calling Software for Modern Teams',
+    default: 'Ringee',
     template: '%s'
   },
-  description:
-    'Ringee is affordable outbound calling software for SDR teams, recruiters, agencies, freelancers, and outbound operators. Call more leads, track outcomes, record and transcribe calls, sync your CRM, and automate outbound with AI — without expensive per-seat pricing.',
+  description: SITE_DEFINITION,
   keywords: [
     'Ringee',
     'Ringee.io',
@@ -50,23 +51,18 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: 'Ringee.io', url: 'https://www.ringee.io' }],
   metadataBase: new URL('https://www.ringee.io'),
-  alternates: {
-    canonical: 'https://www.ringee.io'
-  },
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://www.ringee.io',
-    title: 'Ringee — Affordable Outbound Calling Software for Modern Teams',
-    description:
-      'Outbound calling software for SDR teams, recruiters, agencies, freelancers, and outbound operators. Call more leads, track outcomes, record and transcribe calls, sync your CRM, and automate with AI — without per-seat pricing.',
+    title: 'Ringee',
+    description: SITE_DEFINITION,
     siteName: 'Ringee.io',
     images: [
       {
         url: 'https://www.ringee.io/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Ringee — affordable outbound calling software'
+        alt: 'Ringee sales dialer and AI voice agents'
       }
     ]
   },
@@ -74,9 +70,8 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     site: '@ringeeio',
     creator: '@ringeeio',
-    title: 'Ringee — Affordable Outbound Calling Software',
-    description:
-      'Call more leads, track outcomes, record and transcribe calls, sync your CRM, and automate outbound with AI tools like ChatGPT and Claude — without expensive per-seat pricing.',
+    title: 'Ringee',
+    description: SITE_DEFINITION,
     images: ['https://www.ringee.io/og-image.png']
   },
   manifest: '/manifest.webmanifest',
@@ -97,17 +92,7 @@ export const metadata: Metadata = {
     ],
     apple: { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }
   },
-  category: 'business',
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-snippet': -1,
-      'max-image-preview': 'large'
-    }
-  }
+  category: 'business'
 };
 
 // Single theme-color meta, defaulting to the app's default (dark) theme. The
@@ -180,30 +165,6 @@ export default async function RootLayout({
             src/app/(marketing)/layout.tsx and page.tsx) so there is a single
             canonical entity per type — not duplicated on every app/auth route. */}
 
-        {/* Google Analytics */}
-        {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && !sharedCall && (
-          <>
-            <Script
-              strategy='afterInteractive'
-              src={`https://www.googletagmanager.com/gtag/js?id=${process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}`}
-            />
-            <Script
-              id='gtag-init'
-              strategy='afterInteractive'
-              dangerouslySetInnerHTML={{
-                __html: `
-                  window.dataLayer = window.dataLayer || [];
-                  function gtag(){dataLayer.push(arguments);}
-                  gtag('js', new Date());
-                  gtag('config', '${process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}', {
-                    page_path: window.location.pathname,
-                  });
-                `
-              }}
-            />
-          </>
-        )}
-
         {/* Ahrefs Analytics */}
         {process.env.NEXT_PUBLIC_AHREFS_KEY && !sharedCall && (
           <Script
@@ -227,6 +188,11 @@ export default async function RootLayout({
         {/* Product analytics pageviews (Stage 4B); no-op without a key. Not
             on a shared call's page, whose URL is its credential. */}
         {sharedCall ? null : <PostHogPageviews />}
+        {!sharedCall && process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && (
+          <GoogleAnalytics
+            measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}
+          />
+        )}
         <NextIntlClientProvider locale={locale} messages={messages}>
           <NuqsAdapter>
             <ThemeProvider

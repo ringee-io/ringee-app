@@ -1,9 +1,13 @@
 import { COMMERCIAL_N8N_TEMPLATES } from '@/features/marketing/content/n8n-commercial';
 import type { MetadataRoute } from 'next';
+import { languageAlternates } from '@/features/marketing/locale';
+import { ES_MARKETING_ROUTES } from '@/features/marketing/content/es/routes';
+import { SPANISH_TOPICS } from '@/features/marketing/content/es/market-pages';
+import { GUIDES } from '@/features/marketing/content/guides';
 import {
-  SPANISH_MARKETING_PATHS,
-  languageAlternates
-} from '@/features/marketing/locale';
+  PRICING_CHECKED_ON,
+  PRICING_GUIDES
+} from '@/features/marketing/content/pricing-guides';
 
 import { SITE_LAST_MODIFIED, SITE_URL } from '@/features/marketing/site';
 import { FEATURES } from '@/features/marketing/content/features';
@@ -19,12 +23,9 @@ import {
 
 /**
  * Sitemap for the public marketing site. Only valid, indexable public routes
- * are listed — no app, auth, or /docs URLs. `lastModified` mirrors the schema
- * freshness signal (SITE_LAST_MODIFIED).
+ * are listed. Include a lastmod only when the content revision is known.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = SITE_LAST_MODIFIED;
-
   const staticPaths: { path: string; priority: number }[] = [
     { path: '/', priority: 1 },
     { path: '/ai-voice-agents', priority: 0.9 },
@@ -37,6 +38,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/dialer-sdk', priority: 0.8 },
     { path: '/use-cases', priority: 0.8 },
     { path: '/alternatives', priority: 0.8 },
+    { path: '/guides', priority: 0.7 },
+    { path: '/pricing-guides', priority: 0.8 },
     { path: '/security', priority: 0.7 },
     { path: '/open-source', priority: 0.7 },
     { path: '/self-hosted', priority: 0.7 },
@@ -89,11 +92,22 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }));
 
   return [
-    ...Array.from(SPANISH_MARKETING_PATHS, (path) => ({
-      path: `/es${path}`,
+    ...Array.from(
+      new Set([
+        ...Object.values(ES_MARKETING_ROUTES),
+        ...SPANISH_TOPICS.map(({ slug }) => `/es/${slug}`)
+      ]),
+      (path) => ({
+        path,
+        priority: 0.7
+      })
+    ),
+    ...staticPaths,
+    ...GUIDES.map(({ slug }) => ({ path: `/guides/${slug}`, priority: 0.7 })),
+    ...PRICING_GUIDES.map(({ slug }) => ({
+      path: `/pricing-guides/${slug}`,
       priority: 0.7
     })),
-    ...staticPaths,
     ...COMMERCIAL_N8N_TEMPLATES.map((template) => ({
       path: '/integrations/n8n/templates/' + template.slug,
       priority: 0.8
@@ -108,10 +122,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...numberTypePaths
   ].map(({ path, priority }) => ({
     url: path === '/' ? SITE_URL : `${SITE_URL}${path}`,
-    alternates: {
-      languages: languageAlternates(path.replace(/^\/es(?=\/)/, ''))
-    },
-    lastModified,
+    alternates: { languages: languageAlternates(path) },
+    ...(path === '/' || path === '/es'
+      ? { lastModified: SITE_LAST_MODIFIED }
+      : {}),
+    ...(path.startsWith('/pricing-guides/')
+      ? { lastModified: PRICING_CHECKED_ON }
+      : {}),
     changeFrequency: 'weekly',
     priority
   }));

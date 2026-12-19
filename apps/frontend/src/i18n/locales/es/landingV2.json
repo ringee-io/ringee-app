@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Ringee — Agenda la reunión antes de colgar",
-    "description": "Llama desde el navegador o configura un agente de voz con IA para que llame por ti. Consulta cada resultado en el mismo historial de llamadas."
+    "title": "Ringee — Marcador de ventas y agentes de voz IA, ${price}/mes",
+    "description": "Marcador de ventas y agentes de voz con IA de código abierto. Usuarios ilimitados por ${price} al mes más consumo. Llama a más de 180 países."
   },
   "nav": {
     "home": "Ringee, inicio",
@@ -170,10 +170,15 @@
   "clients": {
     "label": "Clientes",
     "teams": "Equipos que ya llaman con Ringee",
-    "whoFor": "Ringee para <sales>equipos de ventas</sales>, <agencies>agencias</agencies> y <solo>profesionales independientes</solo>."
+    "whoFor": "Ringee para <sales>equipos de ventas</sales>, <agencies>agencias</agencies> y <solo>profesionales independientes</solo>.",
+    "proofLabel": "Ringee de un vistazo",
+    "openSource": "Código abierto ({license})",
+    "countries": "Llamadas a más de 180 países",
+    "carrier": "Conecta tu propio operador",
+    "developer": "API, CLI y MCP"
   },
   "campaign": {
-    "eyebrow": "Campañas y seguimiento",
+    "eyebrow": "Power dialer y campañas",
     "title": "¿Quién sigue en tu lista?",
     "intro": "Trabaja tu lista de prospectos con el contexto de cada conversación. Si ahora no es buen momento, programa la próxima llamada.",
     "tabs": "Tu día con Ringee",
@@ -221,13 +226,13 @@
     "noAnswer": "Sin respuesta",
     "noAnswerWhen": "28 de octubre · Alex Rivera",
     "openContact": "Abrir contacto",
-    "explore": "Explorar el marcador de ventas",
+    "explore": "Explora el power dialer",
     "countries": "Llama a más de 180 países",
-    "numbers": "Números locales",
+    "numbers": "Identificador de llamada local",
     "features": "Todas las funciones"
   },
   "voice": {
-    "eyebrow": "Ejemplo de un agente que agenda reuniones",
+    "eyebrow": "Agente de voz con IA que agenda reuniones",
     "title": "Escucha a tu agente de IA en acción.",
     "text": "Dale una tarea a tu agente. Puede consultar tu calendario, ofrecer una hora disponible y agendarla cuando el prospecto confirme.",
     "listen": "Escuchar el ejemplo",
@@ -250,10 +255,12 @@
     "confirm": "Listo, Ana. Tu demo quedó agendada para el jueves a las diez.",
     "result": "Reunión agendada · <stk>jue. 10:00</stk>",
     "resultNote": "Demo del producto · Ventas · Google Calendar",
-    "cost": "Requiere el plan Organización. Las llamadas y el uso de la voz y del modelo se facturan por separado."
+    "cost": "Requiere el plan Organización. Las llamadas y el uso de la voz y del modelo se facturan por separado.",
+    "appointmentSetter": "Agente con IA que agenda reuniones",
+    "aiSdr": "SDR con IA"
   },
   "followUp": {
-    "eyebrow": "Seguimiento con IA",
+    "eyebrow": "Llamadas de recordatorio de citas con IA",
     "title": "Si cambian los planes, cambia la hora de la reunión.",
     "intro": "Antes de cada reunión, tu agente de IA llama para confirmarla. Si el prospecto no puede asistir, encuentra otro horario en la misma llamada. En ambos casos, el prospecto y tu equipo reciben un correo.",
     "flow": "Qué pasa después de agendar una reunión",
@@ -358,10 +365,11 @@
         "with": "Con",
         "sentTo": "Enviado a"
       }
-    }
+    },
+    "explore": "Explora los recordatorios de citas"
   },
   "integrations": {
-    "eyebrow": "Integraciones",
+    "eyebrow": "Integraciones con CRM y calendarios",
     "title": "Tu llamada en el CRM. Tu reunión en el calendario.",
     "intro": "Conecta tu CRM para registrar llamadas, resultados y notas. Sincroniza las reuniones con tu calendario y conserva el contexto para la próxima conversación.",
     "label": "Ringee conecta la llamada y la nota de Ana Ríos con Attio, y la demo del jueves a las 10:00 con Google Calendar.",
@@ -383,7 +391,7 @@
     "also": "También disponible con Odoo y n8n. Tú configuras cada conexión."
   },
   "ai": {
-    "eyebrow": "Ringee con tu IA",
+    "eyebrow": "MCP para Claude, ChatGPT y más",
     "title": "Mide el rendimiento de tu equipo de principio a fin.",
     "intro": "Conecta Ringee con Claude, ChatGPT, Hermes o Grok y pregunta con tus palabras cómo le va a cada vendedor. Luego encarga el siguiente paso para ampliar tus ventas.",
     "choose": "Elige tu asistente",
@@ -420,7 +428,7 @@
     "more": "Más reseñas"
   },
   "pricing": {
-    "eyebrow": "Precios",
+    "eyebrow": "Precios · ${price} al mes, usuarios ilimitados",
     "title": "Haz crecer tu equipo sin pagar por usuario",
     "intro": "Una suscripción cubre a todo tu equipo. Las llamadas se facturan según el consumo.",
     "forTeams": "Para equipos",
@@ -451,7 +459,10 @@
     "differenceMore": "{amount} más al mes con Ringee",
     "same": "Ambas suscripciones tienen el mismo precio",
     "note": "Comparación orientativa de suscripciones. El cálculo excluye llamadas, números y uso de IA.",
-    "noteSolo": "Para una persona, la comparación usa el plan Independiente. Los agentes de voz requieren el plan Organización."
+    "noteSolo": "Para una persona, la comparación usa el plan Independiente. Los agentes de voz requieren el plan Organización.",
+    "aircall": "Alternativa a Aircall",
+    "justcall": "Alternativa a JustCall",
+    "compareJustcall": "Ringee frente a JustCall"
   },
   "faq": {
     "eyebrow": "Preguntas frecuentes",
@@ -468,7 +479,15 @@
     "install": "¿Necesito instalar algo?",
     "installAnswer": "Puedes llamar desde el navegador. También hay una extensión de Chrome y aplicaciones móviles.",
     "access": "¿Cuándo recibo acceso?",
-    "accessAnswer": "Revisamos cada solicitud. Si la aprobamos, te enviamos el acceso por correo, normalmente en un día hábil. Puedes solicitarlo sin agendar una llamada comercial."
+    "accessAnswer": "Revisamos cada solicitud. Si la aprobamos, te enviamos el acceso por correo, normalmente en un día hábil. Puedes solicitarlo sin agendar una llamada comercial.",
+    "definition": "¿Qué es Ringee?",
+    "definitionAnswer": "Ringee es una plataforma de código abierto con marcador de ventas y agentes de voz con IA. Tu equipo llama desde el navegador. Los agentes llaman a prospectos, agendan reuniones y las confirman. Organization cuesta ${price} al mes por usuarios ilimitados, más consumo.",
+    "powerDialer": "¿Ringee tiene power dialer?",
+    "powerDialerAnswer": "Sí. Las campañas de Organization tienen marcación progresiva (power) y con vista previa. En el modo progresivo, Ringee llama a un prospecto a la vez por representante, en cuanto se libera para la siguiente llamada.",
+    "comparison": "¿Cómo se compara Ringee con Aircall y JustCall?",
+    "comparisonAnswer": "Aircall y JustCall cobran por usuario. Organization cuesta ${price} al mes para todo el equipo, más consumo. Incluye agentes de voz con IA, conexión con tu operador, MCP, API y CLI.",
+    "openSource": "¿Ringee es de código abierto?",
+    "openSourceAnswer": "Sí. El código de la plataforma está en GitHub bajo la licencia {license}. Puedes usar Ringee Cloud o instalarlo en tu propia infraestructura."
   },
   "closing": {
     "title": "Haz tu próxima llamada desde Ringee",
@@ -514,7 +533,9 @@
     "privacy": "Privacidad",
     "terms": "Términos",
     "social": "Redes sociales",
-    "copyright": "© {year} Ringee"
+    "copyright": "© {year} Ringee",
+    "guides": "Guías",
+    "pricingGuides": "Guías de precios"
   },
   "request": {
     "meta": {

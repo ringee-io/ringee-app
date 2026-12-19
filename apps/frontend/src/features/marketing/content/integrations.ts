@@ -318,10 +318,10 @@ export const INTEGRATIONS: IntegrationContent[] = [
     category: 'CRMs',
     icon: Building2,
     tagline: 'Connect Odoo so your calling activity lands in your CRM.',
-    metaTitle: 'Odoo Integration | Ringee',
+    metaTitle: 'Odoo VoIP Integration: Log Calls & Outcomes in Odoo | Ringee',
     metaDescription:
-      'Integrate Odoo with Ringee to keep call activity, outcomes, and notes in sync with your CRM — so outbound work shows up where your team operates.',
-    h1: 'Odoo + Ringee: outbound activity in your CRM',
+      'Connect Odoo to Ringee’s browser dialer. Log calls, outcomes and notes on the matching record and give your reps one shared call history.',
+    h1: 'Odoo VoIP integration for outbound calls and outcomes',
     intro: [
       'Odoo runs the business for many teams. Ringee connects to Odoo so your outbound calls, outcomes, and notes are reflected against the right records, keeping your CRM aligned with what your reps actually do.',
       'Call from Ringee, and let the activity flow back to Odoo instead of updating two systems by hand.'

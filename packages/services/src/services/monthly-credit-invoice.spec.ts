@@ -5,10 +5,10 @@ import { StripeService } from "@ringee/platform";
 import { StripeController } from "../../../../apps/backend/src/api/routes/stripe.controller";
 
 describe("monthly funding webhook replay and subscription changes", () => {
-  for (const [subtotal, currentAmount, expected] of [
-    [10000, 10, 100],
-    [1000, 100, 10],
-  ]) {
+  for (const [subtotal, currentAmount, expected, billingReason] of [
+    [10000, 10, 100, "subscription_create"],
+    [1000, 100, 10, "subscription_cycle"],
+  ] as const) {
     it(`credits invoice ${subtotal} cents once when the subscription now costs $${currentAmount}`, async () => {
       const credited: number[] = [];
       const keys = new Set<string>();
@@ -17,7 +17,9 @@ describe("monthly funding webhook replay and subscription changes", () => {
         id: "invoice-1",
         currency: "usd",
         subtotal,
-        billing_reason: "subscription_cycle",
+        billing_reason: billingReason,
+        status: "paid",
+        amount_paid: subtotal,
         parent: {
           subscription_details: {
             subscription: "subscription-1",
@@ -39,6 +41,8 @@ describe("monthly funding webhook replay and subscription changes", () => {
             }),
             getMonthlyCreditInvoiceFunding:
               StripeService.prototype.getMonthlyCreditInvoiceFunding,
+            getOrganizationSubscriptionPayment:
+              StripeService.prototype.getOrganizationSubscriptionPayment,
             getSubscriptionMetadata: async () => ({
               metadata: {
                 // Later subscription edits cannot change this invoice's

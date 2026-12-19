@@ -2,7 +2,8 @@
 
 import { useUser } from '@clerk/nextjs';
 import { CrispChat } from '@ringee/frontend-shared/components/crisp-chat';
-import { getIntercomAppId, IntercomChat } from './intercom-chat';
+import { IntercomChat } from './intercom-chat';
+import { getIntercomAppId } from './intercom-config';
 
 /** Identifies the visitor to Intercom once Clerk has loaded. */
 export function ClerkSupportChat() {

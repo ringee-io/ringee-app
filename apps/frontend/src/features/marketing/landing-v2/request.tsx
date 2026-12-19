@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { Mail, Phone, Play, ScanSearch } from 'lucide-react';
-import { SupportChat } from '@/components/layout/support-chat';
 import { AskAi } from '../components/ask-ai';
 import { RequestDemoForm } from '../components/request-demo-form';
 import { PRICING } from '../site';
@@ -138,7 +137,6 @@ export async function RequestPage({ className }: { className?: string }) {
       <SiteFooter />
       <DemoVideo />
       <AskAi />
-      <SupportChat />
     </LandingShell>
   );
 }

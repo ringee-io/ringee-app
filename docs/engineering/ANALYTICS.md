@@ -94,7 +94,8 @@ the build system — a provisioning step, not wired here.
 Common envelope: `schema_version`, `event_id` (the outbox UUID, derived from the
 key), `occurred_at`, `actor_type`, `environment`, `release_version`,
 `workspace_key`, `workspace_type`, `organization_id` when it applies. Projectors
-start at the time they first run (no silent backfill). For late commits a second
+start at the time they first run. Acquisition projectors read the entire
+tracked access-request cohort from its durable rows. For late commits a second
 cursor per source (`<source>:late`) trails the first by 15 minutes and reads
 every row again, page by page across ticks, so no window is cut at one page;
 keys make every re-read a no-op. Retention prunes delivered and skipped facts
@@ -119,6 +120,44 @@ The submitted event follows a successful access-request response; a CTA click
 is only intent. A template download click records the browser's download action,
 not proof that the file finished downloading.
 
+### Organic access funnel
+
+The site remembers only the first public path and a coarse acquisition
+channel for the current browser tab. When server analytics is enabled, the
+access-request insert stores a canonical path and a bounded channel on the
+same row. Bots and duplicate requests are filtered before the insert. The
+submission and approval projectors both use rows with a stored channel, so
+they recover approvals that precede the worker's first run and preserve the
+original cohort during an outbox outage. Confirmation and review startup
+have no analytics write in their path.
+
+The accepted paths are generated from the marketing sitemap. If a sitemap
+URL changes, run `pnpm --filter ./apps/frontend run analytics:sync-paths`.
+Deploy the `20261219170000_demo_request_acquisition` migration before updating
+the API and workers. Rows without a stored channel predate tracking or were
+created while it was disabled.
+
+Use `access_request_id` to join these three facts in PostHog:
+
+1. `access_request_submitted` carries `landing_path` and
+   `acquisition_channel`. Filter to `organic_search` for search acquisition.
+2. `access_request_approved` is projected from the account creation timestamp
+   on the request, for both automatic and backoffice approval.
+3. `organization_subscription_paid` comes from a successful positive
+   Organization subscription invoice after account creation. The payer maps
+   back through the Clerk account that Ringee created for the request. Use the
+   earliest qualifying payment per request in the reporting window. Renewals
+   are separate invoices and provider retries reuse the original invoice key.
+   A failed lookup or outbox insert returns HTTP 503 so Stripe retries the
+   confirmed payment notification with its original timestamp.
+
+Exclude non-production events and count distinct request IDs at every step.
+Use the submission timestamp for the acquisition cohort and the difference
+between submission and approval to measure approval time. A payer with no
+linked approved request has no organic conversion in this funnel. GA4 can
+report landing-page sessions separately; the PostHog facts supply the outcome
+that GA4 cannot see from the browser alone.
+
 ### n8n acquisition
 
 `/integrations/n8n` reuses the root pageview owner, registration and the existing
@@ -137,9 +176,8 @@ activation and payment by the `workspace` group: `ai_call_connected`
 (`is_first_for_workspace = true`) or `human_call_connected`, and
 `credit_topup_confirmed` (`is_first_paid_topup = true`). AI results use technical
 identities, so they must not be joined to human distinct IDs as a person funnel.
-The paid-credit ledger event is confirmed revenue, not a subscription checkout
-or proof of an Organization subscription payment. No subscription-paid event is
-introduced by the landing page.
+The paid-credit ledger event measures confirmed credit revenue. Organization
+subscription payments use the access-request funnel above.
 
 Anonymous-to-signup attribution is supported when the same browser later signs
 in and the existing identity hook links it. Approval by email on another browser

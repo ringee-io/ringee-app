@@ -42,6 +42,8 @@ import {
   typeList,
   type PhoneNumberCountry
 } from '@/features/marketing/content/phone-numbers';
+import { LanguageLink } from '@/features/marketing/components/language-link';
+import { languageAlternates } from '@/features/marketing/locale';
 import { SITE_URL } from '@/features/marketing/site';
 
 type Params = { params: Promise<{ country: string }> };
@@ -90,7 +92,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       `${name} virtual phone numbers for business from ${from}/month, with the documents required${rates}.`,
       `${name} virtual phone numbers for business from ${from}/month.`
     ]),
-    path: `/phone-numbers/${country.slug}`
+    path: `/phone-numbers/${country.slug}`,
+    languages: languageAlternates(`/phone-numbers/${country.slug}`)
   });
 }
 
@@ -227,6 +230,7 @@ export default async function CountryPhoneNumbersPage({ params }: Params) {
         />
       }
     >
+      <LanguageLink path={path} locale='en' />
       <Section className='pt-10 pb-8 sm:pt-12'>
         <Container className='max-w-3xl'>
           <Eyebrow>Phone numbers</Eyebrow>

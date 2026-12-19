@@ -118,3 +118,54 @@ describe("monthly invoice funding", () => {
     ).toThrow();
   });
 });
+
+describe("Organization subscription payment evidence", () => {
+  const eventCreated = 1797674401;
+  const invoice = {
+    id: "in_example",
+    billing_reason: "subscription_create",
+    status: "paid",
+    amount_paid: 2_000,
+    status_transitions: { paid_at: eventCreated - 1 },
+    parent: {
+      subscription_details: {
+        subscription: "sub_example",
+        metadata: { type: "organization", userId: "user-1" },
+      },
+    },
+  } as unknown as Stripe.Invoice;
+
+  it("keeps the original paid timestamp for the first invoice and subsequent cycles", () => {
+    for (const billing_reason of [
+      "subscription_create",
+      "subscription_cycle",
+    ] as const) {
+      expect(
+        service.getOrganizationSubscriptionPayment(
+          { ...invoice, billing_reason },
+          eventCreated,
+        ),
+      ).toEqual({
+        invoiceId: "in_example",
+        userId: "user-1",
+        paidAt: new Date((eventCreated - 1) * 1_000),
+      });
+    }
+  });
+
+  it("excludes zero payments, unpaid invoices, adjustments and invoices without Organization evidence", () => {
+    for (const overrides of [
+      { amount_paid: 0 },
+      { status: "open" },
+      { billing_reason: "subscription_update" },
+      { parent: null },
+    ] satisfies Array<Partial<Stripe.Invoice>>) {
+      expect(
+        service.getOrganizationSubscriptionPayment(
+          { ...invoice, ...overrides },
+          eventCreated,
+        ),
+      ).toBeNull();
+    }
+  });
+});

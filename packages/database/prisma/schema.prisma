@@ -544,34 +544,39 @@ enum DemoRequestStatus {
 /// request is reviewed automatically: a verifiable profile gets its account,
 /// any other is asked for what is missing (LIFE-004).
 model DemoRequest {
-  id               String            @id @default(uuid()) @db.Uuid
-  firstName        String
-  lastName         String
-  email            String
-  phoneNumber      String
-  companyWebsite   String
-  numberOfUsers    String
-  referralSource   String
+  id                 String            @id @default(uuid()) @db.Uuid
+  firstName          String
+  lastName           String
+  email              String
+  phoneNumber        String
+  companyWebsite     String
+  numberOfUsers      String
+  referralSource     String
   /// ISO 3166-1 alpha-2 country detected from the visitor's browser locale.
-  country          String?
-  status           DemoRequestStatus @default(received)
+  country            String?
+  /// Canonical marketing landing path admitted by the analytics allowlist.
+  landingPath        String?
+  /// Null for untracked requests, including those that predate acquisition tracking.
+  acquisitionChannel String?
+  status             DemoRequestStatus @default(received)
   /// The automatic review: its decision, the problems found and the facts checked.
-  review           Json?
-  reviewedAt       DateTime?
+  review             Json?
+  reviewedAt         DateTime?
   /// Why the request is waiting on the team (`manual_review`).
-  statusReason     String?
+  statusReason       String?
   /// When the team was emailed that the request is theirs (`manual_review`).
-  teamNotifiedAt   DateTime?
+  teamNotifiedAt     DateTime?
   /// The Clerk user created for this person.
-  clerkUserId      String?
-  accountCreatedAt DateTime?
+  clerkUserId        String?
+  accountCreatedAt   DateTime?
   /// When the outcome reached the requester: its email (credentials, or the
   /// request for details) was accepted, or staff created the login themselves.
-  notifiedAt       DateTime?
-  createdAt        DateTime          @default(now())
+  notifiedAt         DateTime?
+  createdAt          DateTime          @default(now())
 
   @@index([email])
   @@index([createdAt])
+  @@index([accountCreatedAt, id])
 }
 
 model Organization {

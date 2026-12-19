@@ -890,6 +890,9 @@ importers:
       prettier-plugin-tailwindcss:
         specifier: ^0.6.11
         version: 0.6.14(prettier@3.4.2)
+      tsx:
+        specifier: 4.22.4
+        version: 4.22.4
       tw-animate-css:
         specifier: ^1.2.4
         version: 1.4.0

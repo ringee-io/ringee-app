@@ -35,9 +35,9 @@ import {
 } from '@/features/marketing/site';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Open-Source Sales Dialer & AI Calling Platform | Ringee',
+  title: 'Open-Source Dialer & Call Center Software (AGPL) | Ringee',
   description:
-    'An open-source sales dialer with progressive and preview modes, AI voice agents, MCP and n8n. Use Ringee Cloud or self-host your calling stack.',
+    'Use Ringee Cloud or self-host an open-source sales dialer, AI voice agents and bring-your-own-carrier over SIP. AGPL-3.0 with API, CLI and MCP.',
   path: '/open-source'
 });
 

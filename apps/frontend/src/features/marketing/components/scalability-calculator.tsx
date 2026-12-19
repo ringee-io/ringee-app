@@ -7,12 +7,16 @@ import { ArrowDownRight } from 'lucide-react';
 import { Card } from './primitives';
 import { PRICING } from '../site';
 
-const MAX_SEATS = 20;
+const MAX_SEATS = 30;
 const DEFAULT_SEATS = 12;
 const DEFAULT_PER_SEAT = 30;
 
 /** Illustrative subscription comparison; usage is explicitly excluded. */
-export function ScalabilityCalculator() {
+export function ScalabilityCalculator({
+  teamPlanOnly = false
+}: {
+  teamPlanOnly?: boolean;
+}) {
   const t = useTranslations('marketing.calculator');
   const formatter = useFormatter();
   const [seats, setSeats] = useState(DEFAULT_SEATS);
@@ -24,7 +28,7 @@ export function ScalabilityCalculator() {
       maximumFractionDigits: 0
     });
 
-  const isSolo = seats === 1;
+  const isSolo = seats === 1 && !teamPlanOnly;
   const ringeeMonthly = isSolo
     ? PRICING.freelancer.price
     : PRICING.organization.price;

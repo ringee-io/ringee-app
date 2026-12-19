@@ -312,9 +312,9 @@ export const FEATURES: FeatureContent[] = [
     icon: Megaphone,
     tagline:
       'Progressive and preview calling campaigns your whole team works from one queue.',
-    metaTitle: 'Progressive Dialer & Calling Campaigns | Ringee',
+    metaTitle: 'Calling Campaigns: Split One Lead List Across Reps | Ringee',
     metaDescription:
-      'Run calling campaigns with a progressive or preview dialer: one queue for the team, with calling windows, retry limits and do-not-call checks built in.',
+      'Split one lead list across your reps with calling windows, retry limits and do-not-call checks. Every attempt, outcome and callback in one history.',
     h1: 'Calling campaigns with a progressive dialer',
     intro: [
       'Campaigns group your leads into one calling queue that the whole team works. In progressive mode Ringee dials the next lead as soon as a rep is free; in preview mode reps see each lead first and start the call themselves.',

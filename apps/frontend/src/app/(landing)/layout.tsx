@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { SupportChat } from '@/components/layout/support-chat';
 import {
   JsonLd,
   organizationJsonLd,
@@ -9,6 +10,7 @@ export default function LandingLayout({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
+      <SupportChat />
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={webSiteJsonLd()} />
     </>

@@ -1,0 +1,29 @@
+Cold calling script
+
+Before dialing
+Confirm the number is eligible for your campaign. Check suppression lists,
+calling hours, and your team's recording rules for the recipient's location.
+Write one specific, truthful reason to contact this person.
+
+Opener
+Hi [name], this is [rep] from [company]. I'm calling because [relevant context].
+Do you have thirty seconds to see if it's worth a longer conversation?
+
+Discovery
+How does your team handle [specific workflow] today?
+What happens when [specific issue] comes up?
+
+If it fits
+You mentioned [their words]. We help [type of team] with [specific result].
+Would a short walkthrough of [relevant workflow] help? I have [time and zone]
+or [time and zone].
+
+If it does not fit
+Thanks for telling me. I'll let you get back to your day.
+Check whether they requested no further calls and record any opt-out immediately.
+
+After the call
+Write the outcome and the agreed next step. Confirm a meeting time and time zone
+if accepted. Send any follow-up you agreed to send.
+
+Adapt the script and see the guide at https://www.ringee.io/guides/cold-calling-script

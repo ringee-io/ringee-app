@@ -3,9 +3,11 @@ import { DemoRequestRepository } from "@ringee/database";
 import {
   OrchestratorService,
   ResendProvider,
+  sanitizeAcquisitionLandingPath,
   wasEmailAccepted,
 } from "@ringee/platform";
 import { apiConfiguration } from "@ringee/configuration";
+import { ProductAnalyticsService } from "../analytics/product-analytics.service";
 import {
   DEMO_REQUEST_TEAM_EMAIL,
   detailsTable,
@@ -25,6 +27,8 @@ export interface CreateDemoRequestInput {
   referralSource: string;
   /** ISO 3166-1 alpha-2 country detected from the visitor's browser locale. */
   country?: string | null;
+  landingPath?: string | null;
+  acquisitionChannel?: string | null;
   /** Honeypot — hidden on the form, so a value means a bot submitted it. */
   fax?: string | null;
 }
@@ -45,6 +49,7 @@ export class DemoRequestService {
   constructor(
     private readonly demoRequestRepository: DemoRequestRepository,
     private readonly orchestrator: OrchestratorService,
+    private readonly analytics: ProductAnalyticsService,
   ) {}
 
   /**
@@ -85,7 +90,16 @@ export class DemoRequestService {
       return { ok: true };
     }
 
-    const request = await this.demoRequestRepository.create(data);
+    const request = await this.demoRequestRepository.create({
+      ...data,
+      ...(this.analytics.enabled && {
+        landingPath: sanitizeAcquisitionLandingPath(input.landingPath),
+        acquisitionChannel:
+          ["organic_search", "paid", "referral", "direct", "campaign"].find(
+            (channel) => channel === input.acquisitionChannel,
+          ) ?? "unknown",
+      }),
+    });
 
     // The confirmation goes first, so it reaches the requester before the
     // review's outcome does.

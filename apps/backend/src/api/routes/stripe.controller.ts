@@ -18,6 +18,7 @@ import type Stripe from "stripe";
 import {
   createOwnershipContext,
   CurrentUser,
+  normalizeErrorCode,
   OrgAdminOnly,
   Public,
   StripeService,
@@ -855,6 +856,29 @@ export class StripeController {
 
         case "invoice.payment_succeeded": {
           const invoice = event.data.object as Stripe.Invoice;
+          const payment = this.stripeService.getOrganizationSubscriptionPayment(
+            invoice,
+            event.created,
+          );
+          if (payment) {
+            try {
+              await this.productAnalytics.recordOrganizationSubscriptionPaid(
+                payment.invoiceId,
+                payment.userId,
+                payment.paidAt,
+              );
+            } catch (error) {
+              // Retry this notification without changing the settled payment.
+              console.error(
+                "Could not persist subscription payment analytics:",
+                normalizeErrorCode(error),
+              );
+              return res.status(HttpStatus.SERVICE_UNAVAILABLE).send({
+                received: false,
+              });
+            }
+            break;
+          }
           const sub = invoice.parent?.subscription_details?.subscription;
           const subscriptionId =
             typeof sub === "string" ? sub : (sub?.id ?? null);

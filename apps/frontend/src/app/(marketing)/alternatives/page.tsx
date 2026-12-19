@@ -14,22 +14,23 @@ import { FaqSection } from '@/features/marketing/components/faq';
 import { ALTERNATIVES } from '@/features/marketing/content/alternatives';
 import { COMPARISONS } from '@/features/marketing/content/comparisons';
 import { CALL_RATE_FROM } from '@/features/marketing/content/phone-numbers';
+import { PRICING, SOURCE_LICENSE } from '@/features/marketing/site';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Aircall, JustCall, Ringover & Dapta Alternatives | Ringee',
+  title: 'Calling Software Alternatives & Comparisons | Ringee',
   description:
-    'Compare alternatives to Aircall, JustCall, Ringover and Dapta. Review pricing models, sales dialers and AI calling, then find the right fit for your team.',
+    'Compare calling software alternatives by pricing model, sales dialer, AI voice agents, CRM integration and the work required to switch.',
   path: '/alternatives'
 });
 
 const DIFFERENTIATORS = [
   {
     title: 'Flat pricing, no per-user tax',
-    body: 'Free for one person, then a flat $20/month per organization with unlimited users. A 12-person team pays $20/month flat instead of roughly $360/month on a typical ~$30/user tool.'
+    body: `Free for one person, then a flat $${PRICING.organization.price}/month per organization with unlimited users. A subscription at $30 per seat would cost a 12-person team $360 per month before usage.`
   },
   {
     title: 'Open source & self-hostable',
-    body: 'The whole stack is MIT-licensed and on GitHub. Audit the code or run Ringee on your own infrastructure — something the proprietary alternatives do not offer.'
+    body: `Ringee’s platform code is on GitHub under ${SOURCE_LICENSE.name}. You can audit it and run it on your own infrastructure.`
   },
   {
     title: 'Human + AI calling',
@@ -48,10 +49,9 @@ const ALTERNATIVES_FAQS = [
       'If you want to avoid per-user pricing, Ringee offers a free plan for individuals and a flat $20/month organization plan with unlimited users, plus pay-as-you-go calling. It is also open source and self-hostable, unlike Aircall, JustCall, Kixie, and Orum.'
   },
   {
-    question:
-      'How does Ringee compare to Aircall, Ringover, JustCall, Kixie, and Orum?',
+    question: 'How should I compare calling software prices?',
     answer:
-      'All five are proprietary, SaaS-only tools priced per user. Ringee is open source, self-hostable, flat-priced with unlimited users, pay-as-you-go on calling, and natively driven by AI agents through an MCP server. See the individual comparison pages for a side-by-side table.'
+      'Estimate the price for your calling team and usage separately. Check seat minimums, annual commitments, included minutes and the add-ons you need. The pricing guides show examples using each vendor’s published rates or quote policy.'
   },
   {
     question: 'Is there a free Ringee plan?',
@@ -71,13 +71,18 @@ export default function AlternativesPage() {
       <Section className='pt-8 pb-4'>
         <Container className='max-w-3xl'>
           <h1 className='text-4xl font-bold tracking-tight text-balance sm:text-5xl'>
-            Alternatives to Aircall, JustCall, Ringover and Dapta
+            Calling software alternatives and comparisons
           </h1>
           <p className='text-muted-foreground mt-6 text-lg text-pretty'>
             Looking for a different sales dialer or AI calling platform? Start
             with alternatives to the tool you use today. Each shortlist compares
             pricing models, calling capabilities and who the options fit. For a
             closer look at Ringee, use the direct comparisons below.
+          </p>
+          <p className='mt-4 text-sm'>
+            <Link className='text-primary underline' href='/pricing-guides'>
+              Browse dated pricing guides
+            </Link>
           </p>
         </Container>
       </Section>

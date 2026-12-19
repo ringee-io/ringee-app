@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import { TRUSTED_COMPANIES } from '../components/trusted-by';
+import type { MarketingLocale } from '../locale';
 import { cx, enterDelay } from './copy';
 import { landingText } from './copy.server';
 import s from './landing.module.css';
@@ -19,8 +20,14 @@ const CUSTOMERS: Array<{ name: string; maxHeight: number; maxWidth?: number }> =
  * (`enterAt`, in ms) the strip rises in on first paint after the blocks above
  * it; anywhere else it comes into focus as it scrolls into view.
  */
-export async function CustomerLogos({ enterAt }: { enterAt?: number }) {
-  const t = await landingText();
+export async function CustomerLogos({
+  enterAt,
+  locale
+}: {
+  enterAt?: number;
+  locale?: MarketingLocale;
+}) {
+  const t = await landingText(locale);
   const motion = (offset: number) =>
     enterAt === undefined
       ? { 'data-rv': '' }

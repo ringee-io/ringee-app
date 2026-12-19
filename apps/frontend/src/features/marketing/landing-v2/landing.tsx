@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { ArrowUpRight, Play, Star } from 'lucide-react';
-import { SupportChat } from '@/components/layout/support-chat';
 import { AskAi } from '../components/ask-ai';
 import { WALL_OF_LOVE } from '../content/wall-of-love';
-import { PRICING } from '../site';
+import type { MarketingLocale } from '../locale';
+import { PRICING, SOURCE_LICENSE } from '../site';
 import { Assistants } from './assistants';
 import { CampaignTabs } from './campaign';
 import { cx, LANDING_REQUEST_URL } from './copy';
@@ -30,8 +30,14 @@ import s from './landing.module.css';
  * accepts the demo while the call is still live. Every product picture is a
  * faithful replica with fictitious data until real captures exist.
  */
-export async function LandingPage({ className }: { className?: string }) {
-  const t = await landingText();
+export async function LandingPage({
+  className,
+  locale
+}: {
+  className?: string;
+  locale: MarketingLocale;
+}) {
+  const t = await landingText(locale);
   const bold = { b: (chunks: ReactNode) => <b>{chunks}</b> };
   const review = WALL_OF_LOVE.find(
     (entry) => entry.id === 'trustpilot-muhammad-uzair'
@@ -46,8 +52,8 @@ export async function LandingPage({ className }: { className?: string }) {
         <section className={cx(s.w, s.hero)}>
           <div className={cx(s.hz, s.rx)}>
             <div className={s.hzL}>
-              <p className={s.eyb}>{t('hero.eyebrow')}</p>
               <h1 className={s.h1}>
+                <span className={s.eyb}>{t('hero.eyebrow')}</span>{' '}
                 {t('hero.title')} <em>{t('hero.accent')}</em>
               </h1>
               <div className={s.priceL}>
@@ -94,7 +100,19 @@ export async function LandingPage({ className }: { className?: string }) {
             </div>
           </div>
 
-          <CustomerLogos />
+          <CustomerLogos locale={locale} />
+          <nav className={s.proof} aria-label={t('clients.proofLabel')}>
+            <LandingLink href='/open-source'>
+              {t('clients.openSource', { license: SOURCE_LICENSE.name })}
+            </LandingLink>
+            <LandingLink href='/phone-numbers'>
+              {t('clients.countries')}
+            </LandingLink>
+            <LandingLink href='/byoc'>{t('clients.carrier')}</LandingLink>
+            <LandingLink href='/integrations/mcp'>
+              {t('clients.developer')}
+            </LandingLink>
+          </nav>
           <p className={s.whof} id='who-its-for' data-rv=''>
             {t.rich('clients.whoFor', {
               sales: (chunks) => (
@@ -110,6 +128,17 @@ export async function LandingPage({ className }: { className?: string }) {
               )
             })}
           </p>
+          <p className={s.language}>
+            {locale === 'en' ? (
+              <a href='/es' lang='es' hrefLang='es'>
+                ¿Prefieres español?
+              </a>
+            ) : (
+              <a href='/' lang='en' hrefLang='en'>
+                Read in English
+              </a>
+            )}
+          </p>
         </section>
 
         <section className={cx(s.w, s.sec)} id='features'>
@@ -120,7 +149,7 @@ export async function LandingPage({ className }: { className?: string }) {
           />
           <CampaignTabs />
           <div className={s.more} data-rv=''>
-            <LandingLink className={s.lk} href='/sales-dialer'>
+            <LandingLink className={s.lk} href='/power-dialer'>
               <span>{t('campaign.explore')}</span>
               <Arrow />
             </LandingLink>
@@ -130,7 +159,10 @@ export async function LandingPage({ className }: { className?: string }) {
             >
               <span>{t('campaign.countries')}</span>
             </LandingLink>
-            <LandingLink className={cx(s.lk, s.dim)} href='/phone-numbers'>
+            <LandingLink
+              className={cx(s.lk, s.dim)}
+              href='/features/caller-id-rotation'
+            >
               <span>{t('campaign.numbers')}</span>
             </LandingLink>
             <LandingLink className={cx(s.lk, s.dim)} href='/features'>
@@ -148,6 +180,14 @@ export async function LandingPage({ className }: { className?: string }) {
             intro={t('followUp.intro')}
           />
           <FollowUpFlow />
+          <div className={s.more} data-rv=''>
+            <LandingLink
+              className={s.lk}
+              href='/ai-voice-agents/appointment-reminders'
+            >
+              {t('followUp.explore')} <Arrow />
+            </LandingLink>
+          </div>
         </section>
 
         <section className={cx(s.w, s.sec)} id='integrations'>
@@ -210,7 +250,7 @@ export async function LandingPage({ className }: { className?: string }) {
                 <span data-rv=''>
                   <strong>{quote.author.name}</strong> · Trustpilot
                   <br />
-                  {new Intl.DateTimeFormat('en-US', {
+                  {new Intl.DateTimeFormat(locale, {
                     dateStyle: 'long',
                     timeZone: 'UTC'
                   }).format(new Date(`${quote.date}T00:00:00Z`))}
@@ -239,7 +279,9 @@ export async function LandingPage({ className }: { className?: string }) {
 
         <section className={cx(s.w, s.sec)} id='team-pricing'>
           <Heading
-            eyebrow={t('pricing.eyebrow')}
+            eyebrow={t('pricing.eyebrow', {
+              price: PRICING.organization.price
+            })}
             title={t('pricing.title')}
             intro={t('pricing.intro')}
           />
@@ -280,9 +322,28 @@ export async function LandingPage({ className }: { className?: string }) {
             <p>{t.rich('pricing.usage', bold)}</p>
           </div>
           <PricingActions />
+          <div className={s.more} data-rv=''>
+            <LandingLink
+              className={cx(s.lk, s.dim)}
+              href='/alternatives/aircall'
+            >
+              {t('pricing.aircall')}
+            </LandingLink>
+            <LandingLink
+              className={cx(s.lk, s.dim)}
+              href='/alternatives/justcall'
+            >
+              {t('pricing.justcall')}
+            </LandingLink>
+            {locale === 'es' && (
+              <LandingLink className={cx(s.lk, s.dim)} href='/compare/justcall'>
+                {t('pricing.compareJustcall')}
+              </LandingLink>
+            )}
+          </div>
         </section>
 
-        <Faq />
+        <Faq locale={locale} />
 
         <section className={cx(s.w, s.cz, s.rx)}>
           <h2 data-rv=''>{t('closing.title')}</h2>
@@ -301,12 +362,9 @@ export async function LandingPage({ className }: { className?: string }) {
           <Wordmark />
         </section>
       </main>
-      <SiteFooter />
+      <SiteFooter locale={locale} />
       <DemoVideo />
-      {/* The same floating controls as the rest of the marketing site:
-          Ask AI centred at the bottom, the support chat in its corner. */}
       <AskAi />
-      <SupportChat />
     </LandingShell>
   );
 }

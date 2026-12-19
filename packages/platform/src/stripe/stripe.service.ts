@@ -42,6 +42,37 @@ export class StripeService {
     };
   }
 
+  /** Normalize confirmed, positive Organization payments from the signed invoice snapshot. */
+  getOrganizationSubscriptionPayment(
+    invoice: Stripe.Invoice,
+    eventCreated: number,
+  ): { invoiceId: string; userId: string; paidAt: Date } | null {
+    const details = invoice.parent?.subscription_details;
+    const subscription = details?.subscription;
+    const subscriptionId =
+      typeof subscription === "string" ? subscription : subscription?.id;
+    const metadata = details?.metadata;
+    if (
+      !subscriptionId ||
+      !invoice.id ||
+      (invoice.billing_reason !== "subscription_create" &&
+        invoice.billing_reason !== "subscription_cycle") ||
+      invoice.status !== "paid" ||
+      !(invoice.amount_paid > 0) ||
+      metadata?.type !== "organization" ||
+      !metadata.userId ||
+      metadata.fn === "creditSubscription"
+    ) {
+      return null;
+    }
+    const paidAt = invoice.status_transitions?.paid_at ?? eventCreated;
+    return {
+      invoiceId: invoice.id,
+      userId: metadata.userId,
+      paidAt: new Date(paidAt * 1_000),
+    };
+  }
+
   async createCustomer(
     userId: string,
     name: string,

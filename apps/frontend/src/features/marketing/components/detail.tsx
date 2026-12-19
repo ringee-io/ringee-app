@@ -220,9 +220,11 @@ export function RelatedLinks({
                   <h3 className='font-semibold'>{item.name}</h3>
                   <ArrowRight className='text-muted-foreground h-4 w-4' />
                 </div>
-                <p className='text-muted-foreground mt-2 text-sm'>
-                  {item.tagline}
-                </p>
+                {item.tagline && (
+                  <p className='text-muted-foreground mt-2 text-sm'>
+                    {item.tagline}
+                  </p>
+                )}
               </Card>
             </Link>
           ))}

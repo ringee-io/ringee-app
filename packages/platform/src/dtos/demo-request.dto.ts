@@ -48,6 +48,17 @@ export class CreateDemoRequestDto {
   @MaxLength(10)
   country?: string;
 
+  /** Optional browser attribution; accepted only as analytics metadata. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  landingPath?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(24)
+  acquisitionChannel?: string;
+
   /** Honeypot — hidden on the form, so only bots fill it. */
   @IsOptional()
   @IsString()

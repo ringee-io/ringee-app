@@ -2,6 +2,7 @@ import {
   allowedFactProperties,
   type BackendAnalyticsFact,
 } from "./event-contract";
+import publicLandingPaths from "./public-landing-paths.generated";
 
 /**
  * What leaves Ringee for the analytics provider is sanitized here first:
@@ -31,6 +32,14 @@ const MAX_STACK_LINES = 40;
 const MAX_CAUSE_DEPTH = 3;
 const MAX_STRING_PROPERTY = 64;
 const MAX_LIST_ITEMS = 12;
+const PUBLIC_LANDING_PATHS = new Set<string>(publicLandingPaths);
+
+/** Exact canonical paths from the public sitemap are the only accepted labels. */
+export function sanitizeAcquisitionLandingPath(value: unknown): string | null {
+  return typeof value === "string" && PUBLIC_LANDING_PATHS.has(value)
+    ? value
+    : null;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SECRET_PREFIXES = [
@@ -478,7 +487,10 @@ export function sanitizeFactProperties(
   const out: Record<string, AnalyticsPropertyValue | string[]> = {};
   for (const [key, value] of Object.entries(properties)) {
     if (!allowed.has(key)) continue;
-    const clean = sanitizePropertyValue(value);
+    const clean =
+      fact === "access_request_submitted" && key === "landing_path"
+        ? sanitizeAcquisitionLandingPath(value)
+        : sanitizePropertyValue(value);
     if (clean !== undefined) out[key] = clean;
   }
   return out;

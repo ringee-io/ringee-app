@@ -3,9 +3,9 @@ import { SITE_URL } from './site';
 
 export type MarketingLocale = 'en' | 'es';
 
-/** Only published Spanish content may acquire the /es prefix. */
-export const SPANISH_MARKETING_PATHS = new Set<string>(
-  Object.keys(ES_MARKETING_ROUTES)
+const spanishByEnglish: Readonly<Record<string, string>> = ES_MARKETING_ROUTES;
+const englishBySpanish = new Map(
+  Object.entries(ES_MARKETING_ROUTES).map(([en, es]) => [es as string, en])
 );
 
 export function marketingLocaleFromPath(path: string): MarketingLocale {
@@ -15,15 +15,20 @@ export function marketingLocaleFromPath(path: string): MarketingLocale {
 export function localizedHref(href: string, locale: MarketingLocale): string {
   if (!href.startsWith('/') || href.startsWith('//')) return href;
   const [, path, suffix] = href.match(/^([^?#]*)(.*)$/)!;
-  const enPath = path.startsWith('/es/') ? path.slice(3) : path;
-  return `${locale === 'es' && SPANISH_MARKETING_PATHS.has(enPath) ? '/es' : ''}${enPath}${suffix}`;
+  const english = englishBySpanish.get(path) ?? path;
+  const localized =
+    locale === 'es' ? (spanishByEnglish[english] ?? path) : english;
+  return `${localized}${suffix}`;
 }
 
-export function languageAlternates(enPath: string) {
-  if (!SPANISH_MARKETING_PATHS.has(enPath)) return undefined;
+export function languageAlternates(path: string) {
+  const english = englishBySpanish.get(path) ?? path;
+  const spanish = spanishByEnglish[english];
+  if (!spanish) return undefined;
+  const englishUrl = english === '/' ? SITE_URL : `${SITE_URL}${english}`;
   return {
-    en: `${SITE_URL}${enPath}`,
-    es: `${SITE_URL}/es${enPath}`,
-    'x-default': `${SITE_URL}${enPath}`
+    en: englishUrl,
+    es: `${SITE_URL}${spanish}`,
+    'x-default': englishUrl
   };
 }

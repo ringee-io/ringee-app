@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 
 import { buildMetadata } from '@/features/marketing/seo';
+import { LanguageLink } from '@/features/marketing/components/language-link';
+import { languageAlternates } from '@/features/marketing/locale';
 import { CtaSection } from '@/features/marketing/components/cta-section';
 import { DetailLayout } from '@/features/marketing/components/detail-layout';
 import { FaqSection, type Faq } from '@/features/marketing/components/faq';
@@ -37,7 +39,8 @@ import { PRICING, SITE_URL } from '@/features/marketing/site';
 import { CALL_RATE_FROM } from '@/features/marketing/content/phone-numbers';
 import { AI_VOICE_AGENT_SOLUTIONS } from '@/features/marketing/content/solutions';
 
-const PAGE_TITLE = 'AI Voice Agents That Make Real Calls | Ringee';
+const PAGE_TITLE =
+  'AI Voice Agents That Call, Qualify & Book Meetings | Ringee';
 const PAGE_DESCRIPTION =
   'AI voice agents that place real outbound calls, book meetings, deliver reminders and return the recording, transcript, outcome and structured results.';
 
@@ -66,7 +69,8 @@ const PLATFORM_FIT = {
 export const metadata: Metadata = buildMetadata({
   title: PAGE_TITLE,
   description: PAGE_DESCRIPTION,
-  path: '/ai-voice-agents'
+  path: '/ai-voice-agents',
+  languages: languageAlternates('/ai-voice-agents')
 });
 
 const CAPABILITIES = [
@@ -230,6 +234,7 @@ export default async function AiVoiceAgentsPage() {
         />
       }
     >
+      <LanguageLink path='/ai-voice-agents' locale='en' />
       <Section className='pt-8 pb-12 sm:pt-10 sm:pb-16'>
         <Container>
           <div className='grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(160px,0.6fr)]'>

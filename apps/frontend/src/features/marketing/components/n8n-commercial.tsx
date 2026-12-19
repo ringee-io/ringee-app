@@ -156,32 +156,36 @@ export function CommercialN8nTemplatePage({
             <p className='text-muted-foreground mt-5 leading-relaxed'>
               {template.howItWorks}
             </p>
-            <p className='text-muted-foreground mt-4 text-base leading-relaxed'>
-              The diagram shows the nodes and connections in this exact
-              download. Open it at full size to inspect each branch; setup notes
-              are included in the imported workflow.
-            </p>
-            <div className='border-border mt-5 max-w-full overflow-x-auto rounded-xl border bg-slate-50 p-4'>
-              <object
-                data={template.diagram}
-                type='image/svg+xml'
-                aria-label={template.title + ' workflow diagram'}
-                className='block h-96 w-full min-w-[42rem]'
-              >
-                <a href={template.diagram}>Open the workflow diagram</a>
-              </object>
-            </div>
-            <div className='mt-4'>
-              <N8nLink
-                href={template.diagram}
-                action='documentation'
-                placement='template_diagram'
-                templateId={template.slug}
-                external
-              >
-                Inspect the full workflow diagram
-              </N8nLink>
-            </div>
+            {template.diagram && (
+              <>
+                <p className='text-muted-foreground mt-4 text-base leading-relaxed'>
+                  The diagram shows the nodes and connections in this exact
+                  download. Open it at full size to inspect each branch; setup
+                  notes are included in the imported workflow.
+                </p>
+                <div className='border-border mt-5 max-w-full overflow-x-auto rounded-xl border bg-slate-50 p-4'>
+                  <object
+                    data={template.diagram}
+                    type='image/svg+xml'
+                    aria-label={template.title + ' workflow diagram'}
+                    className='block h-96 w-full min-w-[42rem]'
+                  >
+                    <a href={template.diagram}>Open the workflow diagram</a>
+                  </object>
+                </div>
+                <div className='mt-4'>
+                  <N8nLink
+                    href={template.diagram}
+                    action='documentation'
+                    placement='template_diagram'
+                    templateId={template.slug}
+                    external
+                  >
+                    Inspect the full workflow diagram
+                  </N8nLink>
+                </div>
+              </>
+            )}
           </Container>
         </Section>
 

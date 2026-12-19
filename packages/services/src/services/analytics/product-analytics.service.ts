@@ -89,6 +89,8 @@ const RETENTION_MS = 30 * 24 * 60 * 60_000;
 
 type ProjectionSource =
   | "signups"
+  | "access_request_submissions"
+  | "access_request_approvals"
   | "organizations"
   | "credit_topups"
   | "credit_grants"
@@ -100,6 +102,8 @@ type ProjectionSource =
 
 const PROJECTION_SOURCES: ProjectionSource[] = [
   "signups",
+  "access_request_submissions",
+  "access_request_approvals",
   "organizations",
   "credit_topups",
   "credit_grants",
@@ -135,9 +139,9 @@ const RESOLUTION_RESULTS = new Set([
  * orchestrator drain ships them with the original time and a UUID derived from
  * the evidence key, which the provider deduplicates on.
  *
- * Nothing here can fail, slow or retry a call, booking, activation or charge:
- * every public method swallows its own failures, and with no project
- * configured nothing is stored or sent.
+ * Delivery is independent of calls, bookings, activations and charges. A
+ * paid-subscription webhook can retry recording its fact before acknowledging
+ * receipt. With no project configured nothing is stored or sent.
  */
 @Injectable()
 export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
@@ -181,6 +185,29 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
         `Analytics facts not recorded (${facts.map((f) => f.event).join(",")}): ${normalizeErrorCode(error)}`,
       );
     }
+  }
+
+  /** Persist before acknowledging the signed payment delivery so failures replay. */
+  async recordOrganizationSubscriptionPaid(
+    invoiceId: string,
+    userId: string,
+    occurredAt: Date,
+  ): Promise<void> {
+    if (!this.enabled) return;
+    const request = await this.repo.approvedAccessRequestForUser(
+      userId,
+      occurredAt,
+    );
+    if (!request) return;
+    await this.repo.recordMany([
+      this.toRow({
+        event: "organization_subscription_paid",
+        key: invoiceId,
+        occurredAt,
+        workspace: null,
+        properties: { access_request_id: request.id },
+      }),
+    ]);
   }
 
   /** The stored shape of a fact: envelope, allowlisted properties, groups. */
@@ -446,10 +473,13 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
     upTo: Date,
   ): Promise<number> {
     const stored = await this.repo.getCursor(source);
-    // First run: start from now rather than replaying history the provider
-    // never had. Backfills are an explicit, separate decision.
+    // Acquisition reads only rows marked at submission. Start before those
+    // rows so submissions and approvals before the worker starts are covered.
+    const trackedAccessRequests =
+      source === "access_request_submissions" ||
+      source === "access_request_approvals";
     const cursor: ProductAnalyticsCursorPosition = stored ?? {
-      at: upTo,
+      at: trackedAccessRequests ? new Date(0) : upTo,
       id: null,
     };
     const lateKey = `${source}:late`;
@@ -512,6 +542,47 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
             humanUserId: row.id,
           })),
           last: lastOf(rows, (row) => row.createdAt),
+        };
+      }
+      case "access_request_submissions": {
+        const rows = await this.repo.submittedAccessRequestsAfter(
+          cursor,
+          upTo,
+          take,
+        );
+        return {
+          facts: rows.map((row) => ({
+            event: "access_request_submitted" as const,
+            key: row.id,
+            occurredAt: row.createdAt,
+            workspace: null,
+            properties: {
+              access_request_id: row.id,
+              landing_path: row.landingPath,
+              acquisition_channel: row.acquisitionChannel,
+            },
+          })),
+          last: lastOf(rows, (row) => row.createdAt),
+        };
+      }
+      case "access_request_approvals": {
+        const rows = await this.repo.approvedAccessRequestsAfter(
+          cursor,
+          upTo,
+          take,
+        );
+        const approvals = rows.flatMap(({ id, accountCreatedAt }) =>
+          accountCreatedAt ? [{ id, occurredAt: accountCreatedAt }] : [],
+        );
+        return {
+          facts: approvals.map(({ id, occurredAt }) => ({
+            event: "access_request_approved" as const,
+            key: id,
+            occurredAt,
+            workspace: null,
+            properties: { access_request_id: id },
+          })),
+          last: lastOf(approvals, (row) => row.occurredAt),
         };
       }
       case "organizations": {

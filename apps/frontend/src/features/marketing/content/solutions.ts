@@ -2,6 +2,7 @@ import type { Faq } from '../components/faq';
 import { PRICING, SOURCE_LICENSE } from '../site';
 import { CALL_RATE_FROM, PHONE_NUMBER_COUNTRIES } from './phone-numbers';
 import type { MarketingVideoId } from './videos';
+import { DIALING_SOLUTIONS } from './dialing-solutions';
 
 /**
  * Solution pages: the landing pages written for one buying question each —
@@ -82,6 +83,8 @@ export type SolutionContent = {
   howItWorks: { title: string; description: string }[];
   sections: SolutionSection[];
   pricing: { title: string; body: string[] };
+  subscriptionCalculator?: boolean;
+  sources?: { name: string; href: string }[];
   related: { name: string; href: string; tagline: string }[];
   cta: { title: string; description: string };
   /** AI voice agent pages carry the "requires the team plan" note. */
@@ -582,7 +585,7 @@ export const SOLUTIONS: SolutionContent[] = [
     eyebrow: 'AI Voice Agents',
     tagline:
       'A voice AI SDR that calls leads, qualifies them, and books meetings on your real calendar.',
-    metaTitle: 'AI SDR That Calls Leads & Books Meetings | Ringee',
+    metaTitle: 'AI SDR That Calls Leads: Voice AI SDR & BDR | Ringee',
     metaDescription:
       'A voice AI SDR: it calls your leads, qualifies them, books meetings on your real calendar and logs every result. Works with Apollo, Claude and ChatGPT.',
     h1: 'The AI SDR that calls, qualifies, and books the meeting',
@@ -773,7 +776,7 @@ export const SOLUTIONS: SolutionContent[] = [
     eyebrow: 'Sales dialer',
     tagline:
       'A browser sales dialer with progressive and preview modes, local presence, and no per-seat fees.',
-    metaTitle: 'Sales Dialer with Progressive & Power Dialing | Ringee',
+    metaTitle: 'Sales Dialer Software for Outbound Teams | Ringee',
     metaDescription:
       'Browser sales dialer with progressive (power) and preview modes, local presence, recording and live transcription. Free for one rep, flat price for teams.',
     h1: 'The sales dialer for teams that call every day',
@@ -924,6 +927,11 @@ export const SOLUTIONS: SolutionContent[] = [
       ]
     },
     related: [
+      {
+        name: 'Power dialer',
+        href: '/power-dialer',
+        tagline: 'Work the next eligible lead automatically in a team campaign.'
+      },
       {
         name: 'Campaigns',
         href: '/features/campaigns',
@@ -1180,7 +1188,8 @@ export const SOLUTIONS: SolutionContent[] = [
         answer: `Bring your own carrier is available to organizations on the Organization plan, ${TEAM_PRICE} with unlimited users.`
       }
     ]
-  }
+  },
+  ...DIALING_SOLUTIONS
 ];
 
 const SOLUTION_BY_SLUG = new Map(SOLUTIONS.map((s) => [s.slug, s]));

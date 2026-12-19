@@ -1,5 +1,5 @@
 {
-  "$comment": "The public API (/api/v1, Custom Integration key) as its consumers rely on it: docs/developer-platform/COMPATIBILITY.md §3. Written from the published n8n-nodes-ringee@0.1.2 tarball (integrity below; read, never executed) and its twelve commercial templates. apps/backend/src/api/routes/public-api.contract.spec.ts exercises every route here. A response may gain fields; it may not lose one, change a type, change a status or rename an error code. Change this file only in a reviewed PR that says why, and never to make a breaking change pass.",
+  "$comment": "The public API (/api/v1, Custom Integration key) as its consumers rely on it: docs/developer-platform/COMPATIBILITY.md §3. Written from the published n8n-nodes-ringee@0.1.2 tarball (integrity below; read, never executed) and thirteen commercial templates. apps/backend/src/api/routes/public-api.contract.spec.ts exercises every route here. A response may gain fields; it may not lose one, change a type, change a status or rename an error code. Change this file only in a reviewed PR that says why, and never to make a breaking change pass.",
   "consumers": {
     "n8n-nodes-ringee@0.1.2": {
       "integrity": "sha512-asQMWfvEXpU98HidngbG4uXX6CjlG6hFRmaBZnVjP4PPevFOVWuUx65dm3HGNFXmbCX2WDv7K+sPx90TJ8H+0A==",
@@ -1112,9 +1112,9 @@
     "transcript.getExtractedInformation": ["calls.get"]
   },
   "templates": {
-    "$comment": "The twelve commercial templates distributed from ringee.io. Eight refuse to dial unless queuedCalls is false, which no deployment of main answers: a known, deliberate state until decision D-07 (COMPATIBILITY §5.1). Never flip queuedCalls to satisfy them.",
+    "$comment": "The thirteen commercial templates distributed from ringee.io. Eight refuse to dial unless queuedCalls is false, which no deployment of main answers: a known, deliberate state until decision D-07 (COMPATIBILITY §5.1). Never flip queuedCalls to satisfy them.",
     "directory": "apps/frontend/public/integrations/n8n/workflows/commercial",
-    "count": 12,
+    "count": 13,
     "unsatisfiedCapabilityChecks": {
       "02-lead-qualification.json": "D-07",
       "03-instant-inbound-leads.json": "D-07",

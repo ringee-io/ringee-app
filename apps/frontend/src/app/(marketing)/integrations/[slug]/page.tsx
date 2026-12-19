@@ -57,6 +57,14 @@ export default async function IntegrationDetailPage({ params }: Params) {
       tagline: item.tagline
     }));
 
+  if (integration.slug === 'odoo') {
+    related.push({
+      name: 'Odoo call review in n8n',
+      href: '/integrations/n8n/templates/13-odoo-contact-call-review',
+      tagline: 'Read a Ringee call and check which Odoo contact it belongs to.'
+    });
+  }
+
   const path = `/integrations/${integration.slug}`;
 
   return (

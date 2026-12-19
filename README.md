@@ -4,15 +4,14 @@
 
 ## Open-source global calling & communication infrastructure
 
-**Ringee** is an open-source platform for building and operating browser-based voice calling at scale.  
-Make and receive calls worldwide, manage contacts, record conversations, and monitor team performance — with a modern, self-hostable stack.
+Ringee is an open-source sales dialer and AI voice agent platform. Organization costs $20/month for unlimited users, plus calling and AI usage. Teams can use Ringee Cloud or host Ringee on their own infrastructure.
 
 **Links**
 
 - Website: https://ringee.io
 - Docs: https://docs.ringee.io
 - Tutorials: https://www.youtube.com/watch?v=WiHE9RFmECc
-- Register: https://www.ringee.io/auth/sign-up
+- Request access: https://www.ringee.io/request-demo
 - Issues: https://github.com/ringee-io/ringee/issues
 
 ---

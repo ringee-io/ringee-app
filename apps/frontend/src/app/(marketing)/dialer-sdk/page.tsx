@@ -385,7 +385,7 @@ export default function DialerSdkPage() {
             </ButtonLink>
           </div>
           <p className='text-muted-foreground mt-4 text-sm'>
-            MIT-licensed and open source, like the rest of Ringee.
+            The SDK is open source under the MIT license.
           </p>
         </Container>
       </Section>
