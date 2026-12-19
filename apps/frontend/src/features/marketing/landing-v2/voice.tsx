@@ -7,7 +7,7 @@ import {
   type CSSProperties,
   type ReactNode
 } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   ArrowUpRight,
   Calendar,
@@ -21,8 +21,6 @@ import { LandingLink } from './navigate';
 import { AUDIO_EVENT, announcePlayback } from './shell';
 import s from './landing.module.css';
 
-/** `/landing-v2/agent-en.mp3`, a synthetic sample call: 16.15 s. */
-const LENGTH = 16.15;
 /** RMS of 84 equal windows of the recording, as a share of the loudest. */
 const BARS = [
   6, 48, 52, 29, 59, 9, 6, 6, 54, 46, 86, 43, 40, 49, 35, 20, 38, 49, 35, 35,
@@ -31,17 +29,29 @@ const BARS = [
   67, 67, 26, 57, 14, 6, 6, 57, 73, 69, 35, 63, 21, 36, 51, 36, 26, 50, 12, 6,
   6, 6
 ];
-/** Who speaks when, measured on the recording. */
-const ANA = { from: 9.8, to: 11.75 };
-const TURNS = [
-  { key: 'greeting', ana: false, from: 0, to: 7.3, stamp: '0:00' },
-  { key: 'offer', ana: false, from: 7.3, to: ANA.from, stamp: '0:07' },
-  { key: 'agree', ana: true, from: ANA.from, to: ANA.to, stamp: '0:09' },
-  { key: 'confirm', ana: false, from: ANA.to, to: LENGTH, stamp: '0:11' }
-] as const;
-/** The calendar check, then the agreed time underlined as it is said. */
-const TOOL_AT = 6.8;
-const STROKES = { offer: 7.8, agree: 10.2, result: 14.6 };
+/** Dialogue cues for the two sample recordings. */
+const TIMING = {
+  en: {
+    length: 16.15,
+    offer: 7.3,
+    answer: 9.8,
+    confirm: 11.75,
+    tool: 6.8,
+    offerTime: 7.8,
+    answerTime: 10.2,
+    result: 14.6
+  },
+  es: {
+    length: 13.57,
+    offer: 5.31,
+    answer: 7.77,
+    confirm: 9.89,
+    tool: 5.0,
+    offerTime: 5.9,
+    answerTime: 8.1,
+    result: 12.8
+  }
+} as const;
 
 function clock(seconds: number) {
   const value = Math.max(0, Math.floor(seconds));
@@ -51,6 +61,8 @@ function clock(seconds: number) {
 /** The agent's voice: a sample call, its waveform and its transcript. */
 export function VoiceSample() {
   const t = useTranslations('voice');
+  const locale = useLocale().startsWith('es') ? 'es' : 'en';
+  const timing = TIMING[locale];
   const area = useRef<HTMLElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const [time, setTime] = useState(0);
@@ -64,7 +76,7 @@ export function VoiceSample() {
     let frame = 0;
     let shown = -1;
     const tick = () => {
-      const now = Math.min(LENGTH, audio.current?.currentTime ?? 0);
+      const now = Math.min(timing.length, audio.current?.currentTime ?? 0);
       if (Math.abs(now - shown) >= 0.05) {
         shown = now;
         setTime(now);
@@ -73,7 +85,7 @@ export function VoiceSample() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing]);
+  }, [playing, timing.length]);
 
   // Pauses off screen, in a hidden tab, or when the demo starts.
   useEffect(() => {
@@ -126,7 +138,13 @@ export function VoiceSample() {
     });
   }
 
-  const lit = Math.round((time / LENGTH) * BARS.length);
+  const turns = [
+    { key: 'greeting', ana: false, from: 0, to: timing.offer },
+    { key: 'offer', ana: false, from: timing.offer, to: timing.answer },
+    { key: 'agree', ana: true, from: timing.answer, to: timing.confirm },
+    { key: 'confirm', ana: false, from: timing.confirm, to: timing.length }
+  ] as const;
+  const lit = Math.round((time / timing.length) * BARS.length);
   const label = failed
     ? t('error')
     : playing
@@ -153,11 +171,8 @@ export function VoiceSample() {
     >
       <div className={s.w}>
         <div className={s.vzL}>
-          <p className={s.eyb} data-rv=''>
-            {t('eyebrow')}
-          </p>
           <h2 className={s.h2} data-rv=''>
-            {t('title')}
+            <span className={s.eyb}>{t('eyebrow')}</span> {t('title')}
           </h2>
           <p className={s.vzI} data-rv=''>
             {t('text')}
@@ -172,18 +187,18 @@ export function VoiceSample() {
                 <span>{label}</span>
               </button>
               <span className={s.vt}>
-                {clock(time)} / {clock(LENGTH)}
+                {clock(time)} / {clock(timing.length)}
               </span>
             </div>
             <div className={s.wv} aria-hidden data-rv=''>
               {BARS.map((bar, index) => {
-                const start = (index / BARS.length) * LENGTH;
+                const start = (index / BARS.length) * timing.length;
                 return (
                   <i
                     key={index}
                     className={cx(
                       index < lit && s.on,
-                      start >= ANA.from && start < ANA.to && s.ana
+                      start >= timing.answer && start < timing.confirm && s.ana
                     )}
                     style={
                       {
@@ -198,30 +213,37 @@ export function VoiceSample() {
             <div
               className={s.wt}
               style={{
-                gridTemplateColumns: `${ANA.from}fr ${ANA.to - ANA.from}fr ${LENGTH - ANA.to}fr`
+                gridTemplateColumns: `${timing.answer}fr ${timing.confirm - timing.answer}fr ${timing.length - timing.confirm}fr`
               }}
             >
-              <span className={cx(speaking(0, ANA.from) && s.on)}>
+              <span className={cx(speaking(0, timing.answer) && s.on)}>
                 {t('agent')}
               </span>
-              <span className={cx(s.a2, speaking(ANA.from, ANA.to) && s.on)}>
+              <span
+                className={cx(
+                  s.a2,
+                  speaking(timing.answer, timing.confirm) && s.on
+                )}
+              >
                 {t('ana')}
               </span>
-              <span className={cx(speaking(ANA.to, LENGTH) && s.on)}>
+              <span
+                className={cx(speaking(timing.confirm, timing.length) && s.on)}
+              >
                 {t('agentShort')}
               </span>
             </div>
             <audio
               ref={audio}
               preload='none'
-              src='/landing-v2/agent-en.mp3'
+              src={`/landing-v2/agent-${locale}.mp3`}
               onPlay={() => {
                 announcePlayback('voice');
                 setPlaying(true);
               }}
               onPause={() => setPlaying(false)}
               onEnded={() => {
-                setTime(LENGTH);
+                setTime(timing.length);
                 setPlaying(false);
                 setLive(false);
                 setEnded(true);
@@ -239,6 +261,17 @@ export function VoiceSample() {
             <span>{t('setup')}</span>
             <ArrowUpRight className={s.ic} aria-hidden />
           </LandingLink>
+          <div className={s.voiceLinks} data-rv=''>
+            <LandingLink
+              className={s.lk}
+              href='/ai-voice-agents/appointment-setter'
+            >
+              {t('appointmentSetter')}
+            </LandingLink>
+            <LandingLink className={s.lk} href='/ai-voice-agents/ai-sdr'>
+              {t('aiSdr')}
+            </LandingLink>
+          </div>
         </div>
         <div className={s.vzR} data-rv='160'>
           <div className={s.tx} aria-label={t('transcriptLabel')} role='group'>
@@ -246,7 +279,7 @@ export function VoiceSample() {
               <span>{t('transcript')}</span>
               <span>{t('outbound')}</span>
             </div>
-            {TURNS.map((turn) => (
+            {turns.map((turn) => (
               <div key={turn.key}>
                 <div
                   className={cx(
@@ -257,18 +290,19 @@ export function VoiceSample() {
                   )}
                 >
                   <div className={s.trN}>
-                    {turn.ana ? t('ana') : t('agent')} <time>{turn.stamp}</time>
+                    {turn.ana ? t('ana') : t('agent')}{' '}
+                    <time>{clock(turn.from)}</time>
                   </div>
                   <p>
                     {turn.key === 'offer'
-                      ? t.rich('offer', { stk: stroke(STROKES.offer) })
+                      ? t.rich('offer', { stk: stroke(timing.offerTime) })
                       : turn.key === 'agree'
-                        ? t.rich('agree', { stk: stroke(STROKES.agree) })
+                        ? t.rich('agree', { stk: stroke(timing.answerTime) })
                         : t(turn.key)}
                   </p>
                 </div>
                 {turn.key === 'greeting' && (
-                  <p className={cx(s.tool, time >= TOOL_AT && s.on)}>
+                  <p className={cx(s.tool, time >= timing.tool && s.on)}>
                     <Calendar className={s.ic} aria-hidden />
                     {t('tool')}
                   </p>
@@ -281,7 +315,7 @@ export function VoiceSample() {
               </span>
               <div>
                 <strong>
-                  {t.rich('result', { stk: stroke(STROKES.result) })}
+                  {t.rich('result', { stk: stroke(timing.result) })}
                 </strong>
                 <small>{t('resultNote')}</small>
               </div>

@@ -6,6 +6,7 @@ import {
   wasEmailAccepted,
 } from "@ringee/platform";
 import { apiConfiguration } from "@ringee/configuration";
+import { ProductAnalyticsService } from "../analytics/product-analytics.service";
 import {
   DEMO_REQUEST_TEAM_EMAIL,
   detailsTable,
@@ -25,6 +26,8 @@ export interface CreateDemoRequestInput {
   referralSource: string;
   /** ISO 3166-1 alpha-2 country detected from the visitor's browser locale. */
   country?: string | null;
+  landingPath?: string | null;
+  acquisitionChannel?: string | null;
   /** Honeypot — hidden on the form, so a value means a bot submitted it. */
   fax?: string | null;
 }
@@ -45,6 +48,7 @@ export class DemoRequestService {
   constructor(
     private readonly demoRequestRepository: DemoRequestRepository,
     private readonly orchestrator: OrchestratorService,
+    private readonly analytics: ProductAnalyticsService,
   ) {}
 
   /**
@@ -86,6 +90,10 @@ export class DemoRequestService {
     }
 
     const request = await this.demoRequestRepository.create(data);
+    await this.analytics.recordAccessRequest(request.id, request.createdAt, {
+      landingPath: input.landingPath,
+      channel: input.acquisitionChannel,
+    });
 
     // The confirmation goes first, so it reaches the requester before the
     // review's outcome does.

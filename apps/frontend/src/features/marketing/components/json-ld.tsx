@@ -1,5 +1,8 @@
 import {
+  CONTACT_PHONE,
+  PRICING,
   SAME_AS,
+  SITE_DEFINITION,
   SITE_LAST_MODIFIED,
   SITE_NAME,
   SITE_URL,
@@ -17,7 +20,9 @@ export function JsonLd({ data }: { data: Record<string, unknown> }) {
   return (
     <script
       type='application/ld+json'
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify(data).replace(/</g, '\\u003c')
+      }}
     />
   );
 }
@@ -41,14 +46,13 @@ export function organizationJsonLd() {
       width: 512,
       height: 512
     },
-    description:
-      'Open-source, self-hostable calling infrastructure where human teams and AI voice agents place outbound calls from the same stack, with shared history, recordings, transcripts, outcomes, and integrations.',
+    description: SITE_DEFINITION,
     sameAs: SAME_AS,
     contactPoint: {
       '@type': 'ContactPoint',
-      telephone: '+18094055531',
+      telephone: CONTACT_PHONE.e164,
       contactType: 'customer support',
-      availableLanguage: 'English'
+      availableLanguage: ['en', 'es']
     }
   };
 }
@@ -66,7 +70,7 @@ export function webSiteJsonLd() {
     name: SITE_NAME,
     alternateName: `${SITE_NAME}.io`,
     url: SITE_URL,
-    inLanguage: 'en-US',
+    inLanguage: ['en', 'es'],
     publisher: { '@id': ORG_ID },
     dateModified: SITE_LAST_MODIFIED
   };
@@ -186,22 +190,13 @@ export function itemListJsonLd({
 
 /** Two standard offers (Freelancer free, Organization $20/mo), both in stock. */
 function planOffers() {
-  return [
-    {
-      '@type': 'Offer',
-      price: '0',
-      priceCurrency: 'USD',
-      name: 'Freelancer',
-      availability: 'https://schema.org/InStock'
-    },
-    {
-      '@type': 'Offer',
-      price: '20',
-      priceCurrency: 'USD',
-      name: 'Organization',
-      availability: 'https://schema.org/InStock'
-    }
-  ];
+  return Object.values(PRICING).map(({ name, price }) => ({
+    '@type': 'Offer',
+    name,
+    price: String(price),
+    priceCurrency: 'USD',
+    availability: 'https://schema.org/InStock'
+  }));
 }
 
 /**

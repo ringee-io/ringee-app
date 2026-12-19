@@ -26,7 +26,7 @@ export type AlternativeOption = {
 };
 
 export type AlternativesContent = {
-  /** Matches the competitor's `/compare/{slug}` page. */
+  /** Canonical slug for the alternatives page. */
   slug: string;
   competitor: string;
   metaTitle: string;
@@ -37,6 +37,7 @@ export type AlternativesContent = {
   reasons: string[];
   criteria: { title: string; description: string }[];
   options: AlternativeOption[];
+  pricingGuide?: string;
   faqs: Faq[];
 };
 
@@ -220,7 +221,7 @@ const OPTIONS = {
   synthflow: {
     name: 'Synthflow',
     bestFor: 'Businesses that want no-code voice agents',
-    pricingModel: 'Subscription plans with included minutes',
+    pricingModel: 'Enterprise quote',
     summary:
       'A no-code voice AI platform for automating inbound and outbound phone calls.',
     strengths: [
@@ -426,10 +427,10 @@ export const ALTERNATIVES: AlternativesContent[] = [
   {
     slug: 'dapta',
     competitor: 'Dapta',
-    metaTitle: 'Dapta Alternatives for AI Voice Agents & Calling | Ringee',
+    metaTitle: 'Dapta AI Alternatives: AI Calling Platforms | Ringee',
     metaDescription:
-      'Dapta alternatives for AI voice agents and calling: Ringee, Retell AI, Vapi and Synthflow, compared on who each fits, pricing model and trade-offs.',
-    h1: 'Dapta alternatives for AI voice agents',
+      'Looking for a Dapta AI alternative? Compare voice agent platforms on outbound calling, human dialers, pricing model and CRM sync.',
+    h1: 'Dapta AI alternatives for outbound calling',
     intro: [
       'Dapta helps small and mid-sized businesses run AI voice and WhatsApp agents with automations around them. Teams look at alternatives when they need a dialer for their human reps next to the agents, more control over the calling stack, or a developer platform to build their own.',
       'Here are four alternatives with different trade-offs. We make Ringee, so it is listed first; every other option is a real alternative worth a trial.'
@@ -483,6 +484,249 @@ export const ALTERNATIVES: AlternativesContent[] = [
     ]
   }
 ];
+
+type NewAlternative = {
+  slug: string;
+  competitor: string;
+  title: string;
+  description: string;
+  context: string;
+  reasons: string[];
+  alternatives: AlternativeOption[];
+  pricingGuide: boolean;
+};
+
+const phoneBurner: AlternativeOption = {
+  name: 'PhoneBurner',
+  pricingModel: 'Subscription per user',
+  bestFor: 'Reps working outbound call blocks with a dedicated dialer',
+  summary: 'Sales dialer with contact lists, dispositions and follow-up.',
+  strengths: ['One-at-a-time power dialing', 'Disposition-driven workflows'],
+  watchOuts: ['Seat pricing adds cost as your team grows']
+};
+
+const newAlternatives: NewAlternative[] = [
+  {
+    slug: 'ringcentral',
+    competitor: 'RingCentral',
+    title: 'RingCentral Alternatives for Sales Calling Teams | Ringee',
+    description:
+      'Compare RingCentral alternatives for outbound teams by power dialing, AI follow-up, CRM workflows and per-user versus flat pricing.',
+    context:
+      'RingEX serves teams that want business phone, messages and meetings together. An outbound sales team may instead need a purpose-built lead queue, a clear next action after each call and a subscription that stays steady as reps join.',
+    reasons: [
+      'Daily outbound campaigns have become the main workflow',
+      'Sales wants first-touch and AI follow-up in one history',
+      'The team needs to compare the cost of adding seats'
+    ],
+    alternatives: [OPTIONS.dialpad, OPTIONS.aircall, OPTIONS.justcall],
+    pricingGuide: false
+  },
+  {
+    slug: 'quo',
+    competitor: 'Quo (OpenPhone)',
+    title: 'Quo (OpenPhone) Alternatives for Outbound Teams | Ringee',
+    description:
+      'Compare Quo, formerly OpenPhone, alternatives for shared business lines, sales power dialing and unlimited users on one team plan.',
+    context:
+      'Quo is an option for teams that share business numbers and receive calls and texts together. Teams working an outbound list should also compare how contacts are assigned and how callbacks, notes and dispositions are recorded.',
+    reasons: [
+      'Several reps need to work one list at once',
+      'A power dialer matters more than a shared texting inbox',
+      'The team needs an AI agent for outbound follow-up'
+    ],
+    alternatives: [OPTIONS.justcall, OPTIONS.aircall, OPTIONS.dialpad],
+    pricingGuide: true
+  },
+  {
+    slug: 'dialpad',
+    competitor: 'Dialpad',
+    title: 'Dialpad Alternatives for Sales Teams | Ringee',
+    description:
+      'Compare Dialpad alternatives for outbound sales by power dialing, AI agents, integration fit and how pricing changes with headcount.',
+    context:
+      'Dialpad brings communications and sales products under one vendor. When you only need outbound calling, price a sales seat separately from a business phone seat and compare how each product handles campaign calls and follow-up.',
+    reasons: [
+      'You want a simpler plan for sales callers',
+      'Reps need progressive campaigns without buying other communication products',
+      'You want to add AI follow-up to a human dialing workflow'
+    ],
+    alternatives: [OPTIONS.justcall, OPTIONS.aircall, OPTIONS.kixie],
+    pricingGuide: false
+  },
+  {
+    slug: 'vapi',
+    competitor: 'Vapi',
+    title: 'Vapi Alternatives for AI Voice and Sales Calling | Ringee',
+    description:
+      'Compare Vapi alternatives by agent configuration, engineering effort, usage costs and support for human sales reps.',
+    context:
+      'Vapi offers developers control over the voice stack. Teams without engineering capacity should compare managed builders, and teams with human reps should test how calls and results are shared between the agent and the dialer.',
+    reasons: [
+      'A sales operator needs to run the workflow',
+      'Agents should use an existing meeting calendar and contact history',
+      'The team wants to estimate model, voice and telephony costs together'
+    ],
+    alternatives: [OPTIONS.retell, OPTIONS.synthflow],
+    pricingGuide: true
+  },
+  {
+    slug: 'kixie',
+    competitor: 'Kixie',
+    title: 'Kixie Alternatives for Power Dialing | Ringee',
+    description:
+      'Compare Kixie alternatives by dialing modes, CRM automation, local caller ID and the cost of adding reps.',
+    context:
+      'Kixie combines sales dialing and CRM workflows. Ask which line mode your team actually uses and whether it needs advanced CRM automations or a straightforward progressive calling campaign.',
+    reasons: [
+      'A progressive dialer is enough for the way your team calls',
+      'Seat and dialing add-on costs need a fresh quote',
+      'Reps and AI voice agents need a shared call history'
+    ],
+    alternatives: [phoneBurner, OPTIONS.justcall, OPTIONS.cloudtalk],
+    pricingGuide: true
+  },
+  {
+    slug: 'cloudtalk',
+    competitor: 'CloudTalk',
+    title: 'CloudTalk Alternatives for Outbound Sales | Ringee',
+    description:
+      'Compare CloudTalk alternatives for outbound campaigns, inbound support, local numbers and team pricing.',
+    context:
+      'CloudTalk combines inbound contact-center workflows and outbound dialing. Decide where you need queues and routing, then compare the dialer and number options against the actual outbound workflow.',
+    reasons: [
+      'Calling campaigns are your team’s main job',
+      'You need outbound AI follow-up alongside human calls',
+      'You want to budget platform fees separately from usage'
+    ],
+    alternatives: [OPTIONS.aircall, OPTIONS.justcall, OPTIONS.ringover],
+    pricingGuide: true
+  },
+  {
+    slug: 'retell-ai',
+    competitor: 'Retell AI',
+    title: 'Retell AI Alternatives for Voice Agent Teams | Ringee',
+    description:
+      'Compare Retell AI alternatives for building voice agents, connecting telephony and handing an outbound conversation back to a rep.',
+    context:
+      'Retell AI is designed to build and operate voice agents. Think through what happens after the agent call: a sales rep, service desk and engineering team each need different call records and next actions.',
+    reasons: [
+      'Human reps need a dialer and the same history as AI',
+      'The workflow needs a different stack or builder',
+      'Your budget depends on real voice, model and call usage'
+    ],
+    alternatives: [OPTIONS.vapi, OPTIONS.synthflow],
+    pricingGuide: true
+  },
+  {
+    slug: 'bland-ai',
+    competitor: 'Bland AI',
+    title: 'Bland AI Alternatives for Outbound Voice Agents | Ringee',
+    description:
+      'Compare Bland AI alternatives on voice workflows, telephony, price per minute and how the team handles human follow-up.',
+    context:
+      'Bland AI offers programmatic voice calls and conversation workflows. Compare how much you want to configure, what the connected number costs, and where someone checks the outcome when the workflow needs a human.',
+    reasons: [
+      'Your operators need a dialer next to the voice agents',
+      'You want to compare per-minute plans against expected volume',
+      'Bookings and callbacks need to reach the sales calendar'
+    ],
+    alternatives: [OPTIONS.retell, OPTIONS.vapi, OPTIONS.synthflow],
+    pricingGuide: true
+  },
+  {
+    slug: 'nooks',
+    competitor: 'Nooks',
+    title: 'Nooks Alternatives for Sales Dialer Teams | Ringee',
+    description:
+      'Compare Nooks alternatives for sales call blocks, dialer modes and team costs before you choose a vendor.',
+    context:
+      'Nooks is built for outbound sales teams that want dialer and coaching workflows. Evaluate whether simultaneous dialing, coaching and an engagement suite are requirements, then compare the whole contract against your expected rep count.',
+    reasons: [
+      'One-at-a-time dialing fits your sales conversations',
+      'You prefer published platform pricing',
+      'You need AI voice agents that can conduct a follow-up call'
+    ],
+    alternatives: [phoneBurner, OPTIONS.kixie, OPTIONS.justcall],
+    pricingGuide: true
+  },
+  {
+    slug: 'phoneburner',
+    competitor: 'PhoneBurner',
+    title: 'PhoneBurner Alternatives for Sales Teams | Ringee',
+    description:
+      'Compare PhoneBurner alternatives for progressive dialing, adding reps, local numbers and follow-up after a call.',
+    context:
+      'PhoneBurner centers on human reps working a power-dialing session. Compare tools based on the time from an answered call to a saved outcome, the CRM record that receives it and what the subscription costs as the team grows.',
+    reasons: [
+      'Campaign management matters alongside the dialer',
+      'The team needs its own caller IDs or carrier',
+      'Billing per organization is easier to forecast than adding seats'
+    ],
+    alternatives: [OPTIONS.kixie, OPTIONS.justcall, OPTIONS.cloudtalk],
+    pricingGuide: true
+  }
+];
+
+for (const entry of newAlternatives) {
+  const {
+    slug,
+    competitor,
+    title,
+    description,
+    context,
+    reasons,
+    alternatives,
+    pricingGuide
+  } = entry;
+  ALTERNATIVES.push({
+    slug,
+    competitor,
+    metaTitle: title,
+    metaDescription: description,
+    h1: title.replace(' | Ringee', ''),
+    intro: [
+      context,
+      'We make Ringee. Test the same calls and post-call work on your shortlist before comparing prices.'
+    ],
+    reasons,
+    criteria: [
+      {
+        title: 'Calls and outcomes',
+        description:
+          'Test the handoff from an answered call to a logged result, next step and CRM activity.'
+      },
+      {
+        title: 'Budget at team size',
+        description:
+          'Compare seats, commitments, numbers, usage, integration tiers and minimums separately.'
+      },
+      {
+        title: 'Fit for the operator',
+        description:
+          'Decide which calls a rep handles and which eligible calls your team wants an AI agent to handle.'
+      }
+    ],
+    options: [
+      ringeeOption(
+        'Outbound teams using reps and voice agents',
+        'Progressive team campaigns, browser dialing, local caller ID and AI follow-up share one call history.'
+      ),
+      ...alternatives
+    ],
+    faqs: [
+      {
+        question: `How should I compare ${competitor} alternatives?`,
+        answer: context
+      },
+      {
+        question: 'What does Ringee charge for a team?',
+        answer: `Organization costs ${TEAM_PRICE} for unlimited users, plus usage. Check which numbers, calling rates and voice agent costs apply to your workflow.`
+      }
+    ],
+    ...(pricingGuide ? { pricingGuide: `/pricing-guides/${slug}` } : {})
+  });
+}
 
 const ALTERNATIVES_BY_SLUG = new Map(ALTERNATIVES.map((a) => [a.slug, a]));
 

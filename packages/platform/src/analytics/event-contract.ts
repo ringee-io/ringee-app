@@ -69,6 +69,21 @@ interface FactDefinition {
  */
 export const BACKEND_ANALYTICS_FACTS = {
   // Acquisition and workspaces
+  access_request_submitted: {
+    actor: "system",
+    scoped: false,
+    properties: ["access_request_id", "landing_path", "acquisition_channel"],
+  },
+  access_request_approved: {
+    actor: "system",
+    scoped: false,
+    properties: ["access_request_id"],
+  },
+  organization_subscription_paid: {
+    actor: "system",
+    scoped: false,
+    properties: ["access_request_id"],
+  },
   signup_completed: { actor: "human", scoped: true, properties: [] },
   workspace_created: {
     actor: "human",

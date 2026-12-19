@@ -6,6 +6,102 @@ import { CALL_RATE_FROM } from '../phone-numbers';
 /** Spanish edition of the existing commercial content; prices remain shared. */
 export const ES_ALTERNATIVES: (AlternativesContent & { path: string })[] = [
   {
+    path: ES_MARKETING_ROUTES['/alternatives/dapta'],
+    slug: 'dapta',
+    competitor: 'Dapta',
+    metaTitle: 'Alternativas a Dapta: llamadas con IA comparadas | Ringee',
+    metaDescription:
+      'Compara alternativas a Dapta por precio por minuto, llamadas salientes, marcador para tu equipo y lo que llega al CRM.',
+    h1: 'Alternativas a Dapta para llamadas con IA',
+    intro: [
+      'Dapta ayuda a empresas a montar agentes de voz y WhatsApp. Si tu equipo también hace llamadas manuales, o tu negocio quiere elegir el proveedor de voz, compara cómo cada opción inicia la llamada y qué queda en el historial.',
+      'Creamos Ringee. Lo incluimos junto a opciones para equipos de Colombia y México que evalúan un agente de voz independiente o una herramienta de ventas para personas e IA.'
+    ],
+    reasons: [
+      'Quieren un marcador para sus representantes y agentes de voz con IA.',
+      'Necesitan que un resultado y una devolución de llamada lleguen al equipo.',
+      'Prefieren separar la cuota del equipo del consumo de telefonía y voz.'
+    ],
+    criteria: [
+      {
+        title: 'Flujo de llamadas',
+        description:
+          'Prueba el primer contacto, la calificación y qué ocurre si hace falta una persona.'
+      },
+      {
+        title: 'Precio por minuto',
+        description:
+          'Compara telefonía, voz y modelo en el mismo volumen de llamadas.'
+      },
+      {
+        title: 'Canal e integración',
+        description:
+          'Comprueba qué ocurre con la llamada en el CRM y si necesitas WhatsApp.'
+      }
+    ],
+    options: [
+      {
+        name: 'Ringee',
+        isRingee: true,
+        bestFor: 'Equipos que combinan llamadas humanas y seguimiento con IA',
+        pricingModel: `Organization cuesta $${PRICING.organization.price}/mes por equipo, más consumo`,
+        summary:
+          'Marcador de ventas, agentes de voz y seguimiento en el mismo historial.',
+        strengths: [
+          'Marcador en el navegador y campañas progresivas',
+          'Agente que agenda o confirma reuniones',
+          `Código abierto (${SOURCE_LICENSE.name})`
+        ],
+        watchOuts: [
+          'Si tu canal principal es WhatsApp, revisa una herramienta que lo incluya en el mismo flujo.'
+        ]
+      },
+      {
+        name: 'Retell AI',
+        bestFor:
+          'Equipos que necesitan diseñar su propio agente y conectarlo a sistemas internos',
+        pricingModel: 'Pago por minuto con costos según la configuración',
+        summary:
+          'Constructor de agentes de voz con controles de telefonía e integraciones mediante API.',
+        strengths: [
+          'Configuración de agentes de voz',
+          'Opciones para automatizar llamadas entrantes y salientes'
+        ],
+        watchOuts: [
+          'Presupuesta cómo se integran los resultados con el trabajo de tus representantes.'
+        ]
+      },
+      {
+        name: 'Vapi',
+        bestFor: 'Desarrolladores que quieren elegir sus componentes de voz',
+        pricingModel: 'Alojamiento por minuto y proveedores aparte',
+        summary:
+          'Plataforma para integrar voz, transcripción y modelos en un producto propio.',
+        strengths: [
+          'Control sobre los proveedores de voz y modelo',
+          'API para integrar la lógica de la llamada'
+        ],
+        watchOuts: [
+          'Considera el trabajo de ingeniería para mantener los flujos y su historial.'
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question:
+          '¿Cuál es una alternativa a Dapta para personas y agentes de IA?',
+        answer:
+          'Ringee reúne un marcador de ventas para tu equipo y agentes de voz que hacen llamadas. Si solo necesitas un agente configurable con API, prueba también Retell AI o Vapi.'
+      },
+      {
+        question: '¿Puedo configurar el agente en español?',
+        answer:
+          'Sí. Puedes configurar un agente de voz en español, escuchar una muestra y probarlo en tu navegador antes de hacer llamadas.'
+      }
+    ]
+  },
+
+  {
     slug: 'aircall',
     competitor: 'Aircall',
     metaTitle: '7 alternativas a Aircall para llamadas e IA | Ringee',

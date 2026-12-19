@@ -29,9 +29,8 @@ export const DEMO_VIDEO_ID = '5yjDOIjfBPM';
 export const DEMO_VIDEO_URL = `https://www.youtube.com/watch?v=${DEMO_VIDEO_ID}`;
 /** Full product demo: booking a meeting during a call, step by step. */
 export const FULL_DEMO_VIDEO_ID = 'K7X2cR38P2U';
-/** Public developer + content resources (live on their own subdomains). */
+/** Public developer documentation. */
 export const DOCS_URL = 'https://docs.ringee.io';
-export const BLOG_URL = 'https://blog.ringee.io';
 /** Public product roadmap and feature requests (Canny). */
 export const ROADMAP_URL = 'https://ringee.canny.io/';
 export const LINKEDIN_URL = 'https://www.linkedin.com/company/ringee-io';
@@ -64,14 +63,12 @@ export const CONTACT_PHONE = {
   display: '+1 (814) 543-4034'
 } as const;
 
-/**
- * ISO timestamp used as a freshness signal across the site (schema
- * `dateModified` and the `article:modified_time` meta). Evaluated once when the
- * module loads, so it reflects the current build/deploy. Override with
- * `NEXT_PUBLIC_SITE_LAST_MODIFIED` (YYYY-MM-DD) to pin a specific content date.
- */
+/** Date of the public site's latest editorial revision. */
 export const SITE_LAST_MODIFIED =
-  process.env.NEXT_PUBLIC_SITE_LAST_MODIFIED ?? new Date().toISOString();
+  process.env.NEXT_PUBLIC_SITE_LAST_MODIFIED ?? '2026-12-19';
+
+export const SITE_DEFINITION =
+  'Ringee is an open-source sales dialer and AI voice agent platform.';
 
 /**
  * Canonical off-site profiles for the Ringee entity. Used in `Organization`
@@ -87,7 +84,7 @@ export const SAME_AS = [
   IOS_APP_URL,
   ANDROID_APP_URL,
   CHROME_EXTENSION_URL,
-  BLOG_URL
+  TRUSTPILOT_URL
 ];
 
 /** Short, repeated calls to action. */
@@ -396,7 +393,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
     title: 'Resources',
     links: [
       { label: 'Developer docs', href: DOCS_URL },
-      { label: 'Blog', href: BLOG_URL },
+      { label: 'Guides', href: '/guides' },
       { label: 'Roadmap', href: ROADMAP_URL },
       { label: 'CLI on npm', href: CLI_NPM_URL },
       { label: 'Dialer SDK on npm', href: SDK_NPM_URL },
@@ -581,7 +578,7 @@ const SITE_TEXT_ES: Record<string, string> = {
   'Outbound sales': 'Ventas por teléfono',
   Resources: 'Recursos',
   'Developer docs': 'Documentación para desarrolladores',
-  Blog: 'Blog',
+  Guides: 'Guías',
   Roadmap: 'Hoja de ruta',
   'CLI on npm': 'CLI en npm',
   'Dialer SDK on npm': 'SDK del marcador en npm',

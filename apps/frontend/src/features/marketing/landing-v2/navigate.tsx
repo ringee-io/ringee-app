@@ -8,7 +8,7 @@ import {
   type ComponentProps,
   type MouseEvent
 } from 'react';
-import { localizedHref } from '../locale';
+import { localizedHref, marketingLocaleFromPath } from '../locale';
 import { useMarketingLocale } from '../locale.client';
 import { isLandingPath } from './paths';
 
@@ -140,11 +140,28 @@ export function LandingLink({
   const navigate = useLandingNavigate();
   const pathname = usePathname();
   const locale = useMarketingLocale();
-  const target = href.startsWith('/es/') ? href : localizedHref(href, locale);
+  const target =
+    marketingLocaleFromPath(href.split(/[?#]/, 1)[0]) === 'es'
+      ? href
+      : localizedHref(href, locale);
   const [destination] = target.split(/[?#]/, 1);
   // Crossing the Spanish URL boundary refreshes the document's locale.
-  if (!isLandingPath(destination) || pathname.startsWith('/es/'))
-    return <a href={target} onClick={onClick} {...props} />;
+  if (
+    !isLandingPath(destination) ||
+    marketingLocaleFromPath(pathname) !== marketingLocaleFromPath(destination)
+  ) {
+    const englishFallback =
+      destination.startsWith('/') &&
+      !destination.startsWith('//') &&
+      locale === 'es' &&
+      marketingLocaleFromPath(destination) === 'en';
+    return (
+      <a href={target} onClick={onClick} {...props}>
+        {props.children}
+        {englishFallback && <small className='ml-1 opacity-70'>(EN)</small>}
+      </a>
+    );
+  }
 
   const changesPage = pathname !== destination;
   return (

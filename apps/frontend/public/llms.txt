@@ -14,7 +14,7 @@
 - Pricing: Freelancer plan is $0/month; Organization plan is $20/month per organization.
 - The Freelancer plan covers human calling and automation for one person; an active Organization workspace adds unlimited invited members, calling campaigns, and AI voice agents.
 - The Organization plan includes unlimited users (no per-seat pricing).
-- Cost example: a 12-person team pays $20/month flat instead of roughly $360/month on a typical ~$30/seat tool — about $4,080 saved per year.
+- Subscription example: a 12-person team pays $20/month plus usage. A $30/seat subscription for 12 people costs $360/month before any usage or extras.
 - Agentic by design: ChatGPT, Claude, any MCP-compatible agent, the CLI, or your own automation can prepare human calling sessions or trigger configured AI voice agents that place and hold the calls.
 - Real-time call transcription works with or without recording — you can transcribe a call even when you do not store the audio.
 - Meetings: connect Google Calendar to schedule meetings from a call and keep them in sync automatically.
@@ -24,9 +24,13 @@
 
 ## Solutions
 
-- [Sales dialer](https://www.ringee.io/sales-dialer): Progressive and preview dialing in the browser and apps, with local presence, recording and live transcription — free for one person, $20/month for unlimited users.
+- [Sales dialer](https://www.ringee.io/sales-dialer): Manual dialing for one person with pay-as-you-go calls. Organization adds progressive and preview campaigns for $20/month per workspace plus usage.
+- [Power dialer](https://www.ringee.io/power-dialer): Progressive dialing for one contact at a time in an Organization campaign.
+- [Cold calling software](https://www.ringee.io/cold-calling-software): Manual outbound calling for individuals or progressive campaigns for teams.
+- [AI cold calling](https://www.ringee.io/ai-cold-calling): AI voice workflows for outbound calls you have permission to place.
 - [AI outbound calling](https://www.ringee.io/ai-voice-agents/outbound-calling): AI voice agents that place outbound calls, book meetings, deliver reminders and log every result.
 - [AI appointment setter](https://www.ringee.io/ai-voice-agents/appointment-setter): Calls interested leads, checks the selected calendar and confirms a meeting only after the accepted time is saved.
+- [AI appointment reminders](https://www.ringee.io/ai-voice-agents/appointment-reminders): Outbound reminders for existing appointments with the required permission.
 - [AI SDR](https://www.ringee.io/ai-voice-agents/ai-sdr): A voice AI SDR that calls leads, qualifies them and books meetings on your calendar.
 - [Bring your own carrier](https://www.ringee.io/byoc): Connect your SIP carrier or PBX and keep your numbers — no porting.
 
@@ -47,11 +51,11 @@
 
 ## Integrations
 
-- [n8n voice automation](https://www.ringee.io/integrations/n8n): Officially verified n8n community node, available on n8n Cloud and compatible self-hosted installations. Cloud users search for Ringee in the workflow editor; no manual npm installation is needed. Automate AI phone calls, appointment confirmations, lead qualification and CRM updates. Includes 12 repository workflow downloads and native n8n AI Agent tools. AI voice agents require Organization plus usage charges.
+- [n8n voice automation](https://www.ringee.io/integrations/n8n): Officially verified n8n community node, available on n8n Cloud and compatible self-hosted installations. Cloud users search for Ringee in the workflow editor. Includes downloadable workflows and native n8n AI Agent tools. AI voice agents require Organization plus usage charges.
 - [Apollo](https://www.ringee.io/integrations/apollo): Pull and enrich Apollo leads.
 - [Prospeo](https://www.ringee.io/integrations/prospeo): Enrich contacts with Prospeo.
 - [Attio](https://www.ringee.io/integrations/attio): Two-way Attio CRM sync.
-- [Odoo](https://www.ringee.io/integrations/odoo): Connect your Odoo CRM.
+- [Odoo](https://www.ringee.io/integrations/odoo): Connect your Odoo CRM to Ringee. A [read-only n8n template](https://www.ringee.io/integrations/n8n/templates/13-odoo-contact-call-review) matches a selected Ringee call to an Odoo contact for review.
 - [Google Calendar](https://www.ringee.io/integrations/google-calendar): Sync meetings to your calendar.
 - [ChatGPT](https://www.ringee.io/integrations/chatgpt): Dial and run outbound from ChatGPT.
 - [Claude](https://www.ringee.io/integrations/claude): Run Ringee inside Claude.
@@ -112,6 +116,8 @@
 
 ## Resources
 
+- [Pricing guides](https://www.ringee.io/pricing-guides): Dated, source-linked pricing for outbound dialers and AI calling tools.
+- [Outbound calling guides](https://www.ringee.io/guides): Dialer comparisons, an editable script and calling requirements by jurisdiction.
 - [Full text for LLMs](https://www.ringee.io/llms-full.txt): Concatenated long-form content for AI ingestion.
 - [Agent Skill](https://www.ringee.io/SKILL.md): How to operate Ringee as an agent — capabilities, safety rules, and the outbound flow.
 - [Agent Skills index](https://www.ringee.io/.well-known/agent-skills/index.json): Every published Ringee skill, installable with `npx skills add https://www.ringee.io`.
@@ -132,6 +138,13 @@
 
 ## En español
 
+- [Ringee en español](https://www.ringee.io/es)
+- [Precios](https://www.ringee.io/es/pricing)
+- [Agentes de voz con IA](https://www.ringee.io/es/agentes-de-voz-ia)
+- [Número de Estados Unidos](https://www.ringee.io/es/numero-de-estados-unidos)
+- [Softphone](https://www.ringee.io/es/softphone)
+- [Cobranza con IA](https://www.ringee.io/es/cobranza-con-ia)
+- [Alternativas a Dapta](https://www.ringee.io/es/alternatives/dapta)
 - [Marcador de ventas](https://www.ringee.io/es/sales-dialer)
 - [Conecta tu operador (BYOC)](https://www.ringee.io/es/byoc)
 - [Llamadas salientes con IA](https://www.ringee.io/es/ai-voice-agents/outbound-calling)

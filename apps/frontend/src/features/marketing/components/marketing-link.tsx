@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
-import { marketingLocaleFromPath } from '../locale';
+import { localizedHref, marketingLocaleFromPath } from '../locale';
 import { useMarketingLocale } from '../locale.client';
 
 /**
@@ -15,10 +15,25 @@ export function MarketingLink({ href, ...props }: ComponentProps<typeof Link>) {
   if (
     typeof href === 'string' &&
     href.startsWith('/') &&
-    !href.startsWith('//') &&
-    marketingLocaleFromPath(href) !== locale
+    !href.startsWith('//')
   ) {
-    return <a {...props} href={href} />;
+    const path = href.split(/[?#]/, 1)[0];
+    const target =
+      props.hrefLang || marketingLocaleFromPath(path) === 'es'
+        ? href
+        : localizedHref(href, locale);
+    const targetLocale = marketingLocaleFromPath(target.split(/[?#]/, 1)[0]);
+    if (targetLocale !== locale) {
+      return (
+        <a {...props} href={target}>
+          {props.children}
+          {locale === 'es' && !props.hrefLang && (
+            <small className='ml-1 opacity-70'>(EN)</small>
+          )}
+        </a>
+      );
+    }
+    return <Link {...props} href={target} />;
   }
   return <Link {...props} href={href} />;
 }

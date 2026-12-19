@@ -1,5 +1,7 @@
 import { ArrowRight, Plus } from 'lucide-react';
 import { faqJsonLd, JsonLd } from '../components/json-ld';
+import type { MarketingLocale } from '../locale';
+import { PRICING, SOURCE_LICENSE } from '../site';
 import { cx } from './copy';
 import { landingText } from './copy.server';
 import { LandingLink } from './navigate';
@@ -7,6 +9,10 @@ import s from './landing.module.css';
 
 /** The questions the home answers, in its order. */
 export const QUESTIONS = [
+  'definition',
+  'powerDialer',
+  'comparison',
+  'openSource',
   'solo',
   'cost',
   'ai',
@@ -30,11 +36,8 @@ export function Heading({
   return (
     <div className={cx(s.sh, s.rx)}>
       <div>
-        <p className={s.eyb} data-rv=''>
-          {eyebrow}
-        </p>
         <h2 className={s.h2} data-rv=''>
-          {title}
+          <span className={s.eyb}>{eyebrow}</span> {title}
         </h2>
       </div>
       <p className={s.intro} data-rv='140'>
@@ -50,14 +53,19 @@ export function Arrow() {
 
 /** "Before you start": the title on the left, the questions on the right. */
 export async function Faq({
-  questions = QUESTIONS
+  questions = QUESTIONS,
+  locale
 }: {
   questions?: readonly Question[];
+  locale?: MarketingLocale;
 }) {
-  const t = await landingText();
+  const t = await landingText(locale);
   const faqs = questions.map((key) => ({
     question: t(`faq.${key}`),
-    answer: t(`faq.${key}Answer`)
+    answer: t(`faq.${key}Answer`, {
+      price: PRICING.organization.price,
+      license: SOURCE_LICENSE.name
+    })
   }));
   return (
     <section className={cx(s.w, s.sec)} id='faq'>

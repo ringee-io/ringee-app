@@ -476,7 +476,7 @@ export const ES_SOLUTIONS: (SolutionContent & { path: string })[] = [
     eyebrow: 'Marcador de ventas',
     tagline:
       'Marcador de ventas en el navegador con modos progresivo y preview, presencia local y sin tarifas por usuario.',
-    metaTitle: 'Marcador de ventas progresivo y power dialer | Ringee',
+    metaTitle: 'Power dialer y marcador automático para ventas | Ringee',
     metaDescription:
       'Marcador de ventas con modos progresivo y preview, presencia local, grabación y transcripción en vivo. Gratis para uno; precio fijo para equipos.',
     h1: 'El marcador de ventas para equipos que llaman cada día',

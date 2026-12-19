@@ -3,6 +3,8 @@ import type { Metadata } from 'next';
 import { Check } from 'lucide-react';
 
 import { buildMetadata } from '@/features/marketing/seo';
+import { languageAlternates } from '@/features/marketing/locale';
+import { LanguageLink } from '@/features/marketing/components/language-link';
 import { DetailLayout } from '@/features/marketing/components/detail-layout';
 import {
   Card,
@@ -19,9 +21,10 @@ import { ScalabilityCalculator } from '@/features/marketing/components/scalabili
 import { PRICING, REQUEST_DEMO_URL, SITE_URL } from '@/features/marketing/site';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Pricing — Free Freelancer, $20/mo Organization | Ringee',
+  title: `Sales Dialer Pricing — $${PRICING.organization.price}/mo, Unlimited Users | Ringee`,
   description: `Freelancer is $${PRICING.freelancer.price}/month for human calling. Organization is $${PRICING.organization.price}/month with unlimited users, campaigns and AI voice agents. Calls are pay as you go.`,
-  path: '/pricing'
+  path: '/pricing',
+  languages: languageAlternates('/pricing')
 });
 
 const PLANS = [
@@ -112,6 +115,7 @@ export default function PricingPage() {
       ]}
       showToc={false}
     >
+      <LanguageLink path='/pricing' locale='en' />
       <Section className='pt-8 pb-4'>
         <Container className='max-w-3xl text-center'>
           <h1 className='text-4xl font-bold tracking-tight text-balance sm:text-5xl'>
@@ -213,6 +217,11 @@ export default function PricingPage() {
           <div className='mt-10'>
             <ScalabilityCalculator />
           </div>
+          <p className='mt-6 text-center text-sm'>
+            <Link className='text-primary underline' href='/pricing-guides'>
+              Compare sales dialer and AI voice agent prices
+            </Link>
+          </p>
         </Container>
       </Section>
 

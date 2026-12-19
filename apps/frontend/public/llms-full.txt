@@ -206,6 +206,28 @@ Ringee competes with per-seat outbound calling tools, but its scope is open call
 - Ringover alternatives: https://www.ringee.io/alternatives/ringover
 - Dapta alternatives: https://www.ringee.io/alternatives/dapta
 - Alternatives overview: https://www.ringee.io/alternatives
+- Outbound dialer and AI voice pricing guides with dates and vendor sources: https://www.ringee.io/pricing-guides
+
+---
+
+## Campaigns, AI calling and guides
+
+- Power dialer for Organization workspaces: https://www.ringee.io/power-dialer
+- Cold calling software for individuals and teams: https://www.ringee.io/cold-calling-software
+- AI voice calling for contacts you have permission to call: https://www.ringee.io/ai-cold-calling
+- AI appointment reminders for confirmed appointments: https://www.ringee.io/ai-voice-agents/appointment-reminders
+- Outbound calling guides and editable script: https://www.ringee.io/guides
+- Ringee call and Odoo contact review with n8n: https://www.ringee.io/integrations/n8n/templates/13-odoo-contact-call-review
+
+## En español
+
+- Inicio: https://www.ringee.io/es
+- Precios: https://www.ringee.io/es/pricing
+- Agentes de voz con IA: https://www.ringee.io/es/agentes-de-voz-ia
+- Números de Estados Unidos: https://www.ringee.io/es/numero-de-estados-unidos
+- Softphone: https://www.ringee.io/es/softphone
+- Cobranza con IA: https://www.ringee.io/es/cobranza-con-ia
+- Alternativas a Dapta: https://www.ringee.io/es/alternatives/dapta
 
 ---
 

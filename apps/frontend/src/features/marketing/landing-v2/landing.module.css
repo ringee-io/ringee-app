@@ -214,8 +214,9 @@
 .sec {
   display: flow-root;
 }
-.sh .h2 {
-  margin-top: 16px;
+.sh .h2 .eyb {
+  display: block;
+  margin-bottom: 16px;
 }
 
 /* Buttons and links */
@@ -547,6 +548,13 @@
   line-height: 1.02;
   font-weight: 600;
   letter-spacing: -0.04em;
+}
+.hero .hzL > .h1 {
+  margin-top: 0;
+}
+.h1 > .eyb {
+  display: block;
+  margin-bottom: 20px;
 }
 .h1 em {
   display: block;
@@ -1653,8 +1661,37 @@
   border-left: 1px solid rgba(247, 248, 244, 0.12);
 }
 .vz .h2 {
-  margin-top: 18px;
   color: #fff;
+}
+.vz .h2 .eyb {
+  display: block;
+  margin-bottom: 18px;
+}
+.voiceLinks,
+.proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.voiceLinks {
+  margin-top: 16px;
+}
+.proof {
+  justify-content: center;
+  padding: 16px 24px;
+  color: var(--ink2);
+  font-size: 13px;
+}
+.proof a,
+.language a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.language {
+  margin: 0 24px 20px;
+  color: var(--ink2);
+  text-align: center;
+  font-size: 13px;
 }
 .vzI {
   margin-top: 24px;

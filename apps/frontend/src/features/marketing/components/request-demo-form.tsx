@@ -15,6 +15,7 @@ import 'react-phone-number-input/style.css';
 
 import { cn } from '@ringee/frontend-shared/lib/utils';
 import { captureClientEvent } from '@ringee/frontend-shared/lib/analytics/posthog';
+import { marketingAttribution } from '../attribution';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api';
 
@@ -220,7 +221,11 @@ export function RequestDemoForm({
       const res = await fetch(`${API_URL}/demo-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...values, country: detectedCountry })
+        body: JSON.stringify({
+          ...values,
+          country: detectedCountry,
+          ...marketingAttribution()
+        })
       });
       if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
       setStatus('success');

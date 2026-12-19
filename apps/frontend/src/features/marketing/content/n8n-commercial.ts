@@ -948,6 +948,59 @@ export const COMMERCIAL_N8N_TEMPLATES = [
       ]
     ],
     officialUrl: null
+  },
+  {
+    slug: '13-odoo-contact-call-review',
+    title: 'Review a Ringee call next to its Odoo contact',
+    seoTitle: 'n8n Ringee call review for Odoo contacts | Ringee',
+    description:
+      'Read one Ringee call and one Odoo contact, match their phone numbers and prepare the call outcome for review.',
+    problem:
+      'Check that a Ringee call belongs to the right Odoo contact before using its outcome in a sales workflow.',
+    audience: 'Sales operations teams connecting Ringee and Odoo.',
+    services: ['Ringee', 'Odoo'],
+    optionalWrites: [],
+    validationNotes: [
+      'The workflow reads both records and keeps the result in n8n. Use dedicated test records when setting up the two credentials.'
+    ],
+    howItWorks:
+      'Start manually, read the two selected records and compare their international phone numbers. The result includes call status and outcome only when the numbers match. Treat a mismatch or unavailable phone as a record to review.',
+    outcome:
+      'A bounded review record with the call reference, contact reference and verified matching state.',
+    prerequisites: [
+      'Install the verified Ringee node in n8n and create a Ringee API credential for your workspace Custom Integration.',
+      'Add an Odoo API credential with read access to the selected contacts. The workflow uses version 2 of the native Odoo node.',
+      'Choose a call UUID and Odoo contact ID from records you can access. Store phone numbers in international format.'
+    ],
+    setupDetail:
+      'Enter the two IDs in Choose call and contact, select the two credentials and run manually. Review the pairing before using the outcome. The workflow performs no dial, CRM write or notification.',
+    columns: [],
+    example: {
+      ringeeCallId: '55555555-5555-4555-8555-555555555555',
+      odooContactId: 1,
+      reviewStatus: 'phone_matches_review_required',
+      callStatus: 'completed',
+      outcome: 'meeting_booked'
+    },
+    calling: false,
+    priority: 'P2',
+    estimatedSetup: '10–20 minutes',
+    estimateBasis:
+      'Planning estimate for an n8n instance with both read credentials available.',
+    download:
+      '/integrations/n8n/workflows/commercial/13-odoo-contact-call-review.json',
+    diagram: null,
+    faqs: [
+      [
+        'Does this workflow place a call or write to Odoo?',
+        'It reads one previously placed Ringee call and one Odoo contact. Use the result for manual review.'
+      ],
+      [
+        'What happens if the numbers differ?',
+        'The result marks the pairing as unverified and omits the call outcome. Check both records in their own workspace.'
+      ]
+    ],
+    officialUrl: null
   }
 ];
 export type CommercialN8nTemplate = (typeof COMMERCIAL_N8N_TEMPLATES)[number];

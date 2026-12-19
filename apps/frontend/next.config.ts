@@ -51,6 +51,37 @@ const baseConfig: NextConfig = {
   async redirects() {
     return [
       { source: '/landingv2', destination: '/', permanent: true },
+      { source: '/blog', destination: '/guides', permanent: true },
+      {
+        source: '/blog/ringee-open-source-self-hosted-security',
+        destination: '/guides/ringee-open-source-self-hosted-security',
+        permanent: true
+      },
+      {
+        source: '/blog/ringee-best-open-source-browser-calling-tool',
+        destination: '/guides/ringee-best-open-source-browser-calling-tool',
+        permanent: true
+      },
+      {
+        source: '/usa',
+        destination: '/phone-numbers/united-states-of-america',
+        permanent: true
+      },
+      {
+        source: '/phone-numbers/united-states/:type*',
+        destination: '/phone-numbers/united-states-of-america/:type*',
+        permanent: true
+      },
+      {
+        source: '/alternatives/openphone',
+        destination: '/alternatives/quo',
+        permanent: true
+      },
+      {
+        source: '/pricing-guides/openphone',
+        destination: '/pricing-guides/quo',
+        permanent: true
+      },
       {
         source: '/landingv2/:path*',
         destination: '/:path*',

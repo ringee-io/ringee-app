@@ -89,6 +89,7 @@ const RETENTION_MS = 30 * 24 * 60 * 60_000;
 
 type ProjectionSource =
   | "signups"
+  | "access_request_approvals"
   | "organizations"
   | "credit_topups"
   | "credit_grants"
@@ -100,6 +101,7 @@ type ProjectionSource =
 
 const PROJECTION_SOURCES: ProjectionSource[] = [
   "signups",
+  "access_request_approvals",
   "organizations",
   "credit_topups",
   "credit_grants",
@@ -179,6 +181,66 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       this.logger.warn(
         `Analytics facts not recorded (${facts.map((f) => f.event).join(",")}): ${normalizeErrorCode(error)}`,
+      );
+    }
+  }
+
+  recordAccessRequest(
+    id: string,
+    occurredAt: Date,
+    attribution: { landingPath?: string | null; channel?: string | null },
+  ): Promise<void> {
+    const { landingPath, channel } = attribution;
+    const knownChannel = [
+      "organic_search",
+      "paid",
+      "referral",
+      "direct",
+      "campaign",
+    ].find((value) => value === channel);
+    const safePath =
+      landingPath &&
+      landingPath.length <= 64 &&
+      /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+){0,3})?$/.test(landingPath) &&
+      !/\d{6}|^\/(?:c|auth|dashboard|backoffice|infra|api|cli)(?:\/|$)/.test(
+        landingPath,
+      );
+
+    return this.record({
+      event: "access_request_submitted",
+      key: id,
+      occurredAt,
+      workspace: null,
+      properties: {
+        access_request_id: id,
+        landing_path: safePath ? landingPath : null,
+        acquisition_channel: knownChannel ?? "unknown",
+      },
+    });
+  }
+
+  async recordOrganizationSubscriptionPaid(
+    invoiceId: string,
+    userId: string,
+    occurredAt: Date,
+  ): Promise<void> {
+    if (!this.enabled) return;
+    try {
+      const request = await this.repo.approvedAccessRequestForUser(
+        userId,
+        occurredAt,
+      );
+      if (!request) return;
+      await this.record({
+        event: "organization_subscription_paid",
+        key: invoiceId,
+        occurredAt,
+        workspace: null,
+        properties: { access_request_id: request.id },
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Subscription acquisition attribution failed: ${normalizeErrorCode(error)}`,
       );
     }
   }
@@ -512,6 +574,26 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
             humanUserId: row.id,
           })),
           last: lastOf(rows, (row) => row.createdAt),
+        };
+      }
+      case "access_request_approvals": {
+        const rows = await this.repo.approvedAccessRequestsAfter(
+          cursor,
+          upTo,
+          take,
+        );
+        const approvals = rows.flatMap(({ id, accountCreatedAt }) =>
+          accountCreatedAt ? [{ id, occurredAt: accountCreatedAt }] : [],
+        );
+        return {
+          facts: approvals.map(({ id, occurredAt }) => ({
+            event: "access_request_approved" as const,
+            key: id,
+            occurredAt,
+            workspace: null,
+            properties: { access_request_id: id },
+          })),
+          last: lastOf(approvals, (row) => row.occurredAt),
         };
       }
       case "organizations": {

@@ -526,6 +526,36 @@ export class ProductAnalyticsRepository {
     });
   }
 
+  approvedAccessRequestsAfter(
+    cursor: ProductAnalyticsCursorPosition,
+    upTo: Date,
+    take: number,
+  ) {
+    return this.prisma.demoRequest.findMany({
+      where: {
+        accountCreatedAt: { lte: upTo },
+        ...after("accountCreatedAt", cursor),
+      },
+      orderBy: [{ accountCreatedAt: "asc" }, { id: "asc" }],
+      take,
+      select: { id: true, accountCreatedAt: true },
+    });
+  }
+
+  /** A Stripe payer is linked to a request only through the account created for it. */
+  async approvedAccessRequestForUser(userId: string, at: Date) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { clerkId: true },
+    });
+    if (!user?.clerkId) return null;
+    return this.prisma.demoRequest.findFirst({
+      where: { clerkUserId: user.clerkId, accountCreatedAt: { lte: at } },
+      orderBy: [{ accountCreatedAt: "desc" }, { id: "desc" }],
+      select: { id: true },
+    });
+  }
+
   /** Organizations in creation order, with their creator when known. */
   async organizationsAfter(
     cursor: ProductAnalyticsCursorPosition,
@@ -597,7 +627,7 @@ export class ProductAnalyticsRepository {
 
 /** Keyset condition: strictly after `(cursor.at, cursor.id)`. */
 function after(
-  column: "createdAt" | "occurredAt",
+  column: "createdAt" | "occurredAt" | "accountCreatedAt",
   cursor: ProductAnalyticsCursorPosition,
 ): Record<string, unknown> {
   return {

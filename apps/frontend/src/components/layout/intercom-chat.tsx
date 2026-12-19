@@ -8,13 +8,7 @@ import Intercom, {
   shutdown,
   update
 } from '@intercom/messenger-js-sdk';
-
-const INTERCOM_APP_ID_PATTERN = /^[a-z0-9]+$/i;
-
-export function getIntercomAppId(): string | undefined {
-  const appId = process.env.NEXT_PUBLIC_INTERCOM_APP_ID;
-  return appId && INTERCOM_APP_ID_PATTERN.test(appId) ? appId : undefined;
-}
+import { getIntercomAppId } from './intercom-config';
 
 export type IntercomUser = {
   id: string;
@@ -36,7 +30,13 @@ let bootedUserId: string | null | undefined;
  * renders nothing otherwise. Pass `user` to identify a signed-in person; omit
  * it for anonymous visitors.
  */
-export function IntercomChat({ user }: { user?: IntercomUser | null }) {
+export function IntercomChat({
+  user,
+  openOnMount = false
+}: {
+  user?: IntercomUser | null;
+  openOnMount?: boolean;
+}) {
   const userId = user?.id ?? null;
   const name = user?.name ?? undefined;
   const email = user?.email ?? undefined;
@@ -67,12 +67,13 @@ export function IntercomChat({ user }: { user?: IntercomUser | null }) {
       update(settings);
     }
     bootedUserId = userId;
+    if (openOnMount) show();
 
     return () => {
       hide();
       update({ hide_default_launcher: true });
     };
-  }, [userId, name, email, createdAt]);
+  }, [userId, name, email, createdAt, openOnMount]);
 
   return null;
 }

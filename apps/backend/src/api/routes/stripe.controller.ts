@@ -860,6 +860,25 @@ export class StripeController {
             typeof sub === "string" ? sub : (sub?.id ?? null);
           const billingReason = (invoice as { billing_reason?: string })
             .billing_reason;
+          const subscriptionMetadata =
+            invoice.parent?.subscription_details?.metadata;
+          if (
+            subscriptionId &&
+            invoice.id &&
+            (billingReason === "subscription_create" ||
+              billingReason === "subscription_cycle") &&
+            invoice.status === "paid" &&
+            invoice.amount_paid > 0 &&
+            subscriptionMetadata?.type === "organization" &&
+            subscriptionMetadata.userId
+          ) {
+            const paidAt = invoice.status_transitions?.paid_at ?? event.created;
+            await this.productAnalytics.recordOrganizationSubscriptionPaid(
+              invoice.id,
+              subscriptionMetadata.userId,
+              new Date(paidAt * 1_000),
+            );
+          }
 
           // Credit BOTH the first paid cycle and every recurring cycle. Owner +
           // amount come from the finalized INVOICE snapshot, so a later change

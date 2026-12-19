@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { MarketingLocale } from './locale';
 
-import { SITE_LAST_MODIFIED, SITE_NAME, SITE_URL } from './site';
+import { SITE_NAME, SITE_URL } from './site';
 
 /** Google truncates titles near 60 characters and descriptions near 155. */
 const TITLE_LIMIT = 60;
@@ -40,6 +40,7 @@ export function buildMetadata({
   ogTitle,
   ogDescription,
   languages,
+  modified,
   locale = 'en'
 }: {
   title: string;
@@ -48,6 +49,7 @@ export function buildMetadata({
   ogTitle?: string;
   ogDescription?: string;
   languages?: Record<string, string>;
+  modified?: string;
   locale?: MarketingLocale;
 }): Metadata {
   const canonical = path === '/' ? SITE_URL : `${SITE_URL}${path}`;
@@ -58,9 +60,8 @@ export function buildMetadata({
     title,
     description,
     alternates: { canonical, languages },
-    // Freshness signal for AI engines (Google AI Overviews, Perplexity, Gemini)
-    // and search crawlers. Reflects the current build/deploy.
-    other: { 'article:modified_time': SITE_LAST_MODIFIED },
+    robots: { googleBot: { 'max-snippet': -1, 'max-image-preview': 'large' } },
+    ...(modified ? { other: { 'article:modified_time': modified } } : {}),
     openGraph: {
       type: 'website',
       locale: locale === 'es' ? 'es_ES' : 'en_US',

@@ -119,6 +119,34 @@ The submitted event follows a successful access-request response; a CTA click
 is only intent. A template download click records the browser's download action,
 not proof that the file finished downloading.
 
+### Organic access funnel
+
+The site remembers only the first public path and a coarse acquisition
+channel for the current browser tab. It posts these alongside the existing
+access request. The backend records `access_request_submitted` after creating
+the row, so ignored bot or duplicate requests do not count. Raw referrers,
+query strings, contact information and native Stripe IDs do not leave Ringee
+as funnel properties.
+
+Use `access_request_id` to join these three facts in PostHog:
+
+1. `access_request_submitted` carries `landing_path` and
+   `acquisition_channel`. Filter to `organic_search` for search acquisition.
+2. `access_request_approved` is projected from the account creation timestamp
+   on the request, for both automatic and backoffice approval.
+3. `organization_subscription_paid` comes from a successful positive
+   Organization subscription invoice after account creation. The payer maps
+   back through the Clerk account that Ringee created for the request. Use the
+   earliest qualifying payment per request in the reporting window. Renewals
+   are separate invoices and provider retries reuse the original invoice key.
+
+Exclude non-production events and count distinct request IDs at every step.
+Use the submission timestamp for the acquisition cohort and the difference
+between submission and approval to measure approval time. A payer with no
+linked approved request has no organic conversion in this funnel. GA4 can
+report landing-page sessions separately; the PostHog facts supply the outcome
+that GA4 cannot see from the browser alone.
+
 ### n8n acquisition
 
 `/integrations/n8n` reuses the root pageview owner, registration and the existing

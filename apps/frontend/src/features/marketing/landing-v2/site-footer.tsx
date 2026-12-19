@@ -1,6 +1,6 @@
 import { IconBrandGithub } from '@tabler/icons-react';
+import type { MarketingLocale } from '../locale';
 import {
-  BLOG_URL,
   CHROME_EXTENSION_URL,
   DOCS_URL,
   GITHUB_URL,
@@ -12,8 +12,8 @@ import { LandingLink } from './navigate';
 import s from './landing.module.css';
 
 /** Six columns, then the legal strip. */
-export async function SiteFooter() {
-  const t = await landingText();
+export async function SiteFooter({ locale }: { locale?: MarketingLocale }) {
+  const t = await landingText(locale);
   const year = new Date().getFullYear();
   const columns: Array<{ title: string; links: Array<[string, string]> }> = [
     {
@@ -54,7 +54,8 @@ export async function SiteFooter() {
       links: [
         [t('footer.docs'), DOCS_URL],
         [t('nav.dialerSdk'), '/dialer-sdk'],
-        [t('footer.blog'), BLOG_URL],
+        [t('footer.guides'), '/guides'],
+        [t('footer.pricingGuides'), '/pricing-guides'],
         [t('footer.roadmap'), ROADMAP_URL],
         [t('footer.extension'), CHROME_EXTENSION_URL],
         [t('footer.apps'), '/apps']

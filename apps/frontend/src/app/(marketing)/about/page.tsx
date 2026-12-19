@@ -10,12 +10,17 @@ import {
   Section,
   SectionHeading
 } from '@/features/marketing/components/primitives';
-import { DOCS_URL, GITHUB_ORG_URL, SITE_URL } from '@/features/marketing/site';
+import {
+  DOCS_URL,
+  GITHUB_ORG_URL,
+  SITE_DEFINITION,
+  SITE_URL,
+  SOURCE_LICENSE
+} from '@/features/marketing/site';
 
 export const metadata: Metadata = buildMetadata({
   title: 'About Ringee — Calling Infrastructure for Humans & AI',
-  description:
-    'Ringee is open-source calling infrastructure where humans and AI voice agents work from the same stack. Learn what Ringee is and how it is built.',
+  description: SITE_DEFINITION,
   path: '/about'
 });
 
@@ -30,7 +35,7 @@ const PRINCIPLES = [
   },
   {
     title: 'Open and self-hostable',
-    body: 'The entire stack is open source under the MIT license and lives on GitHub. Audit the code, contribute back, or self-host Ringee on your own infrastructure and keep full control of your data.'
+    body: `The platform source is on GitHub under ${SOURCE_LICENSE.name}. Review the code, contribute, or self-host Ringee on your own infrastructure.`
   },
   {
     title: 'Honest about trust',
@@ -51,8 +56,7 @@ const ABOUT_FAQS = [
   },
   {
     question: 'Is Ringee really open source?',
-    answer:
-      'Yes. Ringee is licensed under MIT and the source is public on GitHub. You can self-host it on your own infrastructure.'
+    answer: `Yes. The Ringee platform is licensed under ${SOURCE_LICENSE.name} and the source is public on GitHub. You can self-host it on your own infrastructure.`
   },
   {
     question: 'How do I get in touch?',

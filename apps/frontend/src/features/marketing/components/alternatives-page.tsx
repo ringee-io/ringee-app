@@ -240,6 +240,16 @@ export function AlternativesPage({
       ))}
 
       <FaqSection faqs={page.faqs} title={labels.faq} />
+      {page.pricingGuide && (
+        <Container className='pb-8'>
+          <Link
+            className='text-primary underline underline-offset-4'
+            href={page.pricingGuide}
+          >
+            See {page.competitor} pricing
+          </Link>
+        </Container>
+      )}
 
       <JsonLd
         data={itemListJsonLd({

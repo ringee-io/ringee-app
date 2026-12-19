@@ -318,6 +318,7 @@ describe("ProductAnalyticsService — projection", () => {
     const { service, recorded } = build({
       repo: {
         organizationsAfter: none,
+        approvedAccessRequestsAfter: none,
         topupsAfter: none,
         grantsAfter: none,
         meetingActionsAfter: none,
@@ -355,6 +356,59 @@ describe("ProductAnalyticsService — projection", () => {
       new Set(recorded.map((row) => row.eventKey)),
       new Set(users.map((user) => `signup_completed:${user.id}`)),
     );
+  });
+});
+
+describe("ProductAnalyticsService — access acquisition", () => {
+  const requestId = "55555555-5555-4555-8555-555555555555";
+  const occurredAt = new Date("2026-12-19T10:00:00Z");
+
+  it("keeps the public path and channel and drops private paths", async () => {
+    const { service, recorded } = build();
+    await service.recordAccessRequest(requestId, occurredAt, {
+      landingPath: "/es/numero-de-estados-unidos",
+      channel: "organic_search",
+    });
+    await service.recordAccessRequest(requestId, occurredAt, {
+      landingPath: "/c/private?email=example@example.invalid",
+      channel: "made-up",
+    });
+    assert.equal(recorded[0]?.properties.access_request_id, requestId);
+    assert.equal(
+      recorded[0]?.properties.landing_path,
+      "/es/numero-de-estados-unidos",
+    );
+    assert.equal(recorded[0]?.properties.acquisition_channel, "organic_search");
+    assert.equal(recorded[1]?.properties.landing_path, null);
+    assert.equal(recorded[1]?.properties.acquisition_channel, "unknown");
+  });
+
+  it("links payments to the approved request and keys retries by invoice", async () => {
+    const { service, recorded } = build({
+      repo: {
+        approvedAccessRequestForUser: async (id: string) =>
+          id === PERSONAL.userId ? { id: requestId } : null,
+      },
+    });
+    await service.recordOrganizationSubscriptionPaid(
+      "invoice-1",
+      PERSONAL.userId,
+      occurredAt,
+    );
+    await service.recordOrganizationSubscriptionPaid(
+      "invoice-1",
+      PERSONAL.userId,
+      occurredAt,
+    );
+    await service.recordOrganizationSubscriptionPaid(
+      "invoice-2",
+      "another-user",
+      occurredAt,
+    );
+    assert.equal(recorded.length, 2);
+    assert.equal(recorded[0]?.id, recorded[1]?.id);
+    assert.equal(recorded[0]?.properties.access_request_id, requestId);
+    assert.equal(recorded[0]?.properties.invoice_id, undefined);
   });
 });
 

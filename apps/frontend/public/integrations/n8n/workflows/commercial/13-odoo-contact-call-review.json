@@ -1,0 +1,84 @@
+{
+  "name": "Review a Ringee call next to its Odoo contact",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "0eba174c-07ff-496c-bc26-be543184636f",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const callId = '';\nconst contactId = 0;\n\nif (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(callId)) {\n  throw new Error('Enter the UUID of a Ringee call you can access.');\n}\nif (!Number.isSafeInteger(contactId) || contactId < 1) {\n  throw new Error('Enter a valid Odoo contact ID.');\n}\nreturn [{ json: { callId, contactId } }];"
+      },
+      "id": "64265d8d-b2a9-464b-90a0-5a78637c93c5",
+      "name": "Choose call and contact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "resource": "call",
+        "operation": "get",
+        "callId": "={{ $json.callId }}",
+        "simplify": false
+      },
+      "id": "71cc43e3-39b5-4980-908a-3f95365f08ac",
+      "name": "Read Ringee call",
+      "type": "n8n-nodes-ringee.ringee",
+      "typeVersion": 1,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "get",
+        "contactId": {
+          "__rl": true,
+          "value": "={{ $('Choose call and contact').first().json.contactId }}",
+          "mode": "id"
+        }
+      },
+      "id": "c66c6e28-e517-4e60-9ded-cd83dc262f0b",
+      "name": "Read Odoo contact",
+      "type": "n8n-nodes-base.odoo",
+      "typeVersion": 2,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const selection = $('Choose call and contact').first().json;\nconst call = $('Read Ringee call').first().json;\nconst contact = $input.first().json;\n\nfunction internationalNumber(value) {\n  if (typeof value !== 'string') return null;\n  const number = value.replace(/[\\s().-]/g, '').replace(/^00/, '+');\n  return /^\\+[1-9]\\d{6,14}$/.test(number) ? number : null;\n}\n\nconst direction = call.direction?.toLowerCase();\nconst remotePhone = direction === 'inbound' ? call.fromNumber : direction === 'outbound' ? call.toNumber : null;\nconst callPhone = internationalNumber(remotePhone);\nconst contactPhones = [contact.phone, contact.mobile].map(internationalNumber).filter(Boolean);\nconst sameRecords = call.callId === selection.callId && Number(contact.id) === selection.contactId;\nconst matches = sameRecords && callPhone !== null && contactPhones.includes(callPhone);\nconst result = {\n  ringeeCallId: selection.callId,\n  odooContactId: selection.contactId,\n  reviewStatus: matches ? 'phone_matches_review_required' : 'pairing_unverified'\n};\nif (matches) {\n  result.callStatus = call.status ?? null;\n  result.outcome = call.voiceAgentCall?.outcome ?? call.outcome ?? null;\n}\nreturn [{ json: result }];"
+      },
+      "id": "29d1d8c6-b8d3-4159-8af8-9c7e14e60911",
+      "name": "Prepare pairing for review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 0]
+    }
+  ],
+  "connections": {
+    "Run manually": {
+      "main": [
+        [{ "node": "Choose call and contact", "type": "main", "index": 0 }]
+      ]
+    },
+    "Choose call and contact": {
+      "main": [[{ "node": "Read Ringee call", "type": "main", "index": 0 }]]
+    },
+    "Read Ringee call": {
+      "main": [[{ "node": "Read Odoo contact", "type": "main", "index": 0 }]]
+    },
+    "Read Odoo contact": {
+      "main": [
+        [{ "node": "Prepare pairing for review", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "pinData": {},
+  "tags": []
+}

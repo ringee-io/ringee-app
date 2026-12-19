@@ -17,6 +17,8 @@ import {
   featuresByCategory
 } from '@/features/marketing/content/features';
 
+import { SOURCE_LICENSE } from '@/features/marketing/site';
+
 export const metadata: Metadata = buildMetadata({
   title: 'Calling & AI Voice Agent Features | Ringee',
   description:
@@ -47,8 +49,7 @@ const FEATURES_FAQS = [
   },
   {
     question: 'Is Ringee open source?',
-    answer:
-      'Yes. Ringee is open source under the MIT license and can be self-hosted on your own infrastructure, so you keep full control of your data.'
+    answer: `Yes. Ringee is open source under ${SOURCE_LICENSE.name} and can be self-hosted on your own infrastructure.`
   }
 ];
 

@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { buildMetadata } from '../seo';
 import {
   languageAlternates,
+  localizedHref,
   marketingLocaleFromPath,
   type MarketingLocale
 } from '../locale';
@@ -23,6 +24,7 @@ import {
 import { FaqSection } from './faq';
 import { JsonLd } from './json-ld';
 import { MarketingVideo } from './marketing-video';
+import { ScalabilityCalculator } from './scalability-calculator';
 import {
   ButtonLink,
   Card,
@@ -37,7 +39,7 @@ export function solutionMetadata(solution: SolutionContent): Metadata {
     description: solution.metaDescription,
     path: solution.path,
     locale: marketingLocaleFromPath(solution.path),
-    languages: languageAlternates(solution.path.replace(/^\/es(?=\/)/, ''))
+    languages: languageAlternates(solution.path)
   });
 }
 
@@ -159,7 +161,7 @@ export function SolutionPage({
 }) {
   const labels = marketingLabels(locale);
   const crumbs = [
-    { name: labels.home, href: '/' },
+    { name: labels.home, href: localizedHref('/', locale) },
     ...(solution.parent ? [solution.parent] : []),
     { name: solution.name, href: solution.path }
   ];
@@ -234,7 +236,10 @@ export function SolutionPage({
               ))}
             </div>
             <div className='flex flex-col gap-3 sm:flex-row lg:flex-col'>
-              <ButtonLink href='/pricing' variant='secondary'>
+              <ButtonLink
+                href={localizedHref('/pricing', locale)}
+                variant='secondary'
+              >
                 {labels.plans}
               </ButtonLink>
               <ButtonLink href='/phone-numbers' variant='secondary'>
@@ -242,11 +247,22 @@ export function SolutionPage({
               </ButtonLink>
             </div>
           </div>
+          {solution.subscriptionCalculator && (
+            <div className='mt-10'>
+              <ScalabilityCalculator teamPlanOnly />
+            </div>
+          )}
         </Container>
       </Section>
 
       <RelatedLinks title={labels.related} items={solution.related} />
       <FaqSection faqs={solution.faqs} title={labels.faq} />
+      {solution.sources && (
+        <RelatedLinks
+          title='Sources'
+          items={solution.sources.map((source) => ({ ...source, tagline: '' }))}
+        />
+      )}
 
       <JsonLd
         data={{
