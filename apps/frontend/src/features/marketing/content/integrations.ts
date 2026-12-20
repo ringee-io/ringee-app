@@ -64,8 +64,7 @@ export type IntegrationContent = {
   faqs: Faq[];
 };
 
-export const MCP_CLAUDE_CODE_EXAMPLE = `claude mcp add --transport http ringee ${MCP_ENDPOINT_URL} \\
-  --header "Authorization: Bearer $RINGEE_API_KEY"`;
+export const MCP_CLAUDE_CODE_EXAMPLE = `claude mcp add --transport http ringee ${MCP_ENDPOINT_URL}`;
 
 const AI_CALL_REQUIREMENTS = [
   'A Ringee workspace with AI voice agents enabled, a configured agent and an eligible caller number.',
@@ -519,8 +518,7 @@ export const INTEGRATIONS: IntegrationContent[] = [
         'Connect Claude or Claude Code to Ringee over MCP, choose a configured voice agent and review the result of one confirmed phone call.',
       requirements: AI_CALL_REQUIREMENTS,
       connection: {
-        description:
-          'Open Settings → Integrations → Connectors in Ringee. Create an API key and use the MCP endpoint and client configuration shown there. For Claude Code, set RINGEE_API_KEY to your key privately, then use the command below.',
+        description: `In Claude, add ${MCP_ENDPOINT_URL} as a custom connector, choose OAuth and sign in with Ringee. For Claude Code, run the command below, then open /mcp, select Ringee and sign in.`,
         href: DOCS_MCP_CONNECT_URL,
         label: 'Read the client connection guide'
       },
@@ -549,8 +547,7 @@ export const INTEGRATIONS: IntegrationContent[] = [
       },
       {
         question: 'How do I connect Claude to Ringee?',
-        answer:
-          'Open Settings → Integrations → Connectors in Ringee, create an API key and copy the MCP endpoint and configuration shown there. Compatible clients use Streamable HTTP with an Authorization: Bearer header. Claude Code connects with claude mcp add --transport http. Confirm the active Ringee workspace before acting.'
+        answer: `In Claude, open Connectors, add ${MCP_ENDPOINT_URL} as a custom connector and select OAuth. Click Connect and sign in with your Ringee account. Confirm your active Ringee workspace before taking action.`
       },
       {
         question: 'What are the safety rules?',
@@ -600,7 +597,7 @@ export const INTEGRATIONS: IntegrationContent[] = [
         'Ringee exposes tools to discover configured voice agents, start a confirmed outbound call and retrieve its result. Claude Code can connect with the HTTP example below.',
       requirements: AI_CALL_REQUIREMENTS,
       connection: {
-        description: `Create an API key in Ringee under Settings → Integrations → Connectors. The hosted endpoint is ${MCP_ENDPOINT_URL} and accepts Authorization: Bearer authentication over Streamable HTTP. Set RINGEE_API_KEY to your own key before running the example.`,
+        description: `Add ${MCP_ENDPOINT_URL} in your client and sign in with Ringee using OAuth. In Claude Code, run the command below and sign in from /mcp. For clients that require an API key, create one in Ringee under Settings → Integrations → Connectors.`,
         href: DOCS_MCP_CONNECT_URL,
         label: 'Read the MCP connection guide'
       },

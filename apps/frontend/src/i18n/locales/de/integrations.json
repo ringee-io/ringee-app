@@ -317,25 +317,32 @@
     "copyError": "Kopieren in die Zwischenablage fehlgeschlagen",
     "mcp": {
       "title": "MCP-Server",
-      "badge": "KI-Connector",
-      "description": "Das Model Context Protocol ermöglicht KI-Clients wie ChatGPT, Claude, Cursor und anderen Agenten die Nutzung von Ringee. Richten Sie Ihren Client auf diesen Endpunkt aus und melden Sie sich mit Ihrem Ringee-Konto an oder authentifizieren Sie sich mit einem API-Schlüssel.",
-      "endpointLabel": "Endpoint",
+      "description": "Verbinden Sie KI-Assistenten über Streamable HTTP mit Ringee.",
+      "endpointLabel": "URL des MCP-Servers",
+      "copyEndpoint": "URL des MCP-Servers kopieren",
       "endpointHint": "Streamable HTTP. Senden Sie Ihren Schlüssel als <code>Authorization: Bearer ringee_sk_…</code>. Clients, die nur SSE unterstützen, können <code>/api/mcp/sse</code> verwenden.",
-      "oauthHint": "ChatGPT, Claude und andere Assistenten mit OAuth-Unterstützung: Fügen Sie diese URL als benutzerdefinierten Connector hinzu und melden Sie sich mit Ihrem Ringee-Konto an. Kein Schlüssel nötig.",
+      "oauth": {
+        "title": "Mit Ringee anmelden (OAuth)",
+        "recommended": "Empfohlen",
+        "description": "Autorisieren Sie Claude, ChatGPT oder einen anderen OAuth-fähigen Assistenten mit Ihrem Ringee-Konto.",
+        "claude": "Fügen Sie mit dieser URL einen benutzerdefinierten Connector hinzu, wählen Sie OAuth und klicken Sie auf Verbinden.",
+        "chatgpt": "Fügen Sie unter Plugins mit dieser URL einen benutzerdefinierten MCP-Server hinzu und wählen Sie OAuth.",
+        "claudeCode": "Führen Sie diesen Befehl aus. Öffnen Sie dann <code>/mcp</code>, wählen Sie Ringee und melden Sie sich an."
+      },
       "loadError": "MCP-Verbindungsdaten konnten nicht geladen werden"
     },
     "apiKeys": {
       "title": "API-Schlüssel",
-      "description": "Jeder Schlüssel handelt in Ihrem Namen, im aktiven Workspace. Erstellen Sie einen pro App oder Gerät, damit Sie ihn einzeln widerrufen können.",
+      "description": "Verwenden Sie einen API-Schlüssel für Skripte und Clients, die einen benötigen. Jeder Schlüssel handelt in Ihrem Namen im aktiven Workspace.",
       "create": "API-Schlüssel erstellen",
       "nameLabel": "Name des Schlüssels",
-      "namePlaceholder": "z. B. Claude Code auf meinem Laptop",
+      "namePlaceholder": "z. B. CI-Automatisierung",
       "createSubmit": "Erstellen",
       "cancel": "Abbrechen",
       "createError": "Der API-Schlüssel konnte nicht erstellt werden",
       "loadError": "Ihre API-Schlüssel konnten nicht geladen werden",
       "retry": "Erneut versuchen",
-      "empty": "Noch keine API-Schlüssel. Erstellen Sie einen, um Claude, Cursor oder einen anderen MCP-Client zu verbinden — oder führen Sie <code>ringee login</code> im Terminal aus.",
+      "empty": "Noch keine API-Schlüssel.",
       "createdTitle": "„{name}“ ist bereit",
       "createdDescription": "Kopieren Sie ihn jetzt – aus Sicherheitsgründen wird er nicht erneut angezeigt.",
       "keyLabel": "API-Schlüssel",
@@ -361,11 +368,11 @@
     "cli": {
       "title": "Ringee CLI",
       "description": "Bedienen Sie Ringee im Terminal oder über jeden Agenten, der Shell-Befehle ausführt. <code>ringee login</code> öffnet Ihren Browser, um das Terminal zu autorisieren – ohne Schlüssel zu kopieren.",
-      "hint": "Jede Anmeldung erstellt oben in der Liste einen Schlüssel namens „CLI · Ihr-Rechner“, damit Sie ein Terminal jederzeit widerrufen können."
+      "hint": "Jede Anmeldung erstellt einen Schlüssel namens „CLI · Ihr-Rechner“. Unter API-Schlüssel können Sie den Zugriff des Terminals widerrufen."
     },
     "legacy": {
       "toggle": "Verbindungs-URL für Apps ohne API-Schlüssel",
-      "description": "Für Apps, die nur eine URL akzeptieren, etwa das Ringee-Plugin für Claude Code. Erstellen Sie sie hier: Sie enthält einen geheimen Schlüssel, den Sie jederzeit in Ihren API-Schlüsseln widerrufen können. ChatGPT und claude.ai brauchen sie nicht: Sie melden sich über den Endpunkt oben an.",
+      "description": "Verwenden Sie diese Option für Clients, die eine URL mit integriertem Schlüssel benötigen, etwa das Ringee-Plugin für Claude Code. Sie können den Schlüssel unter API-Schlüssel widerrufen.",
       "scopeOrganization": "Diese URL gewährt Zugriff auf die aktive Organisation.",
       "scopeFreelancer": "Diese URL gewährt Zugriff auf Ihren persönlichen Workspace.",
       "modeOrganization": "Organisation",

@@ -317,25 +317,32 @@
     "copyError": "Kopiëren naar het klembord mislukt",
     "mcp": {
       "title": "MCP-server",
-      "badge": "AI-connector",
-      "description": "Met het Model Context Protocol kunnen AI-clients zoals ChatGPT, Claude, Cursor en andere agents Ringee gebruiken. Richt je client op dit endpoint en log in met je Ringee-account, of authenticeer met een API-sleutel.",
-      "endpointLabel": "Endpoint",
+      "description": "Koppel AI-assistenten aan Ringee via Streamable HTTP.",
+      "endpointLabel": "URL van de MCP-server",
+      "copyEndpoint": "URL van de MCP-server kopiëren",
       "endpointHint": "Streamable HTTP. Stuur je sleutel als <code>Authorization: Bearer ringee_sk_…</code>. Clients die alleen SSE ondersteunen, kunnen <code>/api/mcp/sse</code> gebruiken.",
-      "oauthHint": "ChatGPT, Claude en andere assistenten met OAuth-ondersteuning: voeg deze URL toe als aangepaste connector en log in met je Ringee-account. Geen sleutel nodig.",
+      "oauth": {
+        "title": "Inloggen met Ringee (OAuth)",
+        "recommended": "Aanbevolen",
+        "description": "Gebruik je Ringee-account om Claude, ChatGPT of een andere assistent met OAuth-ondersteuning toegang te geven.",
+        "claude": "Voeg met deze URL een aangepaste connector toe, kies OAuth en klik op Verbinden.",
+        "chatgpt": "Voeg onder Plugins met deze URL een aangepaste MCP-server toe en kies OAuth.",
+        "claudeCode": "Voer dit commando uit, open <code>/mcp</code>, selecteer Ringee en log in."
+      },
       "loadError": "MCP-verbindingsgegevens konden niet worden geladen"
     },
     "apiKeys": {
       "title": "API-sleutels",
-      "description": "Elke sleutel handelt namens jou, in je actieve werkruimte. Maak er één per app of apparaat, zodat je ze los kunt intrekken.",
+      "description": "Gebruik een sleutel voor scripts en clients die er een nodig hebben. Elke sleutel handelt namens jou in je actieve werkruimte.",
       "create": "API-sleutel maken",
       "nameLabel": "Naam van de sleutel",
-      "namePlaceholder": "bijv. Claude Code op mijn laptop",
+      "namePlaceholder": "bijv. CI-automatisering",
       "createSubmit": "Maken",
       "cancel": "Annuleren",
       "createError": "De API-sleutel kon niet worden gemaakt",
       "loadError": "Je API-sleutels konden niet worden geladen",
       "retry": "Opnieuw proberen",
-      "empty": "Nog geen API-sleutels. Maak er een om Claude, Cursor of een andere MCP-client te koppelen — of voer <code>ringee login</code> uit in je terminal.",
+      "empty": "Je hebt nog geen API-sleutels.",
       "createdTitle": "“{name}” is klaar",
       "createdDescription": "Kopieer hem nu: om veiligheidsredenen wordt hij niet opnieuw getoond.",
       "keyLabel": "API-sleutel",
@@ -361,11 +368,11 @@
     "cli": {
       "title": "Ringee CLI",
       "description": "Bedien Ringee vanuit de terminal of vanuit elke agent die shell-commando's uitvoert. <code>ringee login</code> opent je browser om de terminal te autoriseren — geen sleutels kopiëren.",
-      "hint": "Elke login maakt een sleutel met de naam “CLI · jouw-computer” in de lijst hierboven, zodat je een terminal altijd kunt intrekken."
+      "hint": "Elke aanmelding maakt een sleutel met de naam “CLI · jouw-computer”. De toegang van de terminal trek je in onder API-sleutels."
     },
     "legacy": {
       "toggle": "Verbindings-URL voor apps zonder API-sleutel",
-      "description": "Voor apps die alleen een URL accepteren, zoals de Ringee-plugin voor Claude Code. Maak hem hier aan: hij bevat een geheime sleutel die je op elk moment kunt intrekken bij je API-sleutels. ChatGPT en claude.ai hebben hem niet nodig: die loggen in met het endpoint hierboven.",
+      "description": "Gebruik deze optie voor clients die een URL met een ingebouwde sleutel vereisen, zoals de Ringee-plugin voor Claude Code. Je kunt de sleutel intrekken onder API-sleutels.",
       "scopeOrganization": "Deze URL geeft toegang tot de actieve organisatie.",
       "scopeFreelancer": "Deze URL geeft toegang tot je persoonlijke werkruimte.",
       "modeOrganization": "Organisatie",

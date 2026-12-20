@@ -115,12 +115,12 @@ export const AGENT_SESSION: readonly SessionLine[] = [
     text: `$ ${MCP_CLAUDE_CODE_EXAMPLE}`
   },
   {
-    kind: 'ok',
-    text: `✓ connected · ${TOOL_SURFACE.total} tools · ${TOOL_SURFACE.read} read · ${TOOL_SURFACE.write} write · ${TOOL_SURFACE.sensitive} sensitive · ${TOOL_SURFACE.destructive} destructive`
+    kind: 'note',
+    text: '// open /mcp, sign in with Ringee and confirm the active workspace'
   },
   {
-    kind: 'note',
-    text: '// create your API key in Ringee, set RINGEE_API_KEY privately, then confirm the active workspace'
+    kind: 'ok',
+    text: `✓ connected · ${TOOL_SURFACE.total} tools · ${TOOL_SURFACE.read} read · ${TOOL_SURFACE.write} write · ${TOOL_SURFACE.sensitive} sensitive · ${TOOL_SURFACE.destructive} destructive`
   },
   { kind: 'note', text: '// tools run inside the session, not in the shell' },
   {
@@ -339,7 +339,7 @@ export function buildClaimsDocument(): string {
       '',
       line(
         'mcp',
-        `Streamable HTTP with API-key authentication; SSE fallback, ${TOOL_SURFACE.total} tools — ${DOCS_MCP_URL}`
+        `Streamable HTTP with Ringee OAuth or an API key. API-key clients can also use SSE. ${TOOL_SURFACE.total} tools — ${DOCS_MCP_URL}`
       ),
       line('rest api', DOCS_API_URL),
       line('cli', `npx ringee — ${CLI_NPM_URL}`),

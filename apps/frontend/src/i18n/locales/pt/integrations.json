@@ -317,25 +317,32 @@
     "copyError": "Não foi possível copiar para a área de transferência",
     "mcp": {
       "title": "Servidor MCP",
-      "badge": "Conector de IA",
-      "description": "O Model Context Protocol permite que clientes de IA como ChatGPT, Claude, Cursor e outros agentes usem o Ringee. Aponte seu cliente para este endpoint e entre com sua conta Ringee, ou autentique-se com uma chave de API.",
-      "endpointLabel": "Endpoint",
+      "description": "Ligue assistentes de IA à Ringee através de Streamable HTTP.",
+      "endpointLabel": "URL do servidor MCP",
+      "copyEndpoint": "Copiar URL do servidor MCP",
       "endpointHint": "Streamable HTTP. Envie a sua chave como <code>Authorization: Bearer ringee_sk_…</code>. Os clientes que só suportam SSE podem usar <code>/api/mcp/sse</code>.",
-      "oauthHint": "ChatGPT, Claude e outros assistentes compatíveis com OAuth: adicione esta URL como conector personalizado e entre com sua conta Ringee. Não é preciso chave.",
+      "oauth": {
+        "title": "Iniciar sessão com a Ringee (OAuth)",
+        "recommended": "Recomendado",
+        "description": "Use a sua conta Ringee para autorizar o Claude, o ChatGPT ou outro assistente compatível com OAuth.",
+        "claude": "Adicione um conector personalizado com este URL, selecione OAuth e clique em Ligar.",
+        "chatgpt": "Em Plugins, adicione um servidor MCP personalizado com este URL e selecione OAuth.",
+        "claudeCode": "Execute este comando, abra <code>/mcp</code>, selecione Ringee e inicie sessão."
+      },
       "loadError": "Não foi possível carregar as informações de ligação MCP"
     },
     "apiKeys": {
       "title": "Chaves de API",
-      "description": "Cada chave age em seu nome, no seu espaço de trabalho ativo. Crie uma por aplicação ou dispositivo para a poder revogar em separado.",
+      "description": "Use uma chave para scripts e clientes que precisem dela. Cada chave age em seu nome no espaço de trabalho ativo.",
       "create": "Criar chave de API",
       "nameLabel": "Nome da chave",
-      "namePlaceholder": "p. ex. Claude Code no meu portátil",
+      "namePlaceholder": "p. ex. Automação de CI",
       "createSubmit": "Criar",
       "cancel": "Cancelar",
       "createError": "Não foi possível criar a chave de API",
       "loadError": "Não foi possível carregar as suas chaves de API",
       "retry": "Tentar novamente",
-      "empty": "Ainda não tem chaves de API. Crie uma para ligar o Claude, o Cursor ou qualquer cliente MCP — ou execute <code>ringee login</code> no terminal.",
+      "empty": "Ainda não tem chaves de API.",
       "createdTitle": "“{name}” está pronta",
       "createdDescription": "Copie-a agora: por segurança, não voltará a ser mostrada.",
       "keyLabel": "Chave de API",
@@ -361,11 +368,11 @@
     "cli": {
       "title": "CLI da Ringee",
       "description": "Use a Ringee a partir do terminal ou de qualquer agente que execute comandos. O <code>ringee login</code> abre o navegador para autorizar o terminal, sem copiar chaves.",
-      "hint": "Cada início de sessão cria uma chave chamada “CLI · o-seu-computador” na lista acima, para poder revogar um terminal a qualquer momento."
+      "hint": "Cada início de sessão cria uma chave chamada “CLI · o-seu-computador”. Pode revogar o acesso do terminal em Chaves de API."
     },
     "legacy": {
       "toggle": "URL de conexão para apps que não enviam uma chave de API",
-      "description": "Para apps que só aceitam uma URL, como o plugin do Ringee para Claude Code. Crie-a aqui: ela leva uma chave secreta que você pode revogar a qualquer momento nas suas chaves de API. ChatGPT e claude.ai não precisam dela: eles entram com o endpoint acima.",
+      "description": "Use esta opção para clientes que exigem um URL com uma chave incorporada, como o plugin da Ringee para Claude Code. Pode revogar a chave em Chaves de API.",
       "scopeOrganization": "Este URL dá acesso à organização ativa.",
       "scopeFreelancer": "Este URL dá acesso ao seu espaço de trabalho pessoal.",
       "modeOrganization": "Organização",

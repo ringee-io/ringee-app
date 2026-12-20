@@ -24,6 +24,7 @@ import {
   type McpApiKeyCaller,
 } from "@ringee/services";
 import type { Request, Response } from "express";
+import { McpOAuthMetadata } from "../../mcp/mcp-oauth.metadata";
 import { McpService } from "../../mcp/mcp.service";
 import { McpAuthGuard, type McpAuthRequest } from "../guards/mcp-auth.guard";
 import {
@@ -39,18 +40,15 @@ export class McpController {
     private readonly mcpService: McpService,
     private readonly apiKeys: PersonalApiKeyService,
     private readonly mcpAccess: McpAccessService,
+    private readonly oauth: McpOAuthMetadata,
   ) {}
 
   // ──────────────────────────────────────────────────────────────────────
   //  Connection info for the authenticated user
   //  GET /api/mcp/connection-info
   //
-  //  `endpoint` / `sseEndpoint` are the API-key URLs (the recommended way to
-  //  connect): the same for everyone, the key carries the identity. Clients
-  //  that cannot send headers get a keyed URL from `POST connector-url`. `url`
-  //  was the capability URL with the Ringee user and organization ids in it;
-  //  those answer 410 (DEBT-005), so it is always null, and it stays in the
-  //  response because the dashboard reads it.
+  //  `endpoint` accepts OAuth and API keys; `sseEndpoint` accepts API keys.
+  //  `url` is kept for dashboard compatibility. Old id-based URLs return 410.
   // ──────────────────────────────────────────────────────────────────────
 
   @Get("connection-info")
@@ -61,35 +59,25 @@ export class McpController {
 
     const baseUrl = (apiConfiguration.BACKEND_URL || "").replace(/\/+$/, "");
     const endpoint = `${baseUrl}${GLOBAL_PREFIX}/mcp`;
-    const apiKeyEndpoints = {
-      endpoint,
-      sseEndpoint: `${endpoint}/sse`,
-    };
-
-    if (user.activeOrgId) {
-      return {
-        mode: "organization" as const,
-        userId: user.id,
-        organizationId: user.activeOrgId,
-        url: null,
-        ...apiKeyEndpoints,
-      };
-    }
+    const organizationId = user.activeOrgId || null;
 
     return {
-      mode: "freelancer" as const,
+      mode: organizationId
+        ? ("organization" as const)
+        : ("freelancer" as const),
       userId: user.id,
-      organizationId: null,
+      organizationId,
       url: null,
-      ...apiKeyEndpoints,
+      endpoint,
+      sseEndpoint: `${endpoint}/sse`,
+      oauthOffered: this.oauth.oauthOffered,
     };
   }
 
   /**
-   * A connection URL for clients that can only be given a URL (claude.ai
-   * custom connectors, the Claude Code plugin). It carries a new personal API
-   * key — a secret, revocable like any other key — instead of the user and
-   * organization ids the old URLs exposed. Shown once.
+   * A connection URL for clients that can be given a URL but cannot use OAuth
+   * or send a key in a header. It carries a revocable personal API key and is
+   * shown once.
    */
   @Post("connector-url")
   async createConnectorUrl(@CurrentUser() user: CurrentUserData) {
@@ -101,7 +89,7 @@ export class McpController {
     return {
       keyId: created.id,
       prefix: created.prefix,
-      /** SSE, what claude.ai connectors and the plugin's URL field take. */
+      /** For SSE clients, including existing Claude Code plugin installs. */
       url: `${base}/sse`,
       /** Streamable HTTP, for clients that speak it. */
       streamableUrl: base,

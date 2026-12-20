@@ -317,25 +317,32 @@
     "copyError": "Impossibile copiare negli appunti",
     "mcp": {
       "title": "Server MCP",
-      "badge": "Connettore IA",
-      "description": "Il Model Context Protocol consente a client di IA come ChatGPT, Claude, Cursor e altri agenti di usare Ringee. Punta il tuo client a questo endpoint e accedi con il tuo account Ringee, oppure autenticati con una chiave API.",
-      "endpointLabel": "Endpoint",
+      "description": "Collega gli assistenti IA a Ringee tramite Streamable HTTP.",
+      "endpointLabel": "URL del server MCP",
+      "copyEndpoint": "Copia l’URL del server MCP",
       "endpointHint": "Streamable HTTP. Invia la chiave come <code>Authorization: Bearer ringee_sk_…</code>. I client che supportano solo SSE possono usare <code>/api/mcp/sse</code>.",
-      "oauthHint": "ChatGPT, Claude e gli altri assistenti compatibili con OAuth: aggiungi questo URL come connettore personalizzato e accedi con il tuo account Ringee. Non serve una chiave.",
+      "oauth": {
+        "title": "Accedi con Ringee (OAuth)",
+        "recommended": "Consigliato",
+        "description": "Usa il tuo account Ringee per autorizzare Claude, ChatGPT o un altro assistente compatibile con OAuth.",
+        "claude": "Aggiungi un connettore personalizzato con questo URL, seleziona OAuth e fai clic su Connetti.",
+        "chatgpt": "In Plugin, aggiungi un server MCP personalizzato con questo URL e seleziona OAuth.",
+        "claudeCode": "Esegui questo comando, apri <code>/mcp</code>, seleziona Ringee e accedi."
+      },
       "loadError": "Impossibile caricare le informazioni di connessione MCP"
     },
     "apiKeys": {
       "title": "Chiavi API",
-      "description": "Ogni chiave agisce come te, nel tuo spazio di lavoro attivo. Creane una per app o dispositivo per poterla revocare separatamente.",
+      "description": "Usa una chiave per gli script e i client che la richiedono. Ogni chiave agisce per conto tuo nel tuo spazio di lavoro attivo.",
       "create": "Crea chiave API",
       "nameLabel": "Nome della chiave",
-      "namePlaceholder": "es. Claude Code sul mio portatile",
+      "namePlaceholder": "es. Automazione CI",
       "createSubmit": "Crea",
       "cancel": "Annulla",
       "createError": "Impossibile creare la chiave API",
       "loadError": "Impossibile caricare le tue chiavi API",
       "retry": "Riprova",
-      "empty": "Nessuna chiave API. Creane una per collegare Claude, Cursor o qualsiasi client MCP — oppure esegui <code>ringee login</code> nel terminale.",
+      "empty": "Non hai ancora chiavi API.",
       "createdTitle": "“{name}” è pronta",
       "createdDescription": "Copiala ora: per sicurezza non verrà più mostrata.",
       "keyLabel": "Chiave API",
@@ -361,11 +368,11 @@
     "cli": {
       "title": "CLI di Ringee",
       "description": "Usa Ringee dal terminale o da qualsiasi agente che esegue comandi. <code>ringee login</code> apre il browser per autorizzare il terminale, senza chiavi da copiare.",
-      "hint": "Ogni accesso crea una chiave chiamata “CLI · il-tuo-computer” nell'elenco qui sopra, così puoi revocare un terminale in qualsiasi momento."
+      "hint": "Ogni accesso crea una chiave chiamata “CLI · il-tuo-computer”. Puoi revocare l’accesso del terminale in Chiavi API."
     },
     "legacy": {
       "toggle": "URL di connessione per le app che non inviano una chiave API",
-      "description": "Per le app che accettano solo un URL, come il plugin di Ringee per Claude Code. Crealo qui: contiene una chiave segreta che puoi revocare in qualsiasi momento dalle tue chiavi API. ChatGPT e claude.ai non ne hanno bisogno: accedono con l'endpoint qui sopra.",
+      "description": "Usa questa opzione per i client che richiedono un URL con una chiave incorporata, come il plugin Ringee per Claude Code. Puoi revocare la chiave in Chiavi API.",
       "scopeOrganization": "Questo URL dà accesso all'organizzazione attiva.",
       "scopeFreelancer": "Questo URL dà accesso al tuo spazio di lavoro personale.",
       "modeOrganization": "Organizzazione",

@@ -20,6 +20,7 @@ import {
 } from '@ringee/frontend-shared/components/ui/collapsible';
 import { Button } from '@ringee/frontend-shared/components/ui/button';
 import { Input } from '@ringee/frontend-shared/components/ui/input';
+import { Label } from '@ringee/frontend-shared/components/ui/label';
 import { Skeleton } from '@ringee/frontend-shared/components/ui/skeleton';
 import { useApi } from '@ringee/frontend-shared/hooks/use.api';
 import {
@@ -27,12 +28,12 @@ import {
   Bot,
   Building2,
   ChevronRight,
+  ExternalLink,
   ShieldAlert,
-  Sparkles,
   Terminal,
   User as UserIcon
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   ApiKeysSection,
@@ -51,9 +52,9 @@ interface ConnectionInfo {
    * `null` once it was retired.
    */
   url: string | null;
-  /** API-key endpoint (Streamable HTTP). */
+  /** Streamable HTTP accepts OAuth and API keys. */
   endpoint?: string;
-  sseEndpoint?: string;
+  oauthOffered?: boolean;
 }
 
 export function ConnectorsTab() {
@@ -107,7 +108,11 @@ function McpCard({
   error: string | null;
 }) {
   const t = useTranslations('integrations.connectors');
+  const endpointId = useId();
+  const [apiKeysOpen, setApiKeysOpen] = useState<boolean>();
   const endpoint = info?.endpoint ?? null;
+  // Older API responses did not report availability and already showed OAuth guidance.
+  const oauthOffered = info?.oauthOffered !== false;
 
   return (
     <Card>
@@ -117,12 +122,7 @@ function McpCard({
             <Bot className='text-primary h-5 w-5' />
           </div>
           <div className='flex flex-col gap-1'>
-            <CardTitle className='flex items-center gap-2 text-base'>
-              {t('mcp.title')}
-              <Badge variant='secondary' className='gap-1 text-[10px]'>
-                <Sparkles className='h-3 w-3' /> {t('mcp.badge')}
-              </Badge>
-            </CardTitle>
+            <CardTitle className='text-base'>{t('mcp.title')}</CardTitle>
             <CardDescription className='max-w-xl'>
               {t('mcp.description')}
             </CardDescription>
@@ -131,46 +131,121 @@ function McpCard({
       </CardHeader>
 
       <CardContent className='flex flex-col gap-6'>
-        <div className='flex flex-col gap-1.5'>
-          <span className='text-xs font-medium'>{t('mcp.endpointLabel')}</span>
-          {loading ? (
-            <Skeleton className='h-9 w-full' />
-          ) : error ? (
-            <Alert variant='destructive'>
-              <AlertCircle className='h-4 w-4' />
-              <AlertTitle>{t('mcp.loadError')}</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : endpoint ? (
-            <div className='flex items-center gap-2'>
-              <Input
-                readOnly
-                value={endpoint}
-                onFocus={(e) => e.currentTarget.select()}
-                className='font-mono text-xs'
-              />
-              <CopyButton value={endpoint} />
+        {loading ? (
+          <Skeleton className='h-9 w-full' />
+        ) : error ? (
+          <Alert variant='destructive'>
+            <AlertCircle className='h-4 w-4' />
+            <AlertTitle>{t('mcp.loadError')}</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : endpoint ? (
+          <div className='flex min-w-0 flex-col gap-4'>
+            {oauthOffered && (
+              <div className='flex flex-col gap-1'>
+                <div className='flex flex-wrap items-center gap-2'>
+                  <h3 className='text-sm font-semibold'>
+                    {t('mcp.oauth.title')}
+                  </h3>
+                  <Badge variant='secondary'>
+                    {t('mcp.oauth.recommended')}
+                  </Badge>
+                </div>
+                <p className='text-muted-foreground text-xs'>
+                  {t('mcp.oauth.description')}
+                </p>
+              </div>
+            )}
+            <div className='flex flex-col gap-1.5'>
+              <Label htmlFor={endpointId} className='text-xs'>
+                {t('mcp.endpointLabel')}
+              </Label>
+              <div className='flex items-center gap-2'>
+                <Input
+                  id={endpointId}
+                  readOnly
+                  value={endpoint}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className='min-w-0 font-mono text-xs'
+                />
+                <CopyButton value={endpoint} label={t('mcp.copyEndpoint')} />
+              </div>
             </div>
-          ) : null}
-          <p className='text-muted-foreground text-xs'>
-            {t.rich('mcp.endpointHint', {
-              code: (chunks) => (
-                <code className='bg-muted rounded px-1 font-mono'>
-                  {chunks}
-                </code>
-              )
-            })}
-          </p>
-          {endpoint && (
-            <p className='text-muted-foreground text-xs'>
-              {t('mcp.oauthHint')}
-            </p>
-          )}
-        </div>
+            {oauthOffered && <OAuthSetup endpoint={endpoint} />}
+          </div>
+        ) : null}
 
-        <ApiKeysSection endpoint={endpoint} />
+        <Collapsible
+          open={apiKeysOpen ?? !oauthOffered}
+          onOpenChange={setApiKeysOpen}
+          className='border-t pt-4'
+        >
+          <CollapsibleTrigger className='group hover:bg-muted flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium'>
+            <ChevronRight
+              aria-hidden='true'
+              className='text-muted-foreground size-4 transition-transform group-data-[state=open]:rotate-90'
+            />
+            {t('apiKeys.title')}
+          </CollapsibleTrigger>
+          <CollapsibleContent
+            forceMount
+            className='mt-3 flex flex-col gap-3 data-[state=closed]:hidden'
+          >
+            <ApiKeysSection endpoint={endpoint} />
+            {endpoint && (
+              <p className='text-muted-foreground text-xs'>
+                {t.rich('mcp.endpointHint', {
+                  code: (chunks) => (
+                    <code className='bg-muted rounded px-1 font-mono'>
+                      {chunks}
+                    </code>
+                  )
+                })}
+              </p>
+            )}
+          </CollapsibleContent>
+        </Collapsible>
       </CardContent>
     </Card>
+  );
+}
+
+function OAuthSetup({ endpoint }: { endpoint: string }) {
+  const t = useTranslations('integrations.connectors.mcp.oauth');
+
+  return (
+    <div className='grid gap-4 sm:grid-cols-2'>
+      <div className='flex flex-col gap-1'>
+        <h4 className='text-sm font-medium'>
+          <a
+            href='https://claude.ai/customize/connectors'
+            target='_blank'
+            rel='noopener noreferrer'
+            className='text-primary inline-flex items-center gap-1 underline-offset-4 hover:underline'
+          >
+            Claude <ExternalLink className='size-3' aria-hidden='true' />
+          </a>
+        </h4>
+        <p className='text-muted-foreground text-xs'>{t('claude')}</p>
+      </div>
+      <div className='flex flex-col gap-1'>
+        <h4 className='text-sm font-medium'>ChatGPT</h4>
+        <p className='text-muted-foreground text-xs'>{t('chatgpt')}</p>
+      </div>
+      <div className='flex min-w-0 flex-col gap-1.5 sm:col-span-2'>
+        <h4 className='text-sm font-medium'>Claude Code</h4>
+        <CodeBlock
+          code={`claude mcp add --transport http ringee ${endpoint}`}
+        />
+        <p className='text-muted-foreground text-xs'>
+          {t.rich('claudeCode', {
+            code: (chunks) => (
+              <code className='bg-muted rounded px-1 font-mono'>{chunks}</code>
+            )
+          })}
+        </p>
+      </div>
+    </div>
   );
 }
 

@@ -3,6 +3,7 @@ import "reflect-metadata";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { apiConfiguration } from "@ringee/configuration";
+import { McpController } from "../api/routes/mcp.controller";
 import { WellKnownController } from "../api/routes/well-known.controller";
 import { McpOAuthMetadata } from "./mcp-oauth.metadata";
 
@@ -74,6 +75,39 @@ describe("McpOAuthMetadata (MCP-010)", () => {
       oauth.challenge(oauth.resource, "Invalid API key"),
       'Bearer realm="Ringee", error="invalid_token", error_description="Invalid API key"',
     );
+  });
+
+  it("reports OAuth availability to the dashboard alongside the existing connection URLs", async () => {
+    const enabled = new McpController(
+      {} as never,
+      {} as never,
+      {} as never,
+      metadata(),
+    );
+    const disabled = new McpController(
+      {} as never,
+      {} as never,
+      {} as never,
+      metadata(null),
+    );
+    const user = { id: "user_1", activeOrgId: "org_1" } as never;
+    const expected = {
+      mode: "organization",
+      userId: "user_1",
+      organizationId: "org_1",
+      url: null,
+      endpoint: "https://api.example.test/api/mcp",
+      sseEndpoint: "https://api.example.test/api/mcp/sse",
+    };
+
+    assert.deepEqual(await enabled.connectionInfo(user), {
+      ...expected,
+      oauthOffered: true,
+    });
+    assert.deepEqual(await disabled.connectionInfo(user), {
+      ...expected,
+      oauthOffered: false,
+    });
   });
 
   it("is served at the origin root, both path-suffixed and plain", () => {

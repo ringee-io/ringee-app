@@ -317,25 +317,32 @@
     "copyError": "Could not copy to clipboard",
     "mcp": {
       "title": "MCP server",
-      "badge": "AI connector",
-      "description": "The Model Context Protocol lets AI clients like ChatGPT, Claude, Cursor and other agents use Ringee. Point your client at this endpoint and sign in with your Ringee account, or authenticate with an API key.",
-      "endpointLabel": "Endpoint",
+      "description": "Connect AI assistants to Ringee over Streamable HTTP.",
+      "endpointLabel": "MCP server URL",
+      "copyEndpoint": "Copy MCP server URL",
       "endpointHint": "Streamable HTTP. Send your key as <code>Authorization: Bearer ringee_sk_…</code>. Clients that only speak SSE can use <code>/api/mcp/sse</code>.",
-      "oauthHint": "ChatGPT, Claude and other assistants that support OAuth: add this URL as a custom connector and sign in with your Ringee account. No key needed.",
+      "oauth": {
+        "title": "Sign in with Ringee (OAuth)",
+        "recommended": "Recommended",
+        "description": "Use your Ringee account to authorize Claude, ChatGPT or another OAuth-compatible assistant.",
+        "claude": "Add a custom connector with this URL, select OAuth and click Connect.",
+        "chatgpt": "In Plugins, add a custom MCP server with this URL and select OAuth.",
+        "claudeCode": "Run this command, then open <code>/mcp</code>, select Ringee and sign in."
+      },
       "loadError": "Could not load MCP connection info"
     },
     "apiKeys": {
       "title": "API keys",
-      "description": "Each key acts as you, in your active workspace. Create one per app or device so you can revoke it on its own.",
+      "description": "Use a key for scripts and clients that require one. Each key acts as you in your active workspace.",
       "create": "Create API key",
       "nameLabel": "Key name",
-      "namePlaceholder": "e.g. Claude Code on my laptop",
+      "namePlaceholder": "e.g. CI automation",
       "createSubmit": "Create",
       "cancel": "Cancel",
       "createError": "Could not create the API key",
       "loadError": "Could not load your API keys",
       "retry": "Try again",
-      "empty": "No API keys yet. Create one to connect Claude, Cursor or any MCP client — or run <code>ringee login</code> in your terminal.",
+      "empty": "No API keys yet.",
       "createdTitle": "“{name}” is ready",
       "createdDescription": "Copy it now — for your security it won't be shown again.",
       "keyLabel": "API key",
@@ -361,11 +368,11 @@
     "cli": {
       "title": "Ringee CLI",
       "description": "Operate Ringee from the terminal, or from any agent that runs shell commands. <code>ringee login</code> opens your browser to authorize the terminal — no keys to copy.",
-      "hint": "Each login creates a key named “CLI · your-computer” in the list above, so you can revoke a terminal at any time."
+      "hint": "Each login creates a key named “CLI · your-computer”. You can revoke a terminal’s access under API keys."
     },
     "legacy": {
       "toggle": "Connection URL for apps that can't send an API key",
-      "description": "For apps that take only a URL, such as the Ringee plugin for Claude Code. Create one here: it carries a secret key you can revoke from your API keys at any time. ChatGPT and claude.ai don't need it: they sign in with the endpoint above.",
+      "description": "Use this for clients that require a URL with a key built in, such as the Ringee plugin for Claude Code. You can revoke the key under API keys.",
       "scopeOrganization": "This URL gives access to the active organization.",
       "scopeFreelancer": "This URL gives access to your personal workspace.",
       "modeOrganization": "Organization",

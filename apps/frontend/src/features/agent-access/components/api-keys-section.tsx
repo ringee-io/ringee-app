@@ -167,10 +167,7 @@ export function ApiKeysSection({ endpoint }: { endpoint: string | null }) {
   return (
     <section className='flex flex-col gap-3'>
       <div className='flex items-start justify-between gap-4'>
-        <div className='flex flex-col gap-0.5'>
-          <h3 className='text-sm font-semibold'>{t('title')}</h3>
-          <p className='text-muted-foreground text-xs'>{t('description')}</p>
-        </div>
+        <p className='text-muted-foreground text-xs'>{t('description')}</p>
         {!creating && (
           <Button size='sm' onClick={() => setCreating(true)}>
             <Plus className='mr-1.5 h-3.5 w-3.5' />
@@ -244,11 +241,7 @@ export function ApiKeysSection({ endpoint }: { endpoint: string | null }) {
       ) : keys.length === 0 ? (
         <div className='text-muted-foreground flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center text-xs'>
           <KeyRound className='h-5 w-5' />
-          <span>
-            {t.rich('empty', {
-              code: (chunks) => <code className='font-mono'>{chunks}</code>
-            })}
-          </span>
+          <span>{t('empty')}</span>
         </div>
       ) : (
         <ul className='divide-y rounded-lg border'>

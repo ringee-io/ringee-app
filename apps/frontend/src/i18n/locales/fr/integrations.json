@@ -317,25 +317,32 @@
     "copyError": "Impossible de copier dans le presse-papiers",
     "mcp": {
       "title": "Serveur MCP",
-      "badge": "Connecteur IA",
-      "description": "Le Model Context Protocol permet aux clients d'IA comme ChatGPT, Claude, Cursor et d'autres agents d'utiliser Ringee. Pointez votre client vers cet endpoint et connectez-vous avec votre compte Ringee, ou authentifiez-vous avec une clé API.",
-      "endpointLabel": "Endpoint",
+      "description": "Connectez des assistants IA à Ringee via Streamable HTTP.",
+      "endpointLabel": "URL du serveur MCP",
+      "copyEndpoint": "Copier l’URL du serveur MCP",
       "endpointHint": "Streamable HTTP. Envoyez votre clé sous la forme <code>Authorization: Bearer ringee_sk_…</code>. Les clients qui ne parlent que SSE peuvent utiliser <code>/api/mcp/sse</code>.",
-      "oauthHint": "ChatGPT, Claude et les autres assistants compatibles OAuth : ajoutez cette URL comme connecteur personnalisé et connectez-vous avec votre compte Ringee. Aucune clé n'est nécessaire.",
+      "oauth": {
+        "title": "Se connecter avec Ringee (OAuth)",
+        "recommended": "Recommandé",
+        "description": "Utilisez votre compte Ringee pour autoriser Claude, ChatGPT ou un autre assistant compatible avec OAuth.",
+        "claude": "Ajoutez un connecteur personnalisé avec cette URL, sélectionnez OAuth, puis cliquez sur Connecter.",
+        "chatgpt": "Dans Plugins, ajoutez un serveur MCP personnalisé avec cette URL et sélectionnez OAuth.",
+        "claudeCode": "Exécutez cette commande, puis ouvrez <code>/mcp</code>, sélectionnez Ringee et connectez-vous."
+      },
       "loadError": "Impossible de charger les informations de connexion MCP"
     },
     "apiKeys": {
       "title": "Clés API",
-      "description": "Chaque clé agit en votre nom, dans votre espace de travail actif. Créez-en une par application ou appareil pour pouvoir la révoquer séparément.",
+      "description": "Utilisez une clé pour les scripts et les clients qui en ont besoin. Chaque clé agit en votre nom dans votre espace de travail actif.",
       "create": "Créer une clé API",
       "nameLabel": "Nom de la clé",
-      "namePlaceholder": "ex. Claude Code sur mon portable",
+      "namePlaceholder": "p. ex. Automatisation CI",
       "createSubmit": "Créer",
       "cancel": "Annuler",
       "createError": "Impossible de créer la clé API",
       "loadError": "Impossible de charger vos clés API",
       "retry": "Réessayer",
-      "empty": "Aucune clé API pour l'instant. Créez-en une pour connecter Claude, Cursor ou tout client MCP — ou lancez <code>ringee login</code> dans votre terminal.",
+      "empty": "Aucune clé API pour le moment.",
       "createdTitle": "« {name} » est prête",
       "createdDescription": "Copiez-la maintenant : pour votre sécurité, elle ne sera plus affichée.",
       "keyLabel": "Clé API",
@@ -361,11 +368,11 @@
     "cli": {
       "title": "CLI Ringee",
       "description": "Pilotez Ringee depuis le terminal ou depuis tout agent qui exécute des commandes. <code>ringee login</code> ouvre votre navigateur pour autoriser le terminal, sans clé à copier.",
-      "hint": "Chaque connexion crée une clé nommée « CLI · votre-ordinateur » dans la liste ci-dessus, pour révoquer un terminal à tout moment."
+      "hint": "Chaque connexion crée une clé nommée « CLI · votre-ordinateur ». Vous pouvez révoquer l’accès du terminal dans Clés API."
     },
     "legacy": {
       "toggle": "URL de connexion pour les applications sans clé API",
-      "description": "Pour les applications qui n'acceptent qu'une URL, comme le plugin Ringee pour Claude Code. Créez-la ici : elle contient une clé secrète que vous pouvez révoquer à tout moment depuis vos clés API. ChatGPT et claude.ai n'en ont pas besoin : ils se connectent avec l'endpoint ci-dessus.",
+      "description": "Utilisez cette option pour les clients qui exigent une URL avec une clé intégrée, comme le plugin Ringee pour Claude Code. Vous pouvez révoquer la clé dans Clés API.",
       "scopeOrganization": "Cette URL donne accès à l'organisation active.",
       "scopeFreelancer": "Cette URL donne accès à votre espace de travail personnel.",
       "modeOrganization": "Organisation",

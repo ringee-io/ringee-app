@@ -15,7 +15,7 @@ export const SOURCE_LICENSE = {
   name: 'AGPL-3.0',
   url: `${GITHUB_URL}/blob/main/LICENSE`
 } as const;
-/** Public hosted MCP endpoint. Authentication uses the caller's Ringee API key. */
+/** Public hosted MCP endpoint, with Ringee OAuth and personal API-key support. */
 export const MCP_ENDPOINT_URL = 'https://api.ringee.io/api/mcp';
 /** GitHub organization profile — used as an entity (sameAs) anchor. */
 export const GITHUB_ORG_URL = 'https://github.com/ringee-io';
