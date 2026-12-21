@@ -8,6 +8,24 @@
   "lastSync": "Dernière synchronisation : {time}",
   "neverSynced": "Jamais synchronisé",
   "syncNow": "Synchroniser",
+  "oauthSettings": {
+    "boardDescription": "Copiez les identifiants numériques des URL de vos tableaux monday CRM.",
+    "portalDescription": "Saisissez votre portail Bitrix24 Cloud, par exemple equipe.bitrix24.fr.",
+    "contacts": "ID du tableau Contacts",
+    "accounts": "ID du tableau Comptes",
+    "tasks": "ID du tableau Tâches (facultatif)",
+    "invalidBoard": "Saisissez un identifiant de tableau numérique."
+  },
+  "apiKey": {
+    "connect": "Connecter {provider}",
+    "description": "Saisissez l’adresse du compte et la clé API depuis le panneau d’administration de {provider}.",
+    "account": "Adresse du compte",
+    "key": "Clé API",
+    "workspace": "Espace de travail",
+    "connecting": "Connexion…",
+    "accountRequired": "Saisissez une adresse de compte valide.",
+    "keyRequired": "Saisissez une clé API valide."
+  },
   "providers": {
     "attio": "Attio",
     "odoo": "Odoo",

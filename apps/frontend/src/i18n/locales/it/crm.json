@@ -8,6 +8,24 @@
   "lastSync": "Ultima sincronizzazione: {time}",
   "neverSynced": "Mai sincronizzato",
   "syncNow": "Sincronizza ora",
+  "oauthSettings": {
+    "boardDescription": "Copia gli ID numerici dagli URL delle bacheche di monday CRM.",
+    "portalDescription": "Inserisci il tuo portale Bitrix24 Cloud, ad esempio team.bitrix24.it.",
+    "contacts": "ID della bacheca Contatti",
+    "accounts": "ID della bacheca Account",
+    "tasks": "ID della bacheca Attività (facoltativo)",
+    "invalidBoard": "Inserisci un ID numerico della bacheca."
+  },
+  "apiKey": {
+    "connect": "Connetti {provider}",
+    "description": "Inserisci l’indirizzo dell’account e la chiave API dal pannello di amministrazione di {provider}.",
+    "account": "Indirizzo dell’account",
+    "key": "Chiave API",
+    "workspace": "Area di lavoro",
+    "connecting": "Connessione…",
+    "accountRequired": "Inserisci un indirizzo account valido.",
+    "keyRequired": "Inserisci una chiave API valida."
+  },
   "providers": {
     "attio": "Attio",
     "odoo": "Odoo",

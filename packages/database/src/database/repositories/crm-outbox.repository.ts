@@ -22,42 +22,53 @@ const CLAIM_LEASE_MS = 10 * 60 * 1000;
 export class CrmOutboxRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async enqueue(input: {
-    connectionId: string | null;
-    provider: CrmProviderType;
-    kind: string;
-    subjectId?: string | null;
-    payload: Record<string, unknown>;
-    dedupeKey: string;
-    nextAttemptAt?: Date;
-  }): Promise<CrmOutboxEvent> {
-    const existing = await this.prisma.crmOutboxEvent.findUnique({
-      where: { dedupeKey: input.dedupeKey },
+  async enqueue(
+    input: {
+      connectionId: string | null;
+      provider: CrmProviderType;
+      kind: string;
+      subjectId?: string | null;
+      payload: Record<string, unknown>;
+      dedupeKey: string;
+      nextAttemptAt?: Date;
+    },
+    tx: Prisma.TransactionClient = this.prisma,
+  ): Promise<CrmOutboxEvent> {
+    const dedupeKey = input.dedupeKey;
+    const data = {
+      payload: input.payload as Prisma.InputJsonValue,
+      nextAttemptAt: input.nextAttemptAt ?? new Date(),
+      status: "pending" as const,
+    };
+    const [created] = await tx.crmOutboxEvent.createManyAndReturn({
+      data: [{ ...input, ...data }],
+      skipDuplicates: true,
     });
-    if (existing) {
-      if (existing.status === "sent") return existing;
-      return this.prisma.crmOutboxEvent.update({
-        where: { id: existing.id },
-        data: {
-          payload: input.payload as Prisma.InputJsonValue,
-          nextAttemptAt: input.nextAttemptAt ?? new Date(),
-          status: "pending",
-          lastError: null,
-        },
+    if (created) return created;
+    // A producer can update a pending snapshot without reopening another worker's lease.
+    const [updated] = await tx.crmOutboxEvent.updateManyAndReturn({
+      where: { dedupeKey, status: { in: ["pending", "failed"] } },
+      data: { ...data, lastError: null },
+    });
+    return (
+      updated ?? tx.crmOutboxEvent.findUniqueOrThrow({ where: { dedupeKey } })
+    );
+  }
+
+  async enqueueOnce(
+    events: Array<{
+      connectionId: string;
+      provider: CrmProviderType;
+      kind: string;
+      payload: Prisma.InputJsonObject;
+      dedupeKey: string;
+    }>,
+  ): Promise<void> {
+    if (events.length)
+      await this.prisma.crmOutboxEvent.createMany({
+        data: events,
+        skipDuplicates: true,
       });
-    }
-    return this.prisma.crmOutboxEvent.create({
-      data: {
-        connectionId: input.connectionId,
-        provider: input.provider,
-        kind: input.kind,
-        subjectId: input.subjectId ?? null,
-        payload: input.payload as Prisma.InputJsonValue,
-        dedupeKey: input.dedupeKey,
-        nextAttemptAt: input.nextAttemptAt ?? new Date(),
-        status: "pending",
-      },
-    });
   }
 
   async claimDueBatch(now: Date, batchSize: number): Promise<CrmOutboxEvent[]> {
@@ -80,7 +91,7 @@ export class CrmOutboxRepository {
     // Re-assert the same due-window in the claim so a concurrent drainer can't
     // double-claim: the update pushes `nextAttemptAt` a full lease into the
     // future, taking these rows out of the due window for everyone else.
-    await this.prisma.crmOutboxEvent.updateMany({
+    const claimed = await this.prisma.crmOutboxEvent.updateManyAndReturn({
       where: {
         id: { in: ids },
         status: { in: ["pending", "in_progress"] },
@@ -91,11 +102,8 @@ export class CrmOutboxRepository {
         nextAttemptAt: new Date(now.getTime() + CLAIM_LEASE_MS),
       },
     });
-    // Only hand back rows this call actually leased (status still in_progress),
-    // never ones a racing drainer already advanced.
-    return this.prisma.crmOutboxEvent.findMany({
-      where: { id: { in: ids }, status: "in_progress" },
-    });
+    const byId = new Map(claimed.map((event) => [event.id, event]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
   }
 
   markSent(id: string): Promise<CrmOutboxEvent> {
@@ -122,6 +130,13 @@ export class CrmOutboxRepository {
         attemptCount: { increment: 1 },
         lastError: error,
       },
+    });
+  }
+
+  defer(id: string, nextAttemptAt: Date): Promise<CrmOutboxEvent> {
+    return this.prisma.crmOutboxEvent.update({
+      where: { id },
+      data: { status: "pending", nextAttemptAt },
     });
   }
 

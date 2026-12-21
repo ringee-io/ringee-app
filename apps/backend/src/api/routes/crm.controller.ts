@@ -4,6 +4,8 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -11,7 +13,9 @@ import {
   Query,
   Req,
   Res,
+  UnauthorizedException,
 } from "@nestjs/common";
+import type { RawBodyRequest } from "@nestjs/common";
 import { CrmProviderType, CrmSyncStatus } from "@ringee/database";
 import {
   CrmCallLogService,
@@ -27,6 +31,7 @@ import {
   CrmFieldMappingService,
   CrmBulkSyncService,
   CrmMemberLinkService,
+  CrmSyncService,
 } from "@ringee/services";
 import {
   createOwnershipContext,
@@ -34,6 +39,10 @@ import {
   CurrentUserData,
   OrgAdminOnly,
   Public,
+  verifyGoHighLevelWebhook,
+  verifyHubSpotWebhook,
+  verifyMondayWebhook,
+  verifyPipedriveIframe,
 } from "@ringee/platform";
 import { apiConfiguration } from "@ringee/configuration";
 import type { Request, Response } from "express";
@@ -56,6 +65,7 @@ function readCookie(req: Request, name: string): string | null {
       return null;
     }
   }
+
   return null;
 }
 
@@ -83,6 +93,7 @@ export class CrmController {
     private readonly fieldMappings: CrmFieldMappingService,
     private readonly bulkSync: CrmBulkSyncService,
     private readonly memberLinks: CrmMemberLinkService,
+    private readonly sync: CrmSyncService,
   ) {}
 
   // ── Connections ──────────────────────────────────────────────────────
@@ -91,6 +102,76 @@ export class CrmController {
   async listConnections(@CurrentUser() user: CurrentUserData) {
     const ctx = createOwnershipContext(user);
     return this.status.listConnections(ctx);
+  }
+
+  @Public()
+  @Post("pipedrive/dialer/verify")
+  @HttpCode(204)
+  async verifyPipedriveDialer(
+    @Body()
+    body: { token?: string; companyId?: string; userId?: string } | undefined,
+  ): Promise<void> {
+    const verified = await verifyPipedriveIframe(
+      body?.token,
+      { companyId: body?.companyId, userId: body?.userId },
+      apiConfiguration.PIPEDRIVE_DIALER_JWT_SECRET ||
+        apiConfiguration.PIPEDRIVE_OAUTH_CLIENT_SECRET,
+    );
+    if (!verified)
+      throw new UnauthorizedException("invalid Pipedrive dialer session");
+  }
+
+  @Public()
+  @Post("monday/webhook")
+  @HttpCode(200)
+  async mondayWebhook(
+    @Body() body: unknown,
+    @Headers("authorization") authorization: string | undefined,
+  ) {
+    const base = apiConfiguration.BACKEND_URL?.replace(/\/$/, "");
+    const event = await verifyMondayWebhook(
+      body,
+      authorization,
+      apiConfiguration.MONDAY_WEBHOOK_SIGNING_SECRET,
+      base ? `${base}/api/crm/monday/webhook` : "",
+    );
+    if (!event) throw new UnauthorizedException("invalid monday webhook");
+    if (event === "ignored") return { ok: true };
+    if ("challenge" in event) return event;
+    await this.sync.enqueueRecordRefreshes("monday", [event]);
+    return { ok: true };
+  }
+
+  @Public()
+  @Post("gohighlevel/webhook")
+  @HttpCode(204)
+  async goHighLevelWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Headers("x-ghl-signature") signature: string | undefined,
+  ): Promise<void> {
+    const event = verifyGoHighLevelWebhook(req.rawBody, signature);
+    if (event) await this.sync.enqueueRecordRefreshes("gohighlevel", [event]);
+  }
+
+  @Public()
+  @Post("hubspot/webhook")
+  @HttpCode(204)
+  async hubSpotWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Headers("x-hubspot-signature-v3") signatureV3: string | undefined,
+    @Headers("x-hubspot-request-timestamp") timestamp: string | undefined,
+    @Headers("x-hubspot-signature-version") version: string | undefined,
+    @Headers("x-hubspot-signature") signatureV1: string | undefined,
+  ): Promise<void> {
+    const events = verifyHubSpotWebhook(
+      req.rawBody,
+      { signatureV3, timestamp, version, signatureV1 },
+      {
+        clientSecret: apiConfiguration.HUBSPOT_OAUTH_CLIENT_SECRET,
+        backendUrl: apiConfiguration.BACKEND_URL,
+      },
+    );
+    await this.sync.enqueueRecordRefreshes("hubspot", events);
   }
 
   @Delete("connections/:id")
@@ -130,18 +211,47 @@ export class CrmController {
     @Param("provider") provider: string,
     @Query("scope") scope: "personal" | "organization" | undefined,
     @Query("redirect") redirect: string | undefined,
+    @Query("accountHost") accountHost: unknown,
+    @Query("contactBoardId") contactBoardId: unknown,
+    @Query("companyBoardId") companyBoardId: unknown,
+    @Query("taskBoardId") taskBoardId: unknown,
     @CurrentUser() user: CurrentUserData,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ url: string }> {
     const validProviders: CrmProviderType[] = [
       "attio",
       "hubspot",
+      "pipedrive",
+      "gohighlevel",
+      "kommo",
+      "zoho",
+      "capsule",
+      "monday",
+      "bitrix24",
       "salesforce",
     ];
     if (!validProviders.includes(provider as CrmProviderType)) {
       throw new BadRequestException(
         `unknown or non-oauth provider: ${provider}`,
       );
+    }
+    const metadata =
+      (provider === "bitrix24" && { portal: accountHost }) ||
+      (provider === "monday" && {
+        contactBoardId,
+        companyBoardId,
+        taskBoardId,
+      }) ||
+      undefined;
+    if (
+      metadata &&
+      Object.values(metadata).some(
+        (value) =>
+          value !== undefined &&
+          (typeof value !== "string" || value.length > 253),
+      )
+    ) {
+      throw new BadRequestException("invalid CRM account settings");
     }
     const ctx = createOwnershipContext(user);
     const { url, browserBinding } = await this.oauth.createAuthorizationUrl(
@@ -150,6 +260,7 @@ export class CrmController {
         provider: provider as CrmProviderType,
         scope,
         redirectFrontendUrl: redirect,
+        providerMetadata: metadata,
       },
     );
     res.cookie(CRM_OAUTH_COOKIE, browserBinding, {
@@ -163,6 +274,30 @@ export class CrmController {
   }
 
   // ── Odoo credential connect (both 14–18 and 19+) ─────────────────────
+
+  @Post(":provider/api-key/connect")
+  async connectApiKey(
+    @Param("provider") provider: string,
+    @Body()
+    body:
+      | {
+          accountHost?: string;
+          apiKey?: string;
+          scope?: "personal" | "organization";
+        }
+      | undefined,
+    @CurrentUser() user: CurrentUserData,
+  ) {
+    const ctx = this.buildScopedCtx(user, body?.scope);
+    const connection = await this.connections.connectApiKey(
+      ctx,
+      provider as CrmProviderType,
+      body?.accountHost,
+      body?.apiKey,
+    );
+    await this.triggerInitialBulkSync(connection.id);
+    return { ok: true, connection };
+  }
 
   @Post("odoo_14_18/connect")
   async connectOdooLegacy(
@@ -259,6 +394,9 @@ export class CrmController {
     @Query("code") code: string,
     @Query("state") state: string,
     @Query("error") providerError: string | undefined,
+    @Query("referer") accountHost: string | undefined,
+    @Query("location") location: string | undefined,
+    @Query("iss") issuer: string | undefined,
     @Req() req: Request,
     @Res() res: Response,
   ) {
@@ -274,7 +412,13 @@ export class CrmController {
         )}`,
       );
     }
-    if (!code || !state) {
+    if (
+      typeof code !== "string" ||
+      !code ||
+      code.length > 4096 ||
+      typeof state !== "string" ||
+      !state
+    ) {
       return res.redirect(
         `${base}/dashboard/settings/integrations?crm=error&provider=${providerParam}&reason=missing_code`,
       );
@@ -285,6 +429,7 @@ export class CrmController {
         code,
         state,
         browserBinding,
+        { accountHost, location, issuer },
       );
 
       await this.triggerInitialBulkSync(result.connectionId);

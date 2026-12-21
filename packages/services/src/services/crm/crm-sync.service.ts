@@ -6,9 +6,10 @@ import {
   CrmConnection,
   CrmOutboxEvent,
   CrmOutboxRepository,
+  CrmProviderType,
 } from "@ringee/database";
 import type {
-  CrmCallLogInput,
+  CrmCallLogResult,
   CrmMeetingInput,
   CrmNoteInput,
   CrmRecordRef,
@@ -16,8 +17,13 @@ import type {
   CrmTaskInput,
 } from "@ringee/platform";
 import { CrmError, CrmProviderRegistry } from "@ringee/platform";
-import { CrmCallLogService } from "./crm-call-log.service";
+import {
+  CrmCallLogService,
+  type CrmCallLogSnapshot,
+} from "./crm-call-log.service";
+import { CrmCompanySyncService } from "./crm-company-sync.service";
 import { CrmConnectionService } from "./crm-connection.service";
+import { CrmContactSyncService } from "./crm-contact-sync.service";
 
 const MAX_OUTBOX_ATTEMPTS = 10;
 const BASE_BACKOFF_MS = 2_000;
@@ -33,7 +39,64 @@ export class CrmSyncService {
     private readonly outbox: CrmOutboxRepository,
     private readonly syncRepo: CrmCallSyncRepository,
     private readonly callLog: CrmCallLogService,
+    private readonly contactSync: CrmContactSyncService,
+    private readonly companySync: CrmCompanySyncService,
   ) {}
+
+  /** Invoked only with an event already verified by a provider adapter. */
+  async enqueueRecordRefreshes(
+    provider: CrmProviderType,
+    events: readonly ({
+      eventId: string;
+      externalAccountId: string;
+      externalId: string;
+    } & ({ recordType: "person" | "company" } | { boardId: string }))[],
+  ): Promise<void> {
+    if (!events.length) return;
+    const accountIds = [
+      ...new Set(events.map((event) => event.externalAccountId)),
+    ];
+    const connections = await this.connections.listActiveForAccounts(
+      provider,
+      accountIds,
+    );
+    await this.outbox.enqueueOnce(
+      connections.flatMap((connection) =>
+        events
+          .filter(
+            (event) => event.externalAccountId === connection.externalAccountId,
+          )
+          .flatMap((event) => {
+            const metadata = connection.providerMetadata as {
+              contactBoardId?: string;
+              companyBoardId?: string;
+            } | null;
+            const recordType =
+              "recordType" in event
+                ? event.recordType
+                : event.boardId === metadata?.contactBoardId
+                  ? "person"
+                  : event.boardId === metadata?.companyBoardId
+                    ? "company"
+                    : null;
+            if (!recordType) return [];
+            return [
+              {
+                connectionId: connection.id,
+                provider,
+                kind: "record.refresh",
+                payload: {
+                  externalId: event.externalId,
+                  accountId: event.externalAccountId,
+                  recordType,
+                },
+                dedupeKey: `record.refresh:${provider}:${connection.id}:${event.eventId}:${recordType}:${event.externalId}`,
+              },
+            ];
+          }),
+      ),
+    );
+  }
 
   async drain(batchSize = 20): Promise<number> {
     const events = await this.outbox.claimDueBatch(new Date(), batchSize);
@@ -44,17 +107,20 @@ export class CrmSyncService {
   }
 
   private async processEvent(event: CrmOutboxEvent): Promise<void> {
-    // Dry run: what would be written is logged, nothing reaches the CRM. The
+    // Dry run: log the event kind and connection. The
     // event is settled so it is not retried into the provider later.
-    if (apiConfiguration.CRM_DRY_RUN) {
+    if (apiConfiguration.CRM_DRY_RUN && event.kind !== "record.refresh") {
       this.logger.log(
-        `[CRM_DRY_RUN] ${event.kind} for connection ${event.connectionId} not sent: ${JSON.stringify(event.payload)}`,
+        `[CRM_DRY_RUN] ${event.kind} for connection ${event.connectionId} skipped`,
       );
       await this.outbox.markSent(event.id);
       return;
     }
     try {
       switch (event.kind) {
+        case "record.refresh":
+          await this.processRecordRefresh(event);
+          break;
         case "call.log":
           await this.processCallLog(event);
           break;
@@ -79,6 +145,40 @@ export class CrmSyncService {
     }
   }
 
+  private async processRecordRefresh(event: CrmOutboxEvent): Promise<void> {
+    const payload = event.payload as {
+      externalId: string;
+      accountId: string;
+      recordType: "person" | "company";
+    };
+    const connection =
+      event.connectionId &&
+      (await this.connections.findById(event.connectionId));
+    if (
+      !connection ||
+      connection.status !== "active" ||
+      connection.provider !== event.provider ||
+      connection.externalAccountId !== payload.accountId
+    ) {
+      await this.outbox.markSent(event.id);
+      return;
+    }
+    try {
+      const sync =
+        payload.recordType === "company" ? this.companySync : this.contactSync;
+      await sync.syncFromCrm(connection, payload.externalId, {
+        userId: connection.userId,
+        organizationId: connection.organizationId,
+      });
+      await this.connections.touchLastSync(connection.id);
+    } catch (error) {
+      // The source record may have been deleted after the provider sent an update.
+      if (!(error instanceof CrmError) || error.code !== "NOT_FOUND")
+        throw error;
+    }
+    await this.outbox.markSent(event.id);
+  }
+
   private async processCallLog(event: CrmOutboxEvent): Promise<void> {
     const payload = event.payload as { syncId?: string } | null;
     const syncId = payload?.syncId;
@@ -88,7 +188,11 @@ export class CrmSyncService {
     }
 
     const sync = await this.syncRepo.findById(syncId);
-    if (!sync) {
+    if (
+      !sync ||
+      sync.connectionId !== event.connectionId ||
+      sync.provider !== event.provider
+    ) {
       await this.outbox.markFailed(event.id, `sync ${syncId} not found`);
       return;
     }
@@ -111,16 +215,22 @@ export class CrmSyncService {
     }
 
     const provider = this.registry.get(connection.provider);
-    await this.syncRepo.markInProgress(sync.id);
-
-    const logInput = sync.payloadSnapshot as unknown as CrmCallLogInput;
+    const claimed = await this.syncRepo.markInProgress(sync.id);
+    const logInput = claimed.payloadSnapshot as unknown as CrmCallLogSnapshot;
     // Dates come back as strings from JSON.
     logInput.startedAt = new Date(logInput.startedAt);
     if (logInput.endedAt) logInput.endedAt = new Date(logInput.endedAt);
 
+    let result: CrmCallLogResult;
     try {
-      await this.callLog.prepareForPush(connection, sync, logInput);
-      const result = await this.connections.runWithFreshCredentials(
+      if (
+        (await this.callLog.prepareForPush(connection, claimed, logInput)) ===
+        "needs_resolution"
+      ) {
+        await this.outbox.markFailed(event.id, "needs user resolution");
+        return;
+      }
+      result = await this.connections.runWithFreshCredentials(
         connection,
         (creds) => provider.logCall(creds, logInput),
       );
@@ -132,23 +242,33 @@ export class CrmSyncService {
         externalActivityId: result.activityId ?? null,
         externalRecordId: result.record.externalId,
         externalRecordType: result.record.externalType,
+        dispositionRevision: logInput.dispositionRevision,
       });
-      await this.connections.touchLastSync(connection.id);
-      await this.outbox.markSent(event.id);
-      await this.callLog.afterPush(connection, sync, logInput, result);
     } catch (err) {
-      await this.handleCallLogError(event, sync, connection, err);
+      await this.handleCallLogError(event, claimed, connection, err);
+      return;
     }
+    await this.connections
+      .touchLastSync(connection.id)
+      .catch((err: unknown) =>
+        this.logger.warn(
+          `CRM last sync update failed: ${this.describeError(err)}`,
+        ),
+      );
+    await this.outbox.markSent(event.id);
+    await this.callLog.afterPush(connection, claimed, logInput, result);
   }
 
   private async processNoteSync(event: CrmOutboxEvent): Promise<void> {
     const payload = event.payload as {
       recordId?: string;
       recordType?: string;
+      callSyncId?: string;
+      dispositionRevision?: string;
       title?: string;
       body?: string;
     } | null;
-    if (!payload?.recordId || !payload?.body) {
+    if ((!payload?.recordId && !payload?.callSyncId) || !payload.body) {
       await this.outbox.markFailed(event.id, "missing recordId or body");
       return;
     }
@@ -163,13 +283,54 @@ export class CrmSyncService {
       return;
     }
 
-    const provider = this.registry.get(connection.provider);
+    let { recordId, recordType } = payload;
+    if (payload.callSyncId) {
+      const sync = await this.syncRepo.findById(payload.callSyncId);
+      if (
+        !sync ||
+        sync.id !== event.subjectId ||
+        sync.connectionId !== connection.id ||
+        sync.provider !== connection.provider
+      ) {
+        await this.outbox.markFailed(
+          event.id,
+          "call sync not found on connection",
+        );
+        return;
+      }
+      if (sync.status === "pending" || sync.status === "in_progress") {
+        const afterCallLog = (sync.nextAttemptAt?.getTime() ?? 0) + 2000;
+        await this.outbox.defer(
+          event.id,
+          new Date(Math.max(Date.now() + 30_000, afterCallLog)),
+        );
+        return;
+      }
+      const snapshot = sync.payloadSnapshot as unknown as CrmCallLogSnapshot;
+      if (
+        sync.status !== "done" ||
+        (payload.dispositionRevision &&
+          snapshot.deliveredDispositionRevision === payload.dispositionRevision)
+      ) {
+        // A failed or unresolved call still has the disposition in its snapshot.
+        await this.outbox.markSent(event.id);
+        return;
+      }
+      recordId = sync.externalRecordId ?? undefined;
+      recordType = sync.externalRecordType ?? undefined;
+    }
+    if (!recordId) {
+      await this.outbox.markFailed(event.id, "missing CRM record for note");
+      return;
+    }
 
+    const provider = this.registry.get(connection.provider);
     const noteInput: CrmNoteInput = {
-      recordId: payload.recordId,
-      recordType: (payload.recordType as "person" | "company") ?? "person",
+      recordId,
+      recordType: (recordType as "person" | "company") ?? "person",
       title: payload.title ?? "Note from Ringee",
       body: payload.body,
+      idempotencyKey: event.dedupeKey,
     };
 
     await this.connections.runWithFreshCredentials(connection, (creds) =>
@@ -218,6 +379,7 @@ export class CrmSyncService {
       dueAt: payload.dueAt ? new Date(payload.dueAt) : null,
       assigneeEmail: payload.assigneeEmail ?? null,
       linkedRecords: payload.linkedRecords ?? [],
+      idempotencyKey: event.dedupeKey,
     };
 
     const createTask = provider.createTask.bind(provider);
@@ -451,7 +613,7 @@ export class CrmSyncService {
 
   private computeBackoff(attempt: number, retryAfterMs?: number): Date {
     if (retryAfterMs && retryAfterMs > 0) {
-      return new Date(Date.now() + Math.min(retryAfterMs, MAX_BACKOFF_MS));
+      return new Date(Date.now() + retryAfterMs);
     }
     const exp = Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * 2 ** (attempt - 1));
     const jitter = Math.floor(Math.random() * exp * 0.25);

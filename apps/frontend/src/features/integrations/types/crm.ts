@@ -1,11 +1,31 @@
 export type CrmProviderType =
   | 'attio'
   | 'hubspot'
+  | 'pipedrive'
+  | 'gohighlevel'
+  | 'kommo'
+  | 'zoho'
+  | 'nocrm'
+  | 'capsule'
+  | 'monday'
+  | 'bitrix24'
+  | 'activecampaign'
   | 'salesforce'
   | 'odoo_14_18'
   | 'odoo_19_plus';
-export type CrmAuthKind = 'oauth' | 'odoo_credentials';
+export type CrmAuthKind = 'oauth' | 'odoo_credentials' | 'api_key';
 export type CrmConnectionScope = 'personal' | 'organization';
+export type CrmAuthorizationSettings = Partial<
+  Record<
+    'accountHost' | 'contactBoardId' | 'companyBoardId' | 'taskBoardId',
+    string
+  >
+>;
+export type CrmAuthorize = (
+  provider: CrmProviderType,
+  scope: CrmConnectionScope,
+  settings?: CrmAuthorizationSettings
+) => void | Promise<void>;
 export type CrmConnectionStatus =
   | 'active'
   | 'error'
@@ -122,13 +142,94 @@ export const PROVIDER_META: Record<
     description: string;
     color: string;
     available: boolean;
-    logo: string;
+    logo?: string;
     logoDarkInvert: boolean;
     authKind: CrmAuthKind;
     /** Short subtitle shown under the title (e.g. API mode tag). */
     subtitle?: string;
   }
 > = {
+  pipedrive: {
+    name: 'Pipedrive',
+    description:
+      'Sync people and organizations, log calls, and send notes, tasks, meetings and recordings.',
+    color: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20',
+    available: true,
+    logoDarkInvert: false,
+    authKind: 'oauth'
+  },
+  gohighlevel: {
+    name: 'GoHighLevel',
+    description:
+      'Sync contacts and businesses with your sub-account. Log calls and meetings on the contact timeline.',
+    color: 'bg-blue-500/15 text-blue-600 border-blue-500/20',
+    available: true,
+    logoDarkInvert: false,
+    authKind: 'oauth'
+  },
+  kommo: {
+    name: 'Kommo',
+    description:
+      'Sync contacts and companies, and log calls, notes, tasks and meeting activities.',
+    color: 'bg-indigo-500/15 text-indigo-600 border-indigo-500/20',
+    available: true,
+    logoDarkInvert: false,
+    authKind: 'oauth'
+  },
+  zoho: {
+    name: 'Zoho CRM',
+    description:
+      'Sync contacts and accounts, and send calls, meetings, tasks, notes and recordings to Zoho CRM.',
+    color: 'bg-red-500/15 text-red-600 border-red-500/20',
+    available: true,
+    logoDarkInvert: false,
+    authKind: 'oauth'
+  },
+  nocrm: {
+    name: 'noCRM.io',
+    description:
+      'Import leads and client folders, and log calls, notes, meetings and recordings on leads.',
+    color: 'bg-cyan-500/15 text-cyan-600 border-cyan-500/20',
+    available: true,
+    logoDarkInvert: false,
+    authKind: 'api_key'
+  },
+  capsule: {
+    name: 'Capsule',
+    description:
+      'Sync people and organizations, and log calls, meetings, tasks and recordings in Capsule.',
+    color: 'bg-sky-500/15 text-sky-600 border-sky-500/20',
+    available: true,
+    logoDarkInvert: false,
+    authKind: 'oauth'
+  },
+  monday: {
+    name: 'monday CRM',
+    description:
+      'Sync contact and account boards. Send call and meeting summaries, notes and follow-up tasks.',
+    color: 'bg-rose-500/15 text-rose-600 border-rose-500/20',
+    available: true,
+    logoDarkInvert: false,
+    authKind: 'oauth'
+  },
+  bitrix24: {
+    name: 'Bitrix24',
+    description:
+      'Sync contacts and companies with your cloud portal and send CRM activities.',
+    color: 'bg-sky-500/15 text-sky-600 border-sky-500/20',
+    available: true,
+    logoDarkInvert: false,
+    authKind: 'oauth'
+  },
+  activecampaign: {
+    name: 'ActiveCampaign',
+    description:
+      'Sync contacts and accounts, and send call summaries, notes and follow-up tasks.',
+    color: 'bg-blue-500/15 text-blue-600 border-blue-500/20',
+    available: true,
+    logoDarkInvert: false,
+    authKind: 'api_key'
+  },
   attio: {
     name: 'Attio',
     description:

@@ -31,6 +31,7 @@ export class CrmCallSyncRepository {
     callId: string;
     idempotencyKey: string;
     payload: Record<string, unknown>;
+    needsResolution?: string;
   }): Promise<CrmCallSync> {
     return this.prisma.crmCallSync.upsert({
       where: {
@@ -45,13 +46,46 @@ export class CrmCallSyncRepository {
         callId: input.callId,
         idempotencyKey: input.idempotencyKey,
         payloadSnapshot: input.payload as Prisma.InputJsonValue,
-        status: "pending",
+        status: input.needsResolution ? "needs_resolution" : "pending",
+        lastError: input.needsResolution ?? null,
       },
-      update: {
-        payloadSnapshot: input.payload as Prisma.InputJsonValue,
-        status: "pending",
-        lastError: null,
-      },
+      // Duplicate completion deliveries must preserve the current snapshot and status.
+      update: {},
+    });
+  }
+
+  async mergeSnapshot(
+    id: string,
+    patch: Record<string, unknown>,
+    statuses: CrmSyncStatus[],
+    options: {
+      nextStatus?: CrmSyncStatus;
+      afterMerge?: (
+        sync: CrmCallSync,
+        tx: Prisma.TransactionClient,
+      ) => Promise<void>;
+    } = {},
+  ): Promise<CrmCallSync | null> {
+    return this.prisma.$transaction(async (tx) => {
+      // Lock the same row that the worker claims before reading the snapshot.
+      const [sync] = await tx.crmCallSync.updateManyAndReturn({
+        where: { id, status: { in: statuses } },
+        data: { updatedAt: new Date() },
+      });
+      if (!sync) return null;
+      const updated = await tx.crmCallSync.update({
+        where: { id },
+        data: {
+          payloadSnapshot: {
+            ...(sync.payloadSnapshot as Prisma.JsonObject),
+            ...patch,
+          } as Prisma.InputJsonObject,
+          status: options.nextStatus,
+          ...(options.nextStatus === "pending" ? { lastError: null } : {}),
+        },
+      });
+      await options.afterMerge?.(updated, tx);
+      return updated;
     });
   }
 
@@ -65,24 +99,39 @@ export class CrmCallSyncRepository {
     });
   }
 
-  markDone(
+  async markDone(
     id: string,
     data: {
       externalActivityId?: string | null;
       externalRecordId?: string | null;
       externalRecordType?: CrmRecordType | null;
+      dispositionRevision?: string;
     },
   ): Promise<CrmCallSync> {
-    return this.prisma.crmCallSync.update({
+    const update = {
       where: { id },
       data: {
-        status: "done",
+        status: "done" as const,
         externalActivityId: data.externalActivityId ?? null,
         externalRecordId: data.externalRecordId ?? null,
         externalRecordType: data.externalRecordType ?? null,
         lastError: null,
         nextAttemptAt: null,
       },
+    };
+    if (!data.dispositionRevision)
+      return this.prisma.crmCallSync.update(update);
+    return this.prisma.$transaction(async (tx) => {
+      const sync = await tx.crmCallSync.update(update);
+      return tx.crmCallSync.update({
+        where: { id },
+        data: {
+          payloadSnapshot: {
+            ...(sync.payloadSnapshot as Prisma.InputJsonObject),
+            deliveredDispositionRevision: data.dispositionRevision,
+          },
+        },
+      });
     });
   }
 

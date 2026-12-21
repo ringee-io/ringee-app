@@ -1,9 +1,12 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import {
   CrmConnection,
   CrmConnectionRepository,
@@ -16,9 +19,11 @@ import {
   CrmProviderRegistry,
   CryptoService,
   OwnershipContext,
+  RedisService,
 } from "@ringee/platform";
 import type {
   CrmCapabilities,
+  CrmCredentials,
   CrmListRef,
   CrmOwnerRef,
 } from "@ringee/platform";
@@ -29,12 +34,29 @@ export type DecryptedCrmCredentials = {
   refreshToken: string | null;
 };
 
+export function toCrmCredentials(
+  decrypted: DecryptedCrmCredentials,
+): CrmCredentials {
+  const { connection, accessToken, refreshToken } = decrypted;
+  const metadata = connection.providerMetadata;
+  return {
+    accessToken,
+    refreshToken,
+    accountId: connection.externalAccountId,
+    connectionId: connection.id,
+    ...(metadata && typeof metadata === "object" && !Array.isArray(metadata)
+      ? { providerMetadata: metadata }
+      : {}),
+  };
+}
+
 /** The on/off capabilities a connection can record when it connects. */
 export type CrmCapabilityFlag = {
   [K in keyof CrmCapabilities]: CrmCapabilities[K] extends boolean ? K : never;
 }[keyof CrmCapabilities];
 
 const REFRESH_SKEW_MS = 60_000;
+const REFRESH_LEASE_SECONDS = 45;
 
 @Injectable()
 export class CrmConnectionService {
@@ -44,6 +66,7 @@ export class CrmConnectionService {
     private readonly repo: CrmConnectionRepository,
     private readonly crypto: CryptoService,
     private readonly registry: CrmProviderRegistry,
+    private readonly redis: RedisService,
   ) {}
 
   resolveScope(ctx: OwnershipContext): {
@@ -62,6 +85,13 @@ export class CrmConnectionService {
 
   findById(id: string): Promise<CrmConnection | null> {
     return this.repo.findById(id);
+  }
+
+  listActiveForAccounts(
+    provider: CrmProviderType,
+    accountIds: string[],
+  ): Promise<CrmConnection[]> {
+    return this.repo.listActiveForAccounts(provider, accountIds);
   }
 
   async findActive(
@@ -148,6 +178,7 @@ export class CrmConnectionService {
       providerMetadata?: Record<string, unknown> | null;
       capabilities?: Record<string, unknown> | null;
       scopes?: string[];
+      preserveAccount?: boolean;
     },
   ): Promise<CrmConnection> {
     const { scope, organizationId } = this.resolveScope(ctx);
@@ -155,7 +186,7 @@ export class CrmConnectionService {
       t: input.credentialBlob,
     });
 
-    return this.repo.upsertConnection({
+    const connection = await this.repo.upsertConnection({
       ctx: {
         provider,
         scope,
@@ -170,7 +201,64 @@ export class CrmConnectionService {
       scopes: input.scopes ?? [],
       providerMetadata: input.providerMetadata ?? undefined,
       capabilities: input.capabilities ?? undefined,
+      preserveAccount: input.preserveAccount,
     });
+    if (!connection)
+      throw new ConflictException(
+        "Forget this CRM connection before connecting a different account",
+      );
+    return connection;
+  }
+
+  async connectApiKey(
+    ctx: OwnershipContext,
+    type: CrmProviderType,
+    accountHost: unknown,
+    key: unknown,
+  ): Promise<{ id: string; accountName: string | null }> {
+    const provider = this.registry.tryGet(type);
+    if (!provider?.acceptsApiKey)
+      throw new BadRequestException(
+        "CRM provider does not support an API key connection",
+      );
+    if (
+      typeof accountHost !== "string" ||
+      !accountHost.trim() ||
+      accountHost.length > 253 ||
+      typeof key !== "string" ||
+      key.length > 2048 ||
+      !/^[\x21-\x7e]+$/.test(key.trim())
+    ) {
+      throw new BadRequestException(
+        "A valid CRM account and API key are required",
+      );
+    }
+    const providerMetadata = { accountHost: accountHost.trim() };
+    const accessToken = key.trim();
+    let workspace;
+    try {
+      workspace = await provider.getWorkspaceInfo({
+        accessToken,
+        accountId: "",
+        connectionId: "",
+        providerMetadata,
+      });
+    } catch (error) {
+      if (error instanceof CrmError && !error.retryable)
+        throw new BadRequestException("CRM account or API key was rejected");
+      throw new ServiceUnavailableException(
+        "CRM authentication is temporarily unavailable",
+      );
+    }
+    const connection = await this.upsertFromCredentials(ctx, type, {
+      credentialBlob: accessToken,
+      externalAccountId: workspace.accountId,
+      externalAccountName: workspace.accountName,
+      providerMetadata: workspace.metadata ?? providerMetadata,
+      capabilities: workspace.capabilities ?? null,
+      preserveAccount: true,
+    });
+    return { id: connection.id, accountName: connection.externalAccountName };
   }
 
   async upsertFromOAuth(
@@ -193,7 +281,7 @@ export class CrmConnectionService {
       ? this.crypto.encrypt({ t: input.refreshToken })
       : null;
 
-    return this.repo.upsertConnection({
+    const connection = await this.repo.upsertConnection({
       ctx: {
         provider,
         scope,
@@ -208,28 +296,45 @@ export class CrmConnectionService {
       scopes: input.scopes ?? [],
       providerMetadata: input.providerMetadata ?? undefined,
       capabilities: input.capabilities ?? undefined,
+      preserveAccount: provider !== "attio" && provider !== "hubspot",
+      preserveMetadataFields:
+        provider === "monday"
+          ? ["contactBoardId", "companyBoardId", "taskBoardId"]
+          : undefined,
     });
+    if (!connection) {
+      throw new ConflictException(
+        "Forget this CRM connection before changing its account or boards",
+      );
+    }
+    return connection;
   }
 
-  async updateTokens(
-    id: string,
+  private async updateTokens(
+    connection: CrmConnection,
     tokens: {
       accessToken: string;
       refreshToken?: string | null;
       expiresAt?: Date | null;
+      providerMetadata?: Record<string, unknown>;
     },
-  ): Promise<CrmConnection> {
+  ): Promise<CrmConnection | null> {
     const accessTokenCiphertext = this.crypto.encrypt({
       t: tokens.accessToken,
     });
     const refreshTokenCiphertext = tokens.refreshToken
       ? this.crypto.encrypt({ t: tokens.refreshToken })
       : undefined;
-    return this.repo.updateTokens(id, {
-      accessTokenCiphertext,
-      refreshTokenCiphertext,
-      tokenExpiresAt: tokens.expiresAt ?? null,
-    });
+    return this.repo.updateTokens(
+      connection.id,
+      connection.accessTokenCiphertext,
+      {
+        accessTokenCiphertext,
+        refreshTokenCiphertext,
+        tokenExpiresAt: tokens.expiresAt ?? null,
+        providerMetadata: tokens.providerMetadata,
+      },
+    );
   }
 
   async markStatus(
@@ -293,27 +398,15 @@ export class CrmConnectionService {
    */
   async runWithFreshCredentials<T>(
     connection: CrmConnection,
-    fn: (creds: {
-      accessToken: string;
-      refreshToken: string | null;
-      accountId: string;
-      connectionId: string;
-    }) => Promise<T>,
+    fn: (creds: CrmCredentials) => Promise<T>,
   ): Promise<T> {
     let decrypted = await this.getValidCredentials(connection);
-    const makeCreds = (d: DecryptedCrmCredentials) => ({
-      accessToken: d.accessToken,
-      refreshToken: d.refreshToken,
-      accountId: d.connection.externalAccountId,
-      connectionId: d.connection.id,
-    });
-
     try {
-      return await fn(makeCreds(decrypted));
+      return await fn(toCrmCredentials(decrypted));
     } catch (err) {
       if (err instanceof CrmError && err.code === "AUTH_EXPIRED") {
         decrypted = await this.forceRefresh(decrypted.connection);
-        return fn(makeCreds(decrypted));
+        return fn(toCrmCredentials(decrypted));
       }
       throw err;
     }
@@ -328,19 +421,95 @@ export class CrmConnectionService {
     connection: CrmConnection,
     current: DecryptedCrmCredentials,
   ): Promise<DecryptedCrmCredentials> {
-    if (!current.refreshToken) {
-      await this.markStatus(connection.id, "revoked", "NO_REFRESH_TOKEN");
-      throw new CrmError("AUTH_REVOKED", false, "no refresh token available");
-    }
+    const key = `crm:refresh:${connection.id}`;
+    const lease = randomUUID();
+    const refreshInProgress = () =>
+      new CrmError("TRANSIENT", true, "CRM token refresh in progress", 2000);
+    if (!(await this.redis.setIfAbsent(key, lease, REFRESH_LEASE_SECONDS)))
+      throw refreshInProgress();
 
+    let lost = false;
+    let renewing: Promise<boolean> | undefined;
+    const renew = () => {
+      if (lost) return Promise.resolve(false);
+      renewing ??= this.redis
+        .renewLease(key, lease, REFRESH_LEASE_SECONDS)
+        .catch(() => false)
+        .then((held) => {
+          lost = !held;
+          return held;
+        })
+        .finally(() => {
+          renewing = undefined;
+        });
+      return renewing;
+    };
+    const heartbeat = setInterval(renew, (REFRESH_LEASE_SECONDS * 1000) / 3);
+    heartbeat.unref();
+    try {
+      const latest = await this.repo.findById(connection.id);
+      if (
+        !latest ||
+        latest.status !== "active" ||
+        latest.externalAccountId !== connection.externalAccountId
+      ) {
+        throw CrmError.auth("CRM connection changed");
+      }
+      if (latest.accessTokenCiphertext !== connection.accessTokenCiphertext)
+        return this.decrypt(latest);
+      if (!(await renew())) throw refreshInProgress();
+      if (!current.refreshToken) {
+        await this.repo.revokeCurrentTokens(
+          connection.id,
+          connection.accessTokenCiphertext,
+          "NO_REFRESH_TOKEN",
+        );
+        throw CrmError.auth("no refresh token available");
+      }
+      return await this.exchangeRefreshToken(
+        latest,
+        { ...current, connection: latest },
+        renew,
+      );
+    } finally {
+      clearInterval(heartbeat);
+      await renewing;
+      await this.redis.compareAndSwap(key, lease, null).catch(() => false);
+    }
+  }
+
+  private async exchangeRefreshToken(
+    connection: CrmConnection,
+    current: DecryptedCrmCredentials,
+    renew: () => Promise<boolean>,
+  ): Promise<DecryptedCrmCredentials> {
     const provider = this.registry.get(connection.provider);
     try {
-      const tokens = await provider.refreshToken(current.refreshToken);
-      const updated = await this.updateTokens(connection.id, {
+      const tokens = await provider.refreshToken(
+        current.refreshToken!,
+        toCrmCredentials(current),
+      );
+      const location = tokens.providerMetadata?.locationId;
+      if (location && location !== connection.externalAccountId) {
+        throw CrmError.auth("CRM refresh returned a different account");
+      }
+      const updated = await this.updateTokens(connection, {
         accessToken: tokens.accessToken,
         refreshToken: tokens.refreshToken ?? current.refreshToken,
         expiresAt: tokens.expiresAt ?? null,
+        providerMetadata: tokens.providerMetadata
+          ? {
+              ...toCrmCredentials(current).providerMetadata,
+              ...tokens.providerMetadata,
+            }
+          : undefined,
       });
+      if (!updated)
+        throw new CrmError(
+          "TRANSIENT",
+          true,
+          "CRM connection changed during token refresh",
+        );
       this.logger.log(`refreshed tokens for connection ${connection.id}`);
       return {
         connection: updated,
@@ -349,7 +518,13 @@ export class CrmConnectionService {
       };
     } catch (err) {
       if (err instanceof CrmError && provider.isRefreshFailureTerminal(err)) {
-        await this.markStatus(connection.id, "revoked", err.code);
+        if (!(await renew()))
+          throw new CrmError("TRANSIENT", true, "CRM refresh lease changed");
+        await this.repo.revokeCurrentTokens(
+          connection.id,
+          connection.accessTokenCiphertext,
+          err.code,
+        );
       }
       throw err;
     }

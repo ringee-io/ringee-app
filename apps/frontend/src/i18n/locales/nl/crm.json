@@ -8,6 +8,24 @@
   "lastSync": "Laatste synchronisatie: {time}",
   "neverSynced": "Nog nooit gesynchroniseerd",
   "syncNow": "Nu synchroniseren",
+  "oauthSettings": {
+    "boardDescription": "Kopieer de numerieke ID’s uit de URL’s van je monday CRM-borden.",
+    "portalDescription": "Voer je Bitrix24-cloudportaal in, bijvoorbeeld team.bitrix24.com.",
+    "contacts": "Bord-ID voor contactpersonen",
+    "accounts": "Bord-ID voor accounts",
+    "tasks": "Bord-ID voor taken (optioneel)",
+    "invalidBoard": "Voer een numerieke bord-ID in."
+  },
+  "apiKey": {
+    "connect": "{provider} koppelen",
+    "description": "Voer het accountadres en de API-sleutel uit het beheerpaneel van {provider} in.",
+    "account": "Accountadres",
+    "key": "API-sleutel",
+    "workspace": "Werkruimte",
+    "connecting": "Verbinding maken…",
+    "accountRequired": "Voer een geldig accountadres in.",
+    "keyRequired": "Voer een geldige API-sleutel in."
+  },
   "providers": {
     "attio": "Attio",
     "odoo": "Odoo",

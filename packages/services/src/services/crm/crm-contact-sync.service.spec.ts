@@ -50,17 +50,24 @@ function buildService(
   const campaignLeads: AnyRecord[] = [];
 
   const contactRepo = {
-    create: async (_ctx: unknown, data: AnyRecord) => {
+    createUnlessPhoneTaken: async (
+      _ctx: unknown,
+      _phone: string,
+      data: AnyRecord,
+    ) => {
       created.push(data);
-      return { id: `contact-${created.length}`, ...data };
+      return {
+        contact: { id: `contact-${created.length}`, ...data },
+        created: true,
+      };
     },
-    update: async (id: string, data: AnyRecord) => {
+    updateForOwner: async (_ctx: unknown, id: string, data: AnyRecord) => {
       updated.push({ id, ...data });
       return { id, ...data };
     },
     findByPhone: async () => null,
     findByEmail: async () => null,
-    findBasicById: async (id: string) => ({
+    findByIdForOwner: async (_ctx: unknown, id: string) => ({
       id,
       phoneNumber: "unknown",
       name: null,

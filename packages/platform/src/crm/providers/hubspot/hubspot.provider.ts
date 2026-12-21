@@ -44,7 +44,7 @@ import {
   hubspotConflictExistingId,
   hubspotRejectedProperties,
 } from "./hubspot.errors";
-import { escapeHtml } from "./hubspot.html";
+import { escapeHtml } from "../../html";
 import {
   HUBSPOT_CALL_OPTIONAL_PROPERTIES,
   HUBSPOT_COMPANY_PROPERTIES,

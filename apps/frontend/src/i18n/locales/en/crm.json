@@ -8,6 +8,24 @@
   "lastSync": "Last sync: {time}",
   "neverSynced": "Never synced",
   "syncNow": "Sync now",
+  "oauthSettings": {
+    "boardDescription": "Copy the numeric IDs from the URLs of your monday CRM boards.",
+    "portalDescription": "Enter your Bitrix24 cloud portal, for example team.bitrix24.com.",
+    "contacts": "Contacts board ID",
+    "accounts": "Accounts board ID",
+    "tasks": "Tasks board ID (optional)",
+    "invalidBoard": "Enter a numeric board ID."
+  },
+  "apiKey": {
+    "connect": "Connect {provider}",
+    "description": "Enter the account address and API key from your {provider} admin panel.",
+    "account": "Account address",
+    "key": "API key",
+    "workspace": "Workspace",
+    "connecting": "Connecting…",
+    "accountRequired": "Enter a valid account address.",
+    "keyRequired": "Enter a valid API key."
+  },
   "providers": {
     "attio": "Attio",
     "odoo": "Odoo",

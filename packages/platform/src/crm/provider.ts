@@ -30,11 +30,16 @@ import {
 export interface CrmProvider {
   readonly type: CrmProviderType;
   readonly capabilities: CrmCapabilities;
+  readonly acceptsApiKey?: boolean;
+  readonly requiresPkce?: boolean;
 
   // OAuth
   getAuthorizationUrl(params: CrmAuthorizeParams): string;
   exchangeCode(params: CrmExchangeParams): Promise<CrmTokenSet>;
-  refreshToken(refreshToken: string): Promise<CrmTokenSet>;
+  refreshToken(
+    refreshToken: string,
+    credentials?: CrmCredentials,
+  ): Promise<CrmTokenSet>;
   revoke?(token: string): Promise<void>;
 
   // Decides whether an error raised by `refreshToken()` means the refresh

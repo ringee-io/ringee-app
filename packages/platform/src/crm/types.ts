@@ -7,6 +7,8 @@ export type CrmTokenSet = {
   refreshToken?: string | null;
   expiresAt?: Date | null;
   scopes?: string[];
+  /** Validated, non-secret provider routing data from the token exchange. */
+  providerMetadata?: Record<string, unknown>;
 };
 
 export type CrmCredentials = {
@@ -14,6 +16,7 @@ export type CrmCredentials = {
   refreshToken?: string | null;
   accountId: string;
   connectionId: string;
+  providerMetadata?: Record<string, unknown>;
 };
 
 export type CrmCapabilities = {
@@ -280,11 +283,16 @@ export type CrmAuthorizeParams = {
   state: string;
   redirectUri: string;
   scope?: string[];
+  codeChallenge?: string;
+  providerMetadata?: Record<string, unknown>;
 };
 
 export type CrmExchangeParams = {
   code: string;
   redirectUri: string;
+  codeVerifier?: string;
+  /** Provider-validated context returned in the OAuth callback. */
+  providerMetadata?: Record<string, unknown>;
 };
 
 export { CrmProviderType, CrmRecordType };
