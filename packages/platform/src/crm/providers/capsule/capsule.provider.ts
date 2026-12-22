@@ -756,6 +756,7 @@ export class CapsuleProvider extends AbstractCrmProvider {
       input.to,
       input.outcomeLabel,
       input.dispositionName,
+      safeHttpUrl(input.meetingUrl),
       input.notes,
       input.summary,
       safeHttpUrl(input.recordingUrl),
@@ -768,7 +769,11 @@ export class CapsuleProvider extends AbstractCrmProvider {
       activityType: await this.activityType(creds, "Call"),
       entryAt: input.startedAt.toISOString(),
     });
-    return { record, activityId: String(id(entry.id)) };
+    return {
+      record,
+      activityId: String(id(entry.id)),
+      dispositionApplied: true,
+    };
   }
 
   async createTask(

@@ -1,4 +1,17 @@
 {
+  "pipedriveDialer": {
+    "title": "Ringee-kiezer",
+    "label": "Publiceerbare Ringee-sleutel",
+    "connect": "Kiezer verbinden",
+    "changeKey": "Sleutel wijzigen",
+    "opening": "Kiezer wordt geopend…",
+    "checking": "Publiceerbare sleutel wordt gecontroleerd…",
+    "badKey": "Verbinding met deze publiceerbare sleutel is mislukt. Controleer de sleutel en probeer het opnieuw.",
+    "invalidKey": "Voer de publiceerbare sleutel van je Ringee-integratie in.",
+    "endCall": "Beëindig het gesprek voordat je de sleutel wijzigt.",
+    "reopen": "Vernieuw de Pipedrive-pagina en open de Ringee-kiezer opnieuw.",
+    "verificationFailed": "Pipedrive kon de sessie van de Ringee-kiezer niet verifiëren. Vernieuw de Pipedrive-pagina en open de kiezer opnieuw."
+  },
   "title": "CRM",
   "description": "Synchroniseer contacten en activiteit met je CRM.",
   "connected": "Verbonden",

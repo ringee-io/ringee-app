@@ -185,6 +185,33 @@ describe("ActiveCampaignProvider", () => {
       "/api/3/contacts/9/fieldValues",
     );
     expect(network.mock.calls[2][0].pathname).toBe("/api/3/fields");
+    expect(network.mock.calls[2][0].searchParams.get("all")).toBe("1");
+  });
+
+  it("keeps colliding field values by ID and resolves names beyond the record-match limit", async () => {
+    const fields = Array.from({ length: 1001 }, (_, i) => ({
+      id: String(i + 1),
+      title: i < 2 ? "Campaign" : `Field ${i + 1}`,
+    }));
+    network
+      .mockResolvedValueOnce(
+        json({
+          contact: { id: "9" },
+          fieldValues: [
+            { field: "1", contact: "9", value: "first" },
+            { field: "2", contact: "9", value: "second" },
+            { field: "1001", contact: "9", value: "last" },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(json({ fields }));
+    const result = await adapter().fetchPerson(creds, "9");
+    expect(result.customFields).toEqual({
+      "1": "first",
+      "2": "second",
+      "Field 1001": "last",
+    });
+    expect(network.mock.calls[1][0].searchParams.get("all")).toBe("1");
   });
 
   it("reconciles a native contact task and uses the time zone and type returned by the provider", async () => {

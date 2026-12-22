@@ -451,8 +451,15 @@ describe("CrmSyncService call log push", () => {
   });
 
   async function verifyDispositionHandoff(
-    scenario: "normal delivery" | "lost response" | "reconnected portal",
+    scenario:
+      | "normal delivery"
+      | "lost response"
+      | "confirmed retry"
+      | "reconnected portal"
+      | "legacy call",
   ) {
+    const retry =
+      scenario === "lost response" || scenario === "confirmed retry";
     const live = {
       id: "sync-1",
       callId: call.id,
@@ -491,7 +498,7 @@ describe("CrmSyncService call log push", () => {
           assert.ok(input.dispositionRevision);
           return {
             record: { externalId: "crm-41", externalType: "person" },
-            dispositionApplied: false,
+            dispositionApplied: scenario === "confirmed retry",
           };
         }
         assert.equal(input.dispositionName, null);
@@ -499,8 +506,7 @@ describe("CrmSyncService call log push", () => {
         assert.equal(record.outboxEvents[0]?.kind, "call.disposition");
         await worker.drain();
         assert.equal(notes.length, 0);
-        if (scenario === "lost response")
-          throw new CrmError("TRANSIENT", true, "response lost");
+        if (retry) throw new CrmError("TRANSIENT", true, "response lost");
         return { record: { externalId: "crm-41", externalType: "person" } };
       },
       addNote: async (_credentials: unknown, note: AnyRecord) =>
@@ -561,8 +567,9 @@ describe("CrmSyncService call log push", () => {
           live.externalRecordType = result.externalRecordType as string;
           live.payloadSnapshot.deliveredDispositionRevision =
             result.dispositionRevision;
-          live.payloadSnapshot.loggedExternalAccountId =
-            result.externalAccountId;
+          if (scenario !== "legacy call")
+            live.payloadSnapshot.loggedExternalAccountId =
+              result.externalAccountId;
         },
       } as never,
       callLog,
@@ -570,18 +577,22 @@ describe("CrmSyncService call log push", () => {
       {} as never,
     );
     await worker.drain();
-    if (scenario === "lost response") await worker.drain();
+    if (retry) await worker.drain();
     if (scenario === "reconnected portal") accountId = "456";
     await worker.drain();
-    assert.equal(callWrites, scenario === "lost response" ? 2 : 1);
+    assert.equal(callWrites, retry ? 2 : 1);
     assert.deepEqual(deferred, ["evt-note"]);
-    if (scenario === "reconnected portal") {
+    if (scenario === "reconnected portal" || scenario === "legacy call") {
       assert.deepEqual(failed, ["evt-note"]);
       assert.deepEqual(sent, ["evt-call"]);
       assert.deepEqual(notes, []);
       return;
     }
     assert.deepEqual(sent, ["evt-call", "evt-note"]);
+    if (scenario === "confirmed retry") {
+      assert.deepEqual(notes, []);
+      return;
+    }
     assert.equal(notes[0]?.recordId, "crm-41");
     assert.match(
       String(notes[0]?.body),
@@ -595,4 +606,8 @@ describe("CrmSyncService call log push", () => {
     verifyDispositionHandoff("lost response"));
   it("blocks a disposition follow-up after reconnecting to a different portal", () =>
     verifyDispositionHandoff("reconnected portal"));
+  it("settles a disposition follow-up when the adapter confirms that exact revision", () =>
+    verifyDispositionHandoff("confirmed retry"));
+  it("rejects a legacy disposition follow-up when the original account is unknown", () =>
+    verifyDispositionHandoff("legacy call"));
 });

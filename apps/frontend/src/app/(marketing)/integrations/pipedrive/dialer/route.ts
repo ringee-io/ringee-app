@@ -1,18 +1,18 @@
 import { randomBytes } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { apiServer } from '@ringee/frontend-shared/lib/api.server';
+import { getLocale, getTranslations } from 'next-intl/server';
 
 export const dynamic = 'force-dynamic';
 
 const DEFAULT_API = 'https://api.ringee.io';
-const REOPEN_DIALER =
-  'Refresh the Pipedrive page, then open the Ringee dialer again.';
 const NO_STORE = {
   'Cache-Control': 'no-store',
   'Referrer-Policy': 'no-referrer'
 };
 
 export async function GET(request: NextRequest) {
+  const t = await getTranslations('crm.pipedriveDialer');
   const api = new URL(process.env.NEXT_PUBLIC_API_URL || DEFAULT_API).origin;
   const { searchParams } = request.nextUrl;
   const token = searchParams.get('token');
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     !identifier ||
     !/^[\w-]{1,200}$/.test(identifier)
   ) {
-    return new Response(REOPEN_DIALER, {
+    return new Response(t('reopen'), {
       status: 401,
       headers: NO_STORE
     });
@@ -49,15 +49,26 @@ export async function GET(request: NextRequest) {
       error.status === 401
         ? 401
         : 503;
-    return new Response(
-      `Pipedrive could not verify this Ringee dialer session. ${REOPEN_DIALER}`,
-      { status, headers: NO_STORE }
-    );
+    return new Response(t('verificationFailed'), { status, headers: NO_STORE });
   }
 
   const nonce = randomBytes(18).toString('base64');
   return new Response(
-    dialerPage({ api, companyId, userId, identifier, nonce }),
+    dialerPage(
+      { api, companyId, userId, identifier, nonce, locale: await getLocale() },
+      {
+        title: t('title'),
+        label: t('label'),
+        connect: t('connect'),
+        changeKey: t('changeKey'),
+        opening: t('opening'),
+        checking: t('checking'),
+        badKey: t('badKey'),
+        invalidKey: t('invalidKey'),
+        endCall: t('endCall'),
+        reopen: t('reopen')
+      }
+    ),
     {
       headers: {
         ...NO_STORE,
@@ -78,23 +89,42 @@ export async function GET(request: NextRequest) {
   );
 }
 
-function dialerPage(settings: {
-  api: string;
-  companyId: string;
-  userId: string;
-  identifier: string;
-  nonce: string;
-}) {
-  const config = JSON.stringify({ ...settings, reopen: REOPEN_DIALER }).replace(
-    /</g,
-    '\\u003c'
-  );
+function dialerPage(
+  settings: {
+    api: string;
+    companyId: string;
+    userId: string;
+    identifier: string;
+    nonce: string;
+    locale: string;
+  },
+  copy: Record<
+    | 'title'
+    | 'label'
+    | 'connect'
+    | 'changeKey'
+    | 'opening'
+    | 'checking'
+    | 'badKey'
+    | 'invalidKey'
+    | 'endCall'
+    | 'reopen',
+    string
+  >
+) {
+  const config = JSON.stringify({ ...settings, copy }).replace(/</g, '\\u003c');
+  const html = (value: string) =>
+    value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   return `<!doctype html>
-<html lang="en">
+<html lang="${html(settings.locale)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ringee Dialer</title>
+  <title>${html(copy.title)}</title>
   <style>
     :root { color-scheme: light dark; font: 15px system-ui; }
     body { margin: 0; padding: 16px; }
@@ -109,15 +139,15 @@ function dialerPage(settings: {
   <script defer src="https://cdn.jsdelivr.net/npm/@ringee/dialer-sdk@0.1.2/dist/ringee.global.js" integrity="sha384-0z96JwcQVQN05/qOVcNzqERYq5n5EuCF5jHqOboUmAgtcU7nOBfDD9uKzh39V25s" crossorigin="anonymous"></script>
 </head>
 <body>
-  <h1>Ringee Dialer</h1>
+  <h1>${html(copy.title)}</h1>
   <form id="setup" hidden>
-    <label for="key">Ringee publishable key</label>
+    <label for="key">${html(copy.label)}</label>
     <input id="key" name="key" type="password" placeholder="pk_live_…" autocomplete="off" required maxlength="16000">
-    <button id="connect" type="submit">Connect dialer</button>
+    <button id="connect" type="submit">${html(copy.connect)}</button>
   </form>
-  <p id="status" role="status" aria-live="polite">Opening the dialer…</p>
+  <p id="status" role="status" aria-live="polite">${html(copy.opening)}</p>
   <div id="dialer"></div>
-  <button id="change-key" type="button" hidden>Change key</button>
+  <button id="change-key" type="button" hidden>${html(copy.changeKey)}</button>
   <script nonce="${settings.nonce}">
     const settings = ${config};
     const form = document.getElementById('setup');
@@ -145,12 +175,12 @@ function dialerPage(settings: {
     }
     function mount(key) {
       connect.disabled = true;
-      status.textContent = 'Checking the publishable key…';
-      const fail = () => resetKey('Could not connect with this publishable key. Check the key and try again.');
+      status.textContent = settings.copy.checking;
+      const fail = () => resetKey(settings.copy.badKey);
       let validated = false;
       try {
         const mounted = Ringee.createBar({
-          container: '#dialer', key, apiUrl: settings.api,
+          container: '#dialer', key, apiUrl: settings.api, locale: settings.locale.split('-')[0],
           onError: () => {
             if (bar === mounted && !validated) fail();
           }
@@ -186,12 +216,12 @@ function dialerPage(settings: {
         if (cached) mount(cached);
         else { form.hidden = false; status.textContent = ''; }
       } catch {
-        status.textContent = settings.reopen;
+        status.textContent = settings.copy.reopen;
       }
     });
     changeKey.addEventListener('click', () => {
       if (bar?.dialer.getActiveCall() || bar?.dialer.getState() === 'dialing') {
-        status.textContent = 'End the call before changing the key.';
+        status.textContent = settings.copy.endCall;
         return;
       }
       resetKey();
@@ -201,7 +231,7 @@ function dialerPage(settings: {
       if (connect.disabled) return;
       const key = keyInput.value.trim();
       if (!key.startsWith('pk_live_')) {
-        status.textContent = 'Enter the publishable key from your Ringee integration.';
+        status.textContent = settings.copy.invalidKey;
         return;
       }
       mount(key);

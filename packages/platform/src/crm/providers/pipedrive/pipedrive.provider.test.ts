@@ -277,7 +277,11 @@ describe("PipedriveProvider", () => {
     };
     const drive = provider();
     const first = await drive.logCall(credentials, call);
+    expect(first.dispositionApplied).toBe(true);
     await expect(drive.logCall(credentials, call)).resolves.toEqual(first);
+    await expect(
+      drive.logCall(credentials, { ...call, dispositionName: "Updated" }),
+    ).resolves.toEqual({ ...first, dispositionApplied: false });
     expect(
       fetch.mock.calls.filter(([, init]) => init.method === "POST"),
     ).toHaveLength(1);

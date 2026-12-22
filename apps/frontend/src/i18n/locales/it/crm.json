@@ -1,4 +1,17 @@
 {
+  "pipedriveDialer": {
+    "title": "Tastierino Ringee",
+    "label": "Chiave pubblicabile di Ringee",
+    "connect": "Collega il tastierino",
+    "changeKey": "Cambia chiave",
+    "opening": "Apertura del tastierino…",
+    "checking": "Verifica della chiave pubblicabile…",
+    "badKey": "Impossibile connettersi con questa chiave pubblicabile. Controlla la chiave e riprova.",
+    "invalidKey": "Inserisci la chiave pubblicabile della tua integrazione Ringee.",
+    "endCall": "Termina la chiamata prima di cambiare la chiave.",
+    "reopen": "Aggiorna la pagina di Pipedrive e riapri il tastierino Ringee.",
+    "verificationFailed": "Pipedrive non ha potuto verificare la sessione del tastierino Ringee. Aggiorna la pagina di Pipedrive e riapri il tastierino."
+  },
   "title": "CRM",
   "description": "Sincronizza contatti e attività con il tuo CRM.",
   "connected": "Connesso",

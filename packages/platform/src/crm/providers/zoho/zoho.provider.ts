@@ -814,6 +814,7 @@ export class ZohoProvider extends AbstractCrmProvider {
         input.to && `To: ${input.to}`,
         input.outcomeLabel,
         input.dispositionName,
+        safeHttpUrl(input.meetingUrl),
         input.notes,
         input.summary,
         safeHttpUrl(input.recordingUrl),
@@ -823,7 +824,7 @@ export class ZohoProvider extends AbstractCrmProvider {
         .join("\n\n")
         .slice(0, NOTE_LIMIT),
     });
-    return { record, activityId };
+    return { record, activityId, dispositionApplied: true };
   }
 
   async addNote(

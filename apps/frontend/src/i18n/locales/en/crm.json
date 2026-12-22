@@ -1,4 +1,17 @@
 {
+  "pipedriveDialer": {
+    "title": "Ringee Dialer",
+    "label": "Ringee publishable key",
+    "connect": "Connect dialer",
+    "changeKey": "Change key",
+    "opening": "Opening the dialer…",
+    "checking": "Checking the publishable key…",
+    "badKey": "Could not connect with this publishable key. Check the key and try again.",
+    "invalidKey": "Enter the publishable key from your Ringee integration.",
+    "endCall": "End the call before changing the key.",
+    "reopen": "Refresh the Pipedrive page, then open the Ringee dialer again.",
+    "verificationFailed": "Pipedrive could not verify this Ringee dialer session. Refresh the Pipedrive page, then open the Ringee dialer again."
+  },
   "title": "CRM",
   "description": "Sync contacts and activity with your CRM.",
   "connected": "Connected",

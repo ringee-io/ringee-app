@@ -776,9 +776,10 @@ export class GoHighLevelProvider extends AbstractCrmProvider {
     body: string,
     key?: string,
     title?: string | null,
-  ): Promise<CrmRecordRef> {
+  ) {
     await this.getContact(creds, record.externalId);
     const path = `/contacts/${providerId(record.externalId)}/notes`;
+    const content = withReference(body, key);
     if (key) {
       const { notes } = await this.api<{ notes: Note[] }>(creds, "GET", path);
       const reference = crmActivityReference(key);
@@ -786,12 +787,16 @@ export class GoHighLevelProvider extends AbstractCrmProvider {
         (note) =>
           note.body?.includes(reference) || note.bodyText?.includes(reference),
       );
-      if (existing) return ref(existing.id);
+      if (existing)
+        return {
+          ref: ref(existing.id),
+          applied: existing.body === content || existing.bodyText === content,
+        };
     }
     const { note } = await this.api<{ note: Note }>(creds, "POST", path, {
-      body: { title: title ?? undefined, body: withReference(body, key) },
+      body: { title: title ?? undefined, body: content },
     });
-    return ref(note.id);
+    return { ref: ref(note.id), applied: true };
   }
 
   async addNote(
@@ -801,13 +806,14 @@ export class GoHighLevelProvider extends AbstractCrmProvider {
     const record = person([
       { externalId: input.recordId, externalType: input.recordType },
     ]);
-    return this.writeNote(
+    const note = await this.writeNote(
       creds,
       record,
       input.body,
       input.idempotencyKey,
       input.title,
     );
+    return note.ref;
   }
 
   async logCall(
@@ -851,7 +857,11 @@ export class GoHighLevelProvider extends AbstractCrmProvider {
       input.idempotencyKey,
       `Ringee ${input.direction} call`,
     );
-    return { record, activityId: note.externalId };
+    return {
+      record,
+      activityId: note.ref.externalId,
+      dispositionApplied: note.applied,
+    };
   }
 
   async createTask(
@@ -914,6 +924,6 @@ export class GoHighLevelProvider extends AbstractCrmProvider {
       input.idempotencyKey,
       input.title,
     );
-    return { ref: note, syncMode: "highlevel_contact_note" };
+    return { ref: note.ref, syncMode: "highlevel_contact_note" };
   }
 }

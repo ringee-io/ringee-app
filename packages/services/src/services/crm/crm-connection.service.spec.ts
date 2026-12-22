@@ -114,9 +114,14 @@ it("keeps one rotating token exchange through provider latency and delayed persi
   assert.equal(exchanges, 1);
 });
 
-for (const stalled of ["acquisition", "renewal", "release"] as const) {
+for (const stalled of [
+  "acquisition",
+  "renewal",
+  "heartbeat",
+  "release",
+] as const) {
   it(`bounds Redis lease ${stalled} during token refresh`, async (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
+    t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
     const original = {
       id: "connection-1",
       provider: "hubspot",
@@ -127,6 +132,10 @@ for (const stalled of ["acquisition", "renewal", "release"] as const) {
       tokenExpiresAt: new Date(0),
     };
     const hangs = new Promise<boolean>(() => {});
+    let finishExchange!: () => void;
+    const exchanging = new Promise<void>((resolve) => {
+      finishExchange = resolve;
+    });
     let writes = 0;
     let acquiredToken: string | undefined;
     let releaseToken: string | undefined;
@@ -136,9 +145,10 @@ for (const stalled of ["acquisition", "renewal", "release"] as const) {
         findById: async () => original,
         updateTokens: async (
           _id: string,
-          _previous: string,
+          previous: string,
           tokens: Partial<typeof original>,
         ) => {
+          assert.equal(previous, original.accessTokenCiphertext);
           writes++;
           return { ...original, ...tokens };
         },
@@ -149,10 +159,10 @@ for (const stalled of ["acquisition", "renewal", "release"] as const) {
       } as never,
       {
         get: () => ({
-          refreshToken: async () => ({
-            accessToken: "new-access",
-            refreshToken: "new-refresh",
-          }),
+          refreshToken: async () => {
+            if (stalled === "heartbeat") await exchanging;
+            return { accessToken: "new-access", refreshToken: "new-refresh" };
+          },
           isRefreshFailureTerminal: () => false,
         }),
       } as never,
@@ -162,8 +172,13 @@ for (const stalled of ["acquisition", "renewal", "release"] as const) {
           acquiredToken = token;
           return stalled === "acquisition" ? hangs : true;
         },
-        renewLease: async () =>
-          ++renewals === 2 && stalled === "renewal" ? hangs : true,
+        renewLease: async () => {
+          renewals++;
+          return stalled === "renewal" ||
+            (stalled === "heartbeat" && renewals === 2)
+            ? hangs
+            : true;
+        },
         compareAndSwap: async (_key: string, token: string, next: unknown) => {
           assert.equal(next, null);
           releaseToken = token;
@@ -172,17 +187,23 @@ for (const stalled of ["acquisition", "renewal", "release"] as const) {
       } as never,
     );
     const refresh = service.getValidCredentials(original as never);
-    const settled =
-      stalled === "release"
-        ? refresh.then((credentials) => {
-            assert.equal(credentials.accessToken, "new-access");
-          })
-        : assert.rejects(refresh, { code: "TRANSIENT", retryable: true });
+    const writesReplacement = stalled === "release" || stalled === "heartbeat";
+    const settled = writesReplacement
+      ? refresh.then((credentials) => {
+          assert.equal(credentials.accessToken, "new-access");
+        })
+      : assert.rejects(refresh, { code: "TRANSIENT", retryable: true });
 
     await setImmediate();
+    if (stalled === "heartbeat") {
+      t.mock.timers.tick(15_000);
+      await setImmediate();
+      assert.equal(renewals, 2);
+    }
     t.mock.timers.tick(1000);
+    finishExchange();
     await settled;
-    assert.equal(writes, stalled === "release" ? 1 : 0);
+    assert.equal(writes, writesReplacement ? 1 : 0);
     assert.equal(
       releaseToken,
       stalled === "acquisition" ? undefined : acquiredToken,

@@ -990,6 +990,7 @@ export class MondayProvider extends AbstractCrmProvider {
       input.to,
       input.outcomeLabel,
       input.dispositionName,
+      safeHttpUrl(input.meetingUrl),
       input.notes,
       input.summary,
       safeHttpUrl(input.recordingUrl),
@@ -1003,7 +1004,11 @@ export class MondayProvider extends AbstractCrmProvider {
       body,
       input.idempotencyKey,
     );
-    return { record, activityId: update.id };
+    return {
+      record,
+      activityId: update.id,
+      dispositionApplied: update.body === noteBody(body, input.idempotencyKey),
+    };
   }
 
   async upsertMeeting(

@@ -334,11 +334,14 @@ against the final external record in the same database transaction. The worker
 stores the external account with the call result and sends the follow-up only
 to that account. Only an adapter confirmation that it wrote the disposition
 allows the worker to skip a matching follow-up revision.
+For call logs that predate the account receipt, a call-linked follow-up fails
+with an account verification error. A connection's current account cannot
+establish where an earlier export landed.
 
 noCRM person imports checkpoint the next lead offset after processing each
 page, including partial pages returned when the daily quota runs out. A later
-pass resumes there. Phone lookup uses the account's Phone and Mobile fields
-configured as duplicate detection keys and verifies the returned numbers.
+pass resumes there. Phone lookup narrows the collection to possible matches
+using the lead descriptions, then checks the typed phone and mobile fields.
 
 **Per-connection capabilities.** A provider's `capabilities` constant says what
 the adapter can do; `CrmConnection.capabilities` says what one connected

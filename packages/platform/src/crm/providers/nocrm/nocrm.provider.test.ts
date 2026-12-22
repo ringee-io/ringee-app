@@ -91,8 +91,6 @@ describe("NoCrmProvider", () => {
   it("reads lead details from shallow list results before matching or importing", async () => {
     network.mockImplementation(async (url, init) => {
       expect(init.method).toBe("GET");
-      if (url.pathname.endsWith("/fields"))
-        return json([{ name: "Phone", type: "phone", is_key: true }]);
       if (url.pathname.endsWith("/leads"))
         return json([{ id: 12, title: "Ada" }]);
       expect(url.pathname).toBe("/api/v2/leads/12");
@@ -109,11 +107,6 @@ describe("NoCrmProvider", () => {
       provider.searchByPhone(credentials, "+14155552671"),
     ).resolves.toMatchObject([{ externalId: "12", matchedOn: "phone_exact" }]);
     expect(
-      network.mock.calls
-        .filter(([url]) => url.pathname.endsWith("/leads"))
-        .map(([url]) => url.searchParams.get("field_value")),
-    ).toEqual(["+14155552671", "14155552671", "4155552671"]);
-    expect(
       network.mock.calls.filter(([url]) => url.pathname.endsWith("/leads/12")),
     ).toHaveLength(1);
     await expect(
@@ -124,30 +117,41 @@ describe("NoCrmProvider", () => {
     });
   });
 
-  it("checks exact phone matches across the account's keyed phone and mobile fields", async () => {
-    const item = (id: number, phone: string) => ({
-      id,
-      extended_info: { fields: { phone } },
-    });
+  it("checks formatted phone and mobile candidates beyond 1,000 leads without expanding unrelated leads", async () => {
     network.mockImplementation(async (url) => {
-      if (url.pathname.endsWith("/fields"))
-        return json([
-          { name: "Office", type: "phone", is_key: true },
-          { name: "Cell", type: "mobile", is_key: true },
-        ]);
+      if (url.pathname === "/api/v2/leads/1")
+        return json({
+          id: 1,
+          extended_info: { fields: { phone: "(415) 555-2671 x 12" } },
+        });
+      if (url.pathname === "/api/v2/leads/1101")
+        return json({
+          id: 1101,
+          extended_info: { fields: { mobile: "+1 415 555 2671" } },
+        });
       expect(url.pathname).toBe("/api/v2/leads");
-      expect(url.searchParams.get("include_unassigned")).toBe("true");
-      if (url.searchParams.get("field_key") === "Office")
-        return json([item(12, "415 555 2671"), item(14, "+12025552671")]);
-      expect(url.searchParams.get("field_key")).toBe("Cell");
-      return json([item(12, "415 555 2671"), item(13, "+14155552671")]);
+      const offset = Number(url.searchParams.get("offset"));
+      if (offset === 1100)
+        return json([
+          { id: 1101, description: "Name: Ada<br>Mobile: +1 415 555 2671" },
+        ]);
+      return json(
+        Array.from({ length: 100 }, (_, i) => ({
+          id: offset + i + 1,
+          text_description:
+            offset + i === 0
+              ? "Name: Elise\nOffice: (415) 555-2671 x 12"
+              : "Name: Test\nPhone: +1 202 555 0199",
+        })),
+      );
     });
     await expect(
       adapter().searchByPhone(credentials, "+14155552671"),
     ).resolves.toMatchObject([
-      { externalId: "12", matchedOn: "phone_exact" },
-      { externalId: "13", matchedOn: "phone_exact" },
+      { externalId: "1", matchedOn: "phone_exact" },
+      { externalId: "1101", matchedOn: "phone_exact" },
     ]);
+    expect(network.mock.calls).toHaveLength(14);
   });
 
   it("returns completed lead details when the page runs out of quota", async () => {
@@ -203,9 +207,11 @@ describe("NoCrmProvider", () => {
     expect(provider.capabilities.supportsCallObject).toBe(false);
     await expect(provider.logCall(credentials, call)).resolves.toMatchObject({
       activityId: "18",
+      dispositionApplied: true,
     });
     await expect(provider.logCall(credentials, call)).resolves.toMatchObject({
       activityId: "18",
+      dispositionApplied: false,
     });
     expect(
       network.mock.calls.map(([url, request]) => [

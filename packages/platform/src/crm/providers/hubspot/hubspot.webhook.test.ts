@@ -37,19 +37,24 @@ describe("HubSpot webhook verification", () => {
     const body = Buffer.from(
       '[{"eventId":1,"subscriptionId":12345,"portalId":62515,"occurredAt":1564113600000,"subscriptionType":"contact.creation","attemptNumber":0,"objectId":123,"changeSource":"CRM","changeFlag":"NEW","appId":54321}]',
     );
-    expect(
-      verifyHubSpotWebhook(
-        body,
-        {
-          version: "v1",
-          signatureV1:
-            "232db2615f3d666fe21a8ec971ac7b5402d33b9a925784df3ca654d05f4817de",
-        },
-        { clientSecret: "yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy" },
-      ),
-    ).toMatchObject([
+    const headers = {
+      version: "v1",
+      signatureV1:
+        "232db2615f3d666fe21a8ec971ac7b5402d33b9a925784df3ca654d05f4817de",
+    };
+    const hubspotExample = {
+      clientSecret: "yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy",
+    };
+    expect(verifyHubSpotWebhook(body, headers, hubspotExample)).toMatchObject([
       { externalAccountId: "62515", externalId: "123", recordType: "person" },
     ]);
+    expect(() =>
+      verifyHubSpotWebhook(
+        Buffer.concat([body, Buffer.from(" ")]),
+        headers,
+        hubspotExample,
+      ),
+    ).toThrow("invalid HubSpot webhook signature");
   });
 
   it("authenticates a v1 CRM event and recognizes retry attempts as the same event", () => {

@@ -9,7 +9,7 @@ import { safeHttpUrl, textToHtml } from "../../html";
 import {
   normalizePhoneE164,
   phoneMatchesSuffix,
-  phoneNationalNumber,
+  phoneSuffix,
 } from "../../phone";
 import type {
   CrmCallLogInput,
@@ -49,6 +49,8 @@ type Item = {
   id: number;
   title?: string;
   name?: string;
+  description?: string;
+  text_description?: string;
   client_folder_id?: number;
   extended_info?: {
     fields?: Record<string, string | null>;
@@ -58,7 +60,6 @@ type Item = {
   };
 };
 type Attachment = { id: number; name: string };
-type Field = { name: string; type: string; is_key?: boolean };
 
 function accountHost(value: unknown): string {
   if (typeof value !== "string")
@@ -277,7 +278,6 @@ export class NoCrmProvider extends AbstractCrmProvider {
     type: "leads" | "clients",
     token?: string | null,
     limit = PAGE_SIZE,
-    filters?: CrmHttpRequest["query"],
   ): Promise<CrmPagedResult<Item>> {
     const offset = Number(token ?? 0);
     const data =
@@ -286,7 +286,6 @@ export class NoCrmProvider extends AbstractCrmProvider {
         limit,
         direction: "asc",
         ...(type === "leads" ? { include_unassigned: true } : {}),
-        ...filters,
       })) ?? [];
     return {
       data,
@@ -347,69 +346,52 @@ export class NoCrmProvider extends AbstractCrmProvider {
     const phone = normalizePhoneE164(raw);
     if (!phone) return [];
     const limit = opts?.limit ?? 10;
-    const fields = await this.api<Field[]>(creds, "GET", "fields", {
-      type: "lead",
-    });
-    const phoneFields = fields.filter(
-      (field) => field.type === "phone" || field.type === "mobile",
-    );
-    // The noCRM lead filter only searches fields marked as duplicate keys.
-    // An incomplete search could attach a call to the wrong lead.
-    if (!phoneFields.length || phoneFields.some((field) => !field.is_key))
-      throw new CrmError(
-        "VALIDATION",
-        false,
-        "Mark noCRM.io lead phone and mobile fields as keys for duplicate detection to enable phone lookup",
-      );
-
-    const values = new Set([phone, phone.slice(1), phoneNationalNumber(phone)]);
+    const numberSuffix = phoneSuffix(phone);
     const visited = new Set<string>();
     const exact: CrmRecordMatch[] = [];
     const suffix: CrmRecordMatch[] = [];
-    for (const field of phoneFields) {
-      for (const value of values) {
-        if (!value) continue;
-        let token: string | null = null;
-        for (let page = 0; page < MAX_SEARCH_PAGES; page++) {
-          const result = await this.list(creds, "leads", token, PAGE_SIZE, {
-            field_key: field.name,
-            field_value: value,
+    let token: string | null = null;
+    do {
+      const page = await this.list(creds, "leads", token);
+      for (const row of page.data) {
+        // Collection rows have the lead's fields in its description even when
+        // typed fields are only on the detail response. Read details only for
+        // phone candidates or rows without a usable description.
+        const description = row.text_description || row.description;
+        if (
+          !row.extended_info?.fields &&
+          typeof description === "string" &&
+          description &&
+          !description.includes("&#") &&
+          !description
+            .replace(/<[^<>]*>/g, "")
+            .replace(/\D/g, "")
+            .includes(numberSuffix)
+        )
+          continue;
+        const leadId = id(row.id);
+        if (visited.has(leadId)) continue;
+        visited.add(leadId);
+        const item = await this.leadDetail(creds, row);
+        const isExact = item.phones.some(
+          (number) => normalizePhoneE164(number) === phone,
+        );
+        if (
+          isExact ||
+          item.phones.some((number) => phoneMatchesSuffix(number, phone))
+        ) {
+          (isExact ? exact : suffix).push({
+            ...item.contact,
+            displayName: item.displayName ?? phone,
+            phoneNumbers: item.phones,
+            emails: item.emails,
+            matchedOn: isExact ? "phone_exact" : "phone_suffix",
           });
-          for (const row of result.data) {
-            const leadId = id(row.id);
-            if (visited.has(leadId)) continue;
-            visited.add(leadId);
-            const item = await this.leadDetail(creds, row);
-            const isExact = item.phones.some(
-              (number) => normalizePhoneE164(number) === phone,
-            );
-            if (
-              isExact ||
-              item.phones.some((number) => phoneMatchesSuffix(number, phone))
-            ) {
-              (isExact ? exact : suffix).push({
-                ...item.contact,
-                displayName: item.displayName ?? phone,
-                phoneNumbers: item.phones,
-                emails: item.emails,
-                matchedOn: isExact ? "phone_exact" : "phone_suffix",
-              });
-            }
-          }
           if (exact.length >= Math.max(2, limit)) return exact.slice(0, limit);
-          token = result.nextPageToken;
-          if (!token) break;
-        }
-        if (token) {
-          if (exact.length > 1) return exact.slice(0, limit);
-          throw new CrmError(
-            "CONFLICT",
-            false,
-            "noCRM.io phone search returned too many candidates",
-          );
         }
       }
-    }
+      token = page.nextPageToken;
+    } while (token);
     return [...exact, ...suffix].slice(0, limit);
   }
 
@@ -530,10 +512,7 @@ export class NoCrmProvider extends AbstractCrmProvider {
     );
   }
 
-  async addNote(
-    creds: CrmCredentials,
-    input: CrmNoteInput,
-  ): Promise<CrmRecordRef> {
+  private async writeNote(creds: CrmCredentials, input: CrmNoteInput) {
     const record = lead([
       { externalId: input.recordId, externalType: input.recordType },
     ]);
@@ -541,6 +520,11 @@ export class NoCrmProvider extends AbstractCrmProvider {
     const reference = input.idempotencyKey
       ? crmActivityReference(input.idempotencyKey)
       : null;
+    const body = textToHtml(
+      [input.title, input.body.slice(0, NOTE_LIMIT), reference]
+        .filter(Boolean)
+        .join("\n\n"),
+    );
     if (reference) {
       const notes = await this.api<Array<Item & { content: string | null }>>(
         creds,
@@ -548,17 +532,23 @@ export class NoCrmProvider extends AbstractCrmProvider {
         path,
       );
       const existing = notes?.find((item) => item.content?.includes(reference));
-      if (existing) return this.record(existing, "person");
+      if (existing)
+        return {
+          ref: this.record(existing, "person"),
+          applied: existing.content === body,
+        };
     }
-    const body = [input.title, input.body.slice(0, NOTE_LIMIT), reference]
-      .filter(Boolean)
-      .join("\n\n");
-    return this.record(
-      await this.api(creds, "POST", path, undefined, {
-        content: textToHtml(body),
-      }),
-      "person",
-    );
+    const saved = await this.api<Item>(creds, "POST", path, undefined, {
+      content: body,
+    });
+    return { ref: this.record(saved, "person"), applied: true };
+  }
+
+  async addNote(
+    creds: CrmCredentials,
+    input: CrmNoteInput,
+  ): Promise<CrmRecordRef> {
+    return (await this.writeNote(creds, input)).ref;
   }
 
   async logCall(
@@ -584,6 +574,7 @@ export class NoCrmProvider extends AbstractCrmProvider {
       input.to,
       input.outcomeLabel,
       input.dispositionName,
+      safeHttpUrl(input.meetingUrl),
       input.notes,
       input.summary,
       input.transcript,
@@ -592,20 +583,28 @@ export class NoCrmProvider extends AbstractCrmProvider {
       .join("\n\n");
     const recordingUrl = safeHttpUrl(input.recordingUrl);
     if (!this.partnerKey || !input.from || !input.to) {
-      const note = await this.addNote(creds, {
+      const note = await this.writeNote(creds, {
         body: [recordingUrl, body].filter(Boolean).join("\n\n"),
         title: `Ringee ${input.direction} call`,
         recordId: record.externalId,
         recordType: "person",
         idempotencyKey: input.idempotencyKey,
       });
-      return { record, activityId: note.externalId };
+      return {
+        record,
+        activityId: note.ref.externalId,
+        dispositionApplied: note.applied,
+      };
     }
     const endedAt =
       input.endedAt && input.endedAt.getTime() > input.startedAt.getTime()
         ? input.endedAt.toISOString()
         : undefined;
-    const result = await this.api<{ id: number }>(
+    const feedback = body.slice(0, NOTE_LIMIT);
+    const result = await this.api<{
+      id: number;
+      comment?: { content?: string };
+    }>(
       creds,
       "POST",
       `leads/${id(record.externalId)}/call`,
@@ -616,7 +615,7 @@ export class NoCrmProvider extends AbstractCrmProvider {
         direction: input.direction,
         started_at: startedAt,
         ended_at: endedAt,
-        feedback: body.slice(0, NOTE_LIMIT),
+        feedback,
         record_link: recordingUrl ?? undefined,
         ext_call_key: crmActivityReference(input.idempotencyKey),
         user_id: input.ownerExternalId
@@ -625,7 +624,11 @@ export class NoCrmProvider extends AbstractCrmProvider {
       },
       { "X-API-PARTNER-KEY": this.partnerKey },
     );
-    return { record, activityId: result?.id ? id(result.id) : null };
+    return {
+      record,
+      activityId: result?.id ? id(result.id) : null,
+      dispositionApplied: result?.comment?.content === feedback,
+    };
   }
 
   async upsertMeeting(

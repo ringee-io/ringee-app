@@ -417,12 +417,26 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
   }
 
   private async contactFieldNames(creds: CrmCredentials) {
-    const fields = await this.readAll<"fields", Field>(
+    const { fields } = await this.api<{ fields: Field[] }>(
       creds,
+      "GET",
       "fields",
-      "fields",
+      {
+        all: 1,
+        exclude_field_options: 1,
+        exclude_field_rel: 1,
+      },
     );
-    return new Map(fields.map((field) => [String(field.id), field.title]));
+    const ids = new Set(fields.map((field) => String(field.id)));
+    const titles = new Map<string, number>();
+    for (const { title } of fields)
+      titles.set(title, (titles.get(title) ?? 0) + 1);
+    return new Map(
+      fields.map(({ id, title }) => [
+        String(id),
+        titles.get(title) === 1 && !ids.has(title) ? title : String(id),
+      ]),
+    );
   }
 
   private company(account: Account): CrmCompanySyncResult {
@@ -748,7 +762,7 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
     text: string,
     key?: string,
     replace = false,
-  ): Promise<CrmRecordRef> {
+  ) {
     const relid = id(record.externalId);
     const reltype = relationType(record.externalType);
     const noteText = body(text, key);
@@ -779,7 +793,10 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
             await this.api(creds, "PUT", "notes/" + id(saved.id), undefined, {
               note: { note: noteText },
             });
-          return ref(saved.id, record.externalType);
+          return {
+            ref: ref(saved.id, record.externalType),
+            applied: replace || saved.note === noteText,
+          };
         }
         offset = this.nextOffset(
           response.notes,
@@ -802,19 +819,20 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
       undefined,
       { note: { relid, reltype, note: noteText } },
     );
-    return ref(note.id, record.externalType);
+    return { ref: ref(note.id, record.externalType), applied: true };
   }
 
   async addNote(
     creds: CrmCredentials,
     input: CrmNoteInput,
   ): Promise<CrmRecordRef> {
-    return this.addOrUpdateNote(
+    const note = await this.addOrUpdateNote(
       creds,
       ref(input.recordId, input.recordType),
       [input.title, input.body].filter(Boolean).join("\n\n"),
       input.idempotencyKey,
     );
+    return note.ref;
   }
 
   async logCall(
@@ -832,6 +850,7 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
       input.to,
       input.outcomeLabel,
       input.dispositionName,
+      safeHttpUrl(input.meetingUrl),
       input.notes,
       input.summary,
       safeHttpUrl(input.recordingUrl),
@@ -850,7 +869,11 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
         text,
         status: 1,
       });
-      return { record, activityId: activity.externalId };
+      return {
+        record,
+        activityId: activity.ref.externalId,
+        dispositionApplied: activity.applied,
+      };
     }
     const activity = await this.addOrUpdateNote(
       creds,
@@ -858,7 +881,11 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
       text,
       input.idempotencyKey,
     );
-    return { record, activityId: activity.externalId };
+    return {
+      record,
+      activityId: activity.ref.externalId,
+      dispositionApplied: activity.applied,
+    };
   }
 
   async upsertMeeting(
@@ -886,7 +913,7 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
         text,
         status: 0,
       });
-      return { ref: activity, syncMode: "activecampaign_task" };
+      return { ref: activity.ref, syncMode: "activecampaign_task" };
     }
     const activity = await this.addOrUpdateNote(
       creds,
@@ -895,7 +922,7 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
       input.idempotencyKey,
       true,
     );
-    return { ref: activity, syncMode: "activecampaign_note" };
+    return { ref: activity.ref, syncMode: "activecampaign_note" };
   }
 
   private async readTaskTypes(creds: CrmCredentials): Promise<TaskType[]> {
@@ -956,7 +983,7 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
       end?: Date | null;
       status: 0 | 1;
     },
-  ): Promise<CrmRecordRef> {
+  ) {
     const existing = await this.findTask(creds, record, input.key);
     const zone = creds.providerMetadata?.timeZone;
     const fields = {
@@ -980,7 +1007,10 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
           },
         );
       }
-      return ref(existing.id, record.externalType);
+      return {
+        ref: ref(existing.id, record.externalType),
+        applied: !input.status || existing.note === fields.note,
+      };
     }
     const { dealTask } = await this.api<{ dealTask: Task }>(
       creds,
@@ -999,7 +1029,7 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
         shouldValidateAssignee: true,
       },
     );
-    return ref(dealTask.id, record.externalType);
+    return { ref: ref(dealTask.id, record.externalType), applied: true };
   }
 
   async createTask(

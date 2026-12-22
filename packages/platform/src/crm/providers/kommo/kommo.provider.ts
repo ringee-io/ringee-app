@@ -751,7 +751,7 @@ export class KommoProvider extends AbstractCrmProvider {
     type: string,
     body: Record<string, unknown>,
     key?: string,
-  ): Promise<CrmRecordRef> {
+  ) {
     const linked = target([record]);
     const endpoint = `${linked.entity}/${linked.id}/notes`;
     if (key) {
@@ -765,19 +765,22 @@ export class KommoProvider extends AbstractCrmProvider {
           item.params?.uniq === reference ||
           !!item.params?.text?.includes(reference),
       );
-      if (existing) return ref(existing.id, record.externalType);
+      if (existing)
+        return {
+          ref: ref(existing.id, record.externalType),
+          applied:
+            typeof body.text === "string" &&
+            existing.params?.text === body.text,
+        };
     }
     const note = await this.create<Activity>(credentials, endpoint, "notes", {
       note_type: type,
       params: body,
     });
-    return ref(note.id, record.externalType);
+    return { ref: ref(note.id, record.externalType), applied: true };
   }
 
-  async addNote(
-    credentials: CrmCredentials,
-    input: CrmNoteInput,
-  ): Promise<CrmRecordRef> {
+  private writeNote(credentials: CrmCredentials, input: CrmNoteInput) {
     return this.note(
       credentials,
       { externalId: input.recordId, externalType: input.recordType },
@@ -790,6 +793,13 @@ export class KommoProvider extends AbstractCrmProvider {
       },
       input.idempotencyKey,
     );
+  }
+
+  async addNote(
+    credentials: CrmCredentials,
+    input: CrmNoteInput,
+  ): Promise<CrmRecordRef> {
+    return (await this.writeNote(credentials, input)).ref;
   }
 
   async logCall(
@@ -813,6 +823,7 @@ export class KommoProvider extends AbstractCrmProvider {
       input.to,
       input.outcomeLabel,
       input.dispositionName,
+      safeHttpUrl(input.meetingUrl),
       input.notes,
       input.summary,
       recording,
@@ -834,23 +845,31 @@ export class KommoProvider extends AbstractCrmProvider {
         },
         input.idempotencyKey,
       );
-      await this.addNote(credentials, {
+      const info = await this.writeNote(credentials, {
         recordId: record.externalId,
         recordType: record.externalType,
         title: "Ringee call details",
         body: description,
         idempotencyKey: input.idempotencyKey,
       });
-      return { record, activityId: native.externalId };
+      return {
+        record,
+        activityId: native.ref.externalId,
+        dispositionApplied: info.applied,
+      };
     }
-    const info = await this.addNote(credentials, {
+    const info = await this.writeNote(credentials, {
       recordId: record.externalId,
       recordType: record.externalType,
       title: `Ringee ${input.direction} call`,
       body: description,
       idempotencyKey: input.idempotencyKey,
     });
-    return { record, activityId: info.externalId };
+    return {
+      record,
+      activityId: info.ref.externalId,
+      dispositionApplied: info.applied,
+    };
   }
 
   private async task(

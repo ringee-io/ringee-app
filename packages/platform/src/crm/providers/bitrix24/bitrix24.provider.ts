@@ -824,6 +824,7 @@ export class Bitrix24Provider extends AbstractCrmProvider {
       input.to,
       input.outcomeLabel,
       input.dispositionName,
+      safeHttpUrl(input.meetingUrl),
       input.notes,
       input.summary,
       safeHttpUrl(input.recordingUrl),
@@ -838,7 +839,12 @@ export class Bitrix24Provider extends AbstractCrmProvider {
         body,
         input.idempotencyKey,
       );
-      return { record, activityId: id(comment.ID) };
+      return {
+        record,
+        activityId: id(comment.ID),
+        dispositionApplied:
+          comment.COMMENT === noteBody(body, input.idempotencyKey),
+      };
     }
     const { result } = await this.api<number>(creds, "crm.activity.add", {
       fields: {
@@ -859,7 +865,7 @@ export class Bitrix24Provider extends AbstractCrmProvider {
         ORIGIN_ID: crmActivityReference(input.idempotencyKey),
       },
     });
-    return { record, activityId: id(result) };
+    return { record, activityId: id(result), dispositionApplied: true };
   }
 
   async upsertMeeting(

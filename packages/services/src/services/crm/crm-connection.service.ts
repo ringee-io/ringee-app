@@ -518,13 +518,8 @@ export class CrmConnectionService {
       if (location && location !== connection.externalAccountId) {
         throw CrmError.auth("CRM refresh returned a different account");
       }
-      if (!(await renew()))
-        throw new CrmError(
-          "TRANSIENT",
-          true,
-          "CRM refresh lease changed",
-          2000,
-        );
+      // A successful exchange may have consumed the stored refresh token.
+      // Save its replacement under the ciphertext CAS even if Redis went away.
       const updated = await this.updateTokens(connection, {
         accessToken: tokens.accessToken,
         refreshToken: tokens.refreshToken ?? current.refreshToken,

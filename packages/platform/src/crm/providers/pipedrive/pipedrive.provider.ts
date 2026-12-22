@@ -740,7 +740,6 @@ export class PipedriveProvider extends AbstractCrmProvider {
       record,
       input.idempotencyKey,
     );
-    if (existing) return { record, activityId: String(existing.id) };
     const subject =
       input.direction === "inbound"
         ? "Ringee inbound call"
@@ -767,6 +766,13 @@ export class PipedriveProvider extends AbstractCrmProvider {
           .join(""),
       BODY_LIMIT,
     );
+    if (existing) {
+      return {
+        record,
+        activityId: String(existing.id),
+        dispositionApplied: existing.note === note,
+      };
+    }
     const duration = Math.max(0, Math.round(input.durationSeconds ?? 0));
     const owner = input.ownerExternalId
       ? pipedriveNumericId(input.ownerExternalId)
@@ -787,7 +793,11 @@ export class PipedriveProvider extends AbstractCrmProvider {
           ...dueAt(input.startedAt),
         },
       );
-      return { record, activityId: String(activity.id) };
+      return {
+        record,
+        activityId: String(activity.id),
+        dispositionApplied: true,
+      };
     }
     const body = {
       ...association,
@@ -818,7 +828,11 @@ export class PipedriveProvider extends AbstractCrmProvider {
         throw error;
       log = await this.entity(creds, "POST", "v1/callLogs", body);
     }
-    return { record, activityId: String(log.activity_id ?? log.id) };
+    return {
+      record,
+      activityId: String(log.activity_id ?? log.id),
+      dispositionApplied: true,
+    };
   }
 
   private async findNote(

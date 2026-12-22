@@ -1,4 +1,17 @@
 {
+  "pipedriveDialer": {
+    "title": "Composeur Ringee",
+    "label": "Clé publiable Ringee",
+    "connect": "Connecter le composeur",
+    "changeKey": "Changer de clé",
+    "opening": "Ouverture du composeur…",
+    "checking": "Vérification de la clé publiable…",
+    "badKey": "La connexion avec cette clé publiable a échoué. Vérifiez la clé et réessayez.",
+    "invalidKey": "Saisissez la clé publiable de votre intégration Ringee.",
+    "endCall": "Terminez l’appel avant de changer de clé.",
+    "reopen": "Actualisez la page Pipedrive, puis rouvrez le composeur Ringee.",
+    "verificationFailed": "Pipedrive n’a pas pu vérifier la session du composeur Ringee. Actualisez la page Pipedrive, puis rouvrez le composeur."
+  },
   "title": "CRM",
   "description": "Synchronisez contacts et activités avec votre CRM.",
   "connected": "Connecté",

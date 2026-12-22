@@ -1,4 +1,17 @@
 {
+  "pipedriveDialer": {
+    "title": "Discador da Ringee",
+    "label": "Chave publicável da Ringee",
+    "connect": "Conectar discador",
+    "changeKey": "Alterar chave",
+    "opening": "Abrindo o discador…",
+    "checking": "Verificando a chave publicável…",
+    "badKey": "Não foi possível conectar com esta chave publicável. Confira a chave e tente novamente.",
+    "invalidKey": "Digite a chave publicável da sua integração da Ringee.",
+    "endCall": "Encerre a chamada antes de alterar a chave.",
+    "reopen": "Atualize a página do Pipedrive e abra novamente o discador da Ringee.",
+    "verificationFailed": "O Pipedrive não conseguiu verificar a sessão do discador da Ringee. Atualize a página do Pipedrive e abra o discador novamente."
+  },
   "title": "CRM",
   "description": "Sincronize contactos e atividade com o seu CRM.",
   "connected": "Ligado",
