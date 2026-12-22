@@ -138,6 +138,13 @@ describe("MCP contract baseline (DP-003)", () => {
     );
     assert.deepEqual(missing, []);
   });
+
+  it("gives every tool the title Anthropic's connector directory requires", () => {
+    const untitled = live.tools
+      .filter((tool) => !String(tool.annotations.title ?? "").trim())
+      .map((tool) => tool.name);
+    assert.deepEqual(untitled, []);
+  });
 });
 
 describe("the additive-only checker (negative checks)", () => {

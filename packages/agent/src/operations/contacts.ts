@@ -570,6 +570,7 @@ export const listTags = defineOperation({
       consistent: true,
       tool: {
         name: "list_tags",
+        title: "List tags",
         description:
           "List the workspace tags and their ids for filtering and contact updates.",
         input: {},
@@ -715,6 +716,7 @@ export const readContactLists = defineOperation({
       consistent: true,
       tool: {
         name: "list_contact_lists",
+        title: "List contact lists",
         description:
           "List contact lists visible to the current workspace principal.",
         input: ListContactListsShape,
@@ -730,6 +732,7 @@ export const readContactLists = defineOperation({
           name: "get_contact_list",
           action: "lists.get",
           cliExample: "ringee lists get <listId>",
+          title: "Get contact list",
           description: "Read the metadata of one contact list using its id.",
           input: ContactListIdShape,
           annotations: {
@@ -743,6 +746,7 @@ export const readContactLists = defineOperation({
           name: "list_contact_list_entries",
           action: "lists.entries",
           cliExample: "ringee lists contacts <listId>",
+          title: "List contact list entries",
           description:
             "List the contacts and their dispositions in an accessible contact list.",
           input: ListContactListEntriesShape,

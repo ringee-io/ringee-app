@@ -214,6 +214,7 @@ export const checkDnc = defineOperation({
       consistent: true,
       tool: {
         name: "check_dnc",
+        title: "Check DNC",
         description:
           "Check if a single E.164 phone number is suppressed in this workspace.",
         input: CheckDncShape,

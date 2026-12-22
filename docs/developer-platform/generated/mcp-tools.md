@@ -313,7 +313,7 @@ Book a meeting with a contact on a Ringee calendar. Omit calendarId to use the w
 
 **Create call session** — operation `sessions.create`, matrix row SS-1.
 
-Create a Ringee call session: a queue of contacts/phone numbers to call. Returns a magic-link URL the user (or a collaborator) can open without logging in to dial each contact one by one and record outcomes. Phone numbers must be E.164. Provide contactId when possible to enrich the UI with name/company. campaignId and organization scope come from the authenticated session.
+Create a Ringee call session: a queue of contacts/phone numbers to call. Returns a magic-link URL the user (or a collaborator) can open without logging in to dial each contact one by one and record outcomes. Phone numbers must be E.164. Provide contactId when possible to enrich the UI with name/company. Pass campaignId to attribute the session to a campaign. The session belongs to the active workspace.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: a person confirms first. Repeat: none. Spends: none.
@@ -685,7 +685,7 @@ Read one AI pipeline's analysis for one context. A context is either a single ca
 
 ## create_lead_qualification_agent
 
-**Create a qualification agent** — operation `voiceAgents.createQualification`, matrix row VA-8.
+**Create a lead qualification agent** — operation `voiceAgents.createQualification`, matrix row VA-8.
 
 Create a Lead Qualification voice agent using an editable template. Organization administrators only. Does not place a call or activate automation.
 
@@ -704,7 +704,7 @@ Create a Lead Qualification voice agent using an editable template. Organization
 
 ## update_lead_qualification_agent
 
-**Update qualification settings** — operation `voiceAgents.updateQualification`, matrix row VA-9.
+**Update a lead qualification agent** — operation `voiceAgents.updateQualification`, matrix row VA-9.
 
 Replace a qualification agent's validated questions, scoring and actions. Organization administrators only. Existing calls retain their version.
 
@@ -719,7 +719,7 @@ Replace a qualification agent's validated questions, scoring and actions. Organi
 
 ## list_lead_qualifications
 
-**Lead qualifications** — operation `voiceAgents.qualifications`, matrix row VA-11.
+**List lead qualifications** — operation `voiceAgents.qualifications`, matrix row VA-11.
 
 List structured qualification results and contacts with score, status or classification filters. Unanswered calls have no Cold classification.
 
@@ -868,7 +868,7 @@ No parameters.
 
 ## list_contact_lists
 
-**Contact lists** — operation `lists.read`, matrix row LS-1.
+**List contact lists** — operation `lists.read`, matrix row LS-1.
 
 List contact lists visible to the current workspace principal.
 
@@ -941,7 +941,7 @@ Mark a callback as completed and clear its pending reminders.
 
 ## list_meetings
 
-**Meetings** — operation `meetings.list`, matrix row MT-2.
+**List meetings** — operation `meetings.list`, matrix row MT-2.
 
 List meetings visible to the current workspace principal with optional date filters.
 
@@ -961,7 +961,7 @@ List meetings visible to the current workspace principal with optional date filt
 
 ## update_meeting
 
-**Update or cancel meeting** — operation `meetings.update`, matrix row MT-3.
+**Update meeting** — operation `meetings.update`, matrix row MT-3.
 
 Update a meeting's time, duration, title, location or notes.
 
@@ -1010,7 +1010,7 @@ Check if a single E.164 phone number is suppressed in this workspace.
 
 ## get_ai_voice_agent
 
-**Get voice agent** — operation `voiceAgents.get`, matrix row VA-2.
+**Get an AI voice agent** — operation `voiceAgents.get`, matrix row VA-2.
 
 Get a workspace AI voice agent's configuration summary and variable definitions.
 
@@ -1024,7 +1024,7 @@ Get a workspace AI voice agent's configuration summary and variable definitions.
 
 ## list_ai_voice_agent_calls
 
-**Agent calls** — operation `voiceAgents.calls`, matrix row VA-7.
+**List AI voice agent calls** — operation `voiceAgents.calls`, matrix row VA-7.
 
 List the visible calls made by a specific AI voice agent in this workspace.
 
@@ -1040,7 +1040,7 @@ List the visible calls made by a specific AI voice agent in this workspace.
 
 ## list_qualification_templates
 
-**Qualification templates** — operation `voiceAgents.qualificationTemplates`, matrix row VA-10.
+**List qualification templates** — operation `voiceAgents.qualificationTemplates`, matrix row VA-10.
 
 List the templates available for creating a lead qualification agent.
 
@@ -1052,9 +1052,9 @@ No parameters.
 
 ## search_calls
 
-**List calls** — operation `calls.list`, matrix row CL-1.
+**Search calls** — operation `calls.list`, matrix row CL-1.
 
-List calls with status, outcome, campaign, date, contact and AI voice agent filters.
+List calls like list_calls, with one more filter: agentId keeps the calls of one AI voice agent, of any AI voice agent, or only people's calls. Use it when the question depends on who made the calls. Read-only and spends no credits.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -1074,9 +1074,9 @@ List calls with status, outcome, campaign, date, contact and AI voice agent filt
 
 ## query_call_analytics
 
-**Call analytics** — operation `analytics.calls`, matrix row AN-1.
+**Query call analytics** — operation `analytics.calls`, matrix row AN-1.
 
-Read call KPIs with an optional UTC offset and AI voice agent filter.
+The numbers of get_call_analytics with two more inputs: agentId restricts them to one AI voice agent, any AI voice agent or people's calls, and utcOffset makes date presets follow the user's day instead of UTC's. Use it when either one matters. Read-only.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -1097,9 +1097,9 @@ Read call KPIs with an optional UTC offset and AI voice agent filter.
 
 ## search_ai_voice_agents
 
-**AI voice agents** — operation `voiceAgents.list`, matrix row VA-1.
+**Search AI voice agents** — operation `voiceAgents.list`, matrix row VA-1.
 
-List AI voice agents with pagination and an optional agent type filter.
+List AI voice agents one page at a time, optionally of a single type. Use it instead of list_ai_voice_agents when the workspace has many agents or only one type matters. Read-only.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -1113,7 +1113,7 @@ List AI voice agents with pagination and an optional agent type filter.
 
 ## get_contact_list
 
-**Contact lists** — operation `lists.read`, matrix row LS-1.
+**Get contact list** — operation `lists.read`, matrix row LS-1.
 
 Read the metadata of one contact list using its id.
 
@@ -1127,7 +1127,7 @@ Read the metadata of one contact list using its id.
 
 ## list_contact_list_entries
 
-**Contact lists** — operation `lists.read`, matrix row LS-1.
+**List contact list entries** — operation `lists.read`, matrix row LS-1.
 
 List the contacts and their dispositions in an accessible contact list.
 
@@ -1144,7 +1144,7 @@ List the contacts and their dispositions in an accessible contact list.
 
 ## get_meeting
 
-**Meetings** — operation `meetings.list`, matrix row MT-2.
+**Get meeting** — operation `meetings.list`, matrix row MT-2.
 
 Get the details of a Ringee meeting that is visible to the caller.
 
@@ -1158,7 +1158,7 @@ Get the details of a Ringee meeting that is visible to the caller.
 
 ## cancel_meeting
 
-**Update or cancel meeting** — operation `meetings.update`, matrix row MT-3.
+**Cancel meeting** — operation `meetings.update`, matrix row MT-3.
 
 Cancel a meeting and withdraw its external calendar event when present.
 

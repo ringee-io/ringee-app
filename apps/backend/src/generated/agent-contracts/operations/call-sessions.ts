@@ -49,8 +49,9 @@ export const createCallSession = defineOperation({
           "to call. Returns a magic-link URL the user (or a collaborator) " +
           "can open without logging in to dial each contact one by one and " +
           "record outcomes. Phone numbers must be E.164. Provide contactId " +
-          "when possible to enrich the UI with name/company. campaignId and " +
-          "organization scope come from the authenticated session.",
+          "when possible to enrich the UI with name/company. Pass campaignId " +
+          "to attribute the session to a campaign. The session belongs to " +
+          "the active workspace.",
         input: CreateCallSessionShape,
         annotations: {
           readOnlyHint: false,
@@ -283,6 +284,7 @@ export const listCallSessions = defineOperation({
       consistent: true,
       tool: {
         name: "list_call_sessions",
+        title: "List call sessions",
         description:
           "List visible call sessions with their statuses and expiry times.",
         input: ListCallSessionsShape,

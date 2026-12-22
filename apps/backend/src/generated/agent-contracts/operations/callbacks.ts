@@ -157,6 +157,7 @@ export const cancelCallback = defineOperation({
       consistent: true,
       tool: {
         name: "cancel_callback",
+        title: "Cancel callback",
         description: "Cancel a callback and withdraw its pending reminders.",
         input: CallbackIdShape,
         annotations: {
@@ -213,6 +214,7 @@ export const rescheduleCallback = defineOperation({
       consistent: true,
       tool: {
         name: "reschedule_callback",
+        title: "Reschedule callback",
         description: "Move a callback to a different future time using its id.",
         input: RescheduleCallbackShape,
         annotations: {
@@ -268,6 +270,7 @@ export const completeCallback = defineOperation({
       consistent: true,
       tool: {
         name: "complete_callback",
+        title: "Complete callback",
         description:
           "Mark a callback as completed and clear its pending reminders.",
         input: CallbackIdShape,

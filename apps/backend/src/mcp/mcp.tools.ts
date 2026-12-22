@@ -64,7 +64,7 @@ export function catalogTool(name: string): McpToolMeta {
     description: tool.description,
     zod: tool.input,
     annotations: {
-      ...(tool.title ? { title: tool.title } : {}),
+      title: tool.title,
       ...tool.annotations,
     },
   };

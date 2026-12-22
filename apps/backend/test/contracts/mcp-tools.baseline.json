@@ -194,6 +194,7 @@
       "name": "cancel_callback",
       "description": "Cancel a callback and withdraw its pending reminders.",
       "annotations": {
+        "title": "Cancel callback",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -218,6 +219,7 @@
       "name": "cancel_meeting",
       "description": "Cancel a meeting and withdraw its external calendar event when present.",
       "annotations": {
+        "title": "Cancel meeting",
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": true,
@@ -247,6 +249,7 @@
       "name": "check_dnc",
       "description": "Check if a single E.164 phone number is suppressed in this workspace.",
       "annotations": {
+        "title": "Check DNC",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -272,6 +275,7 @@
       "name": "complete_callback",
       "description": "Mark a callback as completed and clear its pending reminders.",
       "annotations": {
+        "title": "Complete callback",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -294,7 +298,7 @@
     },
     {
       "name": "create_call_session",
-      "description": "Create a Ringee call session: a queue of contacts/phone numbers to call. Returns a magic-link URL the user (or a collaborator) can open without logging in to dial each contact one by one and record outcomes. Phone numbers must be E.164. Provide contactId when possible to enrich the UI with name/company. campaignId and organization scope come from the authenticated session.",
+      "description": "Create a Ringee call session: a queue of contacts/phone numbers to call. Returns a magic-link URL the user (or a collaborator) can open without logging in to dial each contact one by one and record outcomes. Phone numbers must be E.164. Provide contactId when possible to enrich the UI with name/company. Pass campaignId to attribute the session to a campaign. The session belongs to the active workspace.",
       "annotations": {
         "title": "Create call session",
         "readOnlyHint": false,
@@ -544,6 +548,7 @@
       "name": "create_lead_qualification_agent",
       "description": "Create a Lead Qualification voice agent using an editable template. Organization administrators only. Does not place a call or activate automation.",
       "annotations": {
+        "title": "Create a lead qualification agent",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
@@ -823,6 +828,7 @@
       "name": "get_ai_voice_agent",
       "description": "Get a workspace AI voice agent's configuration summary and variable definitions.",
       "annotations": {
+        "title": "Get an AI voice agent",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -873,6 +879,7 @@
       "name": "get_call",
       "description": "Read one call by id, including its outcome, recording and transcript when available.",
       "annotations": {
+        "title": "Get call",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1112,6 +1119,7 @@
       "name": "get_contact_list",
       "description": "Read the metadata of one contact list using its id.",
       "annotations": {
+        "title": "Get contact list",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1205,6 +1213,7 @@
       "name": "get_meeting",
       "description": "Get the details of a Ringee meeting that is visible to the caller.",
       "annotations": {
+        "title": "Get meeting",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1293,6 +1302,7 @@
       "name": "list_ai_voice_agent_calls",
       "description": "List the visible calls made by a specific AI voice agent in this workspace.",
       "annotations": {
+        "title": "List AI voice agent calls",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1350,6 +1360,7 @@
       "name": "list_call_sessions",
       "description": "List visible call sessions with their statuses and expiry times.",
       "annotations": {
+        "title": "List call sessions",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1619,6 +1630,7 @@
       "name": "list_contact_list_entries",
       "description": "List the contacts and their dispositions in an accessible contact list.",
       "annotations": {
+        "title": "List contact list entries",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1658,6 +1670,7 @@
       "name": "list_contact_lists",
       "description": "List contact lists visible to the current workspace principal.",
       "annotations": {
+        "title": "List contact lists",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1740,6 +1753,7 @@
       "name": "list_lead_qualifications",
       "description": "List structured qualification results and contacts with score, status or classification filters. Unanswered calls have no Cold classification.",
       "annotations": {
+        "title": "List lead qualifications",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1794,6 +1808,7 @@
       "name": "list_meetings",
       "description": "List meetings visible to the current workspace principal with optional date filters.",
       "annotations": {
+        "title": "List meetings",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1849,6 +1864,7 @@
       "name": "list_qualification_templates",
       "description": "List the templates available for creating a lead qualification agent.",
       "annotations": {
+        "title": "List qualification templates",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1864,6 +1880,7 @@
       "name": "list_tags",
       "description": "List the workspace tags and their ids for filtering and contact updates.",
       "annotations": {
+        "title": "List tags",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1947,8 +1964,9 @@
     },
     {
       "name": "query_call_analytics",
-      "description": "Read call KPIs with an optional UTC offset and AI voice agent filter.",
+      "description": "The numbers of get_call_analytics with two more inputs: agentId restricts them to one AI voice agent, any AI voice agent or people's calls, and utcOffset makes date presets follow the user's day instead of UTC's. Use it when either one matters. Read-only.",
       "annotations": {
+        "title": "Query call analytics",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -2103,6 +2121,7 @@
       "name": "reschedule_callback",
       "description": "Move a callback to a different future time using its id.",
       "annotations": {
+        "title": "Reschedule callback",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -2249,8 +2268,9 @@
     },
     {
       "name": "search_ai_voice_agents",
-      "description": "List AI voice agents with pagination and an optional agent type filter.",
+      "description": "List AI voice agents one page at a time, optionally of a single type. Use it instead of list_ai_voice_agents when the workspace has many agents or only one type matters. Read-only.",
       "annotations": {
+        "title": "Search AI voice agents",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -2284,8 +2304,9 @@
     },
     {
       "name": "search_calls",
-      "description": "List calls with status, outcome, campaign, date, contact and AI voice agent filters.",
+      "description": "List calls like list_calls, with one more filter: agentId keeps the calls of one AI voice agent, of any AI voice agent, or only people's calls. Use it when the question depends on who made the calls. Read-only and spends no credits.",
       "annotations": {
+        "title": "Search calls",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -2911,6 +2932,7 @@
       "name": "update_lead_qualification_agent",
       "description": "Replace a qualification agent's validated questions, scoring and actions. Organization administrators only. Existing calls retain their version.",
       "annotations": {
+        "title": "Update a lead qualification agent",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
@@ -2943,6 +2965,7 @@
       "name": "update_meeting",
       "description": "Update a meeting's time, duration, title, location or notes.",
       "annotations": {
+        "title": "Update meeting",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -3102,6 +3125,7 @@
       "name": "who_am_i",
       "description": "Return the identity and workspace currently associated with the caller's credential.",
       "annotations": {
+        "title": "Who am I",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,

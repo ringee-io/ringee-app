@@ -159,6 +159,7 @@ export const whoAmI = defineOperation({
       consistent: true,
       tool: {
         name: "who_am_i",
+        title: "Who am I",
         description:
           "Return the identity and workspace currently associated with the caller's credential.",
         input: {},

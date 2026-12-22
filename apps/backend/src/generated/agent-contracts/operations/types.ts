@@ -133,8 +133,11 @@ export interface McpToolDefinition {
   /** An additional tool's action and CLI invocation within a shared operation. */
   action?: string;
   cliExample?: string;
-  /** `annotations.title`. Absent on a few tools; adding one is a change. */
-  title?: string;
+  /**
+   * `annotations.title`, the name people see when they approve the tool.
+   * Anthropic's connector directory refuses a server with an untitled tool.
+   */
+  title: string;
   description: string;
   /** The raw Zod shape the server validates; its JSON Schema is published. */
   input: z.ZodRawShape;

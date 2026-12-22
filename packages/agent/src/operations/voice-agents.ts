@@ -45,6 +45,7 @@ export const createQualificationAgent = defineOperation({
       consistent: true,
       tool: {
         name: "create_lead_qualification_agent",
+        title: "Create a lead qualification agent",
         description:
           "Create a Lead Qualification voice agent using an editable " +
           "template. Organization administrators only. Does not place a call " +
@@ -105,6 +106,7 @@ export const updateQualificationAgent = defineOperation({
       consistent: true,
       tool: {
         name: "update_lead_qualification_agent",
+        title: "Update a lead qualification agent",
         description:
           "Replace a qualification agent's validated questions, scoring and " +
           "actions. Organization administrators only. Existing calls retain " +
@@ -164,6 +166,7 @@ export const listQualifications = defineOperation({
       consistent: true,
       tool: {
         name: "list_lead_qualifications",
+        title: "List lead qualifications",
         description:
           "List structured qualification results and contacts with score, " +
           "status or classification filters. Unanswered calls have no Cold " +
@@ -224,8 +227,11 @@ export const listVoiceAgents = defineOperation({
           name: "search_ai_voice_agents",
           action: "voiceAgents.search",
           cliExample: "ringee voice-agents list --type lead_qualification",
+          title: "Search AI voice agents",
           description:
-            "List AI voice agents with pagination and an optional agent type filter.",
+            "List AI voice agents one page at a time, optionally of a single " +
+            "type. Use it instead of list_ai_voice_agents when the workspace " +
+            "has many agents or only one type matters. Read-only.",
           input: SearchAiVoiceAgentsShape,
           annotations: {
             readOnlyHint: true,
@@ -482,6 +488,7 @@ export const getVoiceAgent = defineOperation({
       consistent: true,
       tool: {
         name: "get_ai_voice_agent",
+        title: "Get an AI voice agent",
         description:
           "Get a workspace AI voice agent's configuration summary and variable definitions.",
         input: GetAiVoiceAgentShape,
@@ -580,6 +587,7 @@ export const listVoiceAgentCalls = defineOperation({
       consistent: true,
       tool: {
         name: "list_ai_voice_agent_calls",
+        title: "List AI voice agent calls",
         description:
           "List the visible calls made by a specific AI voice agent in this workspace.",
         input: ListAiVoiceAgentCallsShape,
@@ -636,6 +644,7 @@ export const listQualificationTemplates = defineOperation({
       consistent: true,
       tool: {
         name: "list_qualification_templates",
+        title: "List qualification templates",
         description:
           "List the templates available for creating a lead qualification agent.",
         input: {},

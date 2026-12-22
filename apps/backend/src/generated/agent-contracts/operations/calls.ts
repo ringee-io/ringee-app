@@ -45,8 +45,12 @@ export const listCalls = defineOperation({
           name: "search_calls",
           action: "calls.search",
           cliExample: "ringee calls list --agent any",
+          title: "Search calls",
           description:
-            "List calls with status, outcome, campaign, date, contact and AI voice agent filters.",
+            "List calls like list_calls, with one more filter: agentId keeps " +
+            "the calls of one AI voice agent, of any AI voice agent, or only " +
+            "people's calls. Use it when the question depends on who made " +
+            "the calls. Read-only and spends no credits.",
           input: SearchCallsShape,
           annotations: {
             readOnlyHint: true,
@@ -247,6 +251,7 @@ export const getCall = defineOperation({
       consistent: true,
       tool: {
         name: "get_call",
+        title: "Get call",
         description:
           "Read one call by id, including its outcome, recording and transcript when available.",
         input: GetCallShape,

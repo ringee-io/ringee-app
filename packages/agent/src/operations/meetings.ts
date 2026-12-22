@@ -104,6 +104,7 @@ export const listMeetings = defineOperation({
       consistent: true,
       tool: {
         name: "list_meetings",
+        title: "List meetings",
         description:
           "List meetings visible to the current workspace principal with optional date filters.",
         input: ListMeetingsShape,
@@ -119,6 +120,7 @@ export const listMeetings = defineOperation({
           name: "get_meeting",
           action: "meetings.get",
           cliExample: "ringee meetings get <meetingId>",
+          title: "Get meeting",
           description:
             "Get the details of a Ringee meeting that is visible to the caller.",
           input: MeetingIdShape,
@@ -178,6 +180,7 @@ export const updateMeeting = defineOperation({
       consistent: true,
       tool: {
         name: "update_meeting",
+        title: "Update meeting",
         description:
           "Update a meeting's time, duration, title, location or notes.",
         input: UpdateMeetingShape,
@@ -193,6 +196,7 @@ export const updateMeeting = defineOperation({
           name: "cancel_meeting",
           action: "meetings.cancel",
           cliExample: "ringee meetings cancel <meetingId> --yes",
+          title: "Cancel meeting",
           description:
             "Cancel a meeting and withdraw its external calendar event when present.",
           input: CancelMeetingShape,
