@@ -109,9 +109,9 @@ export const getCallSession = defineOperation({
         name: "get_call_session",
         title: "Get call session",
         description:
-          "Fetch a call session's safe metadata (status, counts, expiration) " +
-          "— does NOT expose the raw magic-link token. Use this to check " +
-          "progress or whether a session is still valid.",
+          "Fetch a call session's safe metadata (status, counts, " +
+          "expiration): its progress and whether it is still valid. Does NOT " +
+          "expose the raw magic-link token.",
         input: GetCallSessionShape,
         annotations: {
           readOnlyHint: true,

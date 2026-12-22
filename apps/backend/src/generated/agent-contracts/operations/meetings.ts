@@ -202,7 +202,8 @@ export const updateMeeting = defineOperation({
           cliExample: "ringee meetings cancel <meetingId> --yes",
           title: "Cancel meeting",
           description:
-            "Cancel a meeting and withdraw its external calendar event when present.",
+            "Cancel a meeting and withdraw its external calendar event when " +
+            "present. Requires confirm=true, the user's explicit approval.",
           input: CancelMeetingShape,
           annotations: {
             readOnlyHint: false,

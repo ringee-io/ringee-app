@@ -20,7 +20,9 @@ export const ListAiPipelinesShape = {};
 export const GetAiPipelineResultsShape = {
   pipeline: z
     .enum(AI_PIPELINE_TYPE_VALUES)
-    .describe("Which pipeline's analysis to read. See list_ai_pipelines."),
+    .describe(
+      "Which pipeline's analysis to read, as listed by list_ai_pipelines.",
+    ),
   contextType: z
     .enum(PIPELINE_CONTEXT_TYPE_VALUES)
     .describe(

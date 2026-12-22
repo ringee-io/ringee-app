@@ -47,10 +47,11 @@ export const listCalls = defineOperation({
           cliExample: "ringee calls list --agent any",
           title: "Search calls",
           description:
-            "List calls like list_calls, with one more filter: agentId keeps " +
-            "the calls of one AI voice agent, of any AI voice agent, or only " +
-            "people's calls. Use it when the question depends on who made " +
-            "the calls. Read-only and spends no credits.",
+            "List calls by who made them: agentId keeps the calls of one AI " +
+            "voice agent, of any AI voice agent, or only people's calls. " +
+            "Also filters by contact, outcome, status, campaign and date. " +
+            "Returns each call's outcome, timing, transcription and " +
+            "recording URL when available. Read-only and spends no credits.",
           input: SearchCallsShape,
           annotations: {
             readOnlyHint: true,
@@ -67,12 +68,11 @@ export const listCalls = defineOperation({
           "List the user's (or organization's) calls with their FULL detail: " +
           "who was called, direction, status, when it happened, how long it " +
           "lasted, the logged outcome and note, plus the call transcription " +
-          "and the recording URL when available. Filter by contactId " +
-          "(resolve it with search_contacts first), outcome, status, " +
-          "campaign (campaignId='none' isolates calls made outside any " +
-          "campaign), or a created-at date range. Newest first. Read-only " +
-          "and spends no credits. Cost and low-level telephony fields are " +
-          "intentionally not returned.",
+          "and the recording URL when available. Filter by contactId, " +
+          "outcome, status, campaign (campaignId='none' isolates calls made " +
+          "outside any campaign), or a created-at date range. Newest first. " +
+          "Read-only and spends no credits. Cost and low-level telephony " +
+          "fields are intentionally not returned.",
         input: ListCallsShape,
         annotations: {
           readOnlyHint: true,
@@ -131,9 +131,8 @@ export const listDispositions = defineOperation({
         description:
           "List the workspace's dispositions — the outcomes its people pick " +
           "after a call, such as 'Demo booked' or 'Wrong person' — each with " +
-          "the canonical outcome it maps to. Pass an id to log_call_outcome " +
-          "as dispositionId. isDefault marks the ones the dialer offers by " +
-          "default. Read-only.",
+          "its id and the canonical outcome it maps to. isDefault marks the " +
+          "ones the dialer offers by default. Read-only.",
         input: ListDispositionsShape,
         annotations: {
           readOnlyHint: true,
@@ -192,12 +191,12 @@ export const logCallOutcome = defineOperation({
         name: "log_call_outcome",
         title: "Log call outcome",
         description:
-          "Record the outcome of a past call (e.g. meeting_booked, " +
-          "interested, voicemail). Use after the user describes how a call " +
-          "went. Pass a dispositionId from list_dispositions to record one " +
-          "of the workspace's own dispositions — the outcome is then the one " +
-          "it maps to — or a canonical outcome. The call must belong to the " +
-          "current user/organization.",
+          "Record the outcome of a past call. Use this after the user " +
+          "describes how a call went. Takes a canonical outcome (e.g. " +
+          "meeting_booked, interested, voicemail) or the dispositionId of " +
+          "one of the workspace's own dispositions, which records the " +
+          "outcome it maps to. The call must belong to the current " +
+          "user/organization.",
         input: LogCallOutcomeShape,
         annotations: {
           readOnlyHint: false,

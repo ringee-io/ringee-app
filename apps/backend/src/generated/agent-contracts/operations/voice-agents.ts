@@ -234,8 +234,8 @@ export const listVoiceAgents = defineOperation({
           title: "Search AI voice agents",
           description:
             "List AI voice agents one page at a time, optionally of a single " +
-            "type. Use it instead of list_ai_voice_agents when the workspace " +
-            "has many agents or only one type matters. Read-only.",
+            "type: lead qualification, appointment booking, reminders or " +
+            "receptionist. Read-only.",
           input: SearchAiVoiceAgentsShape,
           annotations: {
             readOnlyHint: true,
@@ -253,8 +253,7 @@ export const listVoiceAgents = defineOperation({
           "call a person and hold a conversation. Returns each agent's id, " +
           "name, type, status, how many calls it has placed and the number " +
           "it calls from, plus the variables its type accepts and the " +
-          "numbers this workspace can call from. Resolve an agentId here " +
-          "before calling start_ai_voice_agent_call.",
+          "numbers this workspace can call from.",
         input: ListAiVoiceAgentsShape,
         annotations: {
           readOnlyHint: true,
@@ -313,11 +312,11 @@ export const startVoiceAgentCall = defineOperation({
         description:
           "Have an AI voice agent call a phone number and hold the " +
           "conversation it was built for — booking a meeting, or delivering " +
-          "a reminder and finding out where the person stands. Returns " +
-          "immediately with a call id; the conversation happens " +
-          "asynchronously. Read the transcript, summary, outcome and any " +
-          "extracted data afterwards with get_ai_voice_agent_call. This " +
-          "places a real billed phone call, so confirm with the human first.",
+          "a reminder and finding out where the person stands. Places a real " +
+          "billed phone call and requires the user's explicit approval. " +
+          "Returns immediately with a call id; the conversation happens " +
+          "asynchronously, and its transcript, summary, outcome and " +
+          "extracted data are available after it ends.",
         input: StartAiVoiceAgentCallShape,
         annotations: {
           readOnlyHint: false,
@@ -377,9 +376,8 @@ export const cancelVoiceAgentCall = defineOperation({
         title: "Cancel a queued AI voice agent call",
         description:
           "Cancel an AI voice agent call while it is queued and has not been " +
-          "dialed. Read the call with get_ai_voice_agent_call first and " +
-          "confirm with the human. A call already dialing, cancelled or " +
-          "expired cannot be cancelled here.",
+          "dialed. A call already dialing, cancelled or expired cannot be " +
+          "cancelled. Requires confirm=true, the user's explicit approval.",
         input: CancelAiVoiceAgentCallShape,
         annotations: {
           readOnlyHint: false,
@@ -437,9 +435,8 @@ export const getVoiceAgentCall = defineOperation({
         description:
           "Read the result of an AI voice agent call: its telephony status, " +
           "the outcome the conversation reached, a summary, and any custom " +
-          "data the agent was configured to extract. Poll this after " +
-          "start_ai_voice_agent_call — analysis lands shortly after the call " +
-          "ends.",
+          "data the agent was configured to extract. The analysis is " +
+          "available shortly after the call ends.",
         input: GetAiVoiceAgentCallShape,
         annotations: {
           readOnlyHint: true,

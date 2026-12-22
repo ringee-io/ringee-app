@@ -76,7 +76,7 @@ is recorded in `apps/backend/test/contracts/mcp-tools.baseline.json`.
 
 **List workspaces** — operation `workspaces.list`, matrix row WS-1.
 
-List the workspaces this user can operate in — their Personal account plus every organization they belong to — and which one is currently active. Use switch_workspace to change it. Contacts, calls, sessions and leads are all scoped to the active workspace.
+List the workspaces this user can operate in — their Personal account plus every organization they belong to — and which one is currently active. Contacts, calls, sessions and leads are all scoped to the active workspace.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -88,63 +88,63 @@ No parameters.
 
 **Switch workspace** — operation `workspaces.switch`, matrix row WS-2.
 
-Switch the active workspace. Pass workspaceId 'personal' for the user's own account, or an organization id from list_workspaces (an exact organization name also works). The change applies to every subsequent action — there is no need to re-authenticate. Returns the updated workspace list with the new active one flagged.
+Switch the active workspace. workspaceId is 'personal' for the user's own account, or an organization's id or exact name. The change applies to every subsequent action — there is no need to re-authenticate. Returns the updated workspace list with the new active one flagged.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: none. Repeat: natural. Spends: none.
 - Hints: readOnly false, destructive false, idempotent true, openWorld false.
 
-| Parameter     | Type   | Required | Constraints                  | Description                                                                                                                                                                                             |
-| ------------- | ------ | -------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workspaceId` | string | yes      | min length 1; max length 100 | Which workspace to operate in. Pass the literal 'personal' for your own account, or an organization id from list_workspaces (an exact organization name also works). Applies to all subsequent actions. |
+| Parameter     | Type   | Required | Constraints                  | Description                                                                                                                                           |
+| ------------- | ------ | -------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaceId` | string | yes      | min length 1; max length 100 | Which workspace to operate in: the literal 'personal' for your own account, or an organization's id or exact name. Applies to all subsequent actions. |
 
 ## search_contacts
 
 **Search contacts** — operation `contacts.search`, matrix row CT-1.
 
-Search the user's (or organization's) Ringee contact directory by name, phone, email, company, job title, state, website, revenue, or company size. Pass query "\*" to list ALL contacts (paginated). Returns a paginated list of matching contacts with their id, name, phone, email and lastCallAt. Use this to resolve a contactId before editing a contact, creating a callback, or scheduling a meeting.
+Search the user's (or organization's) Ringee contact directory by name, phone, email, company, job title, state, website, revenue, or company size. The query "\*" lists ALL contacts (paginated). Returns a paginated list of matching contacts with their id, name, phone, email and lastCallAt.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
 - Hints: readOnly true, destructive false, idempotent true, openWorld false.
 
-| Parameter | Type    | Required | Constraints                  | Description                                                                                                                                          |
-| --------- | ------- | -------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `query`   | string  | yes      | min length 1; max length 200 | Free-text search across contact name, phone number, email, and company. Use to find existing contacts before placing a call or scheduling a meeting. |
-| `page`    | integer | no       | min 1; max 9007199254740991  | 1-based page number. Defaults to 1.                                                                                                                  |
-| `limit`   | integer | no       | min 1; max 50                | Page size. Defaults to 10, max 50.                                                                                                                   |
+| Parameter | Type    | Required | Constraints                  | Description                                                             |
+| --------- | ------- | -------- | ---------------------------- | ----------------------------------------------------------------------- |
+| `query`   | string  | yes      | min length 1; max length 200 | Free-text search across contact name, phone number, email, and company. |
+| `page`    | integer | no       | min 1; max 9007199254740991  | 1-based page number. Defaults to 1.                                     |
+| `limit`   | integer | no       | min 1; max 50                | Page size. Defaults to 10, max 50.                                      |
 
 ## get_contact
 
 **Get contact** — operation `contacts.getActivity`, matrix row CT-12.
 
-Fetch the full record for a single contact, including recent calls, notes, meetings and tags. Call this when the user asks for details or when you need history before placing a follow-up call.
+Fetch the full record for a single contact, including recent calls, notes, meetings and tags. Use this for a contact's details or history.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
 - Hints: readOnly true, destructive false, idempotent true, openWorld false.
 
-| Parameter   | Type          | Required | Constraints | Description                                                                   |
-| ----------- | ------------- | -------- | ----------- | ----------------------------------------------------------------------------- |
-| `contactId` | string (uuid) | yes      |             | UUID of the contact. Use search_contacts first if you only have a phone/name. |
+| Parameter   | Type          | Required | Constraints | Description                                          |
+| ----------- | ------------- | -------- | ----------- | ---------------------------------------------------- |
+| `contactId` | string (uuid) | yes      |             | UUID of the contact, as returned by search_contacts. |
 
 ## find_contacts_by_outcome
 
 **Find contacts by outcome** — operation `contacts.byOutcome`, matrix row CT-7.
 
-Find the contacts whose calls reached a given set of outcomes — e.g. who converted (sale), showed interest, or booked a meeting. Use this to learn the real ICP from who already bought or engaged. match='any' (default) matches a contact with ANY call in those outcomes; match='last' considers only the most recent call. Contacts flagged doNotCall/unsubscribed are excluded unless includeUnreachable=true. Read-only, spends no credits. Returns ICP-relevant fields (company, jobTitle, seniority, department, country, score, lifecycleStage) plus lastOutcome and lastCallAt.
+Find the contacts whose calls reached a given set of outcomes, e.g. who converted (sale), showed interest, or booked a meeting. match='any' (default) matches a contact with ANY call in those outcomes; match='last' considers only the most recent call. Contacts flagged doNotCall/unsubscribed are excluded unless includeUnreachable=true. Read-only, spends no credits. Returns the fields that describe who buys or engages (company, jobTitle, seniority, department, country, score, lifecycleStage) plus lastOutcome and lastCallAt.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
 - Hints: readOnly true, destructive false, idempotent true, openWorld false.
 
-| Parameter            | Type                                                                                                                                                                            | Required | Constraints                 | Description                                                                                                                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `outcomes`           | array of "meeting_booked", "sale", "interested", "follow_up", "callback_scheduled", "not_interested", "no_answer", "no_conversation", "voicemail", "wrong_number", "gatekeeper" | yes      | min items 1; max items 11   | Call outcomes that mark conversion or engagement, e.g. ["sale","interested","meeting_booked"]. A contact matches when one of its calls reached any of these outcomes. Use this to learn the real ICP from who already bought or engaged. |
-| `match`              | "any", "last"                                                                                                                                                                   | no       |                             | "any" (default): the contact had ANY call with one of these outcomes. "last": only the contact's most recent call is considered.                                                                                                         |
-| `includeUnreachable` | boolean                                                                                                                                                                         | no       |                             | By default contacts flagged doNotCall or unsubscribed are excluded. Set true to include them.                                                                                                                                            |
-| `page`               | integer                                                                                                                                                                         | no       | min 1; max 9007199254740991 | 1-based page number. Defaults to 1.                                                                                                                                                                                                      |
-| `limit`              | integer                                                                                                                                                                         | no       | min 1; max 50               | Page size. Defaults to 10, max 50.                                                                                                                                                                                                       |
+| Parameter            | Type                                                                                                                                                                            | Required | Constraints                 | Description                                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outcomes`           | array of "meeting_booked", "sale", "interested", "follow_up", "callback_scheduled", "not_interested", "no_answer", "no_conversation", "voicemail", "wrong_number", "gatekeeper" | yes      | min items 1; max items 11   | Call outcomes that mark conversion or engagement, e.g. ["sale","interested","meeting_booked"]. A contact matches when one of its calls reached any of these outcomes. |
+| `match`              | "any", "last"                                                                                                                                                                   | no       |                             | "any" (default): the contact had ANY call with one of these outcomes. "last": only the contact's most recent call is considered.                                      |
+| `includeUnreachable` | boolean                                                                                                                                                                         | no       |                             | By default contacts flagged doNotCall or unsubscribed are excluded. Set true to include them.                                                                         |
+| `page`               | integer                                                                                                                                                                         | no       | min 1; max 9007199254740991 | 1-based page number. Defaults to 1.                                                                                                                                   |
+| `limit`              | integer                                                                                                                                                                         | no       | min 1; max 50               | Page size. Defaults to 10, max 50.                                                                                                                                    |
 
 ## create_contact
 
@@ -204,23 +204,23 @@ Patch fields on an existing contact. Only provided fields are changed. Verifies 
 
 **Delete contact** — operation `contacts.delete`, matrix row CT-6.
 
-Soft-delete a contact (sets deletedAt). DESTRUCTIVE — requires strict double-confirmation: (1) confirm must be the literal boolean true, and (2) confirmPhoneNumber must exactly match the contact's stored phoneNumber in E.164. Always fetch the contact with get_contact first and read the phoneNumber back to the human user for explicit approval before calling this tool. Never auto-confirm without a clear human ask.
+Soft-delete a contact (sets deletedAt). DESTRUCTIVE: requires two confirmations. confirm must be the literal boolean true, the user's explicit approval, and confirmPhoneNumber must exactly match the contact's stored phoneNumber in E.164.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: `confirm: true` plus a value read back to the person. Repeat: natural. Spends: none.
 - Hints: readOnly false, destructive true, idempotent true, openWorld false.
 
-| Parameter            | Type          | Required | Constraints                                                | Description                                                                                                                                                                   |
-| -------------------- | ------------- | -------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contactId`          | string (uuid) | yes      |                                                            | UUID of the contact to delete (soft delete — sets deletedAt).                                                                                                                 |
-| `confirm`            | true          | yes      |                                                            | Must be the literal boolean true. Forces the model to make deletion explicit; do not pass true unless the human user has unambiguously asked to delete this specific contact. |
-| `confirmPhoneNumber` | string        | yes      | min length 3; max length 20; pattern `^\\+[1-9]\\d{1,14}$` | Must EXACTLY match the contact's stored phoneNumber (E.164). Fetch it with get_contact first — this guard prevents deleting the wrong contact.                                |
+| Parameter            | Type          | Required | Constraints                                                | Description                                                                                                  |
+| -------------------- | ------------- | -------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `contactId`          | string (uuid) | yes      |                                                            | UUID of the contact to delete (soft delete — sets deletedAt).                                                |
+| `confirm`            | true          | yes      |                                                            | Must be the literal boolean true: the user's explicit approval to delete this specific contact.              |
+| `confirmPhoneNumber` | string        | yes      | min length 3; max length 20; pattern `^\\+[1-9]\\d{1,14}$` | Must EXACTLY match the contact's stored phoneNumber (E.164). This guard prevents deleting the wrong contact. |
 
 ## list_calls
 
 **List calls** — operation `calls.list`, matrix row CL-1.
 
-List the user's (or organization's) calls with their FULL detail: who was called, direction, status, when it happened, how long it lasted, the logged outcome and note, plus the call transcription and the recording URL when available. Filter by contactId (resolve it with search_contacts first), outcome, status, campaign (campaignId='none' isolates calls made outside any campaign), or a created-at date range. Newest first. Read-only and spends no credits. Cost and low-level telephony fields are intentionally not returned.
+List the user's (or organization's) calls with their FULL detail: who was called, direction, status, when it happened, how long it lasted, the logged outcome and note, plus the call transcription and the recording URL when available. Filter by contactId, outcome, status, campaign (campaignId='none' isolates calls made outside any campaign), or a created-at date range. Newest first. Read-only and spends no credits. Cost and low-level telephony fields are intentionally not returned.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -228,7 +228,7 @@ List the user's (or organization's) calls with their FULL detail: who was called
 
 | Parameter    | Type                                                                                                                                                                            | Required | Constraints                                                                                                                                                                                                                                                                                                                                        | Description                                                                                                                                                               |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contactId`  | string (uuid)                                                                                                                                                                   | no       |                                                                                                                                                                                                                                                                                                                                                    | Filter to a single contact's calls. Resolve the contactId with search_contacts first when the user names a person.                                                        |
+| `contactId`  | string (uuid)                                                                                                                                                                   | no       |                                                                                                                                                                                                                                                                                                                                                    | Only this contact's calls: the contact's UUID, as returned by search_contacts.                                                                                            |
 | `outcome`    | array of "meeting_booked", "sale", "interested", "follow_up", "callback_scheduled", "not_interested", "no_answer", "no_conversation", "voicemail", "wrong_number", "gatekeeper" | no       | min items 1                                                                                                                                                                                                                                                                                                                                        | Only return calls whose logged outcome is one of these (e.g. ["sale","interested"]).                                                                                      |
 | `status`     | array of "pending", "ringing", "answered", "recording", "completed", "failed"                                                                                                   | no       | min items 1                                                                                                                                                                                                                                                                                                                                        | Only return calls in these states (e.g. ["completed"]). Most past calls are "completed".                                                                                  |
 | `dateFrom`   | string (date-time)                                                                                                                                                              | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` | ISO-8601 datetime (with timezone). Only calls created at or after this.                                                                                                   |
@@ -241,7 +241,7 @@ List the user's (or organization's) calls with their FULL detail: who was called
 
 **List dispositions** — operation `dispositions.list`, matrix row CL-5.
 
-List the workspace's dispositions — the outcomes its people pick after a call, such as 'Demo booked' or 'Wrong person' — each with the canonical outcome it maps to. Pass an id to log_call_outcome as dispositionId. isDefault marks the ones the dialer offers by default. Read-only.
+List the workspace's dispositions — the outcomes its people pick after a call, such as 'Demo booked' or 'Wrong person' — each with its id and the canonical outcome it maps to. isDefault marks the ones the dialer offers by default. Read-only.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -253,7 +253,7 @@ No parameters.
 
 **Log call outcome** — operation `outcomes.log`, matrix row CL-4.
 
-Record the outcome of a past call (e.g. meeting_booked, interested, voicemail). Use after the user describes how a call went. Pass a dispositionId from list_dispositions to record one of the workspace's own dispositions — the outcome is then the one it maps to — or a canonical outcome. The call must belong to the current user/organization.
+Record the outcome of a past call. Use this after the user describes how a call went. Takes a canonical outcome (e.g. meeting_booked, interested, voicemail) or the dispositionId of one of the workspace's own dispositions, which records the outcome it maps to. The call must belong to the current user/organization.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: none. Repeat: natural. Spends: none.
@@ -332,7 +332,7 @@ Create a Ringee call session: a queue of contacts/phone numbers to call. Returns
 
 **Get call session** — operation `sessions.get`, matrix row SS-2.
 
-Fetch a call session's safe metadata (status, counts, expiration) — does NOT expose the raw magic-link token. Use this to check progress or whether a session is still valid.
+Fetch a call session's safe metadata (status, counts, expiration): its progress and whether it is still valid. Does NOT expose the raw magic-link token.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -379,7 +379,7 @@ Revoke a call session. Past calls are preserved (no destructive delete) but the 
 
 **Search leads** — operation `leads.search`, matrix row LD-1.
 
-Prospect new leads via the user's connected enrichment provider (Apollo or Prospeo). Results are NOT contacts yet — they are candidates. To turn them into Ringee contacts, either call reveal_lead (to also unlock email/phone) or import_leads_as_contacts. Returns a jobId you must pass to those follow-up tools. Provider auto-selected if omitted (Apollo preferred when both are connected).
+Prospect new leads via the user's connected enrichment provider (Apollo or Prospeo). Results are candidates, NOT contacts: they enter the directory only when revealed or imported. Returns the candidates and the jobId that identifies this search. Provider auto-selected if omitted (Apollo preferred when both are connected).
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: none. Repeat: safe. Spends: may use the customer's provider allowance.
@@ -410,7 +410,7 @@ Prospect new leads via the user's connected enrichment provider (Apollo or Prosp
 
 **Reveal lead** — operation `leads.reveal`, matrix row LD-2.
 
-Reveal email (and optionally mobile phone) for a single candidate from a previous search_leads job. Also upserts a Contact in Ringee with the revealed data so the lead is immediately callable. Spends no Ringee credits, but consumes the enrichment provider's credits — only call when the user has explicitly chosen this lead.
+Reveal email (and optionally mobile phone) for a single candidate from a previous search_leads job, one the user has explicitly chosen. Also upserts a Contact in Ringee with the revealed data so the lead is immediately callable. Spends no Ringee credits, but consumes the enrichment provider's credits.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: a person confirms first. Repeat: none. Spends: the customer's enrichment credits.
@@ -426,7 +426,7 @@ Reveal email (and optionally mobile phone) for a single candidate from a previou
 
 **Import leads as contacts** — operation `leads.import`, matrix row LD-3.
 
-Bulk-import selected candidates from a search_leads job as Ringee contacts. Skips candidates already present (phone-number dedup). Does NOT reveal hidden emails/phones — use reveal_lead first if you need contact info unlocked. Returns counts and the new contact ids.
+Bulk-import selected candidates from a search_leads job as Ringee contacts. Skips candidates already present (phone-number dedup). Does NOT reveal hidden emails/phones. Returns counts and the new contact ids.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: a person confirms first. Repeat: natural. Spends: none.
@@ -442,7 +442,7 @@ Bulk-import selected candidates from a search_leads job as Ringee contacts. Skip
 
 **List campaigns** — operation `campaigns.list`, matrix row CP-1.
 
-List the organization's outbound campaigns with their status and lead count. Campaigns only exist in an organization workspace. Organization admins see every campaign; members see only the ones they're assigned to. Use this to resolve a campaignId before any other campaign tool.
+List the organization's outbound campaigns with their id, status and lead count. Campaigns only exist in an organization workspace. Organization admins see every campaign; members see only the ones they're assigned to.
 
 - Workspace: organization only; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -465,9 +465,9 @@ Fetch one campaign's full configuration: status, dialer mode, working hours/time
 - Confirmation: none. Repeat: safe. Spends: none.
 - Hints: readOnly true, destructive false, idempotent true, openWorld false.
 
-| Parameter    | Type          | Required | Constraints | Description                                                 |
-| ------------ | ------------- | -------- | ----------- | ----------------------------------------------------------- |
-| `campaignId` | string (uuid) | yes      |             | UUID of the campaign. Resolve it with list_campaigns first. |
+| Parameter    | Type          | Required | Constraints | Description                                          |
+| ------------ | ------------- | -------- | ----------- | ---------------------------------------------------- |
+| `campaignId` | string (uuid) | yes      |             | UUID of the campaign, as returned by list_campaigns. |
 
 ## update_campaign_status
 
@@ -520,7 +520,7 @@ Add leads to a campaign. Each entry creates a Contact (or reuses the existing on
 
 **Delete campaign lead** — operation `campaigns.leads.delete`, matrix row CP-6.
 
-Remove one lead from a campaign. DESTRUCTIVE: the lead's call attempts and campaign callbacks go with it (the Contact and its call history are preserved). A lead that is currently locked/dialing/in a call cannot be removed. Requires confirm=true; always read the contact's name and phone back to the user first. Organization admins only.
+Remove one lead from a campaign. DESTRUCTIVE: the lead's call attempts and campaign callbacks go with it (the Contact and its call history are preserved). A lead that is currently locked/dialing/in a call cannot be removed. Requires confirm=true, the user's explicit approval. Organization admins only.
 
 - Workspace: organization only; least authority: admin.
 - Confirmation: `confirm: true`. Repeat: natural. Spends: none.
@@ -529,7 +529,7 @@ Remove one lead from a campaign. DESTRUCTIVE: the lead's call attempts and campa
 | Parameter    | Type          | Required | Constraints | Description                                                                                                                                   |
 | ------------ | ------------- | -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `campaignId` | string (uuid) | yes      |             |                                                                                                                                               |
-| `leadId`     | string (uuid) | yes      |             | UUID of the CampaignLead row (NOT the contact id). Get it from list_campaign_leads.                                                           |
+| `leadId`     | string (uuid) | yes      |             | UUID of the campaign lead (NOT the contact id), as returned by list_campaign_leads.                                                           |
 | `confirm`    | boolean       | yes      |             | Must be the literal boolean true. Removing a lead also deletes its call attempts and callbacks for this campaign. The Contact itself is kept. |
 
 ## get_campaign_analytics
@@ -643,22 +643,22 @@ Suppress one or more phone numbers: every future dial to them from this workspac
 
 **Remove from DNC** — operation `dnc.remove`, matrix row DN-4.
 
-Release a number from the do-not-call list so it can be dialed again. DESTRUCTIVE for compliance: only do this when the user explicitly asked for that specific number. Requires confirm=true. Confirm the number with list_dnc first and read it back to the user.
+Release a number from the do-not-call list so it can be dialed again. DESTRUCTIVE for compliance. Requires confirm=true, the user's explicit request for that specific number.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: `confirm: true`. Repeat: natural. Spends: none.
 - Hints: readOnly false, destructive true, idempotent true, openWorld false.
 
-| Parameter     | Type    | Required | Constraints                                                | Description                                                                                                                        |
-| ------------- | ------- | -------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `phoneNumber` | string  | yes      | min length 3; max length 20; pattern `^\\+[1-9]\\d{1,14}$` | The suppressed number to release, E.164. Use list_dnc to confirm it first.                                                         |
-| `confirm`     | boolean | yes      |                                                            | Must be the literal boolean true. Releasing a number makes it callable again — only do this when the user explicitly asked for it. |
+| Parameter     | Type    | Required | Constraints                                                | Description                                                                                       |
+| ------------- | ------- | -------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `phoneNumber` | string  | yes      | min length 3; max length 20; pattern `^\\+[1-9]\\d{1,14}$` | The suppressed number to release, E.164.                                                          |
+| `confirm`     | boolean | yes      |                                                            | Must be the literal boolean true: the user's explicit request to make this number callable again. |
 
 ## list_ai_pipelines
 
 **List AI pipelines** — operation `pipelines.list`, matrix row AP-1.
 
-List the AI analysis pipelines available to this workspace (e.g. follow-up recommendations, objection intelligence) with, for each one, how many contexts have it enabled, how many actions are pending and how many new calls are eligible since the last run. Start here, then read one pipeline with get_ai_pipeline_results. Organization admins only.
+List the AI analysis pipelines available to this workspace (e.g. follow-up recommendations, objection intelligence) with, for each one, how many contexts have it enabled, how many actions are pending and how many new calls are eligible since the last run. Organization admins only.
 
 - Workspace: personal or organization; least authority: admin.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -678,7 +678,7 @@ Read one AI pipeline's analysis for one context. A context is either a single ca
 
 | Parameter     | Type                                                                         | Required | Constraints | Description                                                                                                                                                                                    |
 | ------------- | ---------------------------------------------------------------------------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pipeline`    | "follow_up_recommendations", "script_optimization", "objection_intelligence" | yes      |             | Which pipeline's analysis to read. See list_ai_pipelines.                                                                                                                                      |
+| `pipeline`    | "follow_up_recommendations", "script_optimization", "objection_intelligence" | yes      |             | Which pipeline's analysis to read, as listed by list_ai_pipelines.                                                                                                                             |
 | `contextType` | "campaign", "organization_outside_campaign", "personal"                      | yes      |             | Which slice of data the pipeline analysed: one 'campaign', the organization's calls outside campaigns, or a freelancer's 'personal' calls. Each context is analysed and enabled independently. |
 | `campaignId`  | string (uuid)                                                                | no       |             | Required when contextType is 'campaign'.                                                                                                                                                       |
 | `status`      | "pending", "completed", "dismissed", "snoozed"                               | no       |             | Filter the resulting actions by state. Defaults to pending.                                                                                                                                    |
@@ -741,7 +741,7 @@ List structured qualification results and contacts with score, status or classif
 
 **List AI voice agents** — operation `voiceAgents.list`, matrix row VA-1.
 
-List the workspace's AI voice agents — the pre-built agents that call a person and hold a conversation. Returns each agent's id, name, type, status, how many calls it has placed and the number it calls from, plus the variables its type accepts and the numbers this workspace can call from. Resolve an agentId here before calling start_ai_voice_agent_call.
+List the workspace's AI voice agents — the pre-built agents that call a person and hold a conversation. Returns each agent's id, name, type, status, how many calls it has placed and the number it calls from, plus the variables its type accepts and the numbers this workspace can call from.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -755,7 +755,7 @@ List the workspace's AI voice agents — the pre-built agents that call a person
 
 **Start an AI voice agent call** — operation `voiceAgents.call`, matrix row VA-4.
 
-Have an AI voice agent call a phone number and hold the conversation it was built for — booking a meeting, or delivering a reminder and finding out where the person stands. Returns immediately with a call id; the conversation happens asynchronously. Read the transcript, summary, outcome and any extracted data afterwards with get_ai_voice_agent_call. This places a real billed phone call, so confirm with the human first.
+Have an AI voice agent call a phone number and hold the conversation it was built for — booking a meeting, or delivering a reminder and finding out where the person stands. Places a real billed phone call and requires the user's explicit approval. Returns immediately with a call id; the conversation happens asynchronously, and its transcript, summary, outcome and extracted data are available after it ends.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: a person confirms first. Repeat: key. Spends: Ringee credits.
@@ -774,22 +774,22 @@ Have an AI voice agent call a phone number and hold the conversation it was buil
 
 **Cancel a queued AI voice agent call** — operation `voiceAgents.cancelCall`, matrix row VA-6.
 
-Cancel an AI voice agent call while it is queued and has not been dialed. Read the call with get_ai_voice_agent_call first and confirm with the human. A call already dialing, cancelled or expired cannot be cancelled here.
+Cancel an AI voice agent call while it is queued and has not been dialed. A call already dialing, cancelled or expired cannot be cancelled. Requires confirm=true, the user's explicit approval.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: `confirm: true`. Repeat: natural. Spends: none.
 - Hints: readOnly false, destructive true, idempotent true, openWorld false.
 
-| Parameter | Type          | Required | Constraints | Description                                                       |
-| --------- | ------------- | -------- | ----------- | ----------------------------------------------------------------- |
-| `callId`  | string (uuid) | yes      |             | UUID of the queued AI voice agent call to cancel.                 |
-| `confirm` | true          | yes      |             | Confirm cancelling this queued call after the human requested it. |
+| Parameter | Type          | Required | Constraints | Description                                                            |
+| --------- | ------------- | -------- | ----------- | ---------------------------------------------------------------------- |
+| `callId`  | string (uuid) | yes      |             | UUID of the queued AI voice agent call to cancel.                      |
+| `confirm` | true          | yes      |             | Must be true: the user's explicit approval to cancel this queued call. |
 
 ## get_ai_voice_agent_call
 
 **Get an AI voice agent call** — operation `voiceAgents.callResult`, matrix row VA-5.
 
-Read the result of an AI voice agent call: its telephony status, the outcome the conversation reached, a summary, and any custom data the agent was configured to extract. Poll this after start_ai_voice_agent_call — analysis lands shortly after the call ends.
+Read the result of an AI voice agent call: its telephony status, the outcome the conversation reached, a summary, and any custom data the agent was configured to extract. The analysis is available shortly after the call ends.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -830,17 +830,17 @@ Find or create a contact by E.164 phone number in the current workspace. On an e
 
 **Add contact note** — operation `contacts.addNote`, matrix row CT-8.
 
-Append a note to an existing contact in the current workspace. Resolve the contact with search_contacts or get_contact first. Returns the note's id, contactId, content and createdAt. Each successful call adds a note.
+Append a note to an existing contact in the current workspace. Returns the note's id, contactId, content and createdAt. Each successful call adds a note.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: none. Repeat: none. Spends: none.
 - Hints: readOnly false, destructive false, idempotent false, openWorld false.
 - Webhook events: `note.created`.
 
-| Parameter   | Type          | Required | Constraints                    | Description                                                                   |
-| ----------- | ------------- | -------- | ------------------------------ | ----------------------------------------------------------------------------- |
-| `contactId` | string (uuid) | yes      |                                | UUID of the contact. Use search_contacts first if you only have a phone/name. |
-| `content`   | string        | yes      | max length 2000; pattern `\\S` | Note text to append to the contact.                                           |
+| Parameter   | Type          | Required | Constraints                    | Description                                          |
+| ----------- | ------------- | -------- | ------------------------------ | ---------------------------------------------------- |
+| `contactId` | string (uuid) | yes      |                                | UUID of the contact, as returned by search_contacts. |
+| `content`   | string        | yes      | max length 2000; pattern `\\S` | Note text to append to the contact.                  |
 
 ## who_am_i
 
@@ -1054,29 +1054,29 @@ No parameters.
 
 **Search calls** — operation `calls.list`, matrix row CL-1.
 
-List calls like list_calls, with one more filter: agentId keeps the calls of one AI voice agent, of any AI voice agent, or only people's calls. Use it when the question depends on who made the calls. Read-only and spends no credits.
+List calls by who made them: agentId keeps the calls of one AI voice agent, of any AI voice agent, or only people's calls. Also filters by contact, outcome, status, campaign and date. Returns each call's outcome, timing, transcription and recording URL when available. Read-only and spends no credits.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
 - Hints: readOnly true, destructive false, idempotent true, openWorld false.
 
-| Parameter    | Type                                                                                                                                                                            | Required | Constraints                                                                                                                                                                                                                                                                                                                                        | Description                                                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `contactId`  | string (uuid)                                                                                                                                                                   | no       |                                                                                                                                                                                                                                                                                                                                                    | Filter to a single contact's calls. Resolve the contactId with search_contacts first when the user names a person. |
-| `outcome`    | array of "meeting_booked", "sale", "interested", "follow_up", "callback_scheduled", "not_interested", "no_answer", "no_conversation", "voicemail", "wrong_number", "gatekeeper" | no       | min items 1; max items 11                                                                                                                                                                                                                                                                                                                          |                                                                                                                    |
-| `status`     | array of "pending", "ringing", "answered", "recording", "completed", "failed"                                                                                                   | no       | min items 1; max items 6                                                                                                                                                                                                                                                                                                                           |                                                                                                                    |
-| `dateFrom`   | string (date-time)                                                                                                                                                              | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` | ISO-8601 datetime (with timezone). Only calls created at or after this.                                            |
-| `dateTo`     | string (date-time)                                                                                                                                                              | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` | ISO-8601 datetime (with timezone). Only calls created at or before this.                                           |
-| `campaignId` | string (uuid) or "none"                                                                                                                                                         | no       |                                                                                                                                                                                                                                                                                                                                                    |                                                                                                                    |
-| `page`       | integer                                                                                                                                                                         | no       | min 1; max 21474837                                                                                                                                                                                                                                                                                                                                |                                                                                                                    |
-| `limit`      | integer                                                                                                                                                                         | no       | min 1; max 50                                                                                                                                                                                                                                                                                                                                      | Page size. Defaults to 10, max 50.                                                                                 |
-| `agentId`    | string (uuid) or "any", "none"                                                                                                                                                  | no       |                                                                                                                                                                                                                                                                                                                                                    | AI voice agent id, any AI voice agent, or none for people's calls.                                                 |
+| Parameter    | Type                                                                                                                                                                            | Required | Constraints                                                                                                                                                                                                                                                                                                                                        | Description                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `contactId`  | string (uuid)                                                                                                                                                                   | no       |                                                                                                                                                                                                                                                                                                                                                    | Only this contact's calls: the contact's UUID, as returned by search_contacts. |
+| `outcome`    | array of "meeting_booked", "sale", "interested", "follow_up", "callback_scheduled", "not_interested", "no_answer", "no_conversation", "voicemail", "wrong_number", "gatekeeper" | no       | min items 1; max items 11                                                                                                                                                                                                                                                                                                                          |                                                                                |
+| `status`     | array of "pending", "ringing", "answered", "recording", "completed", "failed"                                                                                                   | no       | min items 1; max items 6                                                                                                                                                                                                                                                                                                                           |                                                                                |
+| `dateFrom`   | string (date-time)                                                                                                                                                              | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` | ISO-8601 datetime (with timezone). Only calls created at or after this.        |
+| `dateTo`     | string (date-time)                                                                                                                                                              | no       | pattern `^(?:(?:\\d\\d[2468][048]\|\\d\\d[13579][26]\|\\d\\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\\d\|30)\|(?:02)-(?:0[1-9]\|1\\d\|2[0-8])))T(?:(?:[01]\\d\|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z\|([+-](?:[01]\\d\|2[0-3]):[0-5]\\d)))$` | ISO-8601 datetime (with timezone). Only calls created at or before this.       |
+| `campaignId` | string (uuid) or "none"                                                                                                                                                         | no       |                                                                                                                                                                                                                                                                                                                                                    |                                                                                |
+| `page`       | integer                                                                                                                                                                         | no       | min 1; max 21474837                                                                                                                                                                                                                                                                                                                                |                                                                                |
+| `limit`      | integer                                                                                                                                                                         | no       | min 1; max 50                                                                                                                                                                                                                                                                                                                                      | Page size. Defaults to 10, max 50.                                             |
+| `agentId`    | string (uuid) or "any", "none"                                                                                                                                                  | no       |                                                                                                                                                                                                                                                                                                                                                    | AI voice agent id, any AI voice agent, or none for people's calls.             |
 
 ## query_call_analytics
 
 **Query call analytics** — operation `analytics.calls`, matrix row AN-1.
 
-The numbers of get_call_analytics with two more inputs: agentId restricts them to one AI voice agent, any AI voice agent or people's calls, and utcOffset makes date presets follow the user's day instead of UTC's. Use it when either one matters. Read-only.
+Call volume, answer rate, outcomes and conversion/meeting rates by who made the calls: agentId restricts them to one AI voice agent, any AI voice agent or people's calls. With utcOffset, date presets follow the user's day instead of UTC's. Rates are already percentages (0-100). Read-only.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -1099,7 +1099,7 @@ The numbers of get_call_analytics with two more inputs: agentId restricts them t
 
 **Search AI voice agents** — operation `voiceAgents.list`, matrix row VA-1.
 
-List AI voice agents one page at a time, optionally of a single type. Use it instead of list_ai_voice_agents when the workspace has many agents or only one type matters. Read-only.
+List AI voice agents one page at a time, optionally of a single type: lead qualification, appointment booking, reminders or receptionist. Read-only.
 
 - Workspace: personal or organization; least authority: member.
 - Confirmation: none. Repeat: safe. Spends: none.
@@ -1160,7 +1160,7 @@ Get the details of a Ringee meeting that is visible to the caller.
 
 **Cancel meeting** — operation `meetings.update`, matrix row MT-3.
 
-Cancel a meeting and withdraw its external calendar event when present.
+Cancel a meeting and withdraw its external calendar event when present. Requires confirm=true, the user's explicit approval.
 
 - Workspace: personal or organization; least authority: member; a member reads only their own rows.
 - Confirmation: `confirm: true`. Repeat: natural. Spends: none.
