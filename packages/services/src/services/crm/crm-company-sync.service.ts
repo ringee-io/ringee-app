@@ -34,15 +34,12 @@ export class CrmCompanySyncService {
       throw new Error(`${connection.provider} does not support fetchCompany`);
     }
 
-    const decrypted = await this.connections.getValidCredentials(connection);
-    const creds = {
-      accessToken: decrypted.accessToken,
-      refreshToken: decrypted.refreshToken,
-      accountId: connection.externalAccountId,
-      connectionId: connection.id,
-    };
-
-    const result = await provider.fetchCompany(creds, externalId);
+    await this.connections.assertAccess(ctx, connection);
+    const fetchCompany = provider.fetchCompany.bind(provider);
+    const result = await this.connections.runWithFreshCredentials(
+      connection,
+      (credentials) => fetchCompany(credentials, externalId),
+    );
     return this.upsertCompany(connection, result, ctx);
   }
 
@@ -77,22 +74,30 @@ export class CrmCompanySyncService {
       return { companyId: existing.id, created: false };
     }
 
-    const company = await this.companyRepo.create(ctx, {
-      name: result.name,
-      domain: result.domain,
-      industry: result.industry,
-      size: result.size,
-      phone: result.phone,
-      website: result.website,
-      source: `crm:${connection.provider}`,
-      crmMetadata: {
-        lastSyncedFrom: connection.provider,
+    const { company, created } = await this.companyRepo.createWithCrmLink(
+      ctx,
+      {
+        name: result.name,
+        domain: result.domain,
+        industry: result.industry,
+        size: result.size,
+        phone: result.phone,
+        website: result.website,
+        source: `crm:${connection.provider}`,
+        crmMetadata: {
+          lastSyncedFrom: connection.provider,
+          externalId: result.company.externalId,
+        },
+      },
+      {
+        connectionId: connection.id,
+        provider: connection.provider,
         externalId: result.company.externalId,
       },
-    });
-
+    );
+    if (!created) await this.updateExisting(ctx, company.id, result);
     await this.touchLink(connection, result, company.id);
-    return { companyId: company.id, created: true };
+    return { companyId: company.id, created };
   }
 
   async linkContactToCompany(

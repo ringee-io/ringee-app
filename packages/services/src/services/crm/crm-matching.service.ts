@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import {
   CrmCallSyncRepository,
   CrmConnection,
@@ -7,7 +7,6 @@ import {
   CrmOutboxRepository,
 } from "@ringee/database";
 import {
-  CrmError,
   CrmProviderRegistry,
   CrmRecordMatch,
   CrmRecordRef,
@@ -16,6 +15,7 @@ import {
   OwnershipContext,
 } from "@ringee/platform";
 import { CrmConnectionService } from "./crm-connection.service";
+import type { CrmCallLogSnapshot } from "./crm-call-log.service";
 
 const MATCH_CACHE_TTL_MS = 60 * 1000;
 
@@ -27,8 +27,6 @@ export type ResolvedMatch = {
 
 @Injectable()
 export class CrmMatchingService {
-  private readonly logger = new Logger(CrmMatchingService.name);
-
   constructor(
     private readonly registry: CrmProviderRegistry,
     private readonly linkRepo: CrmContactLinkRepository,
@@ -80,31 +78,11 @@ export class CrmMatchingService {
     }
 
     const provider = this.registry.get(connection.provider);
-    const decrypted = await this.connections.getValidCredentials(connection);
-
-    let candidates: CrmRecordMatch[];
-    try {
-      candidates = await provider.searchByPhone(
-        {
-          accessToken: decrypted.accessToken,
-          refreshToken: decrypted.refreshToken,
-          accountId: connection.externalAccountId,
-          connectionId: connection.id,
-        },
-        phoneE164,
-        { limit: 10 },
-      );
-    } catch (err) {
-      if (err instanceof CrmError && err.code === "AUTH_EXPIRED") {
-        throw err;
-      }
-      this.logger.warn(
-        `match lookup failed for ${connection.provider} phone=${phoneE164}: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      );
-      return { link: null, candidates: [], phoneE164 };
-    }
+    const candidates = await this.connections.runWithFreshCredentials(
+      connection,
+      (credentials) =>
+        provider.searchByPhone(credentials, phoneE164, { limit: 10 }),
+    );
 
     await this.redis.set(cacheKey, candidates, MATCH_CACHE_TTL_MS);
     return this.fromCandidates(connection, phoneE164, candidates, contactId);
@@ -194,24 +172,34 @@ export class CrmMatchingService {
       throw new Error("sync is not in needs_resolution status");
     }
 
-    const payload = sync.payloadSnapshot as Record<string, unknown>;
-    const phoneE164 = (payload.to as string) ?? (payload.from as string);
+    const payload = sync.payloadSnapshot as unknown as CrmCallLogSnapshot;
+    const phoneE164 =
+      payload.matchPendingPhone ??
+      payload.needsPersonCreation?.phoneE164 ??
+      (payload.direction === "inbound" ? payload.from : payload.to);
 
     await this.linkRepo.upsertLink({
       connectionId: sync.connectionId,
       provider: sync.provider,
       externalId: chosenExternalId,
       externalType: chosenExternalType,
-      phoneNumberE164: normalizePhoneE164(phoneE164) ?? phoneE164,
+      phoneNumberE164: normalizePhoneE164(phoneE164),
       matchConfidence: "user_resolved",
     });
 
-    (payload as Record<string, unknown>).linkedRecords = [
-      { externalId: chosenExternalId, externalType: chosenExternalType },
-    ];
-    (payload as Record<string, unknown>).needsPersonCreation = null;
-
-    await this.syncRepo.markStatus(sync.id, "pending", null);
+    const resolved = await this.syncRepo.mergeSnapshot(
+      sync.id,
+      {
+        linkedRecords: [
+          { externalId: chosenExternalId, externalType: chosenExternalType },
+        ],
+        needsPersonCreation: null,
+        matchPendingPhone: null,
+      },
+      ["needs_resolution"],
+      { nextStatus: "pending" },
+    );
+    if (!resolved) return;
 
     await this.outbox.enqueue({
       connectionId: sync.connectionId,

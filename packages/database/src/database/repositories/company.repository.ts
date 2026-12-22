@@ -8,6 +8,19 @@ function normalizeCompanyName(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+type CompanyCreateData = {
+  name: string;
+  domain?: string | null;
+  industry?: string | null;
+  size?: string | null;
+  phone?: string | null;
+  website?: string | null;
+  linkedinUrl?: string | null;
+  source?: string | null;
+  crmMetadata?: Record<string, unknown> | null;
+  customFields?: Record<string, unknown> | null;
+};
+
 @Injectable()
 export class CompanyRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -131,20 +144,10 @@ export class CompanyRepository {
 
   create(
     ctx: OwnershipContext,
-    data: {
-      name: string;
-      domain?: string | null;
-      industry?: string | null;
-      size?: string | null;
-      phone?: string | null;
-      website?: string | null;
-      linkedinUrl?: string | null;
-      source?: string | null;
-      crmMetadata?: Record<string, unknown> | null;
-      customFields?: Record<string, unknown> | null;
-    },
+    data: CompanyCreateData,
+    tx: Prisma.TransactionClient = this.prisma,
   ): Promise<Company> {
-    return this.prisma.company.create({
+    return tx.company.create({
       data: {
         name: data.name,
         normalizedName: normalizeCompanyName(data.name),
@@ -164,6 +167,45 @@ export class CompanyRepository {
         userId: ctx.userId,
         organizationId: ctx.organizationId ?? null,
       },
+    });
+  }
+
+  async createWithCrmLink(
+    ctx: OwnershipContext,
+    data: CompanyCreateData,
+    identity: Pick<
+      Prisma.CrmCompanyLinkUncheckedCreateInput,
+      "connectionId" | "provider" | "externalId"
+    >,
+  ): Promise<{ company: Company; created: boolean }> {
+    return this.prisma.$transaction(async (tx) => {
+      const link = await tx.crmCompanyLink.upsert({
+        where: {
+          connectionId_externalType_externalId: {
+            connectionId: identity.connectionId,
+            externalType: "company",
+            externalId: identity.externalId,
+          },
+        },
+        create: { ...identity, externalType: "company" },
+        update: { updatedAt: new Date() },
+      });
+      if (link.companyId) {
+        const company = await tx.company.findFirstOrThrow({
+          where: {
+            ...buildOwnershipFilter(ctx),
+            id: link.companyId,
+            deletedAt: null,
+          },
+        });
+        return { company, created: false };
+      }
+      const company = await this.create(ctx, data, tx);
+      await tx.crmCompanyLink.update({
+        where: { id: link.id },
+        data: { companyId: company.id },
+      });
+      return { company, created: true };
     });
   }
 

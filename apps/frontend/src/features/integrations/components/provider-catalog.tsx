@@ -21,22 +21,33 @@ import { useOrganization } from '@clerk/nextjs';
 import { Plus, Sparkles, Users, User } from 'lucide-react';
 import Image from 'next/image';
 import { useState } from 'react';
-import type { CrmProviderType } from '../types/crm';
+import type { CrmAuthorize, CrmProviderType } from '../types/crm';
 import { PROVIDER_META } from '../types/crm';
 import { OdooConnectDialog } from './odoo-connect-dialog';
+import {
+  CrmConnectDialog,
+  needsCrmConnectionSettings
+} from './crm-connect-dialog';
 
 interface Props {
-  onConnect: (
-    provider: CrmProviderType,
-    scope: 'personal' | 'organization'
-  ) => void;
+  onConnect: CrmAuthorize;
   connectedProviders: CrmProviderType[];
   onReload?: () => void;
+  initialProvider?: CrmProviderType;
 }
 
 const PROVIDER_ORDER: CrmProviderType[] = [
-  'attio',
+  'pipedrive',
+  'gohighlevel',
   'hubspot',
+  'kommo',
+  'zoho',
+  'nocrm',
+  'capsule',
+  'monday',
+  'bitrix24',
+  'activecampaign',
+  'attio',
   'odoo_14_18',
   'odoo_19_plus',
   'salesforce'
@@ -45,7 +56,8 @@ const PROVIDER_ORDER: CrmProviderType[] = [
 export function ProviderCatalog({
   onConnect,
   connectedProviders,
-  onReload
+  onReload,
+  initialProvider
 }: Props) {
   return (
     <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
@@ -70,16 +82,22 @@ export function ProviderCatalog({
                   meta.color
                 )}
               >
-                <Image
-                  src={meta.logo}
-                  alt={`${meta.name} logo`}
-                  width={24}
-                  height={24}
-                  className={cn(
-                    'h-5 w-5 object-contain',
-                    meta.logoDarkInvert && 'dark:invert'
-                  )}
-                />
+                {meta.logo ? (
+                  <Image
+                    src={meta.logo}
+                    alt=''
+                    width={24}
+                    height={24}
+                    className={cn(
+                      'h-5 w-5 object-contain',
+                      meta.logoDarkInvert && 'dark:invert'
+                    )}
+                  />
+                ) : (
+                  <span aria-hidden='true' className='font-semibold'>
+                    {meta.name.slice(0, 1)}
+                  </span>
+                )}
               </div>
               <div className='flex-1'>
                 <div className='flex items-center gap-2'>
@@ -108,11 +126,18 @@ export function ProviderCatalog({
                     alreadyConnected={alreadyConnected}
                     onConnected={() => onReload?.()}
                   />
+                ) : needsCrmConnectionSettings(provider) ? (
+                  <CrmConnectDialog
+                    provider={provider}
+                    onConnected={() => onReload?.()}
+                    onAuthorize={onConnect}
+                  />
                 ) : (
                   <ConnectButton
                     provider={provider}
                     onConnect={onConnect}
                     alreadyConnected={alreadyConnected}
+                    initiallyOpen={initialProvider === provider}
                   />
                 )
               ) : (
@@ -131,7 +156,8 @@ export function ProviderCatalog({
 function ConnectButton({
   provider,
   onConnect,
-  alreadyConnected
+  alreadyConnected,
+  initiallyOpen
 }: {
   provider: CrmProviderType;
   onConnect: (
@@ -139,9 +165,10 @@ function ConnectButton({
     scope: 'personal' | 'organization'
   ) => void;
   alreadyConnected: boolean;
+  initiallyOpen: boolean;
 }) {
   const { organization } = useOrganization();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [scope, setScope] = useState<'personal' | 'organization'>(
     organization ? 'organization' : 'personal'
   );

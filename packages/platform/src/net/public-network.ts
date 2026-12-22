@@ -66,9 +66,9 @@ export class ResponseTooLargeError extends Error {
 const DEFAULT_MAX_BODY_BYTES = 1_000_000;
 
 export interface PublicRequestInit {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   headers?: Record<string, string>;
-  body?: string;
+  body?: string | Uint8Array;
   timeoutMs: number;
   /** Largest decoded body accepted; defaults to 1 MB. */
   maxBodyBytes?: number;

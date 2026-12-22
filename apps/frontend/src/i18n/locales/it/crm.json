@@ -1,4 +1,17 @@
 {
+  "pipedriveDialer": {
+    "title": "Tastierino Ringee",
+    "label": "Chiave pubblicabile di Ringee",
+    "connect": "Collega il tastierino",
+    "changeKey": "Cambia chiave",
+    "opening": "Apertura del tastierino…",
+    "checking": "Verifica della chiave pubblicabile…",
+    "badKey": "Impossibile connettersi con questa chiave pubblicabile. Controlla la chiave e riprova.",
+    "invalidKey": "Inserisci la chiave pubblicabile della tua integrazione Ringee.",
+    "endCall": "Termina la chiamata prima di cambiare la chiave.",
+    "reopen": "Aggiorna la pagina di Pipedrive e riapri il tastierino Ringee.",
+    "verificationFailed": "Pipedrive non ha potuto verificare la sessione del tastierino Ringee. Aggiorna la pagina di Pipedrive e riapri il tastierino."
+  },
   "title": "CRM",
   "description": "Sincronizza contatti e attività con il tuo CRM.",
   "connected": "Connesso",
@@ -8,6 +21,24 @@
   "lastSync": "Ultima sincronizzazione: {time}",
   "neverSynced": "Mai sincronizzato",
   "syncNow": "Sincronizza ora",
+  "oauthSettings": {
+    "boardDescription": "Copia gli ID numerici dagli URL delle bacheche di monday CRM.",
+    "portalDescription": "Inserisci il tuo portale Bitrix24 Cloud, ad esempio team.bitrix24.it.",
+    "contacts": "ID della bacheca Contatti",
+    "accounts": "ID della bacheca Account",
+    "tasks": "ID della bacheca Attività (facoltativo)",
+    "invalidBoard": "Inserisci un ID numerico della bacheca."
+  },
+  "apiKey": {
+    "connect": "Connetti {provider}",
+    "description": "Inserisci l’indirizzo dell’account e la chiave API dal pannello di amministrazione di {provider}.",
+    "account": "Indirizzo dell’account",
+    "key": "Chiave API",
+    "workspace": "Area di lavoro",
+    "connecting": "Connessione…",
+    "accountRequired": "Inserisci un indirizzo account valido.",
+    "keyRequired": "Inserisci una chiave API valida."
+  },
   "providers": {
     "attio": "Attio",
     "odoo": "Odoo",

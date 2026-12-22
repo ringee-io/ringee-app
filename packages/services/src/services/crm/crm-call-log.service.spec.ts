@@ -1,9 +1,15 @@
 /// <reference types="node" />
 
+import "reflect-metadata";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { CrmError } from "@ringee/platform";
 import type { CrmCallLogInput } from "@ringee/platform";
-import { CrmCallLogService } from "./crm-call-log.service";
+import {
+  CrmCallLogService,
+  type CrmCallLogSnapshot,
+} from "./crm-call-log.service";
+import type { ResolvedMatch } from "./crm-matching.service";
 import { CrmSyncService } from "./crm-sync.service";
 
 type AnyRecord = Record<string, unknown>;
@@ -57,22 +63,31 @@ function harness(
     linkByPhone?: AnyRecord | null;
     owner?: string | null;
     failRemember?: boolean;
+    matchPhone?: (phone: string) => Promise<ResolvedMatch>;
+    snapshots?: {
+      findByCall: () => AnyRecord[];
+      merge: (id: string, patch: AnyRecord) => AnyRecord;
+      upsertExisting?: AnyRecord;
+    };
+    currentCall?: AnyRecord;
   } = {},
 ) {
   const record = {
     snapshots: [] as AnyRecord[],
     remembered: [] as AnyRecord[],
     uploads: [] as AnyRecord[],
+    outboxEvents: [] as AnyRecord[],
     ownerAskedFor: [] as unknown[],
   };
   const service = new CrmCallLogService(
     { listActive: async () => [connection] } as never,
     {
-      resolveByPhone: async (_c: unknown, phone: string) => ({
-        link: null,
-        candidates: [],
-        phoneE164: phone,
-      }),
+      resolveByPhone: async (_c: unknown, phone: string) =>
+        opts.matchPhone?.(phone) ?? {
+          link: null,
+          candidates: [],
+          phoneE164: phone,
+        },
       findLinkByPhone: async () => opts.linkByPhone ?? null,
       rememberLoggedRecord: async (_c: unknown, input: AnyRecord) => {
         if (opts.failRemember) throw new Error("db down");
@@ -83,13 +98,36 @@ function harness(
     {
       upsertPending: async (input: AnyRecord) => {
         record.snapshots.push(input.payload as AnyRecord);
-        return { id: "sync-1", ...input };
+        return (
+          opts.snapshots?.upsertExisting ?? {
+            id: "sync-1",
+            status: "pending",
+            payloadSnapshot: input.payload,
+            ...input,
+          }
+        );
       },
       markStatus: async () => ({}),
+      listByCall: async () => opts.snapshots?.findByCall() ?? [],
+      mergeSnapshot: async (
+        id: string,
+        patch: AnyRecord,
+        _statuses: string[],
+        options?: { afterMerge?: (row: AnyRecord) => Promise<void> },
+      ) => {
+        const row = opts.snapshots?.merge(id, patch) ?? null;
+        if (row) await options?.afterMerge?.(row);
+        return row;
+      },
     } as never,
-    { enqueue: async () => ({}) } as never,
+    {
+      enqueue: async (event: AnyRecord) => {
+        record.outboxEvents.push(event);
+        return {};
+      },
+    } as never,
     { findById: async () => contact } as never,
-    { findById: async () => call } as never,
+    { findById: async () => opts.currentCall ?? call } as never,
     {
       findById: async () => ({ firstName: "Ana", lastName: "Pérez" }),
     } as never,
@@ -113,6 +151,79 @@ function harness(
   );
   return { service, record };
 }
+
+it("queues answered embedded SDK calls at hangup", async () => {
+  const { service, record } = harness();
+  await service.handleCallCompleted({
+    ...call,
+    source: "sdk",
+    answeredAt: new Date("2026-10-21T10:00:02.000Z"),
+    durationSeconds: 20,
+  } as never);
+  assert.equal(record.outboxEvents.length, 1);
+  assert.equal(record.outboxEvents[0].kind, "call.log");
+});
+
+it("merges the disposition when a hangup wins creation of the first snapshot", async () => {
+  const live = {
+    id: "sync-1",
+    callId: call.id,
+    provider: "hubspot",
+    connectionId: "conn-1",
+    status: "pending",
+    payloadSnapshot: {
+      recordingUrl: "https://recordings.example.test/call.mp3",
+    } as AnyRecord,
+  };
+  const { service, record } = harness({
+    currentCall: {
+      ...call,
+      dispositionName: "Demo booked",
+      outcomeNote: "Follow up",
+    },
+    snapshots: {
+      findByCall: () => [],
+      upsertExisting: live,
+      merge: (_id, patch) => {
+        assert.equal(record.outboxEvents.length, 0);
+        live.payloadSnapshot = { ...live.payloadSnapshot, ...patch };
+        return live;
+      },
+    },
+  });
+  await service.enqueueOutcomeUpdate(call.id);
+  assert.equal(live.payloadSnapshot.dispositionName, "Demo booked");
+  assert.equal(live.payloadSnapshot.notes, "Follow up");
+  assert.equal(
+    live.payloadSnapshot.recordingUrl,
+    "https://recordings.example.test/call.mp3",
+  );
+  assert.equal(record.outboxEvents[0]?.kind, "call.log");
+});
+
+it("queues SDK calls during token refresh and completes matching before pushing", async () => {
+  let attempts = 0;
+  const { service, record } = harness({
+    matchPhone: async (phoneE164) => {
+      if (++attempts === 1)
+        throw new CrmError("TRANSIENT", true, "refresh in progress");
+      return {
+        phoneE164,
+        candidates: [],
+        link: { externalId: "known-person", externalType: "person" } as never,
+      };
+    },
+  });
+  await service.handleCallCompleted({ ...call, source: "sdk" } as never);
+  assert.equal(record.outboxEvents[0]?.kind, "call.log");
+  const input = record.snapshots[0] as unknown as CrmCallLogSnapshot;
+  assert.equal(input.matchPendingPhone, "+14155552671");
+  await service.prepareForPush(connection, sync, input);
+  assert.deepEqual(input.linkedRecords, [
+    { externalId: "known-person", externalType: "person" },
+  ]);
+  assert.equal(attempts, 2);
+});
 
 const sync = { id: "sync-1", callId: "call-1" } as never;
 
@@ -231,9 +342,10 @@ describe("CrmCallLogService — a first call to someone the CRM lacks", () => {
 });
 
 describe("CrmSyncService call log push", () => {
-  it("pushes with the owner, then follows up with the record it landed on", async () => {
+  it("follows up before settling so a failed settlement never replays the call", async () => {
     const steps: string[] = [];
     const pushed: AnyRecord[] = [];
+    let done = false;
     const provider = {
       logCall: async (_creds: unknown, input: AnyRecord) => {
         steps.push("logCall");
@@ -258,6 +370,18 @@ describe("CrmSyncService call log push", () => {
         steps.push(`after:${(result.record as AnyRecord).externalId}`);
       },
     };
+    const pending = {
+      id: "sync-1",
+      callId: "call-1",
+      connectionId: "conn-1",
+      provider: "hubspot",
+      status: "pending",
+      payloadSnapshot: {
+        startedAt: "2026-10-21T10:00:00.000Z",
+        linkedRecords: [],
+        needsPersonCreation: { phoneE164: "+14155552671" },
+      },
+    };
     const service = new CrmSyncService(
       { get: () => provider } as never,
       {
@@ -265,7 +389,7 @@ describe("CrmSyncService call log push", () => {
         runWithFreshCredentials: async (
           _c: unknown,
           fn: (creds: unknown) => Promise<unknown>,
-        ) => fn({ accessToken: "t" }),
+        ) => fn({ accountId: "123" }),
         touchLastSync: async () => undefined,
       } as never,
       {
@@ -273,39 +397,217 @@ describe("CrmSyncService call log push", () => {
           {
             id: "evt-1",
             kind: "call.log",
+            connectionId: "conn-1",
+            provider: "hubspot",
             payload: { syncId: "sync-1" },
             attemptCount: 0,
           },
         ],
-        markSent: async () => steps.push("sent"),
+        markSent: async () => {
+          if (!steps.includes("sent")) {
+            steps.push("sent");
+            throw new Error("outbox settlement unavailable");
+          }
+          steps.push("sent");
+        },
+        scheduleRetry: async () => steps.push("retry"),
       } as never,
       {
         findById: async () => ({
-          id: "sync-1",
-          callId: "call-1",
-          connectionId: "conn-1",
-          status: "pending",
+          ...pending,
+          status: done ? "done" : "pending",
+        }),
+        markInProgress: async () => ({
+          ...pending,
           payloadSnapshot: {
-            startedAt: "2026-10-21T10:00:00.000Z",
-            linkedRecords: [],
-            needsPersonCreation: { phoneE164: "+14155552671" },
+            ...pending.payloadSnapshot,
+            dispositionName: "Demo booked",
           },
         }),
-        markInProgress: async () => ({}),
-        markDone: async () => steps.push("done"),
+        markDone: async () => {
+          done = true;
+          steps.push("done");
+        },
       } as never,
       callLog as never,
+      {} as never,
+      {} as never,
     );
 
+    await service.drain();
     await service.drain();
 
     assert.deepEqual(steps, [
       "prepare",
       "logCall",
       "done",
-      "sent",
       "after:hs-501",
+      "sent",
+      "retry",
+      "sent",
     ]);
     assert.equal(pushed[0]?.ownerExternalId, "owner-ana");
+    assert.equal(pushed[0]?.dispositionName, "Demo booked");
   });
+
+  async function verifyDispositionHandoff(
+    scenario:
+      | "normal delivery"
+      | "lost response"
+      | "confirmed retry"
+      | "reconnected portal"
+      | "legacy call",
+  ) {
+    const retry =
+      scenario === "lost response" || scenario === "confirmed retry";
+    const live = {
+      id: "sync-1",
+      callId: call.id,
+      connectionId: "conn-1",
+      provider: "hubspot",
+      status: "pending",
+      payloadSnapshot: {
+        ...pendingInput(),
+        dispositionName: null,
+      } as AnyRecord,
+      externalRecordId: null as string | null,
+      externalRecordType: null as string | null,
+    };
+    const { service: callLog, record } = harness({
+      currentCall: {
+        ...call,
+        dispositionName: "Demo booked",
+        outcomeNote: "Follow up on Tuesday.",
+      },
+      snapshots: {
+        findByCall: () => [structuredClone(live)],
+        merge: (id, patch) => {
+          assert.equal(id, live.id);
+          live.payloadSnapshot = { ...live.payloadSnapshot, ...patch };
+          return structuredClone(live);
+        },
+      },
+    });
+    const notes: AnyRecord[] = [];
+    let callWrites = 0;
+    let accountId = "123";
+    const provider = {
+      logCall: async (_credentials: unknown, input: CrmCallLogSnapshot) => {
+        if (++callWrites === 2) {
+          assert.equal(input.dispositionName, "Demo booked");
+          assert.ok(input.dispositionRevision);
+          return {
+            record: { externalId: "crm-41", externalType: "person" },
+            dispositionApplied: scenario === "confirmed retry",
+          };
+        }
+        assert.equal(input.dispositionName, null);
+        await callLog.enqueueOutcomeUpdate(call.id);
+        assert.equal(record.outboxEvents[0]?.kind, "call.disposition");
+        await worker.drain();
+        assert.equal(notes.length, 0);
+        if (retry) throw new CrmError("TRANSIENT", true, "response lost");
+        return { record: { externalId: "crm-41", externalType: "person" } };
+      },
+      addNote: async (_credentials: unknown, note: AnyRecord) =>
+        notes.push(note),
+    };
+    const events: AnyRecord[] = [
+      {
+        id: "evt-call",
+        connectionId: "conn-1",
+        provider: "hubspot",
+        kind: "call.log",
+        payload: { syncId: live.id },
+        attemptCount: 0,
+      },
+    ];
+    const sent: string[] = [];
+    const deferred: string[] = [];
+    const failed: string[] = [];
+    const worker = new CrmSyncService(
+      { get: () => provider } as never,
+      {
+        findById: async () => ({
+          ...(connection as AnyRecord),
+          externalAccountId: accountId,
+        }),
+        runWithFreshCredentials: async (
+          c: { externalAccountId: string },
+          run: (credentials: AnyRecord) => Promise<unknown>,
+        ) => run({ accountId: c.externalAccountId }),
+        touchLastSync: async () => undefined,
+      } as never,
+      {
+        claimDueBatch: async () =>
+          events.length
+            ? [events.shift()]
+            : record.outboxEvents.map((event) => ({
+                ...event,
+                id: "evt-note",
+              })),
+        defer: async (event: { id: string }) => deferred.push(event.id),
+        markSent: async (id: string) => sent.push(id),
+        markFailed: async (id: string) => failed.push(id),
+        scheduleRetry: async (event: AnyRecord) =>
+          events.push({ ...event, attemptCount: 1 }),
+      } as never,
+      {
+        findById: async () => structuredClone(live),
+        markInProgress: async () => {
+          live.status = "in_progress";
+          return structuredClone(live);
+        },
+        scheduleRetry: async () => {
+          live.status = "pending";
+        },
+        markDone: async (_id: string, result: AnyRecord) => {
+          live.status = "done";
+          live.externalRecordId = result.externalRecordId as string;
+          live.externalRecordType = result.externalRecordType as string;
+          live.payloadSnapshot.deliveredDispositionRevision =
+            result.dispositionRevision;
+          if (scenario !== "legacy call")
+            live.payloadSnapshot.loggedExternalAccountId =
+              result.externalAccountId;
+        },
+      } as never,
+      callLog,
+      {} as never,
+      {} as never,
+    );
+    await worker.drain();
+    if (retry) await worker.drain();
+    if (scenario === "reconnected portal") accountId = "456";
+    await worker.drain();
+    assert.equal(callWrites, retry ? 2 : 1);
+    assert.deepEqual(deferred, ["evt-note"]);
+    if (scenario === "reconnected portal" || scenario === "legacy call") {
+      assert.deepEqual(failed, ["evt-note"]);
+      assert.deepEqual(sent, ["evt-call"]);
+      assert.deepEqual(notes, []);
+      return;
+    }
+    assert.deepEqual(sent, ["evt-call", "evt-note"]);
+    if (scenario === "confirmed retry") {
+      assert.deepEqual(notes, []);
+      return;
+    }
+    assert.equal(notes[0]?.recordId, "crm-41");
+    assert.match(
+      String(notes[0]?.body),
+      /Demo booked[\s\S]*Follow up on Tuesday/,
+    );
+  }
+
+  it("delivers a disposition saved in flight after the primary call reaches the CRM", () =>
+    verifyDispositionHandoff("normal delivery"));
+  it("delivers a disposition when HubSpot finds the call after a lost response", () =>
+    verifyDispositionHandoff("lost response"));
+  it("blocks a disposition follow-up after reconnecting to a different portal", () =>
+    verifyDispositionHandoff("reconnected portal"));
+  it("settles a disposition follow-up when the adapter confirms that exact revision", () =>
+    verifyDispositionHandoff("confirmed retry"));
+  it("rejects a legacy disposition follow-up when the original account is unknown", () =>
+    verifyDispositionHandoff("legacy call"));
 });

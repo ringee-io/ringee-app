@@ -1,4 +1,17 @@
 {
+  "pipedriveDialer": {
+    "title": "Discador da Ringee",
+    "label": "Chave publicável da Ringee",
+    "connect": "Conectar discador",
+    "changeKey": "Alterar chave",
+    "opening": "Abrindo o discador…",
+    "checking": "Verificando a chave publicável…",
+    "badKey": "Não foi possível conectar com esta chave publicável. Confira a chave e tente novamente.",
+    "invalidKey": "Digite a chave publicável da sua integração da Ringee.",
+    "endCall": "Encerre a chamada antes de alterar a chave.",
+    "reopen": "Atualize a página do Pipedrive e abra novamente o discador da Ringee.",
+    "verificationFailed": "O Pipedrive não conseguiu verificar a sessão do discador da Ringee. Atualize a página do Pipedrive e abra o discador novamente."
+  },
   "title": "CRM",
   "description": "Sincronize contactos e atividade com o seu CRM.",
   "connected": "Ligado",
@@ -8,6 +21,24 @@
   "lastSync": "Última sincronização: {time}",
   "neverSynced": "Nunca sincronizado",
   "syncNow": "Sincronizar agora",
+  "oauthSettings": {
+    "boardDescription": "Copie os IDs numéricos das URLs dos seus quadros no monday CRM.",
+    "portalDescription": "Informe seu portal Bitrix24 Cloud, por exemplo equipe.bitrix24.com.br.",
+    "contacts": "ID do quadro de contatos",
+    "accounts": "ID do quadro de contas",
+    "tasks": "ID do quadro de tarefas (opcional)",
+    "invalidBoard": "Informe um ID de quadro numérico."
+  },
+  "apiKey": {
+    "connect": "Conectar {provider}",
+    "description": "Informe o endereço da conta e a chave de API do painel de administração do {provider}.",
+    "account": "Endereço da conta",
+    "key": "Chave de API",
+    "workspace": "Espaço de trabalho",
+    "connecting": "Conectando…",
+    "accountRequired": "Informe um endereço de conta válido.",
+    "keyRequired": "Informe uma chave de API válida."
+  },
   "providers": {
     "attio": "Attio",
     "odoo": "Odoo",

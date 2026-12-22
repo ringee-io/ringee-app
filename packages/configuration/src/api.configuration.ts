@@ -250,6 +250,37 @@ const apiConfiguration = {
   TRIGGERLOOP_API_KEY: process.env.TRIGGERLOOP_API_KEY!,
   TRIGGERLOOP_PROJECT_KEY: process.env.TRIGGERLOOP_PROJECT_KEY || "ringee",
   // ── CRM Integrations ──
+  PIPEDRIVE_OAUTH_CLIENT_ID: process.env.PIPEDRIVE_OAUTH_CLIENT_ID,
+  PIPEDRIVE_OAUTH_CLIENT_SECRET: process.env.PIPEDRIVE_OAUTH_CLIENT_SECRET,
+  PIPEDRIVE_DIALER_JWT_SECRET: process.env.PIPEDRIVE_DIALER_JWT_SECRET,
+  CAPSULE_OAUTH_CLIENT_ID: process.env.CAPSULE_OAUTH_CLIENT_ID,
+  CAPSULE_OAUTH_CLIENT_SECRET: process.env.CAPSULE_OAUTH_CLIENT_SECRET,
+  MONDAY_OAUTH_CLIENT_ID: process.env.MONDAY_OAUTH_CLIENT_ID,
+  MONDAY_OAUTH_CLIENT_SECRET: process.env.MONDAY_OAUTH_CLIENT_SECRET,
+  MONDAY_WEBHOOK_SIGNING_SECRET: process.env.MONDAY_WEBHOOK_SIGNING_SECRET,
+  BITRIX24_OAUTH_CLIENT_ID: process.env.BITRIX24_OAUTH_CLIENT_ID,
+  BITRIX24_OAUTH_CLIENT_SECRET: process.env.BITRIX24_OAUTH_CLIENT_SECRET,
+  KOMMO_OAUTH_CLIENT_ID: process.env.KOMMO_OAUTH_CLIENT_ID,
+  KOMMO_OAUTH_CLIENT_SECRET: process.env.KOMMO_OAUTH_CLIENT_SECRET,
+  ZOHO_OAUTH_CLIENT_ID: process.env.ZOHO_OAUTH_CLIENT_ID,
+  ZOHO_OAUTH_CLIENT_SECRET: process.env.ZOHO_OAUTH_CLIENT_SECRET,
+  ZOHO_OAUTH_REGIONAL_SECRETS: {
+    us: process.env.ZOHO_OAUTH_CLIENT_SECRET_US,
+    eu: process.env.ZOHO_OAUTH_CLIENT_SECRET_EU,
+    au: process.env.ZOHO_OAUTH_CLIENT_SECRET_AU,
+    in: process.env.ZOHO_OAUTH_CLIENT_SECRET_IN,
+    cn: process.env.ZOHO_OAUTH_CLIENT_SECRET_CN,
+    jp: process.env.ZOHO_OAUTH_CLIENT_SECRET_JP,
+    ca: process.env.ZOHO_OAUTH_CLIENT_SECRET_CA,
+  },
+  ZOHO_OAUTH_AUTHORIZATION_REGION:
+    process.env.ZOHO_OAUTH_AUTHORIZATION_REGION || "us",
+  NOCRM_API_PARTNER_KEY: process.env.NOCRM_API_PARTNER_KEY,
+  GOHIGHLEVEL_OAUTH_CLIENT_ID: process.env.GOHIGHLEVEL_OAUTH_CLIENT_ID,
+  GOHIGHLEVEL_OAUTH_CLIENT_SECRET: process.env.GOHIGHLEVEL_OAUTH_CLIENT_SECRET,
+  GOHIGHLEVEL_OAUTH_SCOPES:
+    process.env.GOHIGHLEVEL_OAUTH_SCOPES ||
+    "locations.readonly locations/customFields.readonly contacts.readonly contacts.write businesses.readonly businesses.write users.readonly",
   ATTIO_OAUTH_CLIENT_ID: process.env.ATTIO_OAUTH_CLIENT_ID,
   ATTIO_OAUTH_CLIENT_SECRET: process.env.ATTIO_OAUTH_CLIENT_SECRET,
   ATTIO_OAUTH_AUTHORIZE_URL:
@@ -271,7 +302,7 @@ const apiConfiguration = {
   // contact lists and recording uploads; set it to "" to request none.
   HUBSPOT_OAUTH_SCOPES:
     process.env.HUBSPOT_OAUTH_SCOPES ||
-    "oauth crm.objects.contacts.read crm.objects.contacts.write crm.objects.companies.read crm.objects.companies.write crm.objects.owners.read",
+    "oauth crm.objects.contacts.read crm.objects.contacts.write crm.objects.companies.read crm.objects.owners.read",
   HUBSPOT_OAUTH_OPTIONAL_SCOPES:
     process.env.HUBSPOT_OAUTH_OPTIONAL_SCOPES ?? "crm.lists.read files.write",
   /**

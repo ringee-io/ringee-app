@@ -42,20 +42,22 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import type { CrmConnectionSummary, CrmProviderType } from '../types/crm';
+import type { CrmAuthorize, CrmConnectionSummary } from '../types/crm';
 import { PROVIDER_META } from '../types/crm';
+import {
+  CrmConnectDialog,
+  needsCrmConnectionSettings
+} from './crm-connect-dialog';
 
 interface Props {
   connection: CrmConnectionSummary;
   onDisconnect: (id: string) => Promise<void>;
   onForget: (id: string) => Promise<void>;
-  onReconnect: (
-    provider: CrmProviderType,
-    scope: 'personal' | 'organization'
-  ) => void | Promise<void>;
+  onReconnect: CrmAuthorize;
   onViewHistory: (id: string) => void;
   onManage: (id: string) => void;
   onSync?: (id: string) => Promise<void>;
+  onReload?: () => void;
   syncing?: boolean;
   disconnecting?: boolean;
 }
@@ -129,6 +131,7 @@ export function CrmConnectionCard({
   onViewHistory,
   onManage,
   onSync,
+  onReload,
   syncing,
   disconnecting
 }: Props) {
@@ -148,20 +151,28 @@ export function CrmConnectionCard({
               meta?.color
             )}
           >
-            <Image
-              src={meta?.logo ?? ''}
-              alt={`${meta?.name ?? ''} logo`}
-              width={28}
-              height={28}
-              className={cn(
-                'h-6 w-6 object-contain',
-                meta?.logoDarkInvert && 'dark:invert'
-              )}
-            />
+            {meta?.logo ? (
+              <Image
+                src={meta.logo}
+                alt=''
+                width={28}
+                height={28}
+                className={cn(
+                  'h-6 w-6 object-contain',
+                  meta.logoDarkInvert && 'dark:invert'
+                )}
+              />
+            ) : (
+              <span aria-hidden='true' className='font-semibold'>
+                {(meta?.name ?? connection.provider).slice(0, 1)}
+              </span>
+            )}
           </div>
           <div className='min-w-0'>
             <div className='flex items-center gap-2'>
-              <h3 className='truncate text-sm font-semibold'>{meta?.name}</h3>
+              <h3 className='truncate text-sm font-semibold'>
+                {meta?.name ?? connection.provider}
+              </h3>
               {statusBadge(connection.status, t)}
             </div>
             <p className='text-muted-foreground mt-0.5 truncate text-xs'>
@@ -181,16 +192,17 @@ export function CrmConnectionCard({
               <Clock className='mr-2 h-4 w-4' />
               {t('actions.viewSyncHistory')}
             </DropdownMenuItem>
-            {needsReconnect && (
-              <DropdownMenuItem
-                onClick={() =>
-                  onReconnect(connection.provider, connection.scope)
-                }
-              >
-                <RefreshCw className='mr-2 h-4 w-4' />
-                {t('actions.reconnect')}
-              </DropdownMenuItem>
-            )}
+            {needsReconnect &&
+              !needsCrmConnectionSettings(connection.provider) && (
+                <DropdownMenuItem
+                  onClick={() =>
+                    onReconnect(connection.provider, connection.scope)
+                  }
+                >
+                  <RefreshCw className='mr-2 h-4 w-4' />
+                  {t('actions.reconnect')}
+                </DropdownMenuItem>
+              )}
             <DropdownMenuSeparator />
             {connection.status !== 'disconnected' && (
               <AlertDialog>
@@ -357,20 +369,34 @@ export function CrmConnectionCard({
               </p>
             )}
           </div>
-          <Button
-            variant='outline'
-            size='sm'
-            className='h-7 shrink-0'
-            disabled={disconnecting}
-            onClick={() => onReconnect(connection.provider, connection.scope)}
-          >
-            {disconnecting ? (
-              <Loader2 className='mr-1 h-3 w-3 animate-spin' />
-            ) : (
-              <RefreshCw className='mr-1 h-3 w-3' />
-            )}
-            {t('actions.reconnect')}
-          </Button>
+          {needsCrmConnectionSettings(connection.provider) ? (
+            <CrmConnectDialog
+              provider={connection.provider}
+              connectionScope={connection.scope}
+              onConnected={() => onReload?.()}
+              onAuthorize={onReconnect}
+              trigger={
+                <Button variant='outline' size='sm' className='h-7 shrink-0'>
+                  {t('actions.reconnect')}
+                </Button>
+              }
+            />
+          ) : (
+            <Button
+              variant='outline'
+              size='sm'
+              className='h-7 shrink-0'
+              disabled={disconnecting}
+              onClick={() => onReconnect(connection.provider, connection.scope)}
+            >
+              {disconnecting ? (
+                <Loader2 className='mr-1 h-3 w-3 animate-spin' />
+              ) : (
+                <RefreshCw className='mr-1 h-3 w-3' />
+              )}
+              {t('actions.reconnect')}
+            </Button>
+          )}
         </div>
       )}
     </div>

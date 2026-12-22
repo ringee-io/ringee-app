@@ -10,6 +10,7 @@ import {
   CrmConnection,
   CrmOutboxRepository,
   NumberPurchasedRepository,
+  type Prisma,
   UserRepository,
 } from "@ringee/database";
 import type { CrmCallLogInput, CrmCallLogResult } from "@ringee/platform";
@@ -26,9 +27,40 @@ import { CrmRecordingUploadService } from "./crm-recording-upload.service";
 
 const MIN_DURATION_SECONDS = 3;
 
+export type CrmCallLogSnapshot = CrmCallLogInput & {
+  matchPendingPhone?: string | null;
+  dispositionRevision?: string;
+  deliveredDispositionRevision?: string | null;
+  externalAccountId?: string;
+  loggedExternalAccountId?: string;
+};
+
 function outcomeLabel(outcome?: CallOutcome | null): string | null {
   if (!outcome) return null;
   return outcome.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function dispositionNote(
+  call: Call,
+  label: string | null,
+  meetingUrl: string | null | undefined,
+) {
+  const body = [
+    label && `**Outcome:** ${label}`,
+    call.dispositionName && `**Disposition:** ${call.dispositionName}`,
+    call.outcomeNote?.trim() && `**Notes**\n${call.outcomeNote.trim()}`,
+    meetingUrl && `[Join meeting](${meetingUrl})`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return {
+    body,
+    revision: body
+      ? createHash("sha256")
+          .update(`${call.outcomeRevision ?? 0}\n${body}`)
+          .digest("hex")
+      : undefined,
+  };
 }
 
 /**
@@ -75,8 +107,8 @@ export class CrmCallLogService {
   async prepareForPush(
     connection: CrmConnection,
     sync: CrmCallSync,
-    input: CrmCallLogInput,
-  ): Promise<void> {
+    input: CrmCallLogSnapshot,
+  ): Promise<void | "needs_resolution"> {
     const call = await this.callRepo.findById(sync.callId).catch(() => null);
     input.ownerExternalId = await this.memberLinks.resolveCrmMemberId(
       connection,
@@ -85,9 +117,27 @@ export class CrmCallLogService {
 
     const phoneE164 = input.needsPersonCreation?.phoneE164;
     if (input.linkedRecords.length > 0 || !phoneE164) return;
-    const link = await this.matching
-      .findLinkByPhone(connection, phoneE164)
-      .catch(() => null);
+    let link;
+    if (input.matchPendingPhone) {
+      const match = await this.matching.resolveByPhone(
+        connection,
+        input.matchPendingPhone,
+        call?.contactId,
+      );
+      if (!match.link && match.candidates.length > 1) {
+        await this.syncRepo.markStatus(
+          sync.id,
+          "needs_resolution",
+          `${match.candidates.length} candidates — user must pick one`,
+        );
+        return "needs_resolution";
+      }
+      link = match.link;
+    } else {
+      link = await this.matching
+        .findLinkByPhone(connection, phoneE164)
+        .catch(() => null);
+    }
     if (link) {
       input.linkedRecords = [
         { externalId: link.externalId, externalType: link.externalType },
@@ -175,10 +225,12 @@ export class CrmCallLogService {
       // sync snapshot is prepared, and the push happens exclusively when the
       // user saves an outcome / skips / closes (enqueueOutcomeUpdate) — there
       // is NO timed fallback. Calls that never get that request push straight
-      // from the hangup webhook: unanswered attempts and desk-phone (SIP)
-      // calls, which have no post-call view.
+      // from the hangup webhook: unanswered attempts, desk phones and the
+      // embedded SDK, whose API has no post-call outcome request.
       const holdForDisposition =
-        call.answeredAt != null && call.source !== "sip_device";
+        call.answeredAt != null &&
+        call.source !== "sip_device" &&
+        call.source !== "sdk";
       await this.enqueueCallLog(call, { holdForDisposition });
     } catch (err) {
       this.logger.error(
@@ -239,16 +291,19 @@ export class CrmCallLogService {
        */
       fallbackOutcomeLabel?: string | null;
     } = {},
-  ): Promise<void> {
-    if (!call.userId) return;
+  ): Promise<CrmCallSync[]> {
+    if (!call.userId) return [];
     // Skip only trivially-short *answered* calls with no disposition (accidental
     // connects). Always log unanswered attempts (no answer / voicemail / etc.)
     // and anything the agent dispositioned — those belong in the CRM.
     const answered = call.answeredAt != null;
     const durationSeconds = call.durationSeconds ?? 0;
-    const hasOutcome = call.outcome != null;
+    const hasOutcome =
+      call.outcome != null ||
+      call.dispositionName != null ||
+      !!opts.fallbackOutcomeLabel;
     if (answered && durationSeconds < MIN_DURATION_SECONDS && !hasOutcome) {
-      return;
+      return [];
     }
 
     const agentName = await this.resolveAgentName(call.userId);
@@ -259,7 +314,7 @@ export class CrmCallLogService {
     };
 
     const connections = await this.connections.listActive(ctx);
-    if (connections.length === 0) return;
+    if (connections.length === 0) return [];
 
     const direction: "inbound" | "outbound" = ["inbound", "incoming"].includes(
       call.direction ?? "",
@@ -271,6 +326,7 @@ export class CrmCallLogService {
       direction === "outbound" ? call.toNumber : call.fromNumber;
 
     let enqueuedNow = false;
+    const syncs: CrmCallSync[] = [];
 
     // If Ringee already has a contact for this call, propagate its
     // name/email to the CRM so the partner gets created with real data
@@ -284,15 +340,21 @@ export class CrmCallLogService {
       direction,
       ringeeContact?.phoneNumber,
     );
+    const label =
+      outcomeLabel(call.outcome) ?? opts.fallbackOutcomeLabel ?? null;
+    const { revision } = dispositionNote(call, label, opts.meetingUrl);
 
     for (const connection of connections) {
-      const matchResult = await this.matching.resolveByPhone(
-        connection,
-        counterpartPhone,
-        call.contactId,
-      );
+      // A failed lookup leaves work for the outbox. Never interpret it as a
+      // successful search with no results.
+      const matchResult = await this.matching
+        .resolveByPhone(connection, counterpartPhone, call.contactId)
+        .catch(() => null);
+      const matchPendingPhone = matchResult
+        ? null
+        : normalizePhoneE164(counterpartPhone);
 
-      const linkedRecords = matchResult.link
+      const linkedRecords = matchResult?.link
         ? [
             {
               externalId: matchResult.link.externalId,
@@ -301,18 +363,20 @@ export class CrmCallLogService {
           ]
         : [];
 
+      const phone = matchResult?.phoneE164 ?? matchPendingPhone;
       const needsPersonCreation =
-        linkedRecords.length === 0 && matchResult.phoneE164
-          ? crmPersonDetails(ringeeContact, matchResult.phoneE164)
+        linkedRecords.length === 0 && phone
+          ? crmPersonDetails(ringeeContact, phone)
           : null;
 
       const idempotencyKey = createHash("sha1")
         .update(`${connection.id}|${call.id}|v1`)
         .digest("hex");
 
-      const payload: CrmCallLogInput = {
+      const payload: CrmCallLogSnapshot = {
         idempotencyKey,
         ringeeCallId: call.id,
+        externalAccountId: connection.externalAccountId,
         direction,
         from,
         to,
@@ -321,8 +385,7 @@ export class CrmCallLogService {
         durationSeconds: call.durationSeconds ?? null,
         answered,
         outcome: call.outcome ?? null,
-        outcomeLabel:
-          outcomeLabel(call.outcome) ?? opts.fallbackOutcomeLabel ?? null,
+        outcomeLabel: label,
         dispositionName: call.dispositionName ?? null,
         notes: call.outcomeNote ?? null,
         recordingUrl: null,
@@ -335,6 +398,8 @@ export class CrmCallLogService {
         meetingUrl: opts.meetingUrl ?? null,
         linkedRecords,
         needsPersonCreation,
+        ...(matchPendingPhone ? { matchPendingPhone } : {}),
+        ...(revision ? { dispositionRevision: revision } : {}),
       };
 
       const sync = await this.syncRepo.upsertPending({
@@ -343,20 +408,16 @@ export class CrmCallLogService {
         callId: call.id,
         idempotencyKey,
         payload: payload as unknown as Record<string, unknown>,
+        needsResolution:
+          matchResult && !matchResult.link && matchResult.candidates.length > 1
+            ? `${matchResult.candidates.length} candidates — user must pick one`
+            : undefined,
       });
-
-      if (matchResult.candidates.length > 1 && !matchResult.link) {
-        await this.syncRepo.markStatus(
-          sync.id,
-          "needs_resolution",
-          `${matchResult.candidates.length} candidates — user must pick one`,
-        );
-        continue;
-      }
+      syncs.push(sync);
 
       // Held notes only get their outbox event from the user's post-call
       // request (enqueueOutcomeUpdate) — never from the hangup webhook.
-      if (opts.holdForDisposition) continue;
+      if (opts.holdForDisposition || sync.status !== "pending") continue;
 
       await this.outbox.enqueue({
         connectionId: connection.id,
@@ -372,6 +433,7 @@ export class CrmCallLogService {
     // Due-now events (unanswered hangups, dispositions with no prior sync)
     // shouldn't wait for the next scheduled drain tick.
     if (enqueuedNow) this.triggerImmediateDrain(call.id);
+    return syncs;
   }
 
   /**
@@ -380,7 +442,7 @@ export class CrmCallLogService {
    * the user saves an outcome OR skips/closes the post-call view (and when a
    * campaign disposition is submitted). Mirrors {@link enqueueRecordingNote}:
    * - pending/failed sync → refresh the snapshot and enqueue due now;
-   * - already-synced note → append a compact follow-up (late disposition);
+   * - sending or already-synced note → enqueue a compact follow-up;
    * - no sync yet → enqueue the log now with the finalized call.
    * Every path ends by kicking an on-demand Temporal crmDrain, so the note
    * lands in the CRM within seconds instead of on the next schedule tick.
@@ -399,16 +461,19 @@ export class CrmCallLogService {
     const meetingUrl = opts.meetingUrl?.trim() || null;
     const label =
       outcomeLabel(call.outcome) ?? opts.fallbackOutcomeLabel ?? null;
+    const { body, revision } = dispositionNote(call, label, meetingUrl);
 
-    const syncs = await this.syncRepo.listByCall(callId);
-    if (!syncs || syncs.length === 0) {
-      // enqueueCallLog fires due-now events and triggers the drain itself.
-      await this.enqueueCallLog(call, {
-        meetingUrl,
-        fallbackOutcomeLabel: opts.fallbackOutcomeLabel,
-      });
-      return;
-    }
+    const existing = await this.syncRepo.listByCall(callId);
+    // If a hangup inserted a snapshot after listByCall, merge into that row
+    // through the same disposition path before releasing it for export.
+    const syncs = existing.length
+      ? existing
+      : await this.enqueueCallLog(call, {
+          holdForDisposition: true,
+          meetingUrl,
+          fallbackOutcomeLabel: opts.fallbackOutcomeLabel,
+        });
+    if (!syncs.length) return;
 
     const agentName = await this.resolveAgentName(call.userId);
 
@@ -429,80 +494,85 @@ export class CrmCallLogService {
     );
 
     for (const sync of syncs) {
-      if (sync.status === "pending" || sync.status === "failed") {
-        const currentPayload = sync.payloadSnapshot as Record<string, unknown>;
-        currentPayload.from = from;
-        currentPayload.to = to;
-        currentPayload.outcome = call.outcome ?? null;
-        currentPayload.outcomeLabel = label;
-        currentPayload.dispositionName = call.dispositionName ?? null;
-        currentPayload.notes = call.outcomeNote ?? currentPayload.notes ?? null;
-        currentPayload.durationSeconds =
-          call.durationSeconds ?? currentPayload.durationSeconds ?? null;
-        currentPayload.answered = call.answeredAt != null;
-        currentPayload.endedAt = call.endedAt ?? currentPayload.endedAt ?? null;
-        if (agentName && !currentPayload.agentName)
-          currentPayload.agentName = agentName;
-        if (meetingUrl) currentPayload.meetingUrl = meetingUrl;
-
-        await this.syncRepo.upsertPending({
-          connectionId: sync.connectionId,
-          provider: sync.provider,
-          callId: sync.callId,
-          idempotencyKey: sync.idempotencyKey,
-          payload: currentPayload,
-        });
-        // The hangup log was held for this request; the disposition is in
-        // now, so let it go.
-        await this.outbox.enqueue({
-          connectionId: sync.connectionId,
-          provider: sync.provider,
-          kind: "call.log",
-          subjectId: sync.id,
-          payload: { syncId: sync.id } as Record<string, unknown>,
-          dedupeKey: `call.log:${sync.connectionId}:${sync.callId}:v1`,
-          nextAttemptAt: new Date(),
-        });
-        continue;
+      if (sync.status === "skipped") continue;
+      const current = sync.payloadSnapshot as unknown as CrmCallLogSnapshot;
+      const updated = await this.syncRepo.mergeSnapshot(
+        sync.id,
+        {
+          from,
+          to,
+          outcome: call.outcome ?? null,
+          outcomeLabel: label,
+          dispositionName: call.dispositionName ?? null,
+          answered: call.answeredAt != null,
+          ...(call.outcomeNote != null ? { notes: call.outcomeNote } : {}),
+          ...(call.durationSeconds != null
+            ? { durationSeconds: call.durationSeconds }
+            : {}),
+          ...(call.endedAt ? { endedAt: call.endedAt } : {}),
+          ...(agentName && !current.agentName ? { agentName } : {}),
+          ...(meetingUrl ? { meetingUrl } : {}),
+          ...(revision ? { dispositionRevision: revision } : {}),
+        },
+        ["pending", "failed", "needs_resolution", "in_progress"],
+        {
+          afterMerge: async (merged, tx) => {
+            if (merged.status === "pending" || merged.status === "failed") {
+              // Release the held call with the disposition in its snapshot.
+              await this.outbox.enqueue(
+                {
+                  connectionId: sync.connectionId,
+                  provider: sync.provider,
+                  kind: "call.log",
+                  subjectId: sync.id,
+                  payload: { syncId: sync.id },
+                  dedupeKey: `call.log:${sync.connectionId}:${sync.callId}:v1`,
+                  nextAttemptAt: new Date(),
+                },
+                tx,
+              );
+            } else if (merged.status === "in_progress" && revision) {
+              // Commit the follow-up together with the snapshot. The worker
+              // may already be sending an earlier version of the call.
+              await this.enqueueDispositionNote(sync, body, revision, tx);
+            }
+          },
+        },
+      );
+      if (
+        !updated &&
+        revision &&
+        current.deliveredDispositionRevision !== revision
+      ) {
+        await this.enqueueDispositionNote(sync, body, revision);
       }
-
-      // Note already in the CRM (e.g. outcome saved again later from history)
-      // — append a compact disposition note so the info still lands.
-      if (sync.status !== "done" || !sync.externalRecordId) continue;
-
-      const parts: string[] = [];
-      if (label) parts.push(`**Outcome:** ${label}`);
-      if (call.dispositionName) {
-        if (parts.length > 0) parts.push("");
-        parts.push(`**Disposition:** ${call.dispositionName}`);
-      }
-      if (call.outcomeNote && call.outcomeNote.trim()) {
-        if (parts.length > 0) parts.push("");
-        parts.push("**Notes**");
-        parts.push(call.outcomeNote.trim());
-      }
-      if (meetingUrl) {
-        if (parts.length > 0) parts.push("");
-        parts.push(`[Join meeting](${meetingUrl})`);
-      }
-      if (parts.length === 0) continue;
-
-      await this.outbox.enqueue({
-        connectionId: sync.connectionId,
-        provider: sync.provider,
-        kind: "note.sync",
-        subjectId: sync.id,
-        payload: {
-          recordId: sync.externalRecordId,
-          recordType: sync.externalRecordType,
-          title: "Call Disposition",
-          body: parts.join("\n"),
-        } as Record<string, unknown>,
-        dedupeKey: `note.sync:${sync.connectionId}:${callId}:disposition:v1`,
-      });
     }
 
     this.triggerImmediateDrain(callId);
+  }
+
+  private async enqueueDispositionNote(
+    sync: CrmCallSync,
+    body: string,
+    revision: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    await this.outbox.enqueue(
+      {
+        connectionId: sync.connectionId,
+        provider: sync.provider,
+        kind: "call.disposition",
+        subjectId: sync.id,
+        payload: {
+          callSyncId: sync.id,
+          title: "Call Disposition",
+          body,
+          dispositionRevision: revision,
+        },
+        dedupeKey: `note.sync:${sync.connectionId}:${sync.callId}:disposition:${revision}`,
+      },
+      tx,
+    );
   }
 
   async manualRetry(ctx: OwnershipContext, syncId: string): Promise<void> {
@@ -537,15 +607,11 @@ export class CrmCallLogService {
         sync.status === "needs_resolution" ||
         sync.status === "failed"
       ) {
-        const currentPayload = sync.payloadSnapshot as any;
-        currentPayload.recordingUrl = recordingUrl;
-        await this.syncRepo.upsertPending({
-          connectionId: sync.connectionId,
-          provider: sync.provider,
-          callId: sync.callId,
-          idempotencyKey: sync.idempotencyKey,
-          payload: currentPayload,
-        });
+        await this.syncRepo.mergeSnapshot(sync.id, { recordingUrl }, [
+          "pending",
+          "needs_resolution",
+          "failed",
+        ]);
         continue;
       }
 
@@ -595,16 +661,14 @@ export class CrmCallLogService {
         sync.status === "needs_resolution" ||
         sync.status === "failed"
       ) {
-        const currentPayload = sync.payloadSnapshot as any;
-        if (transcript) currentPayload.transcript = transcript;
-        if (transcriptUrl) currentPayload.transcriptUrl = transcriptUrl;
-        await this.syncRepo.upsertPending({
-          connectionId: sync.connectionId,
-          provider: sync.provider,
-          callId: sync.callId,
-          idempotencyKey: sync.idempotencyKey,
-          payload: currentPayload,
-        });
+        await this.syncRepo.mergeSnapshot(
+          sync.id,
+          {
+            ...(transcript ? { transcript } : {}),
+            ...(transcriptUrl ? { transcriptUrl } : {}),
+          },
+          ["pending", "needs_resolution", "failed"],
+        );
         continue;
       }
 

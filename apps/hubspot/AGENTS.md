@@ -9,7 +9,7 @@ code Ringee runs: the OAuth client and the CRM sync live in
 | --------------------------------------- | -------------------------------------------------------------- |
 | `hsproject.json`                        | Project name, platform version and source directory            |
 | `src/app/app-hsmeta.json`               | The app: OAuth redirect URLs, scopes, listing and support data |
-| `src/app/webhooks/webhooks-hsmeta.json` | Webhook subscriptions — HubSpot's generated examples, inactive |
+| `src/app/webhooks/webhooks-hsmeta.json` | Signed contact and company create/update subscriptions         |
 
 ## Rules
 
@@ -21,9 +21,9 @@ code Ringee runs: the OAuth client and the CRM sync live in
   an install URL whose scopes differ from the app's.
 - Each `redirectUrls` entry is `${BACKEND_URL}/api/crm/hubspot/oauth/callback`
   for one environment.
-- Ringee has no HubSpot webhook endpoint yet. Activating a subscription needs
-  one first, and it must verify HubSpot's signature before anything else
-  (`apps/backend/AGENTS.md`).
+- The API serves `POST /api/crm/hubspot/webhook`. Deploy the signed receiver
+  before uploading a project version that enables the subscriptions. All
+  enabled subscriptions need a corresponding handler.
 - `hubspot.config.yml` holds the account's personal access key. It lives
   outside the repository and is never committed.
 

@@ -27,7 +27,15 @@ export class CrmError extends Error {
     body?: unknown,
     retryAfter?: string | null,
   ): CrmError {
-    const retryAfterMs = retryAfter ? Number(retryAfter) * 1000 : undefined;
+    const delay = retryAfter?.trim();
+    const delayMs = delay
+      ? /^\d+(?:\.\d+)?$/.test(delay)
+        ? Number(delay) * 1000
+        : Date.parse(delay) - Date.now()
+      : NaN;
+    const retryAfterMs = Number.isFinite(delayMs)
+      ? Math.max(0, delayMs)
+      : undefined;
     if (status === 401)
       return new CrmError(
         "AUTH_EXPIRED",
