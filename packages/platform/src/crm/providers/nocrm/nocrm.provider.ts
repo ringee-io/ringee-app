@@ -6,7 +6,11 @@ import {
 import { crmActivityReference } from "../../activity-reference";
 import { CrmError } from "../../errors";
 import { safeHttpUrl, textToHtml } from "../../html";
-import { normalizePhoneE164, phoneMatchesSuffix } from "../../phone";
+import {
+  normalizePhoneE164,
+  phoneMatchesSuffix,
+  phoneNationalNumber,
+} from "../../phone";
 import type {
   CrmCallLogInput,
   CrmCallLogResult,
@@ -54,6 +58,7 @@ type Item = {
   };
 };
 type Attachment = { id: number; name: string };
+type Field = { name: string; type: string; is_key?: boolean };
 
 function accountHost(value: unknown): string {
   if (typeof value !== "string")
@@ -272,6 +277,7 @@ export class NoCrmProvider extends AbstractCrmProvider {
     type: "leads" | "clients",
     token?: string | null,
     limit = PAGE_SIZE,
+    filters?: CrmHttpRequest["query"],
   ): Promise<CrmPagedResult<Item>> {
     const offset = Number(token ?? 0);
     const data =
@@ -280,6 +286,7 @@ export class NoCrmProvider extends AbstractCrmProvider {
         limit,
         direction: "asc",
         ...(type === "leads" ? { include_unassigned: true } : {}),
+        ...filters,
       })) ?? [];
     return {
       data,
@@ -287,16 +294,10 @@ export class NoCrmProvider extends AbstractCrmProvider {
     };
   }
 
-  private async leadDetails(creds: CrmCredentials, leads: Item[]) {
-    const data: CrmContactSyncResult[] = [];
-    for (const item of leads) {
-      data.push(
-        item.extended_info?.fields
-          ? this.contactView(item)
-          : await this.fetchPerson(creds, id(item.id)),
-      );
-    }
-    return data;
+  private leadDetail(creds: CrmCredentials, item: Item) {
+    return item.extended_info?.fields
+      ? this.contactView(item)
+      : this.fetchPerson(creds, id(item.id));
   }
 
   async listPersons(
@@ -305,10 +306,25 @@ export class NoCrmProvider extends AbstractCrmProvider {
     limit?: number,
   ) {
     const result = await this.list(creds, "leads", token, limit);
-    return {
-      data: await this.leadDetails(creds, result.data),
-      nextPageToken: result.nextPageToken,
-    };
+    const data: CrmContactSyncResult[] = [];
+    for (const item of result.data) {
+      try {
+        data.push(await this.leadDetail(creds, item));
+      } catch (error) {
+        if (
+          !(error instanceof CrmError) ||
+          error.code !== "RATE_LIMITED" ||
+          !data.length
+        )
+          throw error;
+        // The collection is ordered by id. Resume at the first unread lead.
+        return {
+          data,
+          nextPageToken: String(Number(token ?? 0) + data.length),
+        };
+      }
+    }
+    return { data, nextPageToken: result.nextPageToken };
   }
 
   async listCompanies(
@@ -330,43 +346,71 @@ export class NoCrmProvider extends AbstractCrmProvider {
   ): Promise<CrmRecordMatch[]> {
     const phone = normalizePhoneE164(raw);
     if (!phone) return [];
-    const matches: CrmRecordMatch[] = [];
     const limit = opts?.limit ?? 10;
-    let token: string | null = null;
-    for (let page = 0; page < MAX_SEARCH_PAGES; page++) {
-      const result = await this.listPersons(creds, token);
-      for (const item of result.data) {
-        const exact = item.phones.some(
-          (value) => normalizePhoneE164(value) === phone,
-        );
-        if (
-          exact ||
-          item.phones.some((value) => phoneMatchesSuffix(value, phone))
-        ) {
-          matches.push({
-            ...item.contact,
-            displayName: item.displayName ?? phone,
-            phoneNumbers: item.phones,
-            emails: item.emails,
-            matchedOn: exact ? "phone_exact" : "phone_suffix",
+    const fields = await this.api<Field[]>(creds, "GET", "fields", {
+      type: "lead",
+    });
+    const phoneFields = fields.filter(
+      (field) => field.type === "phone" || field.type === "mobile",
+    );
+    // The noCRM lead filter only searches fields marked as duplicate keys.
+    // An incomplete search could attach a call to the wrong lead.
+    if (!phoneFields.length || phoneFields.some((field) => !field.is_key))
+      throw new CrmError(
+        "VALIDATION",
+        false,
+        "Mark noCRM.io lead phone and mobile fields as keys for duplicate detection to enable phone lookup",
+      );
+
+    const values = new Set([phone, phone.slice(1), phoneNationalNumber(phone)]);
+    const visited = new Set<string>();
+    const exact: CrmRecordMatch[] = [];
+    const suffix: CrmRecordMatch[] = [];
+    for (const field of phoneFields) {
+      for (const value of values) {
+        if (!value) continue;
+        let token: string | null = null;
+        for (let page = 0; page < MAX_SEARCH_PAGES; page++) {
+          const result = await this.list(creds, "leads", token, PAGE_SIZE, {
+            field_key: field.name,
+            field_value: value,
           });
+          for (const row of result.data) {
+            const leadId = id(row.id);
+            if (visited.has(leadId)) continue;
+            visited.add(leadId);
+            const item = await this.leadDetail(creds, row);
+            const isExact = item.phones.some(
+              (number) => normalizePhoneE164(number) === phone,
+            );
+            if (
+              isExact ||
+              item.phones.some((number) => phoneMatchesSuffix(number, phone))
+            ) {
+              (isExact ? exact : suffix).push({
+                ...item.contact,
+                displayName: item.displayName ?? phone,
+                phoneNumbers: item.phones,
+                emails: item.emails,
+                matchedOn: isExact ? "phone_exact" : "phone_suffix",
+              });
+            }
+          }
+          if (exact.length >= Math.max(2, limit)) return exact.slice(0, limit);
+          token = result.nextPageToken;
+          if (!token) break;
+        }
+        if (token) {
+          if (exact.length > 1) return exact.slice(0, limit);
+          throw new CrmError(
+            "CONFLICT",
+            false,
+            "noCRM.io phone search returned too many candidates",
+          );
         }
       }
-      if (!result.nextPageToken)
-        return matches
-          .sort(
-            (a, b) =>
-              Number(b.matchedOn === "phone_exact") -
-              Number(a.matchedOn === "phone_exact"),
-          )
-          .slice(0, limit);
-      token = result.nextPageToken;
     }
-    throw new CrmError(
-      "CONFLICT",
-      false,
-      "noCRM.io phone lookup exceeded the reconciliation limit",
-    );
+    return [...exact, ...suffix].slice(0, limit);
   }
 
   async searchByEmail(
@@ -381,7 +425,10 @@ export class NoCrmProvider extends AbstractCrmProvider {
       include_unassigned: true,
       limit: opts?.limit ?? 10,
     });
-    return (await this.leadDetails(creds, items ?? []))
+    const details: CrmContactSyncResult[] = [];
+    for (const item of items ?? [])
+      details.push(await this.leadDetail(creds, item));
+    return details
       .filter((item) =>
         item.emails.some((value) => value.toLowerCase() === normalized),
       )

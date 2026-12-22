@@ -619,7 +619,12 @@ export class HubSpotProvider extends AbstractCrmProvider {
         value: hubspotCallDirection(input),
       },
     ]);
-    if (existingId) return { record: target, activityId: existingId };
+    if (existingId)
+      return {
+        record: target,
+        activityId: existingId,
+        dispositionApplied: false,
+      };
 
     const associations = [this.associate(target, "calls")];
     // An admin can delete HubSpot's built-in call outcomes, and an owner can
@@ -636,7 +641,7 @@ export class HubSpotProvider extends AbstractCrmProvider {
 
     // `record` is the contact/company the call sits on — what recording and
     // transcript follow-ups target. `activityId` is the call itself.
-    return { record: target, activityId: call.id };
+    return { record: target, activityId: call.id, dispositionApplied: true };
   }
 
   // ── Note ──────────────────────────────────────────────────────────────

@@ -127,6 +127,8 @@ export type CrmCallLogInput = {
 export type CrmCallLogResult = {
   record: CrmRecordRef;
   activityId?: string | null;
+  /** True when the provider confirms the outcome details from this input were written. */
+  dispositionApplied?: boolean;
 };
 
 export type CrmNoteInput = {

@@ -5,6 +5,8 @@ import { apiServer } from '@ringee/frontend-shared/lib/api.server';
 export const dynamic = 'force-dynamic';
 
 const DEFAULT_API = 'https://api.ringee.io';
+const REOPEN_DIALER =
+  'Refresh the Pipedrive page, then open the Ringee dialer again.';
 const NO_STORE = {
   'Cache-Control': 'no-store',
   'Referrer-Policy': 'no-referrer'
@@ -27,7 +29,7 @@ export async function GET(request: NextRequest) {
     !identifier ||
     !/^[\w-]{1,200}$/.test(identifier)
   ) {
-    return new Response('Open the Ringee dialer from Pipedrive.', {
+    return new Response(REOPEN_DIALER, {
       status: 401,
       headers: NO_STORE
     });
@@ -48,7 +50,7 @@ export async function GET(request: NextRequest) {
         ? 401
         : 503;
     return new Response(
-      'Pipedrive could not verify this Ringee dialer session.',
+      `Pipedrive could not verify this Ringee dialer session. ${REOPEN_DIALER}`,
       { status, headers: NO_STORE }
     );
   }
@@ -83,8 +85,10 @@ function dialerPage(settings: {
   identifier: string;
   nonce: string;
 }) {
-  // These values are an origin, constrained identifiers and a generated nonce.
-  const config = JSON.stringify(settings).replace(/</g, '\\u003c');
+  const config = JSON.stringify({ ...settings, reopen: REOPEN_DIALER }).replace(
+    /</g,
+    '\\u003c'
+  );
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -109,24 +113,63 @@ function dialerPage(settings: {
   <form id="setup" hidden>
     <label for="key">Ringee publishable key</label>
     <input id="key" name="key" type="password" placeholder="pk_live_…" autocomplete="off" required maxlength="16000">
-    <button type="submit">Connect dialer</button>
+    <button id="connect" type="submit">Connect dialer</button>
   </form>
   <p id="status" role="status" aria-live="polite">Opening the dialer…</p>
   <div id="dialer"></div>
+  <button id="change-key" type="button" hidden>Change key</button>
   <script nonce="${settings.nonce}">
     const settings = ${config};
     const form = document.getElementById('setup');
     const status = document.getElementById('status');
     const keyInput = document.getElementById('key');
+    const connect = document.getElementById('connect');
+    const changeKey = document.getElementById('change-key');
     const keyName = 'ringee-pipedrive-key:' + settings.companyId + ':' + settings.userId;
     let bar;
     let phone;
-    function mount(key) {
-      bar = Ringee.createBar({ container: '#dialer', key, apiUrl: settings.api });
-      if (phone) bar.prefill(phone);
-      form.hidden = true;
+    function resetKey(message = '') {
+      try { sessionStorage.removeItem(keyName); } catch {}
+      const previous = bar;
+      bar = undefined;
+      if (previous) {
+        previous.destroy();
+        void previous.dialer.destroy().catch(() => {});
+      }
+      changeKey.hidden = true;
+      connect.disabled = false;
+      form.hidden = false;
       keyInput.value = '';
-      status.textContent = '';
+      keyInput.focus();
+      status.textContent = message;
+    }
+    function mount(key) {
+      connect.disabled = true;
+      status.textContent = 'Checking the publishable key…';
+      const fail = () => resetKey('Could not connect with this publishable key. Check the key and try again.');
+      let validated = false;
+      try {
+        const mounted = Ringee.createBar({
+          container: '#dialer', key, apiUrl: settings.api,
+          onError: () => {
+            if (bar === mounted && !validated) fail();
+          }
+        });
+        bar = mounted;
+        const unsubscribe = mounted.on('authStateChanged', ({ state }) => {
+          if (state !== 'anonymous' && state !== 'authenticated') return;
+          validated = true;
+          unsubscribe();
+          try { sessionStorage.setItem(keyName, key); } catch {}
+          form.hidden = true;
+          keyInput.value = '';
+          status.textContent = '';
+          changeKey.hidden = false;
+        });
+        if (phone) mounted.prefill(phone);
+      } catch {
+        fail();
+      }
     }
     window.addEventListener('DOMContentLoaded', async () => {
       try {
@@ -143,17 +186,24 @@ function dialerPage(settings: {
         if (cached) mount(cached);
         else { form.hidden = false; status.textContent = ''; }
       } catch {
-        status.textContent = 'The Ringee dialer could not open. Reload the window from Pipedrive.';
+        status.textContent = settings.reopen;
       }
+    });
+    changeKey.addEventListener('click', () => {
+      if (bar?.dialer.getActiveCall() || bar?.dialer.getState() === 'dialing') {
+        status.textContent = 'End the call before changing the key.';
+        return;
+      }
+      resetKey();
     });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
+      if (connect.disabled) return;
       const key = keyInput.value.trim();
       if (!key.startsWith('pk_live_')) {
         status.textContent = 'Enter the publishable key from your Ringee integration.';
         return;
       }
-      try { sessionStorage.setItem(keyName, key); } catch {}
       mount(key);
     });
   </script>

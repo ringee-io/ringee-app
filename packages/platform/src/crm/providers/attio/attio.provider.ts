@@ -360,6 +360,7 @@ export class AttioProvider extends AbstractCrmProvider {
         externalType: target.externalType,
       },
       activityId: res.data.id.note_id,
+      dispositionApplied: true,
     };
   }
 

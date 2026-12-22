@@ -33,6 +33,25 @@ function signV3(body: Buffer, timestamp: string) {
 }
 
 describe("HubSpot webhook verification", () => {
+  it("accepts the reference signature from HubSpot's v1 validation guide", () => {
+    const body = Buffer.from(
+      '[{"eventId":1,"subscriptionId":12345,"portalId":62515,"occurredAt":1564113600000,"subscriptionType":"contact.creation","attemptNumber":0,"objectId":123,"changeSource":"CRM","changeFlag":"NEW","appId":54321}]',
+    );
+    expect(
+      verifyHubSpotWebhook(
+        body,
+        {
+          version: "v1",
+          signatureV1:
+            "232db2615f3d666fe21a8ec971ac7b5402d33b9a925784df3ca654d05f4817de",
+        },
+        { clientSecret: "yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy" },
+      ),
+    ).toMatchObject([
+      { externalAccountId: "62515", externalId: "123", recordType: "person" },
+    ]);
+  });
+
   it("authenticates a v1 CRM event and recognizes retry attempts as the same event", () => {
     const first = Buffer.from(JSON.stringify([{ ...event, attemptNumber: 0 }]));
     const retry = Buffer.from(JSON.stringify([{ ...event, attemptNumber: 1 }]));

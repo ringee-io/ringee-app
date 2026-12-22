@@ -57,6 +57,7 @@ export type CrmCapabilityFlag = {
 
 const REFRESH_SKEW_MS = 60_000;
 const REFRESH_LEASE_SECONDS = 45;
+const REFRESH_LEASE_COMMAND_MS = 1_000;
 
 @Injectable()
 export class CrmConnectionService {
@@ -417,6 +418,23 @@ export class CrmConnectionService {
     return connection.tokenExpiresAt.getTime() - Date.now() <= REFRESH_SKEW_MS;
   }
 
+  private async refreshLeaseCommand(command: () => Promise<boolean>) {
+    if (!this.redis.isReady()) return false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        command(),
+        new Promise<boolean>((resolve) => {
+          timer = setTimeout(() => resolve(false), REFRESH_LEASE_COMMAND_MS);
+        }),
+      ]);
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private async refreshTokens(
     connection: CrmConnection,
     current: DecryptedCrmCredentials,
@@ -425,16 +443,20 @@ export class CrmConnectionService {
     const lease = randomUUID();
     const refreshInProgress = () =>
       new CrmError("TRANSIENT", true, "CRM token refresh in progress", 2000);
-    if (!(await this.redis.setIfAbsent(key, lease, REFRESH_LEASE_SECONDS)))
+    if (
+      !(await this.refreshLeaseCommand(() =>
+        this.redis.setIfAbsent(key, lease, REFRESH_LEASE_SECONDS),
+      ))
+    )
       throw refreshInProgress();
 
     let lost = false;
     let renewing: Promise<boolean> | undefined;
     const renew = () => {
       if (lost) return Promise.resolve(false);
-      renewing ??= this.redis
-        .renewLease(key, lease, REFRESH_LEASE_SECONDS)
-        .catch(() => false)
+      renewing ??= this.refreshLeaseCommand(() =>
+        this.redis.renewLease(key, lease, REFRESH_LEASE_SECONDS),
+      )
         .then((held) => {
           lost = !held;
           return held;
@@ -474,7 +496,10 @@ export class CrmConnectionService {
     } finally {
       clearInterval(heartbeat);
       await renewing;
-      await this.redis.compareAndSwap(key, lease, null).catch(() => false);
+      // If Redis is unreachable, the lease expires on its own.
+      await this.refreshLeaseCommand(() =>
+        this.redis.compareAndSwap(key, lease, null),
+      );
     }
   }
 
@@ -493,6 +518,13 @@ export class CrmConnectionService {
       if (location && location !== connection.externalAccountId) {
         throw CrmError.auth("CRM refresh returned a different account");
       }
+      if (!(await renew()))
+        throw new CrmError(
+          "TRANSIENT",
+          true,
+          "CRM refresh lease changed",
+          2000,
+        );
       const updated = await this.updateTokens(connection, {
         accessToken: tokens.accessToken,
         refreshToken: tokens.refreshToken ?? current.refreshToken,

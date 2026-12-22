@@ -315,6 +315,11 @@ Verified HighLevel, HubSpot and monday events enqueue `record.refresh` in the
 existing outbox. Deliveries are deduplicated per connection and read the
 source record with its current tenant credential. monday also restricts
 records to the boards selected for that connection.
+Apply the CRM outbox compatibility migration manually before deploying the API
+and workers. New refreshes, call logs, disposition follow-ups, and jobs for new
+providers use `pending_v2` and `in_progress_v2`. Workers that only claim
+`pending` and `in_progress` leave those jobs available for a compatible worker,
+including after rollback. Keep the additive migration in place during rollback.
 Creation of a local person or company reserves the connection and external
 record key on its CRM link in the same transaction. A retry can find the
 original record by that key even when the provider has changed its phone or
@@ -325,8 +330,15 @@ Matching uses `normalizePhoneE164` and `phoneMatchesSuffix` from
 Call logs with a failed match lookup carry the pending phone in the outbox
 snapshot. The worker resolves the match before sending the call. A disposition
 saved during delivery updates the snapshot for retries and schedules a note
-against the final external record in the same database transaction. The worker records the disposition revision
-that reached the provider with the call so the note can skip that revision.
+against the final external record in the same database transaction. The worker
+stores the external account with the call result and sends the follow-up only
+to that account. Only an adapter confirmation that it wrote the disposition
+allows the worker to skip a matching follow-up revision.
+
+noCRM person imports checkpoint the next lead offset after processing each
+page, including partial pages returned when the daily quota runs out. A later
+pass resumes there. Phone lookup uses the account's Phone and Mobile fields
+configured as duplicate detection keys and verifies the returned numbers.
 
 **Per-connection capabilities.** A provider's `capabilities` constant says what
 the adapter can do; `CrmConnection.capabilities` says what one connected

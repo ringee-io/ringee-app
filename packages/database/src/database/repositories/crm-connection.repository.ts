@@ -185,6 +185,23 @@ export class CrmConnectionRepository {
     return updated ?? null;
   }
 
+  async advanceContactImportCursor(
+    connection: Pick<CrmConnection, "id" | "externalAccountId">,
+    expected: string | null,
+    next: string | null,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.crmConnection.updateMany({
+      where: {
+        id: connection.id,
+        externalAccountId: connection.externalAccountId,
+        status: "active",
+        contactImportCursor: expected,
+      },
+      data: { contactImportCursor: next },
+    });
+    return count === 1;
+  }
+
   async revokeCurrentTokens(
     id: string,
     expectedCiphertext: string,

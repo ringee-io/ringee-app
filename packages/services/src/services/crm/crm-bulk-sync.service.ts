@@ -159,7 +159,8 @@ export class CrmBulkSyncService {
       this.logger.log(
         `BulkSync: syncing contacts for connection ${connection.id}`,
       );
-      let pageToken: string | null = null;
+      const resumable = connection.provider === "nocrm";
+      let pageToken = resumable ? connection.contactImportCursor : null;
       let pages = 0;
 
       do {
@@ -192,6 +193,19 @@ export class CrmBulkSyncService {
               );
             }
           }
+          if (
+            resumable &&
+            pageToken !== page.nextPageToken &&
+            !(await this.connectionRepo.advanceContactImportCursor(
+              connection,
+              pageToken,
+              page.nextPageToken,
+            ))
+          ) {
+            // A concurrent pass advanced the checkpoint or the connection changed.
+            completed = false;
+            break;
+          }
           pageToken = page.nextPageToken;
           pages++;
           if (pageToken) await this.throttle(throttleMs);
@@ -202,6 +216,7 @@ export class CrmBulkSyncService {
           break;
         }
       } while (pageToken && pages < MAX_PAGES);
+      if (resumable && pageToken) completed = false;
     }
 
     if (completed) await this.connectionService.touchLastSync(connection.id);

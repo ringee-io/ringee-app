@@ -125,6 +125,7 @@ export class CrmSyncService {
           await this.processCallLog(event);
           break;
         case "note.sync":
+        case "call.disposition":
           await this.processNoteSync(event);
           break;
         case "task.sync":
@@ -206,7 +207,11 @@ export class CrmSyncService {
     }
 
     const connection = await this.connections.findById(sync.connectionId);
-    if (!connection || connection.status !== "active") {
+    if (
+      !connection ||
+      connection.status !== "active" ||
+      connection.provider !== sync.provider
+    ) {
       await this.outbox.markFailed(
         event.id,
         `connection ${sync.connectionId} not active`,
@@ -224,6 +229,12 @@ export class CrmSyncService {
     let result: CrmCallLogResult;
     try {
       if (
+        logInput.externalAccountId &&
+        logInput.externalAccountId !== connection.externalAccountId
+      ) {
+        throw new CrmError("VALIDATION", false, "CRM call log account changed");
+      }
+      if (
         (await this.callLog.prepareForPush(connection, claimed, logInput)) ===
         "needs_resolution"
       ) {
@@ -232,7 +243,15 @@ export class CrmSyncService {
       }
       result = await this.connections.runWithFreshCredentials(
         connection,
-        (creds) => provider.logCall(creds, logInput),
+        (creds) => {
+          if (creds.accountId !== connection.externalAccountId)
+            throw new CrmError(
+              "VALIDATION",
+              false,
+              "CRM call log account changed",
+            );
+          return provider.logCall(creds, logInput);
+        },
       );
 
       // `result.record` is always the person/company the call was logged
@@ -242,7 +261,11 @@ export class CrmSyncService {
         externalActivityId: result.activityId ?? null,
         externalRecordId: result.record.externalId,
         externalRecordType: result.record.externalType,
-        dispositionRevision: logInput.dispositionRevision,
+        externalAccountId: connection.externalAccountId,
+        dispositionRevision:
+          result.dispositionApplied === true
+            ? logInput.dispositionRevision
+            : undefined,
       });
     } catch (err) {
       await this.handleCallLogError(event, claimed, connection, err);
@@ -255,8 +278,8 @@ export class CrmSyncService {
           `CRM last sync update failed: ${this.describeError(err)}`,
         ),
       );
-    await this.outbox.markSent(event.id);
     await this.callLog.afterPush(connection, claimed, logInput, result);
+    await this.outbox.markSent(event.id);
   }
 
   private async processNoteSync(event: CrmOutboxEvent): Promise<void> {
@@ -268,7 +291,11 @@ export class CrmSyncService {
       title?: string;
       body?: string;
     } | null;
-    if ((!payload?.recordId && !payload?.callSyncId) || !payload.body) {
+    if (
+      !payload?.body ||
+      (!payload.callSyncId &&
+        (event.kind === "call.disposition" || !payload.recordId))
+    ) {
       await this.outbox.markFailed(event.id, "missing recordId or body");
       return;
     }
@@ -278,12 +305,17 @@ export class CrmSyncService {
     }
 
     const connection = await this.connections.findById(event.connectionId);
-    if (!connection || connection.status !== "active") {
+    if (
+      !connection ||
+      connection.status !== "active" ||
+      connection.provider !== event.provider
+    ) {
       await this.outbox.markFailed(event.id, "connection not active");
       return;
     }
 
     let { recordId, recordType } = payload;
+    let loggedAccountId: string | undefined;
     if (payload.callSyncId) {
       const sync = await this.syncRepo.findById(payload.callSyncId);
       if (
@@ -301,18 +333,31 @@ export class CrmSyncService {
       if (sync.status === "pending" || sync.status === "in_progress") {
         const afterCallLog = (sync.nextAttemptAt?.getTime() ?? 0) + 2000;
         await this.outbox.defer(
-          event.id,
+          event,
           new Date(Math.max(Date.now() + 30_000, afterCallLog)),
         );
         return;
       }
       const snapshot = sync.payloadSnapshot as unknown as CrmCallLogSnapshot;
+      if (sync.status !== "done") {
+        await this.outbox.markFailed(event.id, "CRM call log did not complete");
+        return;
+      }
+      loggedAccountId = snapshot.loggedExternalAccountId;
       if (
-        sync.status !== "done" ||
-        (payload.dispositionRevision &&
-          snapshot.deliveredDispositionRevision === payload.dispositionRevision)
+        !loggedAccountId ||
+        loggedAccountId !== connection.externalAccountId
       ) {
-        // A failed or unresolved call still has the disposition in its snapshot.
+        await this.outbox.markFailed(
+          event.id,
+          "CRM call log account cannot be verified",
+        );
+        return;
+      }
+      if (
+        payload.dispositionRevision &&
+        snapshot.deliveredDispositionRevision === payload.dispositionRevision
+      ) {
         await this.outbox.markSent(event.id);
         return;
       }
@@ -333,9 +378,11 @@ export class CrmSyncService {
       idempotencyKey: event.dedupeKey,
     };
 
-    await this.connections.runWithFreshCredentials(connection, (creds) =>
-      provider.addNote(creds, noteInput),
-    );
+    await this.connections.runWithFreshCredentials(connection, (creds) => {
+      if (loggedAccountId && creds.accountId !== loggedAccountId)
+        throw new CrmError("VALIDATION", false, "CRM call log account changed");
+      return provider.addNote(creds, noteInput);
+    });
 
     await this.connections.touchLastSync(connection.id);
     await this.outbox.markSent(event.id);
@@ -536,7 +583,7 @@ export class CrmSyncService {
           err.retryAfterMs,
         );
         await this.syncRepo.scheduleRetry(sync.id, nextAttemptAt, message);
-        await this.outbox.scheduleRetry(event.id, nextAttemptAt, message);
+        await this.outbox.scheduleRetry(event, nextAttemptAt, message);
         return;
       }
       await this.syncRepo.markStatus(sync.id, "failed", message);
@@ -548,7 +595,7 @@ export class CrmSyncService {
     if (event.attemptCount + 1 < MAX_OUTBOX_ATTEMPTS) {
       const nextAttemptAt = this.computeBackoff(event.attemptCount + 1);
       await this.syncRepo.scheduleRetry(sync.id, nextAttemptAt, message);
-      await this.outbox.scheduleRetry(event.id, nextAttemptAt, message);
+      await this.outbox.scheduleRetry(event, nextAttemptAt, message);
       return;
     }
     await this.syncRepo.markStatus(sync.id, "failed", message);
@@ -573,7 +620,7 @@ export class CrmSyncService {
       const retryAfterMs =
         err instanceof CrmError ? err.retryAfterMs : undefined;
       await this.outbox.scheduleRetry(
-        event.id,
+        event,
         this.computeBackoff(event.attemptCount + 1, retryAfterMs),
         message,
       );

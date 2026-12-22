@@ -64,6 +64,7 @@ it("keeps one rotating token exchange through provider latency and delayed persi
       }),
     } as never,
     {
+      isReady: () => true,
       setIfAbsent: async (_key: string, value: string, ttl: number) => {
         if (owner && Date.now() < leaseExpires) return false;
         owner = value;
@@ -112,3 +113,79 @@ it("keeps one rotating token exchange through provider latency and delayed persi
   );
   assert.equal(exchanges, 1);
 });
+
+for (const stalled of ["acquisition", "renewal", "release"] as const) {
+  it(`bounds Redis lease ${stalled} during token refresh`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const original = {
+      id: "connection-1",
+      provider: "hubspot",
+      status: "active",
+      externalAccountId: "account-1",
+      accessTokenCiphertext: "old-access",
+      refreshTokenCiphertext: "old-refresh",
+      tokenExpiresAt: new Date(0),
+    };
+    const hangs = new Promise<boolean>(() => {});
+    let writes = 0;
+    let acquiredToken: string | undefined;
+    let releaseToken: string | undefined;
+    let renewals = 0;
+    const service = new CrmConnectionService(
+      {
+        findById: async () => original,
+        updateTokens: async (
+          _id: string,
+          _previous: string,
+          tokens: Partial<typeof original>,
+        ) => {
+          writes++;
+          return { ...original, ...tokens };
+        },
+      } as never,
+      {
+        decrypt: (t: string) => ({ t }),
+        encrypt: ({ t }: { t: string }) => t,
+      } as never,
+      {
+        get: () => ({
+          refreshToken: async () => ({
+            accessToken: "new-access",
+            refreshToken: "new-refresh",
+          }),
+          isRefreshFailureTerminal: () => false,
+        }),
+      } as never,
+      {
+        isReady: () => true,
+        setIfAbsent: async (_key: string, token: string) => {
+          acquiredToken = token;
+          return stalled === "acquisition" ? hangs : true;
+        },
+        renewLease: async () =>
+          ++renewals === 2 && stalled === "renewal" ? hangs : true,
+        compareAndSwap: async (_key: string, token: string, next: unknown) => {
+          assert.equal(next, null);
+          releaseToken = token;
+          return stalled === "release" ? hangs : true;
+        },
+      } as never,
+    );
+    const refresh = service.getValidCredentials(original as never);
+    const settled =
+      stalled === "release"
+        ? refresh.then((credentials) => {
+            assert.equal(credentials.accessToken, "new-access");
+          })
+        : assert.rejects(refresh, { code: "TRANSIENT", retryable: true });
+
+    await setImmediate();
+    t.mock.timers.tick(1000);
+    await settled;
+    assert.equal(writes, stalled === "release" ? 1 : 0);
+    assert.equal(
+      releaseToken,
+      stalled === "acquisition" ? undefined : acquiredToken,
+    );
+  });
+}

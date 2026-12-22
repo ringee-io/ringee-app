@@ -30,7 +30,9 @@ const MIN_DURATION_SECONDS = 3;
 export type CrmCallLogSnapshot = CrmCallLogInput & {
   matchPendingPhone?: string | null;
   dispositionRevision?: string;
-  deliveredDispositionRevision?: string;
+  deliveredDispositionRevision?: string | null;
+  externalAccountId?: string;
+  loggedExternalAccountId?: string;
 };
 
 function outcomeLabel(outcome?: CallOutcome | null): string | null {
@@ -289,16 +291,19 @@ export class CrmCallLogService {
        */
       fallbackOutcomeLabel?: string | null;
     } = {},
-  ): Promise<void> {
-    if (!call.userId) return;
+  ): Promise<CrmCallSync[]> {
+    if (!call.userId) return [];
     // Skip only trivially-short *answered* calls with no disposition (accidental
     // connects). Always log unanswered attempts (no answer / voicemail / etc.)
     // and anything the agent dispositioned — those belong in the CRM.
     const answered = call.answeredAt != null;
     const durationSeconds = call.durationSeconds ?? 0;
-    const hasOutcome = call.outcome != null;
+    const hasOutcome =
+      call.outcome != null ||
+      call.dispositionName != null ||
+      !!opts.fallbackOutcomeLabel;
     if (answered && durationSeconds < MIN_DURATION_SECONDS && !hasOutcome) {
-      return;
+      return [];
     }
 
     const agentName = await this.resolveAgentName(call.userId);
@@ -309,7 +314,7 @@ export class CrmCallLogService {
     };
 
     const connections = await this.connections.listActive(ctx);
-    if (connections.length === 0) return;
+    if (connections.length === 0) return [];
 
     const direction: "inbound" | "outbound" = ["inbound", "incoming"].includes(
       call.direction ?? "",
@@ -321,6 +326,7 @@ export class CrmCallLogService {
       direction === "outbound" ? call.toNumber : call.fromNumber;
 
     let enqueuedNow = false;
+    const syncs: CrmCallSync[] = [];
 
     // If Ringee already has a contact for this call, propagate its
     // name/email to the CRM so the partner gets created with real data
@@ -370,6 +376,7 @@ export class CrmCallLogService {
       const payload: CrmCallLogSnapshot = {
         idempotencyKey,
         ringeeCallId: call.id,
+        externalAccountId: connection.externalAccountId,
         direction,
         from,
         to,
@@ -406,6 +413,7 @@ export class CrmCallLogService {
             ? `${matchResult.candidates.length} candidates — user must pick one`
             : undefined,
       });
+      syncs.push(sync);
 
       // Held notes only get their outbox event from the user's post-call
       // request (enqueueOutcomeUpdate) — never from the hangup webhook.
@@ -425,6 +433,7 @@ export class CrmCallLogService {
     // Due-now events (unanswered hangups, dispositions with no prior sync)
     // shouldn't wait for the next scheduled drain tick.
     if (enqueuedNow) this.triggerImmediateDrain(call.id);
+    return syncs;
   }
 
   /**
@@ -454,15 +463,17 @@ export class CrmCallLogService {
       outcomeLabel(call.outcome) ?? opts.fallbackOutcomeLabel ?? null;
     const { body, revision } = dispositionNote(call, label, meetingUrl);
 
-    const syncs = await this.syncRepo.listByCall(callId);
-    if (!syncs || syncs.length === 0) {
-      // enqueueCallLog fires due-now events and triggers the drain itself.
-      await this.enqueueCallLog(call, {
-        meetingUrl,
-        fallbackOutcomeLabel: opts.fallbackOutcomeLabel,
-      });
-      return;
-    }
+    const existing = await this.syncRepo.listByCall(callId);
+    // If a hangup inserted a snapshot after listByCall, merge into that row
+    // through the same disposition path before releasing it for export.
+    const syncs = existing.length
+      ? existing
+      : await this.enqueueCallLog(call, {
+          holdForDisposition: true,
+          meetingUrl,
+          fallbackOutcomeLabel: opts.fallbackOutcomeLabel,
+        });
+    if (!syncs.length) return;
 
     const agentName = await this.resolveAgentName(call.userId);
 
@@ -550,7 +561,7 @@ export class CrmCallLogService {
       {
         connectionId: sync.connectionId,
         provider: sync.provider,
-        kind: "note.sync",
+        kind: "call.disposition",
         subjectId: sync.id,
         payload: {
           callSyncId: sync.id,

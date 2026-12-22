@@ -73,6 +73,7 @@ type Task = {
 };
 type TaskType = { id: string; title: string };
 type FieldValue = { field: string; contact: string; value: unknown };
+type Field = { id: string; title: string };
 type Page<K extends string, T> = Record<K, T[]> & { meta?: { total?: string } };
 
 function id(input: unknown): string {
@@ -382,7 +383,8 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
 
   private person(
     contact: Contact,
-    values?: FieldValue[],
+    values: FieldValue[] = [],
+    fieldNames?: ReadonlyMap<string, string>,
     jobTitle?: string | null,
   ): CrmContactSyncResult {
     const match = this.match(contact, "phone_exact");
@@ -403,12 +405,24 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
           ? ref(contact.orgid, "company")
           : null,
       customFields: Object.fromEntries(
-        (values ?? [])
-          .filter((item) => String(item.contact) === String(contact.id))
-          .map((item) => [item.field, item.value]),
+        values.flatMap((item) => {
+          const name = fieldNames?.get(String(item.field));
+          return name && String(item.contact) === String(contact.id)
+            ? [[name, item.value]]
+            : [];
+        }),
       ),
       raw: contact,
     };
+  }
+
+  private async contactFieldNames(creds: CrmCredentials) {
+    const fields = await this.readAll<"fields", Field>(
+      creds,
+      "fields",
+      "fields",
+    );
+    return new Map(fields.map((field) => [String(field.id), field.title]));
   }
 
   private company(account: Account): CrmCompanySyncResult {
@@ -466,7 +480,10 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
             String(item.account) === String(contact.orgid),
         )?.jobTitle ?? null;
     }
-    return this.person(contact, fieldValues, jobTitle);
+    const fieldNames = fieldValues?.length
+      ? await this.contactFieldNames(creds)
+      : undefined;
+    return this.person(contact, fieldValues, fieldNames, jobTitle);
   }
 
   async fetchCompany(creds: CrmCredentials, externalId: string) {
@@ -501,13 +518,16 @@ export class ActiveCampaignProvider extends AbstractCrmProvider {
       },
     );
     const data: CrmContactSyncResult[] = [];
+    let fieldNames: ReadonlyMap<string, string> | undefined;
     for (const contact of page.contacts) {
       const { fieldValues } = await this.api<{ fieldValues: FieldValue[] }>(
         creds,
         "GET",
         `contacts/${id(contact.id)}/fieldValues`,
       );
-      data.push(this.person(contact, fieldValues));
+      if (fieldValues?.length)
+        fieldNames ??= await this.contactFieldNames(creds);
+      data.push(this.person(contact, fieldValues, fieldNames));
     }
     return {
       data,

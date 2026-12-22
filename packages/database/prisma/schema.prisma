@@ -269,6 +269,8 @@ enum CrmSyncStatus {
 enum CrmOutboxStatus {
   pending
   in_progress
+  pending_v2
+  in_progress_v2
   sent
   failed
 }
@@ -2816,6 +2818,8 @@ model CrmConnection {
   lastErrorCode String?
   lastErrorAt   DateTime?
   lastSyncAt    DateTime?
+
+  contactImportCursor String?
 
   providerMetadata Json?
   capabilities     Json?

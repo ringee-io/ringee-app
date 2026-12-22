@@ -151,7 +151,7 @@ describe("ActiveCampaignProvider", () => {
     ]);
   });
 
-  it("imports custom fields from the listed contact's own field-values endpoint", async () => {
+  it("imports a contact's custom field values under their field names", async () => {
     network
       .mockResolvedValueOnce(
         json({ contacts: [{ id: "9" }], meta: { total: "3" } }),
@@ -163,16 +163,28 @@ describe("ActiveCampaignProvider", () => {
             { field: "2", contact: "8", value: "Unrelated contact" },
           ],
         }),
+      )
+      .mockResolvedValueOnce(
+        json({
+          fields: [
+            { id: "1", title: "Campaign" },
+            { id: "2", title: "Other" },
+          ],
+        }),
       );
     await expect(adapter().listPersons(creds, "0", 1)).resolves.toMatchObject({
       data: [
-        { contact: { externalId: "9" }, customFields: { "1": "Campaign 1" } },
+        {
+          contact: { externalId: "9" },
+          customFields: { Campaign: "Campaign 1" },
+        },
       ],
       nextPageToken: "1",
     });
     expect(network.mock.calls[1][0].pathname).toBe(
       "/api/3/contacts/9/fieldValues",
     );
+    expect(network.mock.calls[2][0].pathname).toBe("/api/3/fields");
   });
 
   it("reconciles a native contact task and uses the time zone and type returned by the provider", async () => {

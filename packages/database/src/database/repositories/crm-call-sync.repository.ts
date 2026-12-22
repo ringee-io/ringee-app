@@ -25,7 +25,7 @@ export class CrmCallSyncRepository {
     return this.prisma.crmCallSync.findUnique({ where: { id } });
   }
 
-  upsertPending(input: {
+  async upsertPending(input: {
     connectionId: string;
     provider: CrmProviderType;
     callId: string;
@@ -33,25 +33,33 @@ export class CrmCallSyncRepository {
     payload: Record<string, unknown>;
     needsResolution?: string;
   }): Promise<CrmCallSync> {
-    return this.prisma.crmCallSync.upsert({
-      where: {
-        connectionId_callId: {
+    // A hangup and disposition can both try to create the first snapshot.
+    // On conflict the caller gets the existing row to merge any disposition.
+    const [created] = await this.prisma.crmCallSync.createManyAndReturn({
+      skipDuplicates: true,
+      data: [
+        {
           connectionId: input.connectionId,
+          provider: input.provider,
           callId: input.callId,
+          idempotencyKey: input.idempotencyKey,
+          payloadSnapshot: input.payload as Prisma.InputJsonValue,
+          status: input.needsResolution ? "needs_resolution" : "pending",
+          lastError: input.needsResolution ?? null,
         },
-      },
-      create: {
-        connectionId: input.connectionId,
-        provider: input.provider,
-        callId: input.callId,
-        idempotencyKey: input.idempotencyKey,
-        payloadSnapshot: input.payload as Prisma.InputJsonValue,
-        status: input.needsResolution ? "needs_resolution" : "pending",
-        lastError: input.needsResolution ?? null,
-      },
-      // Duplicate completion deliveries must preserve the current snapshot and status.
-      update: {},
+      ],
     });
+    return (
+      created ??
+      this.prisma.crmCallSync.findUniqueOrThrow({
+        where: {
+          connectionId_callId: {
+            connectionId: input.connectionId,
+            callId: input.callId,
+          },
+        },
+      })
+    );
   }
 
   async mergeSnapshot(
@@ -105,6 +113,7 @@ export class CrmCallSyncRepository {
       externalActivityId?: string | null;
       externalRecordId?: string | null;
       externalRecordType?: CrmRecordType | null;
+      externalAccountId: string;
       dispositionRevision?: string;
     },
   ): Promise<CrmCallSync> {
@@ -119,8 +128,6 @@ export class CrmCallSyncRepository {
         nextAttemptAt: null,
       },
     };
-    if (!data.dispositionRevision)
-      return this.prisma.crmCallSync.update(update);
     return this.prisma.$transaction(async (tx) => {
       const sync = await tx.crmCallSync.update(update);
       return tx.crmCallSync.update({
@@ -128,7 +135,8 @@ export class CrmCallSyncRepository {
         data: {
           payloadSnapshot: {
             ...(sync.payloadSnapshot as Prisma.InputJsonObject),
-            deliveredDispositionRevision: data.dispositionRevision,
+            loggedExternalAccountId: data.externalAccountId,
+            deliveredDispositionRevision: data.dispositionRevision ?? null,
           },
         },
       });

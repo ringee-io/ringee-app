@@ -137,6 +137,7 @@ function matchesSignature(
     !/^[\da-f]{64}$/i.test(headers.signatureV1)
   )
     return false;
+  // HubSpot's v1 wire signature is SHA-256 over the client secret and raw body.
   const expected = createHash("sha256").update(secret).update(body).digest();
   return timingSafeEqual(expected, Buffer.from(headers.signatureV1, "hex"));
 }
