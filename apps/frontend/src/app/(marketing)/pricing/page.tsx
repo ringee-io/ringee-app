@@ -43,7 +43,7 @@ const PLANS = [
       'Callbacks and meeting scheduling (Google Calendar)',
       'Call recording and real-time transcription',
       'Lead prospecting with Apollo and Prospeo',
-      'CRM sync with Attio and Odoo',
+      'CRM sync with HubSpot, Attio and Odoo',
       'AI orchestration — ChatGPT, Claude, MCP, CLI, and webhooks',
       'Pay only for the calling credits you use'
     ]
