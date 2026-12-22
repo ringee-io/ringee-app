@@ -206,7 +206,7 @@ const PHASES: Phase[] = [
       {
         name: 'Human or AI call',
         who: 'choice',
-        line: 'Ring a teammate, or let a voice agent take the conversation.',
+        line: 'Send a teammate the queue, or let a voice agent take the call.',
         surface: { kind: 'chat', app: 'Your agent', mark: undefined },
         prompt: 'Have Sofia call this lead and book the meeting.',
         tool: 'ringee · create_call_session / start_ai_voice_agent_call',

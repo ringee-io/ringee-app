@@ -420,16 +420,16 @@ export const INTEGRATIONS: IntegrationContent[] = [
       'Orchestrate human calls or trigger an AI voice agent from ChatGPT.',
     metaTitle: 'Make Phone Calls from ChatGPT | Ringee',
     metaDescription:
-      'Use ChatGPT to make real phone calls with Ringee: prospect and import leads, start human or AI voice agent calls, log outcomes and schedule follow-ups.',
+      'Use ChatGPT to make real phone calls with Ringee: prospect and import leads, start AI voice agent calls or build a call queue, and log every outcome.',
     h1: 'Make phone calls from ChatGPT with Ringee',
     intro: [
-      'ChatGPT can make real phone calls through Ringee. Ringee exposes its outbound workflow through an MCP server and a ChatGPT app, so ChatGPT can use Ringee’s tools directly: find leads, build a list, start a human calling session, trigger a configured AI voice agent, or schedule a follow-up.',
-      'You choose who takes the conversation. ChatGPT can ring your active device for a human-led call, or start a Ringee voice agent that places the call, speaks with the person, and returns a structured result.'
+      'ChatGPT can make real phone calls through Ringee. Ringee exposes its outbound workflow through an MCP server and a ChatGPT app, so ChatGPT can use Ringee’s tools directly: find leads, build a list, prepare a human calling session, trigger a configured AI voice agent, or schedule a follow-up.',
+      'You choose who takes the conversation. ChatGPT can prepare a calling session that you or a teammate open from a link and dial yourselves, or start a Ringee voice agent that places the call, speaks with the person, and returns a structured result.'
     ],
     enables: [
       'Prospect and import leads from a chat',
       'Create and update contacts by asking',
-      'Start human-led calls or AI voice agent calls',
+      'Prepare human calling sessions or start AI voice agent calls',
       'Read results, log outcomes, and book follow-ups'
     ],
     workflow: [
@@ -470,7 +470,7 @@ export const INTEGRATIONS: IntegrationContent[] = [
       {
         question: 'Can ChatGPT make phone calls?',
         answer:
-          'Yes, with Ringee connected. ChatGPT can use Ringee to trigger a configured AI voice agent that places the outbound call and holds the conversation. It can also start a human-led call that rings your active device. Ringee asks for confirmation before a real billed voice-agent call.'
+          'Yes, with Ringee connected. ChatGPT can use Ringee to trigger a configured AI voice agent that places the outbound call and holds the conversation. It can also prepare a calling session with a link, so you or a teammate dial the contacts yourselves. Ringee asks for confirmation before a real billed voice-agent call.'
       },
       {
         question: 'How is this connected?',
@@ -481,7 +481,7 @@ export const INTEGRATIONS: IntegrationContent[] = [
       {
         question: 'Does ChatGPT hold the telephone conversation itself?',
         answer:
-          'The configured Ringee voice agent holds the telephone conversation. ChatGPT uses Ringee’s MCP tools to prepare the request, start the call after confirmation and retrieve the result. For a human-led call, Ringee rings your device instead.'
+          'The configured Ringee voice agent holds the telephone conversation. ChatGPT uses Ringee’s MCP tools to prepare the request, start the call after confirmation and retrieve the result. For human-led calls, ChatGPT prepares a calling session and you dial from its link.'
       }
     ]
   },
@@ -493,16 +493,16 @@ export const INTEGRATIONS: IntegrationContent[] = [
     tagline: 'Use Claude to prospect, call, and follow up through Ringee.',
     metaTitle: 'Make Phone Calls from Claude | Ringee',
     metaDescription:
-      'Connect Claude to Ringee over MCP and make real phone calls from a chat: prospect leads, start human or AI voice agent calls, and handle the follow-up.',
+      'Connect Claude to Ringee over MCP and make real phone calls from a chat: prospect leads, start AI voice agent calls or build a call queue, and follow up.',
     h1: 'Make phone calls from Claude with Ringee',
     intro: [
       'Claude can make real phone calls through Ringee’s MCP server, with safety rules for sensitive operations. Connect it in Claude or Claude Code, then ask Claude to research and import leads, queue a human calling session, trigger a configured AI voice agent, or handle the follow-up.',
-      'For human-led work, Ringee rings your device. For AI-led work, the Ringee voice agent places the call and holds the conversation asynchronously, then Claude can read the outcome and structured result.'
+      'For human-led work, Claude prepares a calling session and you or a teammate dial from its link. For AI-led work, the Ringee voice agent places the call and holds the conversation asynchronously, then Claude can read the outcome and structured result.'
     ],
     enables: [
       'Search and import leads into Ringee',
       'Create call sessions and shareable dialer links',
-      'Start calls for a human or an AI voice agent',
+      'Start AI voice agent calls',
       'Read results and schedule callbacks and meetings'
     ],
     workflow: [
@@ -543,7 +543,7 @@ export const INTEGRATIONS: IntegrationContent[] = [
       {
         question: 'Can Claude make phone calls?',
         answer:
-          'Yes, with Ringee connected over MCP. Claude can start a configured Ringee AI voice agent that places the call and holds the conversation, or ring your device so you take the call yourself. It asks you to confirm before a billed agent call.'
+          'Yes, with Ringee connected over MCP. Claude can start a configured Ringee AI voice agent that places the call and holds the conversation. If you prefer to make the calls yourself, it can prepare a calling session that you dial from a link. It asks you to confirm before a billed agent call.'
       },
       {
         question: 'How do I connect Claude to Ringee?',
@@ -570,17 +570,17 @@ export const INTEGRATIONS: IntegrationContent[] = [
     tagline: 'Connect any MCP-compatible agent to Ringee’s outbound toolset.',
     metaTitle: 'MCP Server for Phone Calls — Let AI Agents Call | Ringee',
     metaDescription:
-      'Ringee’s MCP server lets Claude, ChatGPT and any MCP agent make phone calls: prospect leads, start human or AI voice agent calls, and log every result.',
+      'Ringee’s MCP server lets Claude, ChatGPT and any MCP agent make phone calls: prospect leads, start AI voice agent calls, build call queues and log results.',
     h1: 'An MCP server for phone calls',
     intro: [
       'The Model Context Protocol (MCP) is an open standard for giving AI agents tools. Ringee provides an MCP server for phone calls, so Claude, ChatGPT and any MCP-compatible agent can prospect, manage contacts and run real calls through Ringee.',
-      'Your agent chooses who takes the conversation: it can build a calling session for a teammate, ring your own device, or start a configured AI voice agent that places the call and returns a structured result. Agents also read results, log outcomes, and schedule callbacks and meetings, all within Ringee’s safety rules for sensitive and destructive actions.'
+      'Your agent chooses who takes the conversation: it can build a calling session that you or a teammate dial from a link, or start a configured AI voice agent that places the call and returns a structured result. Agents also read results, log outcomes, and schedule callbacks and meetings, all within Ringee’s safety rules for sensitive and destructive actions.'
     ],
     enables: [
       'Search, reveal and import leads from Apollo or Prospeo',
       'Create, update and look up contacts',
       'Create calling sessions and shareable dialer links',
-      'Start human calls or AI voice agent calls, and read their results',
+      'Start AI voice agent calls and read their results',
       'Log outcomes, schedule callbacks and book meetings',
       'Read call analytics, campaigns and AI pipeline results'
     ],
@@ -632,7 +632,7 @@ export const INTEGRATIONS: IntegrationContent[] = [
       {
         question: 'Can an AI agent make phone calls through MCP?',
         answer:
-          'Yes. Through Ringee’s MCP server an agent can start a configured AI voice agent call — the voice agent places the call, holds the conversation and returns the outcome, summary and transcript — or ring your device for a call you take yourself.'
+          'Yes. Through Ringee’s MCP server an agent can start a configured AI voice agent call — the voice agent places the call, holds the conversation and returns the outcome, summary and transcript. For calls you make yourself, the agent can prepare a calling session that you open from a link.'
       },
       {
         question: 'Is it safe to let an agent place calls?',
