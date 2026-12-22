@@ -33,6 +33,7 @@ Las herramientas se leen solas del servidor. No debe aparecer ninguna marcada. D
 ### 3. Listing
 
 - **Name**: Ringee
+- **Author**: Ringee, `https://www.ringee.io`
 - **Slug**: `ringee` (no se puede cambiar una vez aprobado)
 - **One-liner**: Work your outbound calls from Claude: contacts, call queues, follow-ups, analytics and AI voice agent calls.
 - **Categories**: Sales and marketing, Communication, Productivity
@@ -70,7 +71,7 @@ You need a Ringee account. Request one at https://www.ringee.io/request-demo.
 
 - **Prerequisites**: A Ringee account with a verified phone number. Campaigns need an organization workspace. Lead search needs an Apollo or Prospeo account connected in Ringee. AI voice agent calls need a configured agent, a Ringee number and calling credits.
 - **Read/write capabilities**: Read and write
-- **Self-tested**: es opcional. Marcarla solo si se han ejecutado las 65 herramientas
+- **Self-tested**: marcada. Las 65 herramientas se ejecutaron desde Claude el 2026-12-22 en un workspace de Ringee. Las notas del paso 6 dicen cuáles solo se probaron hasta su rechazo
 
 ### 5. Data handling
 
@@ -83,11 +84,12 @@ You need a Ringee account. Request one at https://www.ringee.io/request-demo.
 - **Company**: Ringee, `https://www.ringee.io`
 - **Primary contact**: un correo que se lea a diario, porque ahí llegan las preguntas de la revisión
 
-Hay que marcar las seis declaraciones:
+Hay que marcar las siete declaraciones:
 
 | Declaración                                                                                                                                 | Situación de Ringee                                                                                                                                                                                          |
 | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | I have read and understand the MCP Directory developer guidelines                                                                           | Leer la política antes de marcarla                                                                                                                                                                           |
+| My server calls our own first-party APIs (or APIs we legitimately proxy with permission)                                                    | Las herramientas llaman a los servicios de Ringee. La búsqueda de leads usa la cuenta que conecta cada cliente                                                                                               |
 | Does not transfer money, cryptocurrency, or other financial assets on a user's behalf                                                       | Ninguna herramienta transfiere dinero ni compra créditos. `start_ai_voice_agent_call` consume saldo ya pagado, con aprobación                                                                                |
 | Does not use AI models to generate images, video, or audio                                                                                  | Las herramientas devuelven texto y, si la llamada se grabó, el enlace a la grabación. `start_ai_voice_agent_call` hace una llamada en la que habla un agente de voz con IA: contarlo en **Additional notes** |
 | Tool descriptions contain no instructions about model behavior, other tools, or external instruction sources, and no hidden or encoded text | Cumple: lo comprueba `mcp.contract.spec.ts`                                                                                                                                                                  |
@@ -100,6 +102,10 @@ Hay que marcar las seis declaraciones:
 One tool, start_ai_voice_agent_call, places a phone call in which an AI voice agent that the customer configured in Ringee speaks with the person called. Our telephony provider synthesizes that voice during the call. The connector does not generate audio, images or video as content for the user: its tools return text, plus a link to the recording when a call was recorded. Every AI call needs the user's explicit approval, uses the workspace's prepaid credits and is refused for numbers on the workspace's do-not-call list.
 
 Lead search uses the Apollo or Prospeo account that each customer connects in Ringee.
+
+Testing: all 65 tools were run from Claude as a custom connector. 61 returned a successful result. search_leads, reveal_lead and import_leads_as_contacts returned their expected refusal, because the test workspace has no Apollo or Prospeo account connected. cancel_ai_voice_agent_call returned its expected refusal, because the test call was already being dialed.
+
+Ringee accounts are created on request. Write to us and we will set up a test account with sample data.
 ```
 
 El directorio ya publica conectores que hacen llamadas con agentes de voz: [AgentPhone](https://claude.com/marketplace/connectors/agentphone), [ThunderPhone](https://claude.com/marketplace/connectors/thunderphone) y [Speko](https://claude.com/marketplace/connectors/speko). Para consultar una duda antes de enviar: `mcp-review@anthropic.com`.
