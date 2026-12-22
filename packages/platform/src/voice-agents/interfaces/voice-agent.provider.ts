@@ -198,6 +198,8 @@ export interface VoiceAgentAssistant {
    * (`undefined`) means unknown, not stale.
    */
   instructions?: string | null;
+  /** The greeting the assistant holds, as last saved (AGENT-027). */
+  greeting?: string | null;
   /**
    * The voicemail reaction the assistant holds, as last saved. `null` means
    * none is configured; `undefined` means the provider did not say, which is

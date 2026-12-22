@@ -1897,6 +1897,29 @@ access comes from the person's consent to the client.
 - **Risk if violated:** a fallback lets a refused token authenticate as
   something else; a token minted for another resource is replayed here
 
+### MCP-011 — The directory endpoint never returns what was said on a call it did not announce
+
+`POST /api/mcp/directory` is the address listed in Claude's Connectors
+Directory. Sign-in, workspace, member, billing and telephony rules are those of
+the canonical endpoint (`MCP-010`); it is an OAuth resource of its own, so a
+token issued for one is refused on the other. Anthropic lists a connector only
+when the other person on a call knows that an AI is speaking and that the call is
+recorded, which gives it two differences:
+
+- the AI voice agent calls it starts introduce themselves that way (`AGENT-027`),
+  and `get_ai_voice_agent_call` reads back only those;
+- no other recording, transcript, summary or analysis leaves it. A call is
+  answered as a list of the fields that stay, so a field added later does not
+  reach it by itself, and `CLAUDE_DIRECTORY_TOOLS` is a list too: a new tool is
+  served only when it is added there, and excluded with a reason otherwise.
+
+The canonical endpoint keeps every tool and result as it is.
+
+- **Source of truth:** `packages/agent/src/operations/claude-directory.ts`,
+  `apps/backend/src/mcp/mcp.directory.ts`, `McpDirectoryAuthGuard`
+- **Risk if violated:** the listing states something untrue about the people our
+  customers call, and Anthropic removes it
+
 ## Calendars & meetings (`CAL`)
 
 ### CAL-001 — A booking belongs to exactly one Ringee calendar
@@ -2970,7 +2993,8 @@ user owns copy).
 The section's last rule is the exception and cannot be overridden: the agent
 never claims to be a human, and when someone asks whether they are talking to a
 person or a machine it says plainly that it is an AI assistant. It does not have
-to announce it unprompted; it may not deny it.
+to announce it unprompted; it may not deny it. Calls started from the directory
+endpoint do announce it (AGENT-027).
 
 An outbound assistant whose stored prompt lacks the exact current section is
 drift: `ensureToolEndpoints` re-syncs it before the next dial, so a change to
@@ -2983,6 +3007,27 @@ receptionist composes its prompt for each call and gets it at once.
 - **Risk if violated:** an agent tells someone who sincerely asked that it is a
   person; or agents that answer in paragraphs and go silent mid-call, which is
   what makes a call sound like a robot whatever the voice.
+
+### AGENT-027 — A call that promises to announce an AI does, or is not placed
+
+A surface can require that the person called hears, in the greeting, that an AI
+is calling for the company and that the call is recorded (`introduceAsAi`, set by
+the directory endpoint, `MCP-011`). Ringee gives that one call its own `agent_name`: "Sofia, an
+AI assistant on a recorded line", in the agent's language. The agent, its
+greeting and every other call it makes are untouched.
+
+It works because the greeting names the agent and the company, so that is checked
+against the assistant the provider holds, when the call starts and again before a
+queued one is dialed. A greeting without `{{agent_name}}` and `{{company_name}}`,
+one the model writes itself, or one that cannot be read means the call is not
+placed. The value is stored with
+the call's variables, where a client cannot write it, and is what tells an
+introduced call from the rest.
+
+- **Source of truth:** `voice-agent-introduction.ts`,
+  `VoiceAgentCallService.startCallForClient`
+- **Risk if violated:** a public promise about how people are told that they talk
+  to an AI is false for some calls
 
 ## Product analytics (`OBS`)
 

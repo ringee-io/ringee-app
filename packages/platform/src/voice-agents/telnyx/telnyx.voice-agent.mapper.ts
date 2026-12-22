@@ -27,6 +27,7 @@ export interface TelnyxAssistantResponse {
   id: string;
   name?: string;
   instructions?: string | null;
+  greeting?: string | null;
   tools?: Array<{
     type?: string | null;
     webhook?: { url?: string | null } | null;
@@ -455,6 +456,7 @@ export function toVoiceAgentAssistant(
     ),
     ...(handoffVoice ? { handoffVoice } : {}),
     instructions: raw.instructions ?? null,
+    greeting: raw.greeting ?? null,
     // Only when the provider sent its telephony block at all: a response
     // without one says nothing about voicemail, which is unknown, not "none".
     ...(raw.telephony_settings

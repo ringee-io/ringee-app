@@ -10,6 +10,7 @@ import {
   chatgptCardTemplates,
   chatgptCardTool,
 } from "./mcp.chatgpt-cards";
+import { surfaceContent, type McpSurface } from "./mcp.directory";
 import { McpToolsRepository } from "./mcp.tools.repository";
 import { HttpException } from "@nestjs/common";
 import {
@@ -82,50 +83,60 @@ Guidelines
 - Keep responses concise and action-oriented.
 `.trim();
 
-const toolsWith = (matches: (policy: OperationPolicy) => boolean) =>
-  MCP_TOOLS.filter(({ operation }) => matches(operation.policy))
-    .map(({ tool }) => tool.name)
-    .join(", ");
+const catalogInstructionsFor = (served?: ReadonlySet<string>) => {
+  const toolsWith = (matches: (policy: OperationPolicy) => boolean) =>
+    MCP_TOOLS.filter(({ operation }) => matches(operation.policy))
+      .map(({ tool }) => tool.name)
+      .filter((name) => !served || served.has(name))
+      .join(", ");
 
-const catalogInstructions = [
-  [
-    toolsWith((policy) => policy.confirmation === "human"),
-    "Explain what will happen and get explicit human confirmation first.",
-  ],
-  [
-    toolsWith((policy) => policy.confirmation === "flag"),
-    "Get explicit human confirmation before passing confirm=true.",
-  ],
-  [
-    toolsWith((policy) => policy.confirmation === "double"),
-    "Read the stored phone number back to the user, get an explicit yes, then pass confirm=true and the matching confirmPhoneNumber.",
-  ],
-  [
-    toolsWith((policy) => policy.billing === "ringee_credits"),
-    "These tools spend workspace Ringee credits. Explain the charge before asking for confirmation.",
-  ],
-  [
-    toolsWith((policy) => policy.billing === "provider_credits"),
-    "These tools spend the connected enrichment provider's credits. Explain the charge before asking for confirmation.",
-  ],
-  [
-    toolsWith((policy) => policy.billing === "provider_allowance"),
-    "These tools may draw on the connected enrichment provider's allowance.",
-  ],
-  [
-    toolsWith((policy) => policy.authority === "admin"),
-    "In an organization, only admins can run these tools.",
-  ],
-]
-  .filter(([tools]) => tools)
-  .map(([tools, instruction]) => `- ${instruction} Tools covered are ${tools}.`)
-  .join("\n");
+  return [
+    [
+      toolsWith((policy) => policy.confirmation === "human"),
+      "Explain what will happen and get explicit human confirmation first.",
+    ],
+    [
+      toolsWith((policy) => policy.confirmation === "flag"),
+      "Get explicit human confirmation before passing confirm=true.",
+    ],
+    [
+      toolsWith((policy) => policy.confirmation === "double"),
+      "Read the stored phone number back to the user, get an explicit yes, then pass confirm=true and the matching confirmPhoneNumber.",
+    ],
+    [
+      toolsWith((policy) => policy.billing === "ringee_credits"),
+      "These tools spend workspace Ringee credits. Explain the charge before asking for confirmation.",
+    ],
+    [
+      toolsWith((policy) => policy.billing === "provider_credits"),
+      "These tools spend the connected enrichment provider's credits. Explain the charge before asking for confirmation.",
+    ],
+    [
+      toolsWith((policy) => policy.billing === "provider_allowance"),
+      "These tools may draw on the connected enrichment provider's allowance.",
+    ],
+    [
+      toolsWith((policy) => policy.authority === "admin"),
+      "In an organization, only admins can run these tools.",
+    ],
+  ]
+    .filter(([tools]) => tools)
+    .map(
+      ([tools, instruction]) => `- ${instruction} Tools covered are ${tools}.`,
+    )
+    .join("\n");
+};
 
-function buildInstructions(ctx: OwnershipContext): string {
+const catalogInstructions = catalogInstructionsFor();
+
+function buildInstructions(
+  ctx: OwnershipContext,
+  surface?: McpSurface,
+): string {
   const date = dayjs().utc().toISOString();
   return (
-    baseInstructions +
-    `\n\nCatalog policies\n${catalogInstructions}\n\nUTC Current Date: ${date}` +
+    (surface?.instructions ?? baseInstructions) +
+    `\n\nCatalog policies\n${surface ? catalogInstructionsFor(surface.tools) : catalogInstructions}\n\nUTC Current Date: ${date}` +
     `\n\nSession:\n- userId: ${ctx.userId}` +
     (ctx.organizationId
       ? `\n- organizationId: ${ctx.organizationId}`
@@ -230,6 +241,9 @@ export class McpSettings {
    * `execution` gives each tool call its execution context (DP-201) as a third
    * argument, `handler(ctx, input, execution)`. Contact handlers pass it to
    * ContactService. Other handlers use the first argument for ownership.
+   *
+   * `surface` narrows the server to what one endpoint serves (MCP-011); without
+   * it the server is the whole catalog.
    */
   static build(
     ctx: OwnershipContext | (() => OwnershipContext),
@@ -237,12 +251,13 @@ export class McpSettings {
     tools: McpToolsRepository,
     observer?: McpToolObserver,
     execution?: () => ExecutionContext | undefined,
+    surface?: McpSurface,
   ): McpServer {
     const currentCtx = typeof ctx === "function" ? ctx : () => ctx;
     const server = new McpServer(
       { name: SERVER_NAME, version: SERVER_VERSION },
       {
-        instructions: buildInstructions(currentCtx()),
+        instructions: buildInstructions(currentCtx(), surface),
         // Bypass the SDK's default Ajv-backed validator. The default loads
         // ajv-formats which crashes in our ESM/CJS interop. We don't use
         // elicitation, so an accept-all validator is safe here.
@@ -251,7 +266,7 @@ export class McpSettings {
     );
 
     // ChatGPT card templates (MCP-010). Other clients ignore `ui://` resources.
-    for (const template of chatgptCardTemplates()) {
+    for (const template of surface ? [] : chatgptCardTemplates()) {
       server.registerResource(
         template.component,
         template.uri,
@@ -278,8 +293,12 @@ export class McpSettings {
     }
 
     for (const entry of tools.getEntries()) {
-      const { toolName, description, zod, annotations } = entry.data;
-      const card = chatgptCardTool(toolName);
+      const { toolName, zod, annotations } = entry.data;
+      if (surface && !surface.tools.has(toolName)) continue;
+      const description =
+        surface?.descriptions[toolName] ?? entry.data.description;
+      const run = surface?.runs[toolName];
+      const card = surface ? null : chatgptCardTool(toolName);
       const resultMeta = card?.templateUri
         ? { _meta: { "openai/outputTemplate": card.templateUri } }
         : {};
@@ -287,9 +306,14 @@ export class McpSettings {
       const handler = async (input: Record<string, unknown>) => {
         const startedAt = Date.now();
         try {
-          const result = await (func as unknown as Record<string, Function>)[
-            entry.func as string
-          ].call(func, currentCtx(), input, execution?.());
+          const produced = run
+            ? await run(func, currentCtx(), input, execution?.())
+            : await (func as unknown as Record<string, Function>)[
+                entry.func as string
+              ].call(func, currentCtx(), input, execution?.());
+          const result = surface
+            ? surfaceContent(surface, toolName, produced)
+            : produced;
           const refused = isRefusal(result);
           observer?.onToolCall(toolName, !refused, Date.now() - startedAt);
           const structured = structuredOf(result);

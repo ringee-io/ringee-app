@@ -74,8 +74,13 @@ function singleHeader(
 export class McpAuthGuard implements CanActivate {
   constructor(
     private readonly access: McpAccessService,
-    private readonly oauth: McpOAuthMetadata,
+    protected readonly oauth: McpOAuthMetadata,
   ) {}
+
+  /** The resource an OAuth token must have been issued for. */
+  protected get resource(): string {
+    return this.oauth.resource;
+  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const http = context.switchToHttp();
@@ -98,7 +103,7 @@ export class McpAuthGuard implements CanActivate {
 
     try {
       request.mcpCaller = await this.access.authenticate(credential, {
-        mustInclude: this.oauth.resource,
+        mustInclude: this.resource,
       });
     } catch (error) {
       if (error instanceof UnauthorizedException) {
@@ -112,8 +117,16 @@ export class McpAuthGuard implements CanActivate {
   private challenge(response: Response, refused?: string): void {
     response.setHeader(
       "WWW-Authenticate",
-      this.oauth.challenge(this.oauth.resource, refused),
+      this.oauth.challenge(this.resource, refused),
     );
+  }
+}
+
+/** The same proof on the directory endpoint, for its own resource (MCP-011). */
+@Injectable()
+export class McpDirectoryAuthGuard extends McpAuthGuard {
+  protected override get resource(): string {
+    return this.oauth.directoryResource;
   }
 }
 

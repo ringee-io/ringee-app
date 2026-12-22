@@ -312,6 +312,13 @@ describe("toAssistantPayload", () => {
 });
 
 describe("toVoiceAgentAssistant", () => {
+  it("reports the greeting the assistant holds (AGENT-027)", () => {
+    const greeting = "Hi, this is {{agent_name}}.";
+    expect(
+      toVoiceAgentAssistant({ id: "assistant-1", greeting }).greeting,
+    ).toBe(greeting);
+  });
+
   it("reads the provider's calling app and web-call flag", () => {
     expect(
       toVoiceAgentAssistant({
@@ -330,6 +337,7 @@ describe("toVoiceAgentAssistant", () => {
       handoffAssistantIds: [],
       handoffAssistantNames: {},
       instructions: null,
+      greeting: null,
       // A telephony block without a voicemail reaction: none is configured.
       voicemailDetection: null,
     });

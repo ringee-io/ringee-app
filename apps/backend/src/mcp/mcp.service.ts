@@ -21,6 +21,7 @@ import {
   ResolvedMcpCaller,
 } from "@ringee/services";
 import { McpFunc } from "./mcp.func";
+import type { McpSurface } from "./mcp.directory";
 import { McpSettings } from "./mcp.settings";
 import { McpToolsRepository } from "./mcp.tools.repository";
 
@@ -165,13 +166,15 @@ export class McpService {
    * builds its own server for the caller's current workspace, and is answered
    * with plain JSON. Nothing is kept in memory between requests, so this works
    * behind any number of API instances and `switch_workspace` applies from the
-   * very next request.
+   * very next request. `surface` is what the endpoint serves, when it is not
+   * the whole catalog (MCP-011).
    */
   async handleStreamableRequest(
     caller: ResolvedMcpCaller,
     req: IncomingMessage,
     res: ServerResponse,
     parsedBody: unknown,
+    surface?: McpSurface,
   ): Promise<void> {
     const ctx = toOwnershipContext(caller.ctx);
     const meta: McpConnectionMeta =
@@ -216,6 +219,7 @@ export class McpService {
           }),
       },
       () => executionContextOf(ctx, caller.role, meta, client),
+      surface,
     );
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

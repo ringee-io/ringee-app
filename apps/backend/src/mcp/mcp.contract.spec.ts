@@ -16,6 +16,7 @@ import {
   startStubMcpServer,
   type StubMcpServer,
 } from "../../test/contracts/mcp-harness";
+import { instructingDescriptions } from "../../test/contracts/tool-wording";
 
 /**
  * DP-003: the MCP tools are a published contract (COMPATIBILITY.md §4.2).
@@ -69,16 +70,6 @@ function breakingChanges(
 ) {
   return compareMcpContracts(baseline, candidate).filter(
     (difference) => difference.severity === "breaking",
-  );
-}
-
-/** Every `description` inside an input schema, however deep. */
-function parameterDescriptions(schema: unknown): string[] {
-  if (!schema || typeof schema !== "object") return [];
-  return Object.entries(schema).flatMap(([key, value]) =>
-    key === "description" && typeof value === "string"
-      ? [value]
-      : parameterDescriptions(value),
   );
 }
 
@@ -157,22 +148,7 @@ describe("MCP contract baseline (DP-003)", () => {
   });
 
   it("describes tools without instructing the model, as Ringee declares to that directory", () => {
-    const tools = live.tools.map((tool) => tool.name).join("|");
-    const instructions = [
-      /\b(?:always|never|do not|don't) (?:auto-confirm|call|confirm|fetch|pass|read|retry|run|use)\b/i,
-      /\b(?:confirm with|back to) the (?:human|user)\b/i,
-      new RegExp(
-        `\\b(?:fetch|pass|poll|resolve|run|see|use)\\b[^.]*\\b(?:${tools})\\b`,
-        "i",
-      ),
-      new RegExp(`\\bcall (?:${tools})\\b`, "i"),
-    ];
-    const instructing = live.tools.flatMap((tool) =>
-      [tool.description, ...parameterDescriptions(tool.inputSchema)]
-        .filter((text) => instructions.some((pattern) => pattern.test(text)))
-        .map((text) => `${tool.name}: ${text}`),
-    );
-    assert.deepEqual(instructing, []);
+    assert.deepEqual(instructingDescriptions(live.tools), []);
   });
 });
 
