@@ -1,5 +1,7 @@
 # Ringee en el directorio de conectores de Claude
 
+> Enviado el 2026-12-22. El estado se consulta en [claude.ai/directory/manage/ringee](https://claude.ai/directory/manage/ringee).
+
 Ficha y respuestas del formulario para publicar el MCP de Ringee en el directorio de Claude. El envío se hace en [claude.ai/directory/manage](https://claude.ai/directory/manage), con **Submit new → MCP connector** y un plan de pago de Claude. La ficha pertenece a la cuenta desde la que se envía. Requisitos leídos el 2026-12-22 en la [guía de envío](https://claude.com/docs/connectors/building/submission), los [criterios de revisión](https://claude.com/docs/connectors/building/review-criteria) y la [política del directorio](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy).
 
 ## Requisitos
@@ -37,7 +39,7 @@ Las herramientas se leen solas del servidor. No debe aparecer ninguna marcada. D
 - **Slug**: `ringee` (no se puede cambiar una vez aprobado)
 - **One-liner**: Work your outbound calls from Claude: contacts, call queues, follow-ups, analytics and AI voice agent calls.
 - **Categories**: Sales and marketing, Communication, Productivity
-- **Custom icon URL**: `https://www.ringee.io/apple-touch-icon.png`. Sin ella, el directorio usa el favicon de `api.ringee.io`, que no existe
+- **Icon**: sin icono propio, como recomienda Anthropic. El directorio muestra el favicon de `ringee.io`, que es el logo
 - **Documentation**: `https://docs.ringee.io/mcp/connect`
 - **Support**: `https://www.ringee.io/support`
 - **Privacy policy**: `https://www.ringee.io/privacy`
