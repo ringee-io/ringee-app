@@ -492,7 +492,7 @@ export default async function AiVoiceAgentsPage() {
               </h3>
               <p className='text-muted-foreground mt-3 text-pretty'>
                 ChatGPT, Claude, MCP agents, or the CLI can prospect, build a
-                queue, ring a teammate, log outcomes, and schedule follow-up.
+                call queue for a teammate, log outcomes, and schedule follow-up.
               </p>
               <Link
                 href='/features/ai-call-automation'

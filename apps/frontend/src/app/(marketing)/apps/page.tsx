@@ -302,7 +302,7 @@ export default function AppsPage() {
           <SectionHeading
             eyebrow='AI tools'
             title='And drive Ringee from Claude and ChatGPT'
-            description='Ringee ships an MCP server, so your AI can prospect, build a list, ring a teammate for a human-led call, or trigger a configured AI voice agent that places the call and holds the conversation.'
+            description='Ringee ships an MCP server, so your AI can prospect, build a list, prepare a call queue for a teammate, or trigger a configured AI voice agent that places the call and holds the conversation.'
             align='left'
           />
           <div className='mt-10 grid items-center gap-10 lg:grid-cols-2'>

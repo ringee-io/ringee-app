@@ -86,7 +86,7 @@ const SECTIONS: SecuritySection[] = [
     icon: Bot,
     title: 'Responsible AI usage',
     body: [
-      'Ringee supports two explicit modes: AI can prepare work and ring a teammate for a human-led call, or a configured AI voice agent can place the outbound call and hold the conversation itself.',
+      'Ringee supports two explicit modes: AI can prepare a calling session that a person dials, or a configured AI voice agent can place the outbound call and hold the conversation itself.',
       'Real AI voice agent calls require confirmation when triggered through agent tools and remain subject to workspace access, calling credit, DNC, caller-ID, and variable validation. Sensitive and destructive automation actions keep their own confirmation guards.'
     ]
   }

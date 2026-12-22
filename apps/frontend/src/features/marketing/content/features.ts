@@ -781,7 +781,7 @@ export const FEATURES: FeatureContent[] = [
     h1: 'Automate human and AI calling from one workflow',
     intro: [
       'Ringee exposes its outbound workflow through an MCP server, so AI assistants can search and import leads, create contacts, start calls, log outcomes, and schedule callbacks and meetings.',
-      'Choose the operator for the conversation. An agent can create a calling session or ring a teammate for a human-led call, or trigger a configured Ringee AI voice agent that places the call, speaks with the person, uses tools, and returns the result.'
+      'Choose the operator for the conversation. An agent can create a calling session that you or a teammate dial from a link, or trigger a configured Ringee AI voice agent that places the call, speaks with the person, uses tools, and returns the result.'
     ],
     video: 'built-for-agents',
     whoFor: [
@@ -823,7 +823,7 @@ export const FEATURES: FeatureContent[] = [
       {
         question: 'Does AI place the calls for me?',
         answer:
-          'Yes. A configured Ringee AI voice agent can place a real outbound call and hold the conversation itself. Ringee also supports human-led calls where AI prepares the workflow and rings a teammate, so you can choose the right mode for each job.'
+          'Yes. A configured Ringee AI voice agent can place a real outbound call and hold the conversation itself. Ringee also supports human-led calls where AI prepares the call queue and a teammate dials it from a link, so you can choose the right mode for each job.'
       },
       {
         question: 'What can agents actually do?',

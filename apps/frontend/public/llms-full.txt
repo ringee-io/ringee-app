@@ -108,7 +108,7 @@ Outbound only works when your records stay current. Ringee connects to CRMs such
 
 ### AI call automation
 
-Ringee exposes its outbound workflow through an MCP server, so AI assistants can search and import leads, create contacts, build human calling sessions, list configured AI voice agents, start a voice agent call, read its result, log outcomes, and schedule callbacks and meetings. You choose the operator for the conversation: Ringee can ring a teammate for a human-led call, or a configured AI voice agent can originate the call, speak with the person, use tools, and return the result. Real billed calls and other sensitive actions carry confirmation guards.
+Ringee exposes its outbound workflow through an MCP server, so AI assistants can search and import leads, create contacts, build human calling sessions, list configured AI voice agents, start a voice agent call, read its result, log outcomes, and schedule callbacks and meetings. You choose the operator for the conversation: AI can prepare a calling session that a teammate dials from a link, or a configured AI voice agent can originate the call, speak with the person, use tools, and return the result. Real billed calls and other sensitive actions carry confirmation guards.
 
 ### AI Voice Agents
 
