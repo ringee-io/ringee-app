@@ -51,11 +51,9 @@ export const searchContacts = defineOperation({
         description:
           "Search the user's (or organization's) Ringee contact directory by " +
           "name, phone, email, company, job title, state, website, revenue, " +
-          'or company size. Pass query "*" to list ALL contacts (paginated). ' +
+          'or company size. The query "*" lists ALL contacts (paginated). ' +
           "Returns a paginated list of matching contacts with their id, " +
-          "name, phone, email and lastCallAt. Use this to resolve a " +
-          "contactId before editing a contact, creating a callback, or " +
-          "scheduling a meeting.",
+          "name, phone, email and lastCallAt.",
         input: SearchContactsShape,
         annotations: {
           readOnlyHint: true,
@@ -152,8 +150,8 @@ export const getContactActivity = defineOperation({
         title: "Get contact",
         description:
           "Fetch the full record for a single contact, including recent " +
-          "calls, notes, meetings and tags. Call this when the user asks for " +
-          "details or when you need history before placing a follow-up call.",
+          "calls, notes, meetings and tags. Use this for a contact's details " +
+          "or history.",
         input: GetContactShape,
         annotations: {
           readOnlyHint: true,
@@ -211,15 +209,15 @@ export const findContactsByOutcome = defineOperation({
         name: "find_contacts_by_outcome",
         title: "Find contacts by outcome",
         description:
-          "Find the contacts whose calls reached a given set of outcomes — " +
+          "Find the contacts whose calls reached a given set of outcomes, " +
           "e.g. who converted (sale), showed interest, or booked a meeting. " +
-          "Use this to learn the real ICP from who already bought or " +
-          "engaged. match='any' (default) matches a contact with ANY call in " +
-          "those outcomes; match='last' considers only the most recent call. " +
+          "match='any' (default) matches a contact with ANY call in those " +
+          "outcomes; match='last' considers only the most recent call. " +
           "Contacts flagged doNotCall/unsubscribed are excluded unless " +
           "includeUnreachable=true. Read-only, spends no credits. Returns " +
-          "ICP-relevant fields (company, jobTitle, seniority, department, " +
-          "country, score, lifecycleStage) plus lastOutcome and lastCallAt.",
+          "the fields that describe who buys or engages (company, jobTitle, " +
+          "seniority, department, country, score, lifecycleStage) plus " +
+          "lastOutcome and lastCallAt.",
         input: FindContactsByOutcomeShape,
         annotations: {
           readOnlyHint: true,
@@ -394,13 +392,10 @@ export const deleteContact = defineOperation({
         name: "delete_contact",
         title: "Delete contact",
         description:
-          "Soft-delete a contact (sets deletedAt). DESTRUCTIVE — requires " +
-          "strict double-confirmation: (1) confirm must be the literal " +
-          "boolean true, and (2) confirmPhoneNumber must exactly match the " +
-          "contact's stored phoneNumber in E.164. Always fetch the contact " +
-          "with get_contact first and read the phoneNumber back to the human " +
-          "user for explicit approval before calling this tool. Never " +
-          "auto-confirm without a clear human ask.",
+          "Soft-delete a contact (sets deletedAt). DESTRUCTIVE: requires two " +
+          "confirmations. confirm must be the literal boolean true, the " +
+          "user's explicit approval, and confirmPhoneNumber must exactly " +
+          "match the contact's stored phoneNumber in E.164.",
         input: DeleteContactShape,
         annotations: {
           readOnlyHint: false,
@@ -515,8 +510,8 @@ export const addContactNote = defineOperation({
         title: "Add contact note",
         description:
           "Append a note to an existing contact in the current workspace. " +
-          "Resolve the contact with search_contacts or get_contact first. " +
-          "Returns the note's id, contactId, content and createdAt. Each successful call adds a note.",
+          "Returns the note's id, contactId, content and createdAt. Each " +
+          "successful call adds a note.",
         input: AddContactNoteShape,
         annotations: {
           readOnlyHint: false,
@@ -570,6 +565,7 @@ export const listTags = defineOperation({
       consistent: true,
       tool: {
         name: "list_tags",
+        title: "List tags",
         description:
           "List the workspace tags and their ids for filtering and contact updates.",
         input: {},
@@ -715,6 +711,7 @@ export const readContactLists = defineOperation({
       consistent: true,
       tool: {
         name: "list_contact_lists",
+        title: "List contact lists",
         description:
           "List contact lists visible to the current workspace principal.",
         input: ListContactListsShape,
@@ -730,6 +727,7 @@ export const readContactLists = defineOperation({
           name: "get_contact_list",
           action: "lists.get",
           cliExample: "ringee lists get <listId>",
+          title: "Get contact list",
           description: "Read the metadata of one contact list using its id.",
           input: ContactListIdShape,
           annotations: {
@@ -743,6 +741,7 @@ export const readContactLists = defineOperation({
           name: "list_contact_list_entries",
           action: "lists.entries",
           cliExample: "ringee lists contacts <listId>",
+          title: "List contact list entries",
           description:
             "List the contacts and their dispositions in an accessible contact list.",
           input: ListContactListEntriesShape,

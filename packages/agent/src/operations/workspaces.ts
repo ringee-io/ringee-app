@@ -37,8 +37,8 @@ export const listWorkspaces = defineOperation({
         description:
           "List the workspaces this user can operate in — their Personal " +
           "account plus every organization they belong to — and which one is " +
-          "currently active. Use switch_workspace to change it. Contacts, " +
-          "calls, sessions and leads are all scoped to the active workspace.",
+          "currently active. Contacts, calls, sessions and leads are all " +
+          "scoped to the active workspace.",
         input: ListWorkspacesShape,
         annotations: {
           readOnlyHint: true,
@@ -95,12 +95,11 @@ export const switchWorkspace = defineOperation({
         name: "switch_workspace",
         title: "Switch workspace",
         description:
-          "Switch the active workspace. Pass workspaceId 'personal' for the " +
-          "user's own account, or an organization id from list_workspaces " +
-          "(an exact organization name also works). The change applies to " +
-          "every subsequent action — there is no need to re-authenticate. " +
-          "Returns the updated workspace list with the new active one " +
-          "flagged.",
+          "Switch the active workspace. workspaceId is 'personal' for the " +
+          "user's own account, or an organization's id or exact name. The " +
+          "change applies to every subsequent action — there is no need to " +
+          "re-authenticate. Returns the updated workspace list with the new " +
+          "active one flagged.",
         input: SwitchWorkspaceShape,
         annotations: {
           readOnlyHint: false,
@@ -155,6 +154,7 @@ export const whoAmI = defineOperation({
       consistent: true,
       tool: {
         name: "who_am_i",
+        title: "Who am I",
         description:
           "Return the identity and workspace currently associated with the caller's credential.",
         input: {},

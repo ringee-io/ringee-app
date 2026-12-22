@@ -103,7 +103,7 @@ export const CancelAiVoiceAgentCallShape = {
   confirm: z
     .literal(true)
     .describe(
-      "Confirm cancelling this queued call after the human requested it.",
+      "Must be true: the user's explicit approval to cancel this queued call.",
     ),
 };
 

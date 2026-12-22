@@ -90,7 +90,7 @@
     },
     {
       "name": "add_contact_note",
-      "description": "Append a note to an existing contact in the current workspace. Resolve the contact with search_contacts or get_contact first. Returns the note's id, contactId, content and createdAt. Each successful call adds a note.",
+      "description": "Append a note to an existing contact in the current workspace. Returns the note's id, contactId, content and createdAt. Each successful call adds a note.",
       "annotations": {
         "title": "Add contact note",
         "readOnlyHint": false,
@@ -102,7 +102,7 @@
         "type": "object",
         "properties": {
           "contactId": {
-            "description": "UUID of the contact. Use search_contacts first if you only have a phone/name.",
+            "description": "UUID of the contact, as returned by search_contacts.",
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -160,7 +160,7 @@
     },
     {
       "name": "cancel_ai_voice_agent_call",
-      "description": "Cancel an AI voice agent call while it is queued and has not been dialed. Read the call with get_ai_voice_agent_call first and confirm with the human. A call already dialing, cancelled or expired cannot be cancelled here.",
+      "description": "Cancel an AI voice agent call while it is queued and has not been dialed. A call already dialing, cancelled or expired cannot be cancelled. Requires confirm=true, the user's explicit approval.",
       "annotations": {
         "title": "Cancel a queued AI voice agent call",
         "readOnlyHint": false,
@@ -178,7 +178,7 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "confirm": {
-            "description": "Confirm cancelling this queued call after the human requested it.",
+            "description": "Must be true: the user's explicit approval to cancel this queued call.",
             "type": "boolean",
             "const": true
           }
@@ -194,6 +194,7 @@
       "name": "cancel_callback",
       "description": "Cancel a callback and withdraw its pending reminders.",
       "annotations": {
+        "title": "Cancel callback",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -216,8 +217,9 @@
     },
     {
       "name": "cancel_meeting",
-      "description": "Cancel a meeting and withdraw its external calendar event when present.",
+      "description": "Cancel a meeting and withdraw its external calendar event when present. Requires confirm=true, the user's explicit approval.",
       "annotations": {
+        "title": "Cancel meeting",
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": true,
@@ -247,6 +249,7 @@
       "name": "check_dnc",
       "description": "Check if a single E.164 phone number is suppressed in this workspace.",
       "annotations": {
+        "title": "Check DNC",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -272,6 +275,7 @@
       "name": "complete_callback",
       "description": "Mark a callback as completed and clear its pending reminders.",
       "annotations": {
+        "title": "Complete callback",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -294,7 +298,7 @@
     },
     {
       "name": "create_call_session",
-      "description": "Create a Ringee call session: a queue of contacts/phone numbers to call. Returns a magic-link URL the user (or a collaborator) can open without logging in to dial each contact one by one and record outcomes. Phone numbers must be E.164. Provide contactId when possible to enrich the UI with name/company. campaignId and organization scope come from the authenticated session.",
+      "description": "Create a Ringee call session: a queue of contacts/phone numbers to call. Returns a magic-link URL the user (or a collaborator) can open without logging in to dial each contact one by one and record outcomes. Phone numbers must be E.164. Provide contactId when possible to enrich the UI with name/company. Pass campaignId to attribute the session to a campaign. The session belongs to the active workspace.",
       "annotations": {
         "title": "Create call session",
         "readOnlyHint": false,
@@ -544,6 +548,7 @@
       "name": "create_lead_qualification_agent",
       "description": "Create a Lead Qualification voice agent using an editable template. Organization administrators only. Does not place a call or activate automation.",
       "annotations": {
+        "title": "Create a lead qualification agent",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
@@ -623,7 +628,7 @@
     },
     {
       "name": "delete_campaign_lead",
-      "description": "Remove one lead from a campaign. DESTRUCTIVE: the lead's call attempts and campaign callbacks go with it (the Contact and its call history are preserved). A lead that is currently locked/dialing/in a call cannot be removed. Requires confirm=true; always read the contact's name and phone back to the user first. Organization admins only.",
+      "description": "Remove one lead from a campaign. DESTRUCTIVE: the lead's call attempts and campaign callbacks go with it (the Contact and its call history are preserved). A lead that is currently locked/dialing/in a call cannot be removed. Requires confirm=true, the user's explicit approval. Organization admins only.",
       "annotations": {
         "title": "Delete campaign lead",
         "readOnlyHint": false,
@@ -640,7 +645,7 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "leadId": {
-            "description": "UUID of the CampaignLead row (NOT the contact id). Get it from list_campaign_leads.",
+            "description": "UUID of the campaign lead (NOT the contact id), as returned by list_campaign_leads.",
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -660,7 +665,7 @@
     },
     {
       "name": "delete_contact",
-      "description": "Soft-delete a contact (sets deletedAt). DESTRUCTIVE — requires strict double-confirmation: (1) confirm must be the literal boolean true, and (2) confirmPhoneNumber must exactly match the contact's stored phoneNumber in E.164. Always fetch the contact with get_contact first and read the phoneNumber back to the human user for explicit approval before calling this tool. Never auto-confirm without a clear human ask.",
+      "description": "Soft-delete a contact (sets deletedAt). DESTRUCTIVE: requires two confirmations. confirm must be the literal boolean true, the user's explicit approval, and confirmPhoneNumber must exactly match the contact's stored phoneNumber in E.164.",
       "annotations": {
         "title": "Delete contact",
         "readOnlyHint": false,
@@ -678,12 +683,12 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "confirm": {
-            "description": "Must be the literal boolean true. Forces the model to make deletion explicit; do not pass true unless the human user has unambiguously asked to delete this specific contact.",
+            "description": "Must be the literal boolean true: the user's explicit approval to delete this specific contact.",
             "type": "boolean",
             "const": true
           },
           "confirmPhoneNumber": {
-            "description": "Must EXACTLY match the contact's stored phoneNumber (E.164). Fetch it with get_contact first — this guard prevents deleting the wrong contact.",
+            "description": "Must EXACTLY match the contact's stored phoneNumber (E.164). This guard prevents deleting the wrong contact.",
             "type": "string",
             "minLength": 3,
             "maxLength": 20,
@@ -700,7 +705,7 @@
     },
     {
       "name": "find_contacts_by_outcome",
-      "description": "Find the contacts whose calls reached a given set of outcomes — e.g. who converted (sale), showed interest, or booked a meeting. Use this to learn the real ICP from who already bought or engaged. match='any' (default) matches a contact with ANY call in those outcomes; match='last' considers only the most recent call. Contacts flagged doNotCall/unsubscribed are excluded unless includeUnreachable=true. Read-only, spends no credits. Returns ICP-relevant fields (company, jobTitle, seniority, department, country, score, lifecycleStage) plus lastOutcome and lastCallAt.",
+      "description": "Find the contacts whose calls reached a given set of outcomes, e.g. who converted (sale), showed interest, or booked a meeting. match='any' (default) matches a contact with ANY call in those outcomes; match='last' considers only the most recent call. Contacts flagged doNotCall/unsubscribed are excluded unless includeUnreachable=true. Read-only, spends no credits. Returns the fields that describe who buys or engages (company, jobTitle, seniority, department, country, score, lifecycleStage) plus lastOutcome and lastCallAt.",
       "annotations": {
         "title": "Find contacts by outcome",
         "readOnlyHint": true,
@@ -712,7 +717,7 @@
         "type": "object",
         "properties": {
           "outcomes": {
-            "description": "Call outcomes that mark conversion or engagement, e.g. [\"sale\",\"interested\",\"meeting_booked\"]. A contact matches when one of its calls reached any of these outcomes. Use this to learn the real ICP from who already bought or engaged.",
+            "description": "Call outcomes that mark conversion or engagement, e.g. [\"sale\",\"interested\",\"meeting_booked\"]. A contact matches when one of its calls reached any of these outcomes.",
             "minItems": 1,
             "maxItems": 11,
             "type": "array",
@@ -778,7 +783,7 @@
         "type": "object",
         "properties": {
           "pipeline": {
-            "description": "Which pipeline's analysis to read. See list_ai_pipelines.",
+            "description": "Which pipeline's analysis to read, as listed by list_ai_pipelines.",
             "type": "string",
             "enum": [
               "follow_up_recommendations",
@@ -823,6 +828,7 @@
       "name": "get_ai_voice_agent",
       "description": "Get a workspace AI voice agent's configuration summary and variable definitions.",
       "annotations": {
+        "title": "Get an AI voice agent",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -845,7 +851,7 @@
     },
     {
       "name": "get_ai_voice_agent_call",
-      "description": "Read the result of an AI voice agent call: its telephony status, the outcome the conversation reached, a summary, and any custom data the agent was configured to extract. Poll this after start_ai_voice_agent_call — analysis lands shortly after the call ends.",
+      "description": "Read the result of an AI voice agent call: its telephony status, the outcome the conversation reached, a summary, and any custom data the agent was configured to extract. The analysis is available shortly after the call ends.",
       "annotations": {
         "title": "Get an AI voice agent call",
         "readOnlyHint": true,
@@ -873,6 +879,7 @@
       "name": "get_call",
       "description": "Read one call by id, including its outcome, recording and transcript when available.",
       "annotations": {
+        "title": "Get call",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -987,7 +994,7 @@
     },
     {
       "name": "get_call_session",
-      "description": "Fetch a call session's safe metadata (status, counts, expiration) — does NOT expose the raw magic-link token. Use this to check progress or whether a session is still valid.",
+      "description": "Fetch a call session's safe metadata (status, counts, expiration): its progress and whether it is still valid. Does NOT expose the raw magic-link token.",
       "annotations": {
         "title": "Get call session",
         "readOnlyHint": true,
@@ -1025,7 +1032,7 @@
         "type": "object",
         "properties": {
           "campaignId": {
-            "description": "UUID of the campaign. Resolve it with list_campaigns first.",
+            "description": "UUID of the campaign, as returned by list_campaigns.",
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -1084,7 +1091,7 @@
     },
     {
       "name": "get_contact",
-      "description": "Fetch the full record for a single contact, including recent calls, notes, meetings and tags. Call this when the user asks for details or when you need history before placing a follow-up call.",
+      "description": "Fetch the full record for a single contact, including recent calls, notes, meetings and tags. Use this for a contact's details or history.",
       "annotations": {
         "title": "Get contact",
         "readOnlyHint": true,
@@ -1096,7 +1103,7 @@
         "type": "object",
         "properties": {
           "contactId": {
-            "description": "UUID of the contact. Use search_contacts first if you only have a phone/name.",
+            "description": "UUID of the contact, as returned by search_contacts.",
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -1112,6 +1119,7 @@
       "name": "get_contact_list",
       "description": "Read the metadata of one contact list using its id.",
       "annotations": {
+        "title": "Get contact list",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1205,6 +1213,7 @@
       "name": "get_meeting",
       "description": "Get the details of a Ringee meeting that is visible to the caller.",
       "annotations": {
+        "title": "Get meeting",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1227,7 +1236,7 @@
     },
     {
       "name": "import_leads_as_contacts",
-      "description": "Bulk-import selected candidates from a search_leads job as Ringee contacts. Skips candidates already present (phone-number dedup). Does NOT reveal hidden emails/phones — use reveal_lead first if you need contact info unlocked. Returns counts and the new contact ids.",
+      "description": "Bulk-import selected candidates from a search_leads job as Ringee contacts. Skips candidates already present (phone-number dedup). Does NOT reveal hidden emails/phones. Returns counts and the new contact ids.",
       "annotations": {
         "title": "Import leads as contacts",
         "readOnlyHint": false,
@@ -1275,7 +1284,7 @@
     },
     {
       "name": "list_ai_pipelines",
-      "description": "List the AI analysis pipelines available to this workspace (e.g. follow-up recommendations, objection intelligence) with, for each one, how many contexts have it enabled, how many actions are pending and how many new calls are eligible since the last run. Start here, then read one pipeline with get_ai_pipeline_results. Organization admins only.",
+      "description": "List the AI analysis pipelines available to this workspace (e.g. follow-up recommendations, objection intelligence) with, for each one, how many contexts have it enabled, how many actions are pending and how many new calls are eligible since the last run. Organization admins only.",
       "annotations": {
         "title": "List AI pipelines",
         "readOnlyHint": true,
@@ -1293,6 +1302,7 @@
       "name": "list_ai_voice_agent_calls",
       "description": "List the visible calls made by a specific AI voice agent in this workspace.",
       "annotations": {
+        "title": "List AI voice agent calls",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1325,7 +1335,7 @@
     },
     {
       "name": "list_ai_voice_agents",
-      "description": "List the workspace's AI voice agents — the pre-built agents that call a person and hold a conversation. Returns each agent's id, name, type, status, how many calls it has placed and the number it calls from, plus the variables its type accepts and the numbers this workspace can call from. Resolve an agentId here before calling start_ai_voice_agent_call.",
+      "description": "List the workspace's AI voice agents — the pre-built agents that call a person and hold a conversation. Returns each agent's id, name, type, status, how many calls it has placed and the number it calls from, plus the variables its type accepts and the numbers this workspace can call from.",
       "annotations": {
         "title": "List AI voice agents",
         "readOnlyHint": true,
@@ -1350,6 +1360,7 @@
       "name": "list_call_sessions",
       "description": "List visible call sessions with their statuses and expiry times.",
       "annotations": {
+        "title": "List call sessions",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1428,7 +1439,7 @@
     },
     {
       "name": "list_calls",
-      "description": "List the user's (or organization's) calls with their FULL detail: who was called, direction, status, when it happened, how long it lasted, the logged outcome and note, plus the call transcription and the recording URL when available. Filter by contactId (resolve it with search_contacts first), outcome, status, campaign (campaignId='none' isolates calls made outside any campaign), or a created-at date range. Newest first. Read-only and spends no credits. Cost and low-level telephony fields are intentionally not returned.",
+      "description": "List the user's (or organization's) calls with their FULL detail: who was called, direction, status, when it happened, how long it lasted, the logged outcome and note, plus the call transcription and the recording URL when available. Filter by contactId, outcome, status, campaign (campaignId='none' isolates calls made outside any campaign), or a created-at date range. Newest first. Read-only and spends no credits. Cost and low-level telephony fields are intentionally not returned.",
       "annotations": {
         "title": "List calls",
         "readOnlyHint": true,
@@ -1440,7 +1451,7 @@
         "type": "object",
         "properties": {
           "contactId": {
-            "description": "Filter to a single contact's calls. Resolve the contactId with search_contacts first when the user names a person.",
+            "description": "Only this contact's calls: the contact's UUID, as returned by search_contacts.",
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -1572,7 +1583,7 @@
     },
     {
       "name": "list_campaigns",
-      "description": "List the organization's outbound campaigns with their status and lead count. Campaigns only exist in an organization workspace. Organization admins see every campaign; members see only the ones they're assigned to. Use this to resolve a campaignId before any other campaign tool.",
+      "description": "List the organization's outbound campaigns with their id, status and lead count. Campaigns only exist in an organization workspace. Organization admins see every campaign; members see only the ones they're assigned to.",
       "annotations": {
         "title": "List campaigns",
         "readOnlyHint": true,
@@ -1619,6 +1630,7 @@
       "name": "list_contact_list_entries",
       "description": "List the contacts and their dispositions in an accessible contact list.",
       "annotations": {
+        "title": "List contact list entries",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1658,6 +1670,7 @@
       "name": "list_contact_lists",
       "description": "List contact lists visible to the current workspace principal.",
       "annotations": {
+        "title": "List contact lists",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1687,7 +1700,7 @@
     },
     {
       "name": "list_dispositions",
-      "description": "List the workspace's dispositions — the outcomes its people pick after a call, such as 'Demo booked' or 'Wrong person' — each with the canonical outcome it maps to. Pass an id to log_call_outcome as dispositionId. isDefault marks the ones the dialer offers by default. Read-only.",
+      "description": "List the workspace's dispositions — the outcomes its people pick after a call, such as 'Demo booked' or 'Wrong person' — each with its id and the canonical outcome it maps to. isDefault marks the ones the dialer offers by default. Read-only.",
       "annotations": {
         "title": "List dispositions",
         "readOnlyHint": true,
@@ -1740,6 +1753,7 @@
       "name": "list_lead_qualifications",
       "description": "List structured qualification results and contacts with score, status or classification filters. Unanswered calls have no Cold classification.",
       "annotations": {
+        "title": "List lead qualifications",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1794,6 +1808,7 @@
       "name": "list_meetings",
       "description": "List meetings visible to the current workspace principal with optional date filters.",
       "annotations": {
+        "title": "List meetings",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1849,6 +1864,7 @@
       "name": "list_qualification_templates",
       "description": "List the templates available for creating a lead qualification agent.",
       "annotations": {
+        "title": "List qualification templates",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1864,6 +1880,7 @@
       "name": "list_tags",
       "description": "List the workspace tags and their ids for filtering and contact updates.",
       "annotations": {
+        "title": "List tags",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -1877,7 +1894,7 @@
     },
     {
       "name": "list_workspaces",
-      "description": "List the workspaces this user can operate in — their Personal account plus every organization they belong to — and which one is currently active. Use switch_workspace to change it. Contacts, calls, sessions and leads are all scoped to the active workspace.",
+      "description": "List the workspaces this user can operate in — their Personal account plus every organization they belong to — and which one is currently active. Contacts, calls, sessions and leads are all scoped to the active workspace.",
       "annotations": {
         "title": "List workspaces",
         "readOnlyHint": true,
@@ -1893,7 +1910,7 @@
     },
     {
       "name": "log_call_outcome",
-      "description": "Record the outcome of a past call (e.g. meeting_booked, interested, voicemail). Use after the user describes how a call went. Pass a dispositionId from list_dispositions to record one of the workspace's own dispositions — the outcome is then the one it maps to — or a canonical outcome. The call must belong to the current user/organization.",
+      "description": "Record the outcome of a past call. Use this after the user describes how a call went. Takes a canonical outcome (e.g. meeting_booked, interested, voicemail) or the dispositionId of one of the workspace's own dispositions, which records the outcome it maps to. The call must belong to the current user/organization.",
       "annotations": {
         "title": "Log call outcome",
         "readOnlyHint": false,
@@ -1947,8 +1964,9 @@
     },
     {
       "name": "query_call_analytics",
-      "description": "Read call KPIs with an optional UTC offset and AI voice agent filter.",
+      "description": "Call volume, answer rate, outcomes and conversion/meeting rates by who made the calls: agentId restricts them to one AI voice agent, any AI voice agent or people's calls. With utcOffset, date presets follow the user's day instead of UTC's. Rates are already percentages (0-100). Read-only.",
       "annotations": {
+        "title": "Query call analytics",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -2069,7 +2087,7 @@
     },
     {
       "name": "remove_from_dnc",
-      "description": "Release a number from the do-not-call list so it can be dialed again. DESTRUCTIVE for compliance: only do this when the user explicitly asked for that specific number. Requires confirm=true. Confirm the number with list_dnc first and read it back to the user.",
+      "description": "Release a number from the do-not-call list so it can be dialed again. DESTRUCTIVE for compliance. Requires confirm=true, the user's explicit request for that specific number.",
       "annotations": {
         "title": "Remove from DNC",
         "readOnlyHint": false,
@@ -2081,14 +2099,14 @@
         "type": "object",
         "properties": {
           "phoneNumber": {
-            "description": "The suppressed number to release, E.164. Use list_dnc to confirm it first.",
+            "description": "The suppressed number to release, E.164.",
             "type": "string",
             "minLength": 3,
             "maxLength": 20,
             "pattern": "^\\+[1-9]\\d{1,14}$"
           },
           "confirm": {
-            "description": "Must be the literal boolean true. Releasing a number makes it callable again — only do this when the user explicitly asked for it.",
+            "description": "Must be the literal boolean true: the user's explicit request to make this number callable again.",
             "type": "boolean"
           }
         },
@@ -2103,6 +2121,7 @@
       "name": "reschedule_callback",
       "description": "Move a callback to a different future time using its id.",
       "annotations": {
+        "title": "Reschedule callback",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -2132,7 +2151,7 @@
     },
     {
       "name": "reveal_lead",
-      "description": "Reveal email (and optionally mobile phone) for a single candidate from a previous search_leads job. Also upserts a Contact in Ringee with the revealed data so the lead is immediately callable. Spends no Ringee credits, but consumes the enrichment provider's credits — only call when the user has explicitly chosen this lead.",
+      "description": "Reveal email (and optionally mobile phone) for a single candidate from a previous search_leads job, one the user has explicitly chosen. Also upserts a Contact in Ringee with the revealed data so the lead is immediately callable. Spends no Ringee credits, but consumes the enrichment provider's credits.",
       "annotations": {
         "title": "Reveal lead",
         "readOnlyHint": false,
@@ -2249,8 +2268,9 @@
     },
     {
       "name": "search_ai_voice_agents",
-      "description": "List AI voice agents with pagination and an optional agent type filter.",
+      "description": "List AI voice agents one page at a time, optionally of a single type: lead qualification, appointment booking, reminders or receptionist. Read-only.",
       "annotations": {
+        "title": "Search AI voice agents",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -2284,8 +2304,9 @@
     },
     {
       "name": "search_calls",
-      "description": "List calls with status, outcome, campaign, date, contact and AI voice agent filters.",
+      "description": "List calls by who made them: agentId keeps the calls of one AI voice agent, of any AI voice agent, or only people's calls. Also filters by contact, outcome, status, campaign and date. Returns each call's outcome, timing, transcription and recording URL when available. Read-only and spends no credits.",
       "annotations": {
+        "title": "Search calls",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -2295,7 +2316,7 @@
         "type": "object",
         "properties": {
           "contactId": {
-            "description": "Filter to a single contact's calls. Resolve the contactId with search_contacts first when the user names a person.",
+            "description": "Only this contact's calls: the contact's UUID, as returned by search_contacts.",
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -2396,7 +2417,7 @@
     },
     {
       "name": "search_contacts",
-      "description": "Search the user's (or organization's) Ringee contact directory by name, phone, email, company, job title, state, website, revenue, or company size. Pass query \"*\" to list ALL contacts (paginated). Returns a paginated list of matching contacts with their id, name, phone, email and lastCallAt. Use this to resolve a contactId before editing a contact, creating a callback, or scheduling a meeting.",
+      "description": "Search the user's (or organization's) Ringee contact directory by name, phone, email, company, job title, state, website, revenue, or company size. The query \"*\" lists ALL contacts (paginated). Returns a paginated list of matching contacts with their id, name, phone, email and lastCallAt.",
       "annotations": {
         "title": "Search contacts",
         "readOnlyHint": true,
@@ -2408,7 +2429,7 @@
         "type": "object",
         "properties": {
           "query": {
-            "description": "Free-text search across contact name, phone number, email, and company. Use to find existing contacts before placing a call or scheduling a meeting.",
+            "description": "Free-text search across contact name, phone number, email, and company.",
             "type": "string",
             "minLength": 1,
             "maxLength": 200
@@ -2434,7 +2455,7 @@
     },
     {
       "name": "search_leads",
-      "description": "Prospect new leads via the user's connected enrichment provider (Apollo or Prospeo). Results are NOT contacts yet — they are candidates. To turn them into Ringee contacts, either call reveal_lead (to also unlock email/phone) or import_leads_as_contacts. Returns a jobId you must pass to those follow-up tools. Provider auto-selected if omitted (Apollo preferred when both are connected).",
+      "description": "Prospect new leads via the user's connected enrichment provider (Apollo or Prospeo). Results are candidates, NOT contacts: they enter the directory only when revealed or imported. Returns the candidates and the jobId that identifies this search. Provider auto-selected if omitted (Apollo preferred when both are connected).",
       "annotations": {
         "title": "Search leads",
         "readOnlyHint": true,
@@ -2585,7 +2606,7 @@
     },
     {
       "name": "start_ai_voice_agent_call",
-      "description": "Have an AI voice agent call a phone number and hold the conversation it was built for — booking a meeting, or delivering a reminder and finding out where the person stands. Returns immediately with a call id; the conversation happens asynchronously. Read the transcript, summary, outcome and any extracted data afterwards with get_ai_voice_agent_call. This places a real billed phone call, so confirm with the human first.",
+      "description": "Have an AI voice agent call a phone number and hold the conversation it was built for — booking a meeting, or delivering a reminder and finding out where the person stands. Places a real billed phone call and requires the user's explicit approval. Returns immediately with a call id; the conversation happens asynchronously, and its transcript, summary, outcome and extracted data are available after it ends.",
       "annotations": {
         "title": "Start an AI voice agent call",
         "readOnlyHint": false,
@@ -2648,7 +2669,7 @@
     },
     {
       "name": "switch_workspace",
-      "description": "Switch the active workspace. Pass workspaceId 'personal' for the user's own account, or an organization id from list_workspaces (an exact organization name also works). The change applies to every subsequent action — there is no need to re-authenticate. Returns the updated workspace list with the new active one flagged.",
+      "description": "Switch the active workspace. workspaceId is 'personal' for the user's own account, or an organization's id or exact name. The change applies to every subsequent action — there is no need to re-authenticate. Returns the updated workspace list with the new active one flagged.",
       "annotations": {
         "title": "Switch workspace",
         "readOnlyHint": false,
@@ -2660,7 +2681,7 @@
         "type": "object",
         "properties": {
           "workspaceId": {
-            "description": "Which workspace to operate in. Pass the literal 'personal' for your own account, or an organization id from list_workspaces (an exact organization name also works). Applies to all subsequent actions.",
+            "description": "Which workspace to operate in: the literal 'personal' for your own account, or an organization's id or exact name. Applies to all subsequent actions.",
             "type": "string",
             "minLength": 1,
             "maxLength": 100
@@ -2911,6 +2932,7 @@
       "name": "update_lead_qualification_agent",
       "description": "Replace a qualification agent's validated questions, scoring and actions. Organization administrators only. Existing calls retain their version.",
       "annotations": {
+        "title": "Update a lead qualification agent",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
@@ -2943,6 +2965,7 @@
       "name": "update_meeting",
       "description": "Update a meeting's time, duration, title, location or notes.",
       "annotations": {
+        "title": "Update meeting",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -3102,6 +3125,7 @@
       "name": "who_am_i",
       "description": "Return the identity and workspace currently associated with the caller's credential.",
       "annotations": {
+        "title": "Who am I",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,

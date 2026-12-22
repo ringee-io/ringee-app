@@ -40,8 +40,7 @@ export const SearchContactsShape = {
     .min(1)
     .max(200)
     .describe(
-      "Free-text search across contact name, phone number, email, and company. " +
-        "Use to find existing contacts before placing a call or scheduling a meeting.",
+      "Free-text search across contact name, phone number, email, and company.",
     ),
   page: z
     .number()
@@ -62,9 +61,7 @@ export const GetContactShape = {
   contactId: z
     .string()
     .uuid()
-    .describe(
-      "UUID of the contact. Use search_contacts first if you only have a phone/name.",
-    ),
+    .describe("UUID of the contact, as returned by search_contacts."),
 };
 
 export const FindContactsByOutcomeShape = {
@@ -75,8 +72,7 @@ export const FindContactsByOutcomeShape = {
     .describe(
       "Call outcomes that mark conversion or engagement, e.g. " +
         '["sale","interested","meeting_booked"]. A contact matches when one of ' +
-        "its calls reached any of these outcomes. Use this to learn the real ICP " +
-        "from who already bought or engaged.",
+        "its calls reached any of these outcomes.",
     ),
   match: z
     .enum(["any", "last"])
@@ -231,10 +227,12 @@ export const DeleteContactShape = {
   confirm: z
     .literal(true)
     .describe(
-      "Must be the literal boolean true. Forces the model to make deletion explicit; do not pass true unless the human user has unambiguously asked to delete this specific contact.",
+      "Must be the literal boolean true: the user's explicit approval to " +
+        "delete this specific contact.",
     ),
   confirmPhoneNumber: phoneNumber.describe(
-    "Must EXACTLY match the contact's stored phoneNumber (E.164). Fetch it with get_contact first — this guard prevents deleting the wrong contact.",
+    "Must EXACTLY match the contact's stored phoneNumber (E.164). This guard " +
+      "prevents deleting the wrong contact.",
   ),
 };
 

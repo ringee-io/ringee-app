@@ -45,7 +45,6 @@ export const listAiPipelines = defineOperation({
           "follow-up recommendations, objection intelligence) with, for each " +
           "one, how many contexts have it enabled, how many actions are " +
           "pending and how many new calls are eligible since the last run. " +
-          "Start here, then read one pipeline with get_ai_pipeline_results. " +
           "Organization admins only.",
         input: ListAiPipelinesShape,
         annotations: {

@@ -42,11 +42,10 @@ export const listCampaigns = defineOperation({
         name: "list_campaigns",
         title: "List campaigns",
         description:
-          "List the organization's outbound campaigns with their status and " +
-          "lead count. Campaigns only exist in an organization workspace. " +
-          "Organization admins see every campaign; members see only the ones " +
-          "they're assigned to. Use this to resolve a campaignId before any " +
-          "other campaign tool.",
+          "List the organization's outbound campaigns with their id, status " +
+          "and lead count. Campaigns only exist in an organization " +
+          "workspace. Organization admins see every campaign; members see " +
+          "only the ones they're assigned to.",
         input: ListCampaignsShape,
         annotations: {
           readOnlyHint: true,
@@ -347,8 +346,8 @@ export const deleteCampaignLead = defineOperation({
           "attempts and campaign callbacks go with it (the Contact and its " +
           "call history are preserved). A lead that is currently " +
           "locked/dialing/in a call cannot be removed. Requires " +
-          "confirm=true; always read the contact's name and phone back to " +
-          "the user first. Organization admins only.",
+          "confirm=true, the user's explicit approval. Organization admins " +
+          "only.",
         input: DeleteCampaignLeadShape,
         annotations: {
           readOnlyHint: false,

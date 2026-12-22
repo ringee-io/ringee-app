@@ -14,6 +14,13 @@ machines) and they cache tool definitions.
   Add, don't mutate.
 - Keep `src/rules/index.ts` and the skill files in step with the schemas — the
   safety rules an assistant follows are part of the contract.
+- Every tool has a `title`. Its description and its parameters' say what the tool
+  does, what it needs and when it applies; they never tell the model how to
+  behave or to call another tool. Ringee declares this to Claude's Connectors
+  Directory (`docs/product/CLAUDE_CONNECTOR_DIRECTORY.md`) and
+  `mcp.contract.spec.ts` checks it. That guidance belongs in the server
+  instructions (`apps/backend/src/mcp/mcp.settings.ts`), `src/rules` and the
+  skills.
 - `src/operations` is the operation catalog (DP-202): every programmable
   operation once, with its contracts, policy and availability on the Public
   API, MCP and the CLI. An MCP tool's name, description, input shape and hints

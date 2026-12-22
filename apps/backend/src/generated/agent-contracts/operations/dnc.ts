@@ -162,10 +162,8 @@ export const removeFromDnc = defineOperation({
         title: "Remove from DNC",
         description:
           "Release a number from the do-not-call list so it can be dialed " +
-          "again. DESTRUCTIVE for compliance: only do this when the user " +
-          "explicitly asked for that specific number. Requires confirm=true. " +
-          "Confirm the number with list_dnc first and read it back to the " +
-          "user.",
+          "again. DESTRUCTIVE for compliance. Requires confirm=true, the " +
+          "user's explicit request for that specific number.",
         input: RemoveFromDncShape,
         annotations: {
           readOnlyHint: false,
@@ -218,6 +216,7 @@ export const checkDnc = defineOperation({
       consistent: true,
       tool: {
         name: "check_dnc",
+        title: "Check DNC",
         description:
           "Check if a single E.164 phone number is suppressed in this workspace.",
         input: CheckDncShape,

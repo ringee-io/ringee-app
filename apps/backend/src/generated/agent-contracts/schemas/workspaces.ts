@@ -23,9 +23,9 @@ export const SwitchWorkspaceShape = {
     .min(1)
     .max(100)
     .describe(
-      "Which workspace to operate in. Pass the literal 'personal' for your own " +
-        "account, or an organization id from list_workspaces (an exact " +
-        "organization name also works). Applies to all subsequent actions.",
+      "Which workspace to operate in: the literal 'personal' for your own " +
+        "account, or an organization's id or exact name. Applies to all " +
+        "subsequent actions.",
     ),
 };
 

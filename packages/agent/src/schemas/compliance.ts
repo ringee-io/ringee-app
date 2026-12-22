@@ -42,14 +42,12 @@ export const AddToDncShape = {
 export const CheckDncShape = { phoneNumber };
 
 export const RemoveFromDncShape = {
-  phoneNumber: phoneNumber.describe(
-    "The suppressed number to release, E.164. Use list_dnc to confirm it first.",
-  ),
+  phoneNumber: phoneNumber.describe("The suppressed number to release, E.164."),
   confirm: z
     .boolean()
     .describe(
-      "Must be the literal boolean true. Releasing a number makes it callable " +
-        "again — only do this when the user explicitly asked for it.",
+      "Must be the literal boolean true: the user's explicit request to make " +
+        "this number callable again.",
     ),
 };
 

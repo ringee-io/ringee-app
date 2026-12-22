@@ -40,8 +40,13 @@ export const getCallAnalytics = defineOperation({
           action: "analytics.queryCalls",
           cliExample:
             "ringee analytics calls --range today --utc-offset -04:00 --agent any",
+          title: "Query call analytics",
           description:
-            "Read call KPIs with an optional UTC offset and AI voice agent filter.",
+            "Call volume, answer rate, outcomes and conversion/meeting rates " +
+            "by who made the calls: agentId restricts them to one AI voice " +
+            "agent, any AI voice agent or people's calls. With utcOffset, " +
+            "date presets follow the user's day instead of UTC's. Rates are " +
+            "already percentages (0-100). Read-only.",
           input: QueryCallAnalyticsShape,
           annotations: {
             readOnlyHint: true,

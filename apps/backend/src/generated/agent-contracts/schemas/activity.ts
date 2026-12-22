@@ -29,8 +29,8 @@ export const ListCallsShape = {
     .uuid()
     .optional()
     .describe(
-      "Filter to a single contact's calls. Resolve the contactId with " +
-        "search_contacts first when the user names a person.",
+      "Only this contact's calls: the contact's UUID, as returned by " +
+        "search_contacts.",
     ),
   outcome: z
     .array(z.enum(CALL_OUTCOME_VALUES))

@@ -41,7 +41,7 @@ export const GetCampaignShape = {
   campaignId: z
     .string()
     .uuid()
-    .describe("UUID of the campaign. Resolve it with list_campaigns first."),
+    .describe("UUID of the campaign, as returned by list_campaigns."),
 };
 
 export const UpdateCampaignStatusShape = {
@@ -100,7 +100,7 @@ export const DeleteCampaignLeadShape = {
     .string()
     .uuid()
     .describe(
-      "UUID of the CampaignLead row (NOT the contact id). Get it from " +
+      "UUID of the campaign lead (NOT the contact id), as returned by " +
         "list_campaign_leads.",
     ),
   confirm: z

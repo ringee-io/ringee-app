@@ -40,12 +40,11 @@ export const searchLeads = defineOperation({
         title: "Search leads",
         description:
           "Prospect new leads via the user's connected enrichment provider " +
-          "(Apollo or Prospeo). Results are NOT contacts yet — they are " +
-          "candidates. To turn them into Ringee contacts, either call " +
-          "reveal_lead (to also unlock email/phone) or " +
-          "import_leads_as_contacts. Returns a jobId you must pass to those " +
-          "follow-up tools. Provider auto-selected if omitted (Apollo " +
-          "preferred when both are connected).",
+          "(Apollo or Prospeo). Results are candidates, NOT contacts: they " +
+          "enter the directory only when revealed or imported. Returns the " +
+          "candidates and the jobId that identifies this search. Provider " +
+          "auto-selected if omitted (Apollo preferred when both are " +
+          "connected).",
         input: SearchLeadsShape,
         annotations: {
           readOnlyHint: true,
@@ -102,11 +101,10 @@ export const revealLead = defineOperation({
         title: "Reveal lead",
         description:
           "Reveal email (and optionally mobile phone) for a single candidate " +
-          "from a previous search_leads job. Also upserts a Contact in " +
-          "Ringee with the revealed data so the lead is immediately " +
-          "callable. Spends no Ringee credits, but consumes the enrichment " +
-          "provider's credits — only call when the user has explicitly " +
-          "chosen this lead.",
+          "from a previous search_leads job, one the user has explicitly " +
+          "chosen. Also upserts a Contact in Ringee with the revealed data " +
+          "so the lead is immediately callable. Spends no Ringee credits, " +
+          "but consumes the enrichment provider's credits.",
         input: RevealLeadShape,
         annotations: {
           readOnlyHint: false,
@@ -164,8 +162,7 @@ export const importLeads = defineOperation({
         description:
           "Bulk-import selected candidates from a search_leads job as Ringee " +
           "contacts. Skips candidates already present (phone-number dedup). " +
-          "Does NOT reveal hidden emails/phones — use reveal_lead first if " +
-          "you need contact info unlocked. Returns counts and the new " +
+          "Does NOT reveal hidden emails/phones. Returns counts and the new " +
           "contact ids.",
         input: ImportLeadsShape,
         annotations: {
