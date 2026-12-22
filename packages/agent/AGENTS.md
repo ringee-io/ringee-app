@@ -60,7 +60,10 @@ The MCP transport, session handling and workspace resolution live in
 proof: `POST /api/mcp` (Streamable HTTP, the canonical endpoint) takes a
 personal API key or an OAuth access token issued for it (`MCP-010`);
 `/api/mcp/sse` and the keyed connector URLs `/api/mcp/k/<key>/…` take a
-personal API key (`MCP-006`). `src/operations/chatgpt-app.ts` lists the tools
+personal API key (`MCP-006`). `POST /api/mcp/directory` is the address listed in
+Claude's Connectors Directory (`MCP-011`): `src/operations/claude-directory.ts`
+lists the tools it serves, and a new tool has to be added there or excluded with
+a reason. `src/operations/chatgpt-app.ts` lists the tools
 ChatGPT renders as cards on the canonical endpoint. The retired URLs with a user or organization
 UUID in the path (`/api/mcp/:id/sse`, `/api/mcp/:userId/:orgId/sse`) answer 410
 and grant nothing (`DEBT-005`). Any new tool must resolve and enforce workspace

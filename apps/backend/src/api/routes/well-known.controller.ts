@@ -45,6 +45,12 @@ export class WellKnownController {
   }
 
   @Public()
+  @Get(".well-known/oauth-protected-resource/api/mcp/directory")
+  mcpDirectoryProtectedResource() {
+    return this.mcpOAuth.document(this.mcpOAuth.directoryResource);
+  }
+
+  @Public()
   @Get(".well-known/oauth-protected-resource")
   rootProtectedResource() {
     return this.mcpOAuth.document(this.mcpOAuth.resource);

@@ -116,4 +116,18 @@ describe("McpOAuthMetadata (MCP-010)", () => {
     assert.deepEqual(controller.mcpProtectedResource(), expected);
     assert.deepEqual(controller.rootProtectedResource(), expected);
   });
+
+  it("describes the directory endpoint as a resource of its own (MCP-011)", () => {
+    const oauth = metadata();
+    const directory = "https://api.example.test/api/mcp/directory";
+    assert.equal(oauth.directoryResource, directory);
+    assert.deepEqual(
+      new WellKnownController(oauth).mcpDirectoryProtectedResource(),
+      { ...oauth.document(oauth.resource), resource: directory },
+    );
+    assert.equal(
+      oauth.metadataUrl(directory),
+      "https://api.example.test/.well-known/oauth-protected-resource/api/mcp/directory",
+    );
+  });
 });

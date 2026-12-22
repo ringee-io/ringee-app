@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpFunc } from "../../src/mcp/mcp.func";
+import type { McpSurface } from "../../src/mcp/mcp.directory";
 import { McpSettings } from "../../src/mcp/mcp.settings";
 import { MCP_TOOL_METADATA, type McpToolEntry } from "../../src/mcp/mcp.tools";
 import { McpToolsRepository } from "../../src/mcp/mcp.tools.repository";
@@ -13,6 +14,8 @@ import type {
 export interface RecordedToolCall {
   tool: string;
   input: unknown;
+  /** What the endpoint asked of the handler beyond the tool's own input. */
+  options?: unknown;
 }
 
 export interface StubMcpServer {
@@ -29,14 +32,26 @@ export interface StubMcpServer {
  * reaches a service, a database or a provider; what clients see over the wire
  * is exactly what they would see from production.
  */
-export async function startStubMcpServer(): Promise<StubMcpServer> {
+export async function startStubMcpServer(
+  surface?: McpSurface,
+  /** What a tool answers; `{ ok: true }` unless given. */
+  results: Record<string, unknown> = {},
+): Promise<StubMcpServer> {
   const calls: RecordedToolCall[] = [];
   const func = Object.create(McpFunc.prototype) as McpFunc;
   for (const entry of mcpToolEntries()) {
     Object.defineProperty(func, entry.func, {
-      value: async (_ctx: unknown, input: unknown) => {
-        calls.push({ tool: entry.data.toolName, input });
-        return [{ type: "text", text: JSON.stringify({ ok: true }) }];
+      value: async (
+        _ctx: unknown,
+        input: unknown,
+        _execution?: unknown,
+        options?: unknown,
+      ) => {
+        const tool = entry.data.toolName;
+        calls.push({ tool, input, ...(options ? { options } : {}) });
+        return [
+          { type: "text", text: JSON.stringify(results[tool] ?? { ok: true }) },
+        ];
       },
     });
   }
@@ -44,6 +59,9 @@ export async function startStubMcpServer(): Promise<StubMcpServer> {
     { userId: "user-1", organizationId: "org-1" },
     func,
     new McpToolsRepository(func),
+    undefined,
+    undefined,
+    surface,
   );
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();

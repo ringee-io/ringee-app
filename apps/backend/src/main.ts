@@ -85,6 +85,10 @@ async function bootstrap() {
         path: ".well-known/oauth-protected-resource/api/mcp",
         method: RequestMethod.GET,
       },
+      {
+        path: ".well-known/oauth-protected-resource/api/mcp/directory",
+        method: RequestMethod.GET,
+      },
     ],
   });
 

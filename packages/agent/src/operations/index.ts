@@ -95,6 +95,7 @@ import {
 
 export * from "./types.js";
 export * from "./chatgpt-app.js";
+export * from "./claude-directory.js";
 
 /**
  * Every programmable operation (DP-202), one entry per row of

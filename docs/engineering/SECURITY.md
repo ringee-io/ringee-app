@@ -42,7 +42,9 @@ legitimately, in six groups:
    link allows, and `SharedCallRateLimitGuard` paces them per client address.
 5. **MCP transports** — `POST /api/mcp` = `McpAuthGuard`: a hashed, unrevoked
    personal key or a verified OAuth access token issued for this endpoint
-   (`MCP-010`); `/api/mcp/sse` = `PersonalApiKeyGuard` (keys only);
+   (`MCP-010`); `POST /api/mcp/directory` = `McpDirectoryAuthGuard`, the same
+   proof for its own OAuth resource (`MCP-011`); `/api/mcp/sse` =
+   `PersonalApiKeyGuard` (keys only);
    `/api/mcp/k/:key/*` verifies a personal API key. The
    protected-resource metadata under `/.well-known/oauth-protected-resource` is
    public by nature. Legacy UUID URLs return 410 and grant no access.

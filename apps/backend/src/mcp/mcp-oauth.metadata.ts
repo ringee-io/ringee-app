@@ -37,6 +37,14 @@ export class McpOAuthMetadata {
     return canonicalResource(`${this.base}/api/mcp`) ?? `${this.base}/api/mcp`;
   }
 
+  /**
+   * The endpoint Claude's Connectors Directory lists (MCP-011): a resource of
+   * its own, so a token issued for one endpoint is refused on the other.
+   */
+  get directoryResource(): string {
+    return `${this.resource}/directory`;
+  }
+
   get authorizationServers(): string[] {
     const configured = list(apiConfiguration.MCP_OAUTH_AUTHORIZATION_SERVERS);
     if (configured.length) {

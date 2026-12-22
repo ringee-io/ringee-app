@@ -7,7 +7,11 @@ import {
   UnauthorizedException,
   type ExecutionContext,
 } from "@nestjs/common";
-import { McpAuthGuard, type McpAuthRequest } from "./mcp-auth.guard";
+import {
+  McpAuthGuard,
+  McpDirectoryAuthGuard,
+  type McpAuthRequest,
+} from "./mcp-auth.guard";
 import { PersonalApiKeyGuard } from "./personal-api-key.guard";
 
 const CANONICAL = "https://api.example.test/api/mcp";
@@ -21,9 +25,10 @@ function run(
   ) => Promise<unknown> = async () => ({
     method: "oauth",
   }),
+  Guard: typeof McpAuthGuard = McpAuthGuard,
 ) {
   const calls: unknown[][] = [];
-  const guard = new McpAuthGuard(
+  const guard = new Guard(
     {
       authenticate: async (credential: unknown, audience: unknown) => {
         calls.push([credential, audience]);
@@ -32,6 +37,7 @@ function run(
     } as never,
     {
       resource: CANONICAL,
+      directoryResource: `${CANONICAL}/directory`,
       challenge: (resource: string, refused?: string) =>
         `Bearer realm="Ringee", resource_metadata="${resource}-meta"${refused !== undefined ? ', error="invalid_token"' : ""}`,
     } as never,
@@ -174,5 +180,25 @@ describe("PersonalApiKeyGuard — API-key-only surfaces keep their behavior", ()
     } as unknown as ExecutionContext;
     await assert.rejects(guard.canActivate(context), UnauthorizedException);
     assert.deepEqual(seen, ["eyJ.t.s"]);
+  });
+});
+
+describe("McpDirectoryAuthGuard — the endpoint in Claude's directory (MCP-011)", () => {
+  it("asks for tokens issued for its own resource, and says so", async () => {
+    const directory = `${CANONICAL}/directory`;
+    const accepted = run(
+      { authorization: "Bearer oauth-token" },
+      undefined,
+      McpDirectoryAuthGuard,
+    );
+    assert.equal(await accepted.attempt(), true);
+    assert.deepEqual(accepted.calls[0]![1], { mustInclude: directory });
+
+    const challenged = run({}, undefined, McpDirectoryAuthGuard);
+    await assert.rejects(challenged.attempt());
+    assert.equal(
+      challenged.sent["WWW-Authenticate"],
+      `Bearer realm="Ringee", resource_metadata="${directory}-meta"`,
+    );
   });
 });

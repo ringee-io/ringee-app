@@ -25,8 +25,13 @@ import {
 } from "@ringee/services";
 import type { Request, Response } from "express";
 import { McpOAuthMetadata } from "../../mcp/mcp-oauth.metadata";
+import { CLAUDE_DIRECTORY_SURFACE } from "../../mcp/mcp.directory";
 import { McpService } from "../../mcp/mcp.service";
-import { McpAuthGuard, type McpAuthRequest } from "../guards/mcp-auth.guard";
+import {
+  McpAuthGuard,
+  McpDirectoryAuthGuard,
+  type McpAuthRequest,
+} from "../guards/mcp-auth.guard";
 import {
   PersonalApiKeyGuard,
   type PersonalApiKeyRequest,
@@ -201,6 +206,44 @@ export class McpController {
   @Public()
   @Delete()
   streamableDelete(@Res() res: Response) {
+    this.methodNotAllowed(res);
+  }
+
+  // ──────────────────────────────────────────────────────────────────────
+  //  The endpoint listed in Claude's Connectors Directory (MCP-011)
+  //  POST /api/mcp/directory
+  //
+  //  `@Public()` only to skip the Clerk session guard: `McpDirectoryAuthGuard`
+  //  is the same proof as above, for this endpoint's own OAuth resource. It
+  //  serves the tools and descriptions of `CLAUDE_DIRECTORY_SURFACE`.
+  // ──────────────────────────────────────────────────────────────────────
+
+  @Public()
+  @UseGuards(McpDirectoryAuthGuard)
+  @Post("directory")
+  async directory(
+    @Req() req: McpAuthRequest,
+    @Res() res: Response,
+    @Body() body: unknown,
+  ) {
+    await this.mcpService.handleStreamableRequest(
+      req.mcpCaller,
+      req,
+      res,
+      body,
+      CLAUDE_DIRECTORY_SURFACE,
+    );
+  }
+
+  @Public()
+  @Get("directory")
+  directoryGet(@Res() res: Response) {
+    this.methodNotAllowed(res);
+  }
+
+  @Public()
+  @Delete("directory")
+  directoryDelete(@Res() res: Response) {
     this.methodNotAllowed(res);
   }
 

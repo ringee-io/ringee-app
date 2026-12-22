@@ -59,6 +59,11 @@ import { VoiceAgentBlueprintRegistry } from "./blueprints/voice-agent-blueprint.
 import { assertVoiceAgentAccess } from "./voice-agent-access";
 import { VoiceAgentService } from "./voice-agent.service";
 import { voiceAgentRuntimeVariables } from "./voice-agent-conversation";
+import {
+  aiIntroductionVariables,
+  greetingIntroduces,
+  introducedAsAi,
+} from "./voice-agent-introduction";
 import { machineDetectionModeFor } from "./voice-agent-machine-detection";
 import {
   AI_VOICE_AGENT_CALL_SOURCE,
@@ -141,6 +146,11 @@ export interface StartVoiceAgentCallInput {
     queue?: boolean;
     integrationId?: string;
   };
+  /**
+   * Internal, never accepted from a client: on this call the agent introduces
+   * itself as an AI on a recorded line, or the call is not placed (AGENT-027).
+   */
+  introduceAsAi?: boolean;
 }
 
 /** Commit durable authorization; an optional synchronous check runs at the HTTP request. */
@@ -357,6 +367,7 @@ export class VoiceAgentCallService {
       idempotencyKey?: string;
       integrationId?: string;
       dispatchSource?: "agent_api" | "agent_mcp";
+      introduceAsAi?: boolean;
     },
   ): Promise<StartVoiceAgentCallForClientResult> {
     const clientKey = client.idempotencyKey?.trim();
@@ -367,10 +378,12 @@ export class VoiceAgentCallService {
       queue: true,
       integrationId: client.integrationId,
     } as const;
+    const { introduceAsAi } = client;
     if (!clientKey) {
       const started = await this.startCall(ctx, agentId, {
         ...input,
         dispatch,
+        introduceAsAi,
       });
       return { ...started, replayed: false };
     }
@@ -384,6 +397,7 @@ export class VoiceAgentCallService {
         ...input,
         idempotencyKey,
         dispatch,
+        introduceAsAi,
       });
       return { ...started, replayed: false };
     } catch (error) {
@@ -490,6 +504,11 @@ export class VoiceAgentCallService {
 
     const to = this.requireDialableNumber(input.to);
     const variables = this.validateVariables(agent, input.variables ?? {});
+    if (input.introduceAsAi) {
+      await this.assertIntroducesItself(agent);
+      // Stored with the call: a queued one is dialed later, by a worker.
+      Object.assign(variables, aiIntroductionVariables(agent));
+    }
 
     await this.assertCallingAllowed(ctx, to);
 
@@ -1369,6 +1388,8 @@ export class VoiceAgentCallService {
         // The last word before the request: the person may have joined the DNC
         // list, or the money run out, while the call was being prepared.
         await this.assertCallingAllowed(ctx, row.toNumber);
+        if (introducedAsAi(row.variables))
+          await this.assertIntroducesItself(agent);
         sending = true;
         const placed = await this.placeLeg({
           ctx,
@@ -1893,6 +1914,29 @@ export class VoiceAgentCallService {
     return null;
   }
 
+  /**
+   * A call that promises the person will hear that an AI is calling, and for
+   * whom, depends on the greeting saying the agent's name and the company's
+   * (AGENT-027). Read from the provider, which is what will be spoken; an owner
+   * may have written a greeting without them, or let the agent open in its own
+   * words, and that call is not placed.
+   */
+  private async assertIntroducesItself(agent: AiVoiceAgent): Promise<void> {
+    const assistant = await this.provider
+      .getAssistant(agent.providerAssistantId!)
+      .catch(() => null);
+    if (!assistant) {
+      throw new ServiceUnavailableException(
+        "Ringee could not check this agent's greeting, so the call was not placed. Try again in a moment.",
+      );
+    }
+    if (!greetingIntroduces(assistant.greeting)) {
+      throw new BadRequestException(
+        "Calls from this connector open by saying that an AI is calling and for which company, and this agent's greeting does not name both. Add {{agent_name}} and {{company_name}} to its greeting in Ringee, or choose another agent.",
+      );
+    }
+  }
+
   private async requireCallingApp(agent: AiVoiceAgent): Promise<string> {
     const callingAppId =
       agent.providerTexmlAppId ?? (await this.discoverCallingApp(agent));
@@ -2002,6 +2046,15 @@ export class VoiceAgentCallService {
       if (!call) throw new NotFoundException("AI voice agent call not found");
     }
     return call;
+  }
+
+  /**
+   * Whether the person called heard that an AI was calling and that the call
+   * was recorded (AGENT-027). A surface that shows a conversation only on that
+   * condition asks here.
+   */
+  introducedAsAi(call: Pick<AiVoiceAgentCall, "variables">): boolean {
+    return introducedAsAi(call.variables);
   }
 }
 

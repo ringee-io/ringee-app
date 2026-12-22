@@ -99,6 +99,7 @@ import {
 
 export * from "./types";
 export * from "./chatgpt-app";
+export * from "./claude-directory";
 
 /**
  * Every programmable operation (DP-202), one entry per row of

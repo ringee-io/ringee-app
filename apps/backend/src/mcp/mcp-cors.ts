@@ -12,7 +12,12 @@ import type { NextFunction, Request, Response } from "express";
  *
  * Registered BEFORE the global credentialed CORS so it owns these preflights.
  */
-const MCP_PATHS = new Set(["/api/mcp", "/api/mcp/"]);
+const MCP_PATHS = new Set([
+  "/api/mcp",
+  "/api/mcp/",
+  "/api/mcp/directory",
+  "/api/mcp/directory/",
+]);
 const METADATA_PREFIX = "/.well-known/oauth-protected-resource";
 const ALLOWED_METHODS = "GET, POST, DELETE, OPTIONS";
 const ALLOWED_HEADERS =

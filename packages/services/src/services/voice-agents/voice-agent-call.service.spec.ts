@@ -69,6 +69,10 @@ function build(options: {
   keyLookups?: Array<Record<string, unknown> | null>;
   /** Whether the destination is on the DNC list now. */
   onDnc?: boolean;
+  /** The greeting the provider's assistant holds, or what reading it throws. */
+  greeting?: string | Error;
+  /** The language the agent speaks. */
+  voiceLanguage?: string;
 }) {
   const placed: Array<{ from: string }> = [];
   const providerVariables: Array<Record<string, string>> = [];
@@ -81,7 +85,9 @@ function build(options: {
     providerTexmlAppId: "app-1",
     callerNumberId: options.callerNumberId ?? null,
     timezone: options.timezone ?? null,
+    voiceLanguage: options.voiceLanguage ?? "en",
   };
+  let greetingReads = 0;
 
   const configured: string[] = [];
   const analysisEnsured: string[] = [];
@@ -145,6 +151,11 @@ function build(options: {
         providerVariables.push(input.variables);
         return { providerCallId: "prov-1", callControlId: "cc-1" };
       },
+      getAssistant: async () => {
+        greetingReads++;
+        if (options.greeting instanceof Error) throw options.greeting;
+        return { greeting: options.greeting };
+      },
     } as never,
     {
       findOrCreateByPhone: async (
@@ -179,6 +190,7 @@ function build(options: {
     agentCallUpdates,
     forciblyEnded,
     keyLookupsSeen,
+    greetingReads: () => greetingReads,
   };
 }
 
@@ -1086,5 +1098,95 @@ describe("VoiceAgentCallService.startInbound workspace binding", () => {
       /This inbound call is unavailable/,
     );
     assert.deepEqual(started, ["cc-inbound"]);
+  });
+});
+
+describe("a call whose agent introduces itself as an AI (AGENT-027)", () => {
+  const start = (
+    service: VoiceAgentCallService,
+    introduceAsAi?: boolean,
+    variables?: Record<string, string>,
+  ) =>
+    service.startCallForClient(
+      CTX as never,
+      "agent-1",
+      { to: TO, variables },
+      { scope: "personal:user-1:org-1", introduceAsAi },
+    );
+  const GREETING =
+    "Hi {{first_name}}, this is {{agent_name}} calling from {{company_name}}.";
+
+  it("gives that call, and its stored row, the introduction", async () => {
+    const { service, providerVariables, createdAgentCalls } = build({
+      usable: [NUMBERS.miami],
+      greeting: GREETING,
+    });
+    await start(service, true);
+    const said = "Sofia, an AI assistant on a recorded line";
+    assert.equal(providerVariables[0]!.agent_name, said);
+    const stored = createdAgentCalls[0]!.variables;
+    assert.deepEqual(stored, { agent_name: said });
+    assert.equal(service.introducedAsAi({ variables: stored as never }), true);
+  });
+
+  it("says it in the agent's language", async () => {
+    const { service, providerVariables } = build({
+      usable: [NUMBERS.miami],
+      greeting: "Hola, soy {{agent_name}} de {{company_name}}.",
+      voiceLanguage: "es-MX",
+    });
+    await start(service, true);
+    assert.equal(
+      providerVariables[0]!.agent_name,
+      "Sofia, un asistente de inteligencia artificial en una llamada grabada",
+    );
+  });
+
+  it("changes nothing on any other call, and reads nothing more", async () => {
+    const { service, providerVariables, createdAgentCalls, greetingReads } =
+      build({ usable: [NUMBERS.miami], greeting: GREETING });
+    await start(service);
+    assert.equal("agent_name" in providerVariables[0]!, false);
+    const stored = createdAgentCalls[0]!.variables;
+    assert.deepEqual(stored, {});
+    assert.equal(service.introducedAsAi({ variables: stored as never }), false);
+    assert.equal(greetingReads(), 0);
+  });
+
+  it("does not dial when the greeting would not say it", async () => {
+    for (const greeting of [
+      "Hi, quick question for you.",
+      "Hi, this is {{agent_name}}.",
+      "<assistant-speaks-first-with-model-generated-message>",
+      "",
+    ]) {
+      const { service, placed, createdAgentCalls } = build({
+        usable: [NUMBERS.miami],
+        greeting,
+      });
+      await assert.rejects(start(service, true), /does not name both/);
+      assert.deepEqual([placed, createdAgentCalls], [[], []]);
+    }
+  });
+
+  it("does not dial when the greeting cannot be read", async () => {
+    const { service, placed } = build({
+      usable: [NUMBERS.miami],
+      greeting: new Error("provider down"),
+    });
+    await assert.rejects(start(service, true), /could not check/);
+    assert.deepEqual(placed, []);
+  });
+
+  it("does not let a client write the introduction itself", async () => {
+    const { service, placed } = build({
+      usable: [NUMBERS.miami],
+      greeting: GREETING,
+    });
+    await assert.rejects(
+      start(service, undefined, { agent_name: "a person" }),
+      /Unknown variables/,
+    );
+    assert.deepEqual(placed, []);
   });
 });

@@ -46,6 +46,10 @@ function build(
     agent?: Record<string, unknown>;
     /** Whether the assistant's tools and voicemail reaction verify. */
     toolsVerified?: boolean;
+    /** The variables the queued row was stored with. */
+    variables?: Record<string, string>;
+    /** The greeting the provider's assistant holds at dispatch. */
+    greeting?: string;
   } = {},
 ) {
   const log: string[] = [];
@@ -86,7 +90,10 @@ function build(
     } as never,
     {} as never,
     {
-      findById: async () => ({ ...ROW }),
+      findById: async () => ({
+        ...ROW,
+        variables: options.variables ?? ROW.variables,
+      }),
       update: async (_id: string, data: Record<string, unknown>) => {
         rowWrites.push(data);
         Object.assign(stored, data);
@@ -105,6 +112,7 @@ function build(
       },
     } as never,
     {
+      getAssistant: async () => ({ greeting: options.greeting }),
       startCall: async (request: Record<string, unknown>) => {
         requests.push(request);
         modesAtSend.push(stored.amdMode ?? null);
@@ -220,6 +228,26 @@ describe("dispatching a queued call", () => {
     const { dispatch, log } = build();
     assert.equal((await dispatch()).outcome, "placed");
     assert.equal(log.filter((entry) => entry === "dial").length, 1);
+  });
+
+  // AGENT-027: what the call promised when it was queued still holds when a
+  // worker dials it, or it is not dialed.
+  it("dials a call that introduces an AI only while the greeting says it", async () => {
+    const variables = { agent_name: "Sofia, an AI assistant" };
+    const said = build({
+      variables,
+      greeting: "Hi, this is {{agent_name}} from {{company_name}}.",
+    });
+    assert.equal((await said.dispatch()).outcome, "placed");
+    assert.equal(
+      (said.requests[0]!.variables as Record<string, string>).agent_name,
+      "Sofia, an AI assistant",
+    );
+
+    const rewritten = build({ variables, greeting: "Hi, quick question." });
+    assert.equal((await rewritten.dispatch()).outcome, "failed");
+    assert.deepEqual(rewritten.requests, []);
+    assert.ok(rewritten.log.includes("close-call"));
   });
 
   // AGENT-026: a queued call follows the agent as it is when it is sent, and

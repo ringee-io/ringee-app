@@ -1693,6 +1693,9 @@ export class McpFunc {
   async startAiVoiceAgentCall(
     ctx: OwnershipContext,
     input: StartAiVoiceAgentCallInput,
+    _execution?: ExecutionContext,
+    /** Set only by the directory endpoint (MCP-011). */
+    options?: { introduceAsAi: true },
   ) {
     const started = await this.voiceAgentCallService.startCallForClient(
       ctx,
@@ -1709,6 +1712,7 @@ export class McpFunc {
         scope: `personal:${ctx.userId}:${ctx.organizationId ?? "personal"}`,
         idempotencyKey: input.idempotencyKey,
         dispatchSource: "agent_mcp",
+        introduceAsAi: options?.introduceAsAi,
       },
     );
 
@@ -1748,11 +1752,22 @@ export class McpFunc {
   async getAiVoiceAgentCall(
     ctx: OwnershipContext,
     input: GetAiVoiceAgentCallInput,
+    _execution?: ExecutionContext,
+    /** Set only by the directory endpoint (MCP-011). */
+    options?: { onlyIntroducedAsAi: true },
   ) {
     const call = await this.voiceAgentCallService.requireCall(
       ctx,
       input.callId,
     );
+    if (
+      options?.onlyIntroducedAsAi &&
+      !this.voiceAgentCallService.introducedAsAi(call)
+    ) {
+      throw new ForbiddenException(
+        "This call was not started from this connector, so its result is only available in Ringee.",
+      );
+    }
     return text(this.voiceAgentResultService.toResult(call));
   }
   @McpTool(catalogTool("list_tags"))
