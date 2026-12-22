@@ -9,7 +9,7 @@ export default function PrivacyPageView() {
         Privacy Policy
       </h1>
       <p className='text-muted-foreground mb-10 text-sm'>
-        Last updated: May 29, 2026
+        Last updated: December 22, 2026
       </p>
 
       <p className='mb-6'>
@@ -43,6 +43,11 @@ export default function PrivacyPageView() {
         <li>
           <strong>Phone numbers:</strong> numbers you rent or verify for caller
           ID and inbound routing.
+        </li>
+        <li>
+          <strong>Recordings, transcripts, and AI results:</strong> if a call is
+          recorded, transcribed, or analyzed by an AI feature, we store the
+          recording, the text, and the result in your workspace.
         </li>
         <li>
           <strong>Billing and payments:</strong> transaction data and partial
@@ -114,6 +119,41 @@ export default function PrivacyPageView() {
         <li>
           <strong>Voice infrastructure (Telnyx):</strong> to connect and route
           your calls across external phone networks.
+        </li>
+        <li>
+          <strong>Transcription (Deepgram):</strong> when a call is transcribed,
+          its audio is sent to Deepgram, which returns the text.
+        </li>
+        <li>
+          <strong>AI features (OpenAI):</strong> when you use AI features such
+          as the assistant, follow-up suggestions, or objection analysis, the
+          information they need is sent to OpenAI. It can include call
+          transcripts, call outcomes, and contact details.
+        </li>
+        <li>
+          <strong>AI voice agents:</strong> when an AI voice agent makes or
+          answers a call, Telnyx and the provider of the language model set for
+          that agent process the conversation.
+        </li>
+        <li>
+          <strong>Integrations you connect:</strong> when you connect a CRM, a
+          calendar, or a lead provider, we exchange with it the data that the
+          integration needs.
+        </li>
+        <li>
+          <strong>AI assistants you connect:</strong> if you connect an
+          assistant such as Claude or ChatGPT, it can read and change data in
+          your workspace with your permissions, at your request. The assistant’s
+          provider handles what it reads under its own privacy policy. For up to
+          365 days, we keep a record of which Ringee tool was used, when,
+          whether it worked, and how long it took. That record does not include
+          your messages, or the data the tool received or returned. You can
+          disconnect the assistant at any time.
+        </li>
+        <li>
+          <strong>Hosting, storage, and email:</strong> Amazon Web Services,
+          Vercel, Cloudflare, and Resend host Ringee, store its files, and
+          deliver its emails.
         </li>
         <li>
           <strong>Payment processors (Stripe and PayPal):</strong> to handle
