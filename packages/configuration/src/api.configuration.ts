@@ -302,7 +302,7 @@ const apiConfiguration = {
   // contact lists and recording uploads; set it to "" to request none.
   HUBSPOT_OAUTH_SCOPES:
     process.env.HUBSPOT_OAUTH_SCOPES ||
-    "oauth crm.objects.contacts.read crm.objects.contacts.write crm.objects.companies.read crm.objects.companies.write crm.objects.owners.read",
+    "oauth crm.objects.contacts.read crm.objects.contacts.write crm.objects.companies.read crm.objects.owners.read",
   HUBSPOT_OAUTH_OPTIONAL_SCOPES:
     process.env.HUBSPOT_OAUTH_OPTIONAL_SCOPES ?? "crm.lists.read files.write",
   /**
