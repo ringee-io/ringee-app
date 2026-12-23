@@ -1899,21 +1899,26 @@ access comes from the person's consent to the client.
 
 ### MCP-011 — The directory endpoint never returns what was said on a call it did not announce
 
-`POST /api/mcp/directory` is the address listed in Claude's Connectors
-Directory. Sign-in, workspace, member, billing and telephony rules are those of
-the canonical endpoint (`MCP-010`); it is an OAuth resource of its own, so a
-token issued for one is refused on the other. Anthropic lists a connector only
-when the other person on a call knows that an AI is speaking and that the call is
-recorded, which gives it two differences:
+`POST /api/mcp/directory` is the address submitted to Claude's Connectors
+Directory and to ChatGPT's plugin directory. Sign-in, workspace, member, billing
+and telephony rules are those of the canonical endpoint (`MCP-010`); it is an
+OAuth resource of its own, so a token issued for one is refused on the other.
+Anthropic lists a connector only when the other person on a call knows that an AI
+is speaking and that the call is recorded, which gives it the first two
+differences:
 
 - the AI voice agent calls it starts introduce themselves that way (`AGENT-027`),
   and `get_ai_voice_agent_call` reads back only those;
 - no other recording, transcript, summary or analysis leaves it. A call is
   answered as a list of the fields that stay, so a field added later does not
   reach it by itself, and `CLAUDE_DIRECTORY_TOOLS` is a list too: a new tool is
-  served only when it is added there, and excluded with a reason otherwise.
+  served only when it is added there, and excluded with a reason otherwise;
+- eight more writes that overwrite, cancel or close something declare
+  `destructiveHint` (`CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS`), as both directories
+  ask. The hint only makes clients ask before running the tool; what the tool
+  does is the same.
 
-The canonical endpoint keeps every tool and result as it is.
+The canonical endpoint keeps every tool, hint and result as it is.
 
 - **Source of truth:** `packages/agent/src/operations/claude-directory.ts`,
   `apps/backend/src/mcp/mcp.directory.ts`, `McpDirectoryAuthGuard`

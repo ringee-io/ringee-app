@@ -293,8 +293,11 @@ export class McpSettings {
     }
 
     for (const entry of tools.getEntries()) {
-      const { toolName, zod, annotations } = entry.data;
+      const { toolName, zod } = entry.data;
       if (surface && !surface.tools.has(toolName)) continue;
+      const annotations = surface?.destructive.has(toolName)
+        ? { ...entry.data.annotations, destructiveHint: true }
+        : entry.data.annotations;
       const description =
         surface?.descriptions[toolName] ?? entry.data.description;
       const run = surface?.runs[toolName];
