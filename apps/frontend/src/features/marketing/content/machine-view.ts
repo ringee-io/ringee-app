@@ -290,7 +290,7 @@ const CLAIMS: string[] = [
   'surfaces: web app, Chrome extension, iOS and Android apps, CLI, Dialer SDK, MCP',
   'operators: people place calls from Ringee dialers; AI voice agents place calls and hold live conversations',
   `voice-agent plans: ${PRICING.freelancer.name} and ${PRICING.organization.name}`,
-  'voicemail detection: on outbound agent calls, the agent hangs up or leaves the owner’s message when a machine answers',
+  'voicemail detection: on by default for outbound agent calls and set per agent; when a machine answers, the agent hangs up, leaves the owner’s message or carries on',
   `crm sync: HubSpot (${HUBSPOT_MARKETPLACE_URL}), Attio (${ATTIO_APP_URL}) and Odoo`,
   'voice-agent jobs: appointment booking and reminders/notifications, with editable instructions and knowledge',
   'voice-agent results: call status, recording, transcript, outcome, summary, optional sentiment and extracted data',

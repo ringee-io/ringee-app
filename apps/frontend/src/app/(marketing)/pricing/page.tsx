@@ -99,7 +99,7 @@ const PRICING_FAQS = [
   {
     question: 'How does voicemail detection work?',
     answer:
-      'When someone picks up an AI voice agent’s call, Ringee checks whether it is a person or a voicemail. If it is a voicemail, the agent hangs up or leaves the message you wrote. It is on by default for outbound agent calls, on both plans. Each answered call adds a small detection charge from your credit; the agent’s settings show the price.'
+      'When someone picks up an AI voice agent’s call, Ringee checks whether it is a person or a voicemail. If it is a voicemail, the agent hangs up or leaves the message you wrote. It is on by default for outbound agent calls, on both plans, and you can turn it off. While it is on, each answered call takes a small detection charge from your credit; the agent’s settings show the price.'
   },
   {
     question: 'How are AI voice agent calls billed?',
@@ -206,8 +206,8 @@ export default function PricingPage() {
           <p className='text-muted-foreground mx-auto mt-6 max-w-2xl text-center text-sm'>
             Calling credits are billed separately, so you pay for the usage you
             create. AI voice agent calls also include voice and model usage,
-            plus voicemail detection on each answered call. There is no per-user
-            price; add as many users as you need on the Organization plan.
+            plus voicemail detection while it is on. There is no per-user price;
+            add as many users as you need on the Organization plan.
           </p>
           <p className='mt-4 text-center text-sm'>
             <Link

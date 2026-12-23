@@ -181,7 +181,7 @@ const FAQS: Faq[] = [
   {
     question: 'What happens if a voicemail answers?',
     answer:
-      'Ringee detects it on outbound agent calls, and the agent hangs up or leaves the message you wrote. The call is reported as not answered, so it never counts as a conversation. Detection is on by default, and each answered call adds a small charge that the agent’s settings show.'
+      'Ringee detects it on outbound agent calls, and the agent hangs up or leaves the message you wrote. The call is reported as not answered, so it never counts as a conversation. Detection is on by default and you can turn it off. While it is on, each answered call adds a small charge that the agent’s settings show.'
   },
   {
     question: 'What happens after an AI voice agent call?',

@@ -110,7 +110,7 @@ export default function SpanishPricingPage() {
           {
             question: '¿Cómo funciona la detección de buzón de voz?',
             answer:
-              'Cuando contestan la llamada de un agente, Ringee comprueba si es una persona o un buzón de voz. Si es un buzón, el agente cuelga o deja el mensaje que escribiste. Viene activada en las llamadas salientes de los agentes, en ambos planes. Cada llamada contestada suma un pequeño cargo de detección a tu crédito; el precio aparece en la configuración del agente.'
+              'Cuando contestan la llamada de un agente, Ringee comprueba si es una persona o un buzón de voz. Si es un buzón, el agente cuelga o deja el mensaje que escribiste. Viene activada en las llamadas salientes de los agentes, en ambos planes, y puedes desactivarla. Mientras está activa, cada llamada contestada descuenta de tu crédito un pequeño cargo de detección; el precio aparece en la configuración del agente.'
           },
           {
             question: '¿Cómo se cobran los agentes de voz con IA?',
