@@ -140,6 +140,16 @@ export const MARKETING_VIDEOS = {
     label:
       'Ringee for n8n in 60 seconds: an n8n workflow starting a real AI phone call, the Ringee node and its AI voice agents, templates for appointment reminders, lead qualification and follow-ups, call transcripts and AI analysis, an n8n AI Agent using Ringee as a tool, and a template imported from GitHub'
   },
+  // The HubSpot page's demo: the website's cut of the recording made for the
+  // HubSpot Marketplace listing, real Ringee and real HubSpot with a demo
+  // contact. No audio track; the captions are burned in. Kit and cut script:
+  // video-sources/hubspot-app-demo/web-cut, outside this repository.
+  'ringee-for-hubspot': {
+    src: '/videos/en/ringee-for-hubspot',
+    version: '2026-12-23',
+    label:
+      'Calling a HubSpot contact from Ringee: searching for the contact, taking notes during the call, saving the outcome, and then finding the call, its notes and its recording on the contact’s timeline in HubSpot'
+  },
   'ringee-para-n8n': {
     src: '/videos/es/ringee-para-n8n',
     version: '2026-11-27',

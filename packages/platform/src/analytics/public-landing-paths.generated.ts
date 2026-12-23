@@ -80,6 +80,7 @@ export default [
   "/integrations/claude",
   "/integrations/cli",
   "/integrations/google-calendar",
+  "/integrations/hubspot",
   "/integrations/mcp",
   "/integrations/n8n",
   "/integrations/n8n/templates/01-appointment-confirmation",

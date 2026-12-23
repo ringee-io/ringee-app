@@ -273,7 +273,7 @@ export const ES_ALTERNATIVES: (AlternativesContent & { path: string })[] = [
       {
         question: '¿Hay una alternativa gratuita a Aircall?',
         answer:
-          'Ringee tiene un plan Freelancer gratuito para una persona, con llamadas desde el navegador, grabación, transcripción, devoluciones de llamada, reuniones y sincronización del CRM. Las llamadas se pagan por uso con el crédito del espacio de trabajo.'
+          'Ringee tiene un plan Freelancer gratuito para una persona, con llamadas desde el navegador, agentes de voz con IA, grabación, transcripción, devoluciones de llamada, reuniones y sincronización del CRM. Las llamadas se pagan por uso con el crédito del espacio de trabajo.'
       },
       {
         question:

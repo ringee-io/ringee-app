@@ -2,6 +2,7 @@ import {
   Bot,
   Building2,
   CalendarCheck,
+  ContactRound,
   Database,
   type LucideIcon,
   Sparkles,
@@ -12,8 +13,10 @@ import {
 } from 'lucide-react';
 
 import type { Faq } from '../components/faq';
+import { HUBSPOT, HUBSPOT_FAQS, HUBSPOT_METADATA } from './hubspot';
 import { N8N, N8N_FAQS, N8N_METADATA } from './n8n';
 import {
+  ATTIO_APP_URL,
   DOCS_API_URL,
   DOCS_CLI_URL,
   DOCS_MCP_APPS_URL,
@@ -61,13 +64,15 @@ export type IntegrationContent = {
    * this integration — omit it rather than pointing at a generic index.
    */
   docs?: { href: string; description: string };
+  /** Ringee's own page in the partner's app store. */
+  listing?: { href: string; label: string };
   faqs: Faq[];
 };
 
 export const MCP_CLAUDE_CODE_EXAMPLE = `claude mcp add --transport http ringee ${MCP_ENDPOINT_URL}`;
 
 const AI_CALL_REQUIREMENTS = [
-  'A Ringee workspace with AI voice agents enabled, a configured agent and an eligible caller number.',
+  'A Ringee workspace with a configured AI voice agent and an eligible caller number.',
   'Calling credit for telephony and the agent’s voice and model usage.',
   'A contact who agreed to the call, with a phone number including its country code. Appointment booking also needs a calendar selected on the agent.'
 ];
@@ -97,7 +102,7 @@ const AI_CALL_RESULTS = [
 
 const AI_CALL_COST_FAQ: Faq = {
   question: 'How much does an AI phone call through Ringee cost?',
-  answer: `For teams, Ringee’s Organization plan is $${PRICING.organization.price}/month with unlimited users. Telephony and AI voice/model usage are billed separately from workspace credit. The cost of a call depends on its destination, duration and agent configuration.`
+  answer: `Ringee’s Freelancer plan is free for one person, and Organization is $${PRICING.organization.price}/month with unlimited users. AI voice agents are on both. Telephony and AI voice/model usage are billed separately from workspace credit. The cost of a call depends on its destination, duration and agent configuration.`
 };
 
 export type IntegrationCategoryMeta = {
@@ -157,7 +162,7 @@ export const INTEGRATIONS: IntegrationContent[] = [
       'Connect business automation to real telephone conversations',
       'Keep human and AI calling in one shared history'
     ],
-    related: ['attio', 'google-calendar', 'mcp'],
+    related: ['hubspot', 'google-calendar', 'mcp'],
     docs: {
       href: N8N.docsUrl,
       description:
@@ -260,20 +265,64 @@ export const INTEGRATIONS: IntegrationContent[] = [
     ]
   },
   {
+    slug: 'hubspot',
+    name: 'HubSpot',
+    category: 'CRMs',
+    icon: ContactRound,
+    tagline:
+      'Call HubSpot contacts and log every result. Listed on the HubSpot Marketplace.',
+    metaTitle: HUBSPOT_METADATA.title,
+    metaDescription: HUBSPOT_METADATA.description,
+    h1: 'The HubSpot dialer that logs the call for you.',
+    intro: [
+      'Ringee is a calling app listed on the HubSpot Marketplace. Your team calls its HubSpot contacts from the browser, and the call, its outcome, the notes and the recording land on the contact’s timeline.'
+    ],
+    enables: [
+      'Call HubSpot contacts from the browser',
+      'Log calls, outcomes, notes, recordings and meetings on the contact',
+      'Fill a power dialer campaign from a HubSpot property',
+      'Credit each call to the right HubSpot owner'
+    ],
+    workflow: [
+      'In Ringee, go to Settings → CRM and click Connect HubSpot.',
+      'Choose your organization or your personal workspace, then approve the app in HubSpot.',
+      'Call a HubSpot contact from Ringee and take notes.',
+      'Save the outcome. The call appears on the contact’s timeline in HubSpot.'
+    ],
+    benefits: [
+      'Works with any HubSpot plan, including Free',
+      'Unlimited users on one flat team plan',
+      'Never overwrites a name, email or phone number in HubSpot'
+    ],
+    related: ['n8n', 'attio', 'google-calendar'],
+    docs: {
+      href: HUBSPOT.docsUrl,
+      description:
+        'Connect HubSpot, link your team and check what Ringee can access.'
+    },
+    listing: {
+      href: HUBSPOT.marketplaceUrl,
+      label: 'View on the HubSpot Marketplace'
+    },
+    faqs: HUBSPOT_FAQS
+  },
+  {
     slug: 'attio',
     name: 'Attio',
     category: 'CRMs',
     icon: Database,
-    tagline: 'Sync calls, outcomes, and notes to your Attio records.',
+    tagline:
+      'Call from Attio records and sync every result. Available on the Attio App Store.',
     metaTitle: 'Attio Integration | Ringee',
     metaDescription:
       'Connect Attio to Ringee to keep call activity, outcomes, and notes in sync with your CRM records — no manual data entry after calls.',
     h1: 'Attio + Ringee: calling that keeps your CRM current',
     intro: [
       'Attio is the system of record for many modern sales teams. Ringee connects to Attio so the calls you make, the outcomes you log, and the notes you take are reflected against the matching record.',
-      'Your reps keep calling from Ringee while your Attio workspace stays an accurate picture of your outbound activity.'
+      'Your reps call from Ringee, or from an Attio record with the Ringee app, and your Attio workspace stays an accurate picture of your outbound activity.'
     ],
     enables: [
+      'Start a call from a person or company in Attio',
       'Reflect call activity against Attio records',
       'Keep outcomes and notes aligned with your CRM',
       'Reduce manual updates after every call',
@@ -292,12 +341,13 @@ export const INTEGRATIONS: IntegrationContent[] = [
       'Calls and outcomes in one timeline',
       'Cleaner pipeline reporting'
     ],
-    related: ['odoo', 'apollo', 'mcp'],
+    related: ['hubspot', 'odoo', 'apollo'],
     docs: {
       href: DOCS_API_URL,
       description:
         'Sync Attio records into Ringee and receive call activity back with the Custom Integrations API — events, webhooks and click-to-call.'
     },
+    listing: { href: ATTIO_APP_URL, label: 'View on the Attio App Store' },
     faqs: [
       {
         question: 'What gets synced to Attio?',
@@ -305,9 +355,9 @@ export const INTEGRATIONS: IntegrationContent[] = [
           'Call activity, outcomes, and notes can be reflected against the matching contact so Attio mirrors your outbound work.'
       },
       {
-        question: 'Do I still call from Ringee?',
+        question: 'Can I call from inside Attio?',
         answer:
-          'Yes. You place calls in Ringee and the activity flows to Attio — you do not need to dial from inside the CRM.'
+          'Yes. Install the Ringee app from the Attio App Store and choose Call with Ringee on a person or company. The record also shows its recent Ringee calls. You can keep calling from Ringee too; the activity flows to Attio either way.'
       }
     ]
   },
@@ -344,7 +394,7 @@ export const INTEGRATIONS: IntegrationContent[] = [
       'Unified call and CRM timeline',
       'Reliable reporting data'
     ],
-    related: ['attio', 'prospeo', 'cli'],
+    related: ['hubspot', 'attio', 'prospeo'],
     docs: {
       href: DOCS_API_URL,
       description:

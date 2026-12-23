@@ -87,12 +87,13 @@ export type SolutionContent = {
   sources?: { name: string; href: string }[];
   related: { name: string; href: string; tagline: string }[];
   cta: { title: string; description: string };
-  /** AI voice agent pages carry the "requires the team plan" note. */
+  /** AI voice agent pages carry the note on plans and usage. */
   ai?: boolean;
   faqs: Faq[];
 };
 
 const TEAM_PRICE = `$${PRICING.organization.price}/month`;
+const SOLO_PRICE = `$${PRICING.freelancer.price}/month`;
 const COUNTRY_COUNT = PHONE_NUMBER_COUNTRIES.length;
 
 /** Guardrails that apply to every AI voice agent call, whatever started it. */
@@ -105,7 +106,7 @@ const AGENT_GUARDRAILS = [
 ];
 
 const AGENT_PRICING_BODY = [
-  `AI voice agents are part of the Organization plan: ${TEAM_PRICE} for the whole organization, with unlimited users and no per-seat fee for agents.`,
+  `AI voice agents are on both plans: Freelancer, ${SOLO_PRICE} for one person, and Organization, ${TEAM_PRICE} for the whole organization with unlimited users. There is no per-seat fee for agents.`,
   `Each call is billed per minute from workspace credit: the phone call itself, from ${CALL_RATE_FROM}/min, plus the agent minute that covers speech, voice and the AI model. The exact price for every country is on the phone numbers pages.`,
   'Browser test conversations place no phone call and use no calling credit.'
 ];
@@ -375,7 +376,7 @@ export const SOLUTIONS: SolutionContent[] = [
       'Available times come from your selected Ringee calendar',
       'Only the time the person accepts becomes a booking',
       'Recordings, transcripts and outcomes give your team the context for the meeting',
-      `One ${TEAM_PRICE} Organization plan for the team, with calling and AI usage billed separately`
+      `Free for one person or ${TEAM_PRICE} for the whole team, with calling and AI usage billed separately`
     ],
     capabilitiesTitle: 'What the AI appointment setter does on the call',
     capabilities: [
@@ -573,7 +574,7 @@ export const SOLUTIONS: SolutionContent[] = [
       },
       {
         question: 'How much does an AI appointment setter cost?',
-        answer: `Ringee’s appointment agent runs on the ${TEAM_PRICE} Organization plan with unlimited users. Real calls use workspace credit for the phone call, from ${CALL_RATE_FROM}/min, plus AI voice and model usage. Browser tests place no phone call and use no calling credit.`
+        answer: `Ringee’s appointment agent works on the free Freelancer plan and on the ${TEAM_PRICE} Organization plan with unlimited users. Real calls use workspace credit for the phone call, from ${CALL_RATE_FROM}/min, plus AI voice and model usage. Browser tests place no phone call and use no calling credit.`
       }
     ]
   },
@@ -765,7 +766,7 @@ export const SOLUTIONS: SolutionContent[] = [
       AI_CALLING_LAW_FAQ,
       {
         question: 'How much does an AI SDR cost?',
-        answer: `There is no per-seat fee for the agent. It runs on the ${TEAM_PRICE} Organization plan, and each call is billed per minute from workspace credit: the phone call, from ${CALL_RATE_FROM}/min, plus the agent minute.`
+        answer: `There is no per-seat fee for the agent. It works on the free Freelancer plan and on the ${TEAM_PRICE} Organization plan, and each call is billed per minute from workspace credit: the phone call, from ${CALL_RATE_FROM}/min, plus the agent minute.`
       }
     ]
   },
@@ -921,8 +922,8 @@ export const SOLUTIONS: SolutionContent[] = [
     pricing: {
       title: 'Sales dialer pricing',
       body: [
-        `Freelancer: $${PRICING.freelancer.price}/month for one person — manual calling in the browser, apps and Chrome extension, manually worked call sessions, recording, transcription, callbacks, meetings and CRM sync.`,
-        `Organization: ${TEAM_PRICE} for the whole organization with unlimited users, adding shared calling campaigns and AI voice agents.`,
+        `Freelancer: $${PRICING.freelancer.price}/month for one person — manual calling in the browser, apps and Chrome extension, AI voice agents, manually worked call sessions, recording, transcription, callbacks, meetings and CRM sync.`,
+        `Organization: ${TEAM_PRICE} for the whole organization with unlimited users, adding shared calling campaigns.`,
         `Calls are pay as you go from workspace credit, from ${CALL_RATE_FROM}/min. The rate for every country is on the phone numbers pages.`
       ]
     },
@@ -993,7 +994,7 @@ export const SOLUTIONS: SolutionContent[] = [
       {
         question: 'Does the dialer work with my CRM?',
         answer:
-          'Ringee syncs calls and outcomes with Attio and Odoo, pulls leads from Apollo and Prospeo, and sends signed webhooks through the Custom Integrations API for anything else.'
+          'Ringee syncs calls and outcomes with HubSpot, Attio and Odoo, pulls leads from Apollo and Prospeo, and sends signed webhooks through the Custom Integrations API for anything else.'
       },
       {
         question: 'Can reps call internationally?',

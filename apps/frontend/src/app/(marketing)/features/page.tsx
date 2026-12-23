@@ -45,7 +45,7 @@ const FEATURES_FAQS = [
   {
     question: 'Which tools does Ringee integrate with?',
     answer:
-      'Ringee connects to lead sources (Apollo, Prospeo), CRMs (Attio, Odoo), Google Calendar for meetings, and AI tools (ChatGPT, Claude, MCP-compatible agents, and the CLI).'
+      'Ringee connects to lead sources (Apollo, Prospeo), CRMs (HubSpot, Attio, Odoo), Google Calendar for meetings, and AI tools (ChatGPT, Claude, MCP-compatible agents, and the CLI).'
   },
   {
     question: 'Is Ringee open source?',

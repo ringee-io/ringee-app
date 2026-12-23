@@ -50,7 +50,7 @@ export const COMMERCIAL_N8N_TEMPLATES = [
       'Install n8n-nodes-ringee@0.1.2 from the verified n8n editor listing on Cloud, or Settings → Community nodes on compatible self-hosted n8n.',
       'Create a Ringee account and workspace Custom Integration; store its API key in a native n8n Ringee API credential.',
       'Select the source calendar with Calendar OAuth. Optional Calendar updates, Sheets logging and Slack notifications each require their documented credential/resource if retained.',
-      'A Ringee Organization with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
+      'A Ringee workspace with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
       'Recipient permission evidence, a current suppression check, explicit do-not-call state, an IANA recipient timezone, and a persistent source record ID.'
     ],
     setupDetail:
@@ -114,7 +114,7 @@ export const COMMERCIAL_N8N_TEMPLATES = [
       'Install n8n-nodes-ringee@0.1.2 from the verified n8n editor listing on Cloud, or Settings → Community nodes on compatible self-hosted n8n.',
       'Create a Ringee account and a workspace Custom Integration. Keep its API key and, for Ringee Trigger, Signing Secret in an n8n Ringee API credential.',
       'Prepare dedicated demonstration resources and retention settings. All service destinations must be configured before activation.',
-      'A Ringee Organization with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
+      'A Ringee workspace with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
       'Recipient permission evidence, a current suppression check, explicit do-not-call state, an IANA recipient timezone, and a persistent source record ID.'
     ],
     setupDetail:
@@ -195,7 +195,7 @@ export const COMMERCIAL_N8N_TEMPLATES = [
       'Install n8n-nodes-ringee@0.1.2 from the verified n8n editor listing on Cloud, or Settings → Community nodes on compatible self-hosted n8n.',
       'Create a Ringee account and a workspace Custom Integration. Keep its API key and, for Ringee Trigger, Signing Secret in an n8n Ringee API credential.',
       'Prepare dedicated demonstration resources and retention settings. All service destinations must be configured before activation.',
-      'A Ringee Organization with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
+      'A Ringee workspace with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
       'Recipient permission evidence, a current suppression check, explicit do-not-call state, an IANA recipient timezone, and a persistent source record ID.'
     ],
     setupDetail:
@@ -271,7 +271,7 @@ export const COMMERCIAL_N8N_TEMPLATES = [
       'Install n8n-nodes-ringee@0.1.2 from the verified n8n editor listing on Cloud, or Settings → Community nodes on compatible self-hosted n8n.',
       'Create a Ringee account and a workspace Custom Integration. Keep its API key and, for Ringee Trigger, Signing Secret in an n8n Ringee API credential.',
       'Prepare dedicated demonstration resources and retention settings. All service destinations must be configured before activation.',
-      'A Ringee Organization with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
+      'A Ringee workspace with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
       'Recipient permission evidence, a current suppression check, explicit do-not-call state, an IANA recipient timezone, and a persistent source record ID.',
       'A publicly reachable HTTPS Ringee Trigger Production URL in the Custom Integration Outbound URL, and subscriptions matching the canvas.'
     ],
@@ -367,7 +367,7 @@ export const COMMERCIAL_N8N_TEMPLATES = [
       'Install n8n-nodes-ringee@0.1.2 from the verified n8n editor listing on Cloud, or Settings → Community nodes on compatible self-hosted n8n.',
       'Create a Ringee account and a workspace Custom Integration. Keep its API key and, for Ringee Trigger, Signing Secret in an n8n Ringee API credential.',
       'Prepare dedicated demonstration resources and retention settings. All service destinations must be configured before activation.',
-      'A Ringee Organization with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
+      'A Ringee workspace with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
       'Recipient permission evidence, a current suppression check, explicit do-not-call state, an IANA recipient timezone, and a persistent source record ID.'
     ],
     setupDetail:
@@ -450,7 +450,7 @@ export const COMMERCIAL_N8N_TEMPLATES = [
       'Install n8n-nodes-ringee@0.1.2 from the verified n8n editor listing on Cloud, or Settings → Community nodes on compatible self-hosted n8n.',
       'Create a Ringee account and a workspace Custom Integration. Keep its API key and, for Ringee Trigger, Signing Secret in an n8n Ringee API credential.',
       'Prepare dedicated demonstration resources and retention settings. All service destinations must be configured before activation.',
-      'A Ringee Organization with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
+      'A Ringee workspace with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
       'Recipient permission evidence, a current suppression check, explicit do-not-call state, an IANA recipient timezone, and a persistent source record ID.'
     ],
     setupDetail:
@@ -673,7 +673,7 @@ export const COMMERCIAL_N8N_TEMPLATES = [
       'Install n8n-nodes-ringee@0.1.2 from the verified n8n editor listing on Cloud, or Settings → Community nodes on compatible self-hosted n8n.',
       'Create a Ringee account and a workspace Custom Integration. Keep its API key and, for Ringee Trigger, Signing Secret in an n8n Ringee API credential.',
       'Prepare dedicated demonstration resources and retention settings. All service destinations must be configured before activation.',
-      'A Ringee Organization with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
+      'A Ringee workspace with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
       'Recipient permission evidence, a current suppression check, explicit do-not-call state, an IANA recipient timezone, and a persistent source record ID.',
       'A publicly reachable HTTPS Ringee Trigger Production URL in the Custom Integration Outbound URL, and subscriptions matching the canvas.'
     ],
@@ -756,7 +756,7 @@ export const COMMERCIAL_N8N_TEMPLATES = [
       'Install n8n-nodes-ringee@0.1.2 from the verified n8n editor listing on Cloud, or Settings → Community nodes on compatible self-hosted n8n.',
       'Create a Ringee account and a workspace Custom Integration. Keep its API key and, for Ringee Trigger, Signing Secret in an n8n Ringee API credential.',
       'Prepare dedicated demonstration resources and retention settings. All service destinations must be configured before activation.',
-      'A Ringee Organization with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
+      'A Ringee workspace with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
       'Recipient permission evidence, a current suppression check, explicit do-not-call state, an IANA recipient timezone, and a persistent source record ID.'
     ],
     setupDetail:
@@ -836,7 +836,7 @@ export const COMMERCIAL_N8N_TEMPLATES = [
       'Install n8n-nodes-ringee@0.1.2 from the verified n8n editor listing on Cloud, or Settings → Community nodes on compatible self-hosted n8n.',
       'Create a Ringee account and a workspace Custom Integration. Keep its API key and, for Ringee Trigger, Signing Secret in an n8n Ringee API credential.',
       'Prepare dedicated demonstration resources and retention settings. All service destinations must be configured before activation.',
-      'A Ringee Organization with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
+      'A Ringee workspace with credits, an eligible caller number and a voice agent configured in Ringee; no agent management API operation is required.',
       'Recipient permission evidence, a current suppression check, explicit do-not-call state, an IANA recipient timezone, and a persistent source record ID.'
     ],
     setupDetail:

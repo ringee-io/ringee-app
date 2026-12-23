@@ -79,7 +79,7 @@ const FAQS = [
   },
   {
     question: 'How are AI voice agent calls priced?',
-    answer: `An AI voice agent costs ${AGENT_PER_MINUTE} per minute for the conversation itself — speech-to-text, text-to-speech, turn-taking, tools, knowledge retrieval, and the Ringee AI model — plus the per-minute price of the call it places to that country. Agents need an Organization workspace, which is $20/month with unlimited users. Bringing your own OpenAI, Claude, or Gemini key bills those tokens to your own account instead.`
+    answer: `An AI voice agent costs ${AGENT_PER_MINUTE} per minute for the conversation itself — speech-to-text, text-to-speech, turn-taking, tools, knowledge retrieval, and the Ringee AI model — plus the per-minute price of the call it places to that country. Agents have no monthly fee: they are on the free Freelancer plan for one person and on Organization, which is $20/month with unlimited users. Bringing your own OpenAI, Claude, or Gemini key bills those tokens to your own account instead.`
   },
   {
     question: 'Do I need a phone number in a country to call it?',

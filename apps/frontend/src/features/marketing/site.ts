@@ -34,6 +34,11 @@ export const DOCS_URL = 'https://docs.ringee.io';
 /** Public product roadmap and feature requests (Canny). */
 export const ROADMAP_URL = 'https://ringee.canny.io/';
 export const LINKEDIN_URL = 'https://www.linkedin.com/company/ringee-io';
+/** Ringee's public listing in the HubSpot Marketplace. */
+export const HUBSPOT_MARKETPLACE_URL =
+  'https://ecosystem.hubspot.com/marketplace/listing/ringee';
+/** Ringee's public listing in the Attio App Store. */
+export const ATTIO_APP_URL = 'https://attio.com/apps/ringee-io';
 /** Ringee's public Trustpilot profile, where customers leave a review. */
 export const TRUSTPILOT_URL = 'https://www.trustpilot.com/review/ringee.io';
 
@@ -51,6 +56,7 @@ export const DOCS_MCP_CONNECT_URL = docsUrl('/mcp/connect');
 export const DOCS_MCP_APPS_URL = docsUrl('/mcp/apps');
 export const DOCS_CLI_URL = docsUrl('/cli/overview');
 export const DOCS_API_URL = docsUrl('/api/overview');
+export const DOCS_HUBSPOT_URL = docsUrl('/integrations/hubspot');
 export const DOCS_INSTALL_URL = docsUrl('/installation/docker-compose');
 export const CLI_NPM_URL = 'https://www.npmjs.com/package/ringee';
 export const SDK_NPM_URL = 'https://www.npmjs.com/package/@ringee/dialer-sdk';
@@ -65,7 +71,7 @@ export const CONTACT_PHONE = {
 
 /** Date of the public site's latest editorial revision. */
 export const SITE_LAST_MODIFIED =
-  process.env.NEXT_PUBLIC_SITE_LAST_MODIFIED ?? '2026-12-19';
+  process.env.NEXT_PUBLIC_SITE_LAST_MODIFIED ?? '2026-12-23';
 
 export const SITE_DEFINITION =
   'Ringee is an open-source sales dialer and AI voice agent platform.';
@@ -84,6 +90,8 @@ export const SAME_AS = [
   IOS_APP_URL,
   ANDROID_APP_URL,
   CHROME_EXTENSION_URL,
+  HUBSPOT_MARKETPLACE_URL,
+  ATTIO_APP_URL,
   TRUSTPILOT_URL
 ];
 
@@ -101,14 +109,14 @@ export const PRICING = {
     price: 0,
     period: 'month',
     blurb:
-      'Human calling, automation, and integrations for one person. No team, campaigns, or AI voice agents.'
+      'Human calls, AI voice agents, automation, and integrations for one person. No team or campaigns.'
   },
   organization: {
     name: 'Organization',
     price: 20,
     period: 'month',
     blurb:
-      'Everything in Freelancer plus unlimited members, calling campaigns, and AI voice agents, one flat subscription price.'
+      'Everything in Freelancer for your whole team, plus unlimited members and calling campaigns, for one flat subscription price.'
   }
 } as const;
 
@@ -274,6 +282,11 @@ export const PRODUCT_MENU: ProductMenuGroup[] = [
         description: 'Enrich contacts with Prospeo'
       },
       {
+        label: 'HubSpot',
+        href: '/integrations/hubspot',
+        description: 'Call HubSpot contacts and log every result'
+      },
+      {
         label: 'Attio',
         href: '/integrations/attio',
         description: 'Two-way Attio sync'
@@ -370,6 +383,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
       { label: 'n8n', href: '/integrations/n8n' },
       { label: 'Apollo', href: '/integrations/apollo' },
       { label: 'Prospeo', href: '/integrations/prospeo' },
+      { label: 'HubSpot', href: '/integrations/hubspot' },
       { label: 'Attio', href: '/integrations/attio' },
       { label: 'Odoo', href: '/integrations/odoo' },
       { label: 'Google Calendar', href: '/integrations/google-calendar' },
@@ -542,6 +556,9 @@ const SITE_TEXT_ES: Record<string, string> = {
   'Pull and enrich Apollo leads': 'Incorpora y enriquece prospectos de Apollo',
   Prospeo: 'Prospeo',
   'Enrich contacts with Prospeo': 'Enriquece contactos con Prospeo',
+  HubSpot: 'HubSpot',
+  'Call HubSpot contacts and log every result':
+    'Llama a contactos de HubSpot y registra cada resultado',
   Attio: 'Attio',
   'Two-way Attio sync': 'Sincronización bidireccional con Attio',
   Odoo: 'Odoo',

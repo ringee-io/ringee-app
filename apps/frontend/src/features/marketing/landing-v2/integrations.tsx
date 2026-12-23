@@ -25,11 +25,11 @@ export function IntegrationsDiagram() {
       <div className={s.igc} data-rv=''>
         <div className={s.igcH}>
           <Image
-            className={s.atLogo}
-            src='/companies/attio.svg'
-            alt='Attio'
-            width={80}
-            height={20}
+            className={s.crmLogo}
+            src='/companies/hubspot.svg'
+            alt='HubSpot'
+            width={85}
+            height={24}
             unoptimized
           />
           <span>{t('people')}</span>

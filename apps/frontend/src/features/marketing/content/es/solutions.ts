@@ -170,7 +170,7 @@ export const ES_SOLUTIONS: (SolutionContent & { path: string })[] = [
     pricing: {
       title: 'Cuánto cuestan las llamadas salientes con IA',
       body: [
-        `Los agentes de voz con IA forman parte del plan Organization: $${PRICING.organization.price}/mes para toda la organización, con usuarios ilimitados y sin tarifa por usuario para agentes.`,
+        `Los agentes de voz con IA están en ambos planes: Freelancer, $${PRICING.freelancer.price}/mes para una persona, y Organization, $${PRICING.organization.price}/mes para toda la organización con usuarios ilimitados. Los agentes no tienen tarifa por usuario.`,
         `Cada llamada se factura por minuto con el crédito del espacio de trabajo: la llamada telefónica, desde ${CALL_RATE_FROM}/min, más el minuto del agente que cubre reconocimiento de voz, voz y modelo de IA. Las páginas de números muestran el precio exacto por país.`,
         'Las conversaciones de prueba en el navegador no hacen llamadas telefónicas ni consumen crédito de llamadas.'
       ]
@@ -390,7 +390,7 @@ export const ES_SOLUTIONS: (SolutionContent & { path: string })[] = [
     pricing: {
       title: 'Cuánto cuesta el SDR con IA',
       body: [
-        `Los agentes de voz con IA forman parte del plan Organization: $${PRICING.organization.price}/mes para toda la organización, con usuarios ilimitados y sin tarifa por usuario para agentes.`,
+        `Los agentes de voz con IA están en ambos planes: Freelancer, $${PRICING.freelancer.price}/mes para una persona, y Organization, $${PRICING.organization.price}/mes para toda la organización con usuarios ilimitados. Los agentes no tienen tarifa por usuario.`,
         `Cada llamada se factura por minuto con el crédito del espacio de trabajo: la llamada telefónica, desde ${CALL_RATE_FROM}/min, más el minuto del agente que cubre reconocimiento de voz, voz y modelo de IA. Las páginas de números muestran el precio exacto por país.`,
         'Las conversaciones de prueba en el navegador no hacen llamadas telefónicas ni consumen crédito de llamadas.'
       ]
@@ -465,7 +465,7 @@ export const ES_SOLUTIONS: (SolutionContent & { path: string })[] = [
       },
       {
         question: '¿Cuánto cuesta un SDR con IA?',
-        answer: `El agente no tiene tarifa por usuario. Funciona con el plan Organization de $${PRICING.organization.price}/mes. Cada llamada se factura por minuto con el crédito del espacio de trabajo: la llamada telefónica, desde ${CALL_RATE_FROM}/min, más el minuto del agente.`
+        answer: `El agente no tiene tarifa por usuario. Funciona con el plan Freelancer, gratis para una persona, y con Organization, de $${PRICING.organization.price}/mes. Cada llamada se factura por minuto con el crédito del espacio de trabajo: la llamada telefónica, desde ${CALL_RATE_FROM}/min, más el minuto del agente.`
       }
     ]
   },
@@ -626,8 +626,8 @@ export const ES_SOLUTIONS: (SolutionContent & { path: string })[] = [
     pricing: {
       title: 'Precios del marcador de ventas',
       body: [
-        `Freelancer: $${PRICING.freelancer.price}/mes para una persona. Incluye llamadas manuales desde el navegador, las apps y la extensión de Chrome, sesiones de llamadas que trabajas manualmente, grabación, transcripción, devoluciones de llamada, reuniones y sincronización del CRM.`,
-        `Organization: $${PRICING.organization.price}/mes para toda la organización, con usuarios ilimitados, campañas compartidas y agentes de voz con IA.`,
+        `Freelancer: $${PRICING.freelancer.price}/mes para una persona. Incluye llamadas manuales desde el navegador, las apps y la extensión de Chrome, agentes de voz con IA, sesiones de llamadas que trabajas manualmente, grabación, transcripción, devoluciones de llamada, reuniones y sincronización del CRM.`,
+        `Organization: $${PRICING.organization.price}/mes para toda la organización, con usuarios ilimitados y campañas compartidas.`,
         `Las llamadas se pagan por uso con el crédito del espacio de trabajo, desde ${CALL_RATE_FROM}/min. Las páginas de números muestran la tarifa de cada país.`
       ]
     },
@@ -695,7 +695,7 @@ export const ES_SOLUTIONS: (SolutionContent & { path: string })[] = [
       {
         question: '¿Funciona el marcador con mi CRM?',
         answer:
-          'Ringee sincroniza llamadas y resultados con Attio y Odoo, incorpora prospectos de Apollo y Prospeo y envía webhooks firmados mediante la API de integraciones personalizadas para otras herramientas.'
+          'Ringee sincroniza llamadas y resultados con HubSpot, Attio y Odoo, incorpora prospectos de Apollo y Prospeo y envía webhooks firmados mediante la API de integraciones personalizadas para otras herramientas.'
       },
       {
         question: '¿Pueden los representantes llamar al extranjero?',

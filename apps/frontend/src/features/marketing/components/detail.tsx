@@ -25,6 +25,7 @@ export function DetailHero({
   intro,
   primaryLabel,
   secondaryLabel,
+  listing,
   video
 }: {
   eyebrow: string;
@@ -32,6 +33,8 @@ export function DetailHero({
   intro: string[];
   primaryLabel?: string;
   secondaryLabel?: string;
+  /** Ringee's page in a partner's store, offered instead of the pricing link. */
+  listing?: { href: string; label: string };
   video?: MarketingVideoId;
 }) {
   return (
@@ -54,7 +57,9 @@ export function DetailHero({
         <CtaButtons
           className='mt-8'
           primaryLabel={primaryLabel}
-          secondaryLabel={secondaryLabel}
+          secondaryHref={listing?.href}
+          secondaryLabel={listing?.label ?? secondaryLabel}
+          secondaryExternal={Boolean(listing)}
         />
         {video ? <MarketingVideo id={video} className='mt-10' /> : null}
       </Container>

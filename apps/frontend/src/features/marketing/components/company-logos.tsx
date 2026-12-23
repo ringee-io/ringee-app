@@ -46,9 +46,8 @@ export const COMPANY_LOGOS = {
   hubspot: {
     src: '/companies/hubspot.svg',
     alt: 'HubSpot',
-    height: 17,
-    maxWidth: 90,
-    comingSoon: true
+    height: 22,
+    maxWidth: 90
   },
   salesforce: {
     src: '/companies/salesforce.svg',

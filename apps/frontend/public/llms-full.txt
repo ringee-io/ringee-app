@@ -25,11 +25,11 @@ What makes Ringee different:
 
 Ringee has two plans plus pay-as-you-go calling credits.
 
-- Freelancer — $0/month. Human calling and automation for one person: manual dialer (browser and iOS), contacts, notes and call outcomes, callbacks and meeting scheduling (Google Calendar), call recording and real-time transcription, lead prospecting with Apollo and Prospeo, CRM sync with Attio and Odoo, and AI orchestration via ChatGPT, Claude, MCP, CLI, and webhooks. No team, campaigns, or AI voice agents. Pay only for the calling credits you use.
-- Organization — $20/month per organization. Everything in Freelancer plus unlimited team members, calling campaigns, and AI voice agents — all for one flat subscription price, with no per-seat fees. Real calls and AI voice/model usage are billed separately from the plan.
+- Freelancer — $0/month. Human and AI calling for one person: manual dialer (browser and iOS), AI voice agents with voicemail detection, contacts, notes and call outcomes, callbacks and meeting scheduling (Google Calendar), call recording and real-time transcription, lead prospecting with Apollo and Prospeo, CRM sync with HubSpot, Attio and Odoo, and AI orchestration via ChatGPT, Claude, MCP, CLI, and webhooks. No team or campaigns. Pay only for the calls and AI usage you use.
+- Organization — $20/month per organization. Everything in Freelancer for the whole team, plus unlimited team members and calling campaigns — all for one flat subscription price, with no per-seat fees. Real calls and AI voice/model usage are billed separately from the plan.
 - Calling credits — pay-as-you-go, from $0.012/min. Billed separately from your subscription; per-minute rates depend on the destination you call.
 - Phone numbers — local, toll-free and mobile numbers in 79 countries from $1/month, billed monthly, with no setup fee on numbers bought from stock (a type the carrier sources on request can carry a one-time carrier setup fee, listed on its country page). Each country page at https://www.ringee.io/phone-numbers lists its price, the regulatory documents the country requires, and the per-minute rate for calling it.
-- AI voice agents — $0.1080/min for the conversation, plus the per-minute price of the call placed. Agents require an Organization workspace.
+- AI voice agents — $0.1080/min for the conversation, plus the per-minute price of the call placed. Agents are available on both plans. Voicemail detection is on by default for outbound agent calls and can be turned off; while it is on, each answered call adds a small charge.
 
 Cost example: a 12-person team pays $20/month flat instead of roughly $360/month on a typical ~$30/seat tool — about $4,080 saved per year.
 
@@ -38,7 +38,7 @@ Cost example: a 12-person team pays $20/month flat instead of roughly $360/month
 - How much does Ringee cost? The Freelancer plan is $0/month. The Organization plan is $20/month per organization and includes unlimited users. Calling credits are billed separately based on the minutes you use.
 - Do you charge per user? No. The Organization plan is a flat $20/month for the whole organization, with unlimited users. There is no per-seat pricing.
 - How are calling credits billed? Calling is pay-as-you-go. Minutes are paid separately from your subscription as credits, and per-minute rates depend on the destination. You only pay for the calls you place.
-- What is the difference between Freelancer and Organization? Freelancer gives one person Ringee's human calling, integrations, and automation tools for free. The Organization plan adds unlimited members, calling campaigns, and AI voice agents for a flat $20/month subscription; usage is billed separately.
+- What is the difference between Freelancer and Organization? Freelancer gives one person Ringee's manual dialer, AI voice agents, integrations, and automation tools for free. The Organization plan adds unlimited members, calling campaigns, and an AI receptionist for inbound calls for a flat $20/month subscription; usage is billed separately.
 - Can I start for free? Yes. Create a Freelancer account at no cost and place your first call after adding calling credits. No credit card required to start.
 - Can I self-host instead? Yes. Ringee is open source, so you can self-host it and run it on your own infrastructure.
 
@@ -84,7 +84,7 @@ People answer numbers they recognize. Caller ID rotation automatically presents 
 
 ### Call outcomes and notes
 
-Every call needs a result. Ringee lets you log the outcome — connected, no answer, callback, not interested, converted, and more — the moment the call ends, while the conversation is still fresh. Outcomes pair with free-text notes so the next person to touch the lead has the full picture. That clean activity history is what makes follow-up, reporting, and CRM sync reliable. When you connect a CRM such as Attio or Odoo, call activity and outcomes can be reflected against the matching record.
+Every call needs a result. Ringee lets you log the outcome — connected, no answer, callback, not interested, converted, and more — the moment the call ends, while the conversation is still fresh. Outcomes pair with free-text notes so the next person to touch the lead has the full picture. That clean activity history is what makes follow-up, reporting, and CRM sync reliable. When you connect a CRM such as HubSpot, Attio or Odoo, call activity and outcomes can be reflected against the matching record.
 
 ### Callbacks
 
@@ -104,7 +104,7 @@ Reading is faster than re-listening. Ringee transcribes your calls into searchab
 
 ### CRM sync
 
-Outbound only works when your records stay current. Ringee connects to CRMs such as Attio and Odoo so your call activity, outcomes, and notes show up where your team already works. Instead of copying data by hand after every call, Ringee reflects what happened against the matching record, so your CRM is an accurate picture of your outbound effort. Ringee integrates with Attio and Odoo today, plus lead sources like Apollo and Prospeo for getting contacts into Ringee.
+Outbound only works when your records stay current. Ringee connects to HubSpot, Attio and Odoo so your call activity, outcomes, and notes show up where your team already works. Instead of copying data by hand after every call, Ringee reflects what happened against the matching record, so your CRM is an accurate picture of your outbound effort. Ringee integrates with HubSpot, Attio and Odoo today, plus lead sources like Apollo and Prospeo for getting contacts into Ringee.
 
 ### AI call automation
 
@@ -125,7 +125,7 @@ Voice agents can retrieve indexed web pages, PDF/TXT/DOCX documents, and saved t
 
 After an AI voice agent call, Ringee stores the call in the shared history and recovers its recording and transcript. The result can include a canonical outcome, summary, optional sentiment, and configured extraction fields. The same result is readable from the dashboard, API, MCP, and CLI. Agent calls also publish applicable Custom Integration events.
 
-AI voice agents require an active Organization workspace. A real agent call uses workspace credit and combines telephony with voice and model usage; final cost varies with destination and agent configuration. Browser test conversations do not place a phone call.
+AI voice agents are available on the Freelancer and Organization plans. On outbound calls, Ringee detects a voicemail and the agent hangs up or leaves the message you wrote. A real agent call uses workspace credit and combines telephony with voice and model usage; final cost varies with destination and agent configuration. Browser test conversations do not place a phone call.
 
 ---
 
@@ -149,9 +149,9 @@ This release does not include a public Ringee URL that can be dropped into an `<
 
 ## Integrations
 
-- n8n: https://www.ringee.io/integrations/n8n — officially verified n8n community node, available on n8n Cloud and compatible self-hosted installations. Create a Ringee account, create a Custom Integration in Ringee, open the n8n workflow editor, search for Ringee, install and add the node, connect a Ringee API credential, configure an automation and execute your first call. Cloud users do not manually install npm packages; an instance owner or admin may need to enable Verified Community Nodes in the n8n Cloud Admin Panel (Cloud console → Instance settings). Self-hosted owners/admins can install `n8n-nodes-ringee` through Settings → Community nodes; developed and tested on n8n 2.x. The node starts configured AI voice-agent calls, manages contacts, reads caller numbers, creates human dialer links, retrieves call history, recordings, transcripts and analysis, and receives signed Ringee events. It also works as a native n8n AI Agent Tool; self-hosted instances need N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true. Agent creation, calendar/booking configuration, receptionist operation and carrier setup happen in Ringee. Twelve downloadable repository JSON workflows cover first calls, appointment confirmations, lead qualification, speed to lead, sales follow-ups, missed-call recovery, CRM updates, receptionist notifications, transcripts and AI tools. These are repository examples, not official n8n library listings: https://www.ringee.io/integrations/n8n#templates. AI calling requires Organization ($20/month per organization, unlimited users), an eligible caller number, calling credit, and separate telephony and voice/model usage. The node adds no Ringee fee. Setup: https://www.ringee.io/integrations/n8n#get-started · Pricing: https://www.ringee.io/pricing · Package: https://www.npmjs.com/package/n8n-nodes-ringee · Source: https://github.com/ringee-io/n8n-nodes-ringee
+- n8n: https://www.ringee.io/integrations/n8n — officially verified n8n community node, available on n8n Cloud and compatible self-hosted installations. Create a Ringee account, create a Custom Integration in Ringee, open the n8n workflow editor, search for Ringee, install and add the node, connect a Ringee API credential, configure an automation and execute your first call. Cloud users do not manually install npm packages; an instance owner or admin may need to enable Verified Community Nodes in the n8n Cloud Admin Panel (Cloud console → Instance settings). Self-hosted owners/admins can install `n8n-nodes-ringee` through Settings → Community nodes; developed and tested on n8n 2.x. The node starts configured AI voice-agent calls, manages contacts, reads caller numbers, creates human dialer links, retrieves call history, recordings, transcripts and analysis, and receives signed Ringee events. It also works as a native n8n AI Agent Tool; self-hosted instances need N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true. Agent creation, calendar/booking configuration, receptionist operation and carrier setup happen in Ringee. Twelve downloadable repository JSON workflows cover first calls, appointment confirmations, lead qualification, speed to lead, sales follow-ups, missed-call recovery, CRM updates, receptionist notifications, transcripts and AI tools. These are repository examples, not official n8n library listings: https://www.ringee.io/integrations/n8n#templates. AI calling works on the Freelancer and Organization plans and requires an eligible caller number, calling credit, and separate telephony and voice/model usage. The node adds no Ringee fee. Setup: https://www.ringee.io/integrations/n8n#get-started · Pricing: https://www.ringee.io/pricing · Package: https://www.npmjs.com/package/n8n-nodes-ringee · Source: https://github.com/ringee-io/n8n-nodes-ringee
 - Lead sources: Apollo (pull and enrich leads), Prospeo (enrich contacts).
-- CRMs: Attio (two-way sync), Odoo.
+- CRMs: HubSpot (https://www.ringee.io/integrations/hubspot — listed on the HubSpot Marketplace at https://ecosystem.hubspot.com/marketplace/listing/ringee; contacts and companies come into Ringee, and calls, outcomes, notes, recordings, transcripts, meetings and tasks go back to the contact; works with any HubSpot plan, including Free; meetings booked by AI voice agents sync natively, and an n8n template logs AI agent calls), Attio (https://www.ringee.io/integrations/attio — two-way sync, plus a Ringee app on the Attio App Store at https://attio.com/apps/ringee-io that starts calls from people and company records), Odoo.
 - Calendar: Google Calendar (book and sync meetings).
 - AI tools: ChatGPT, Claude, MCP-compatible agents, and the `ringee` CLI can orchestrate human calling or trigger configured AI voice agents.
 
@@ -173,7 +173,7 @@ The full connection examples, prerequisites, requests and expected result descri
 - SDR teams: keep reps dialing, dispositioning, and following up without per-seat costs. Unlimited users on a single $20/month organization plan means adding SDRs never raises your subscription.
 - Recruiters: work candidate and client lists, log outcomes, and schedule callbacks and interviews.
 - Agencies: run outbound for multiple clients with shared campaigns and clear activity reporting.
-- Freelancers: human calling and automation for one person with no subscription — pay only for the minutes you call.
+- Freelancers: manual calling, AI voice agents and automation for one person with no subscription — pay only for calls and AI usage.
 - Startups: affordable outbound that scales with the team instead of punishing you per seat.
 - Outbound sales: run the full outbound motion — call, record, transcribe, disposition, follow up, sync — in one tool.
 

@@ -56,7 +56,7 @@ const ALTERNATIVES_FAQS = [
   {
     question: 'Is there a free Ringee plan?',
     answer:
-      'Yes. The Freelancer plan is $0/month for one person and includes human calling, recording, transcription, meetings, integrations, and AI orchestration. AI voice agents and campaigns require an Organization workspace.'
+      'Yes. The Freelancer plan is $0/month for one person and includes the manual dialer, AI voice agents, recording, transcription, meetings, integrations, and AI orchestration. Campaigns require an Organization workspace.'
   }
 ];
 

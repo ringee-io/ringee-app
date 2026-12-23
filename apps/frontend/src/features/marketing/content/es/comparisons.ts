@@ -71,7 +71,7 @@ export const ES_COMPARISONS: (ComparisonContent & { path: string })[] = [
       {
         label: 'Integraciones',
         ringee:
-          'Attio, Odoo, Apollo, Prospeo, Google Calendar y API de integraciones personalizadas',
+          'HubSpot, Attio, Odoo, Apollo, Prospeo, Google Calendar y API de integraciones personalizadas',
         competitor: 'Amplio catálogo de integraciones con CRM y soporte',
         edge: 'competitor'
       },
@@ -165,7 +165,7 @@ export const ES_COMPARISONS: (ComparisonContent & { path: string })[] = [
       {
         label: 'Plan gratuito individual',
         ringee:
-          'Sí: plan Freelancer gratuito para llamadas humanas y automatización',
+          'Sí: plan Freelancer gratuito con marcador manual y agentes de voz con IA',
         competitor: 'Sin plan gratuito permanente; hay prueba',
         edge: 'ringee'
       },
@@ -462,7 +462,7 @@ export const ES_COMPARISONS: (ComparisonContent & { path: string })[] = [
       {
         title: 'Conecta tus herramientas',
         description:
-          'Integra Ringee en tu flujo con Attio, Odoo, la API de integraciones personalizadas o MCP desde Claude y ChatGPT.'
+          'Integra Ringee en tu flujo con HubSpot, Attio, Odoo, la API de integraciones personalizadas o MCP desde Claude y ChatGPT.'
       }
     ],
     faqs: [

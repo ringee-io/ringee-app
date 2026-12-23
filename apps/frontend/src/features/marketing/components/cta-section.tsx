@@ -38,7 +38,7 @@ export function CtaSection({
   secondaryLabel?: string;
   /** Optional page-specific links using the same closing CTA composition. */
   actions?: ReactNode;
-  /** Adds the note that AI voice agents need the team plan. */
+  /** Adds the note on AI voice agents: the plans that have them, and usage. */
   ai?: boolean;
   placement?: 'page' | 'footer';
 }) {

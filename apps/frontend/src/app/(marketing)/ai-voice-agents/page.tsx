@@ -179,6 +179,11 @@ const FAQS: Faq[] = [
       'They are two connected capabilities. AI call automation lets ChatGPT, Claude, MCP agents, and the CLI orchestrate Ringee workflows. An AI voice agent is the operator that places the phone call and speaks. Automation can prepare a human calling session or trigger a configured voice agent.'
   },
   {
+    question: 'What happens if a voicemail answers?',
+    answer:
+      'Ringee detects it on outbound agent calls, and the agent hangs up or leaves the message you wrote. The call is reported as not answered, so it never counts as a conversation. Detection is on by default and you can turn it off. While it is on, each answered call adds a small charge that the agent’s settings show.'
+  },
+  {
     question: 'What happens after an AI voice agent call?',
     answer:
       'Ringee stores the call in your shared history and recovers its recording and transcript. It also returns a structured outcome, an optional summary and sentiment, and any custom fields you configured the agent to extract.'
@@ -191,11 +196,11 @@ const FAQS: Faq[] = [
   {
     question: 'How are AI voice agent calls billed?',
     answer:
-      'AI voice agents require an active organization workspace. A real call uses workspace credit and combines telephony with voice and model usage, so the final cost depends on the destination and the agent configuration. Browser test conversations do not place a phone call.'
+      'AI voice agents are on the Freelancer and Organization plans, with no monthly fee of their own. A real call uses workspace credit and combines telephony with voice and model usage, so the final cost depends on the destination and the agent configuration. Browser test conversations do not place a phone call.'
   },
   {
     question: 'How much does an AI voice agent cost?',
-    answer: `There is no per-seat fee for agents: they run on the Organization plan, $${PRICING.organization.price}/month for the whole organization. Each call is billed per minute from workspace credit — the phone call, from ${CALL_RATE_FROM}/min, plus the agent minute. The phone numbers pages list both prices for every country.`
+    answer: `There is no per-seat fee for agents. They are on the free Freelancer plan for one person and on the Organization plan, $${PRICING.organization.price}/month for the whole organization. Each call is billed per minute from workspace credit — the phone call, from ${CALL_RATE_FROM}/min, plus the agent minute. The phone numbers pages list both prices for every country.`
   },
   {
     question: 'How is Ringee different from Vapi, Retell AI or Synthflow?',

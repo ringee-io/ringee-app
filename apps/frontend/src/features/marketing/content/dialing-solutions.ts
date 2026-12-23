@@ -3,7 +3,8 @@ import { CALL_RATE_FROM } from './phone-numbers';
 import type { SolutionContent } from './solutions';
 
 const teamPrice = `$${PRICING.organization.price}/month`;
-const campaignPlan = `The Organization plan includes shared calling campaigns and AI voice agents for ${teamPrice} per organization, with unlimited users. Phone calls are billed by usage, from ${CALL_RATE_FROM}/min.`;
+const campaignPlan = `The Organization plan includes shared calling campaigns for ${teamPrice} per organization, with unlimited users. Phone calls are billed by usage, from ${CALL_RATE_FROM}/min.`;
+const agentPlan = `AI voice agents are on both plans: free for one person on Freelancer, or ${teamPrice} per organization with unlimited users. Phone calls are billed by usage, from ${CALL_RATE_FROM}/min.`;
 const fccRuling = {
   name: 'FCC declaratory ruling on AI-generated voices',
   href: 'https://docs.fcc.gov/public/attachments/FCC-24-17A1.pdf'
@@ -343,6 +344,7 @@ export const DIALING_SOLUTIONS: SolutionContent[] = [
       title: 'Costs for reps and voice agents',
       body: [
         campaignPlan,
+        agentPlan,
         'An AI voice call also uses workspace credit for speech, model and voice usage. Test the voice in the browser before making a real call.'
       ]
     },
@@ -456,8 +458,8 @@ export const DIALING_SOLUTIONS: SolutionContent[] = [
     pricing: {
       title: 'Appointment reminder pricing',
       body: [
-        campaignPlan,
-        'AI voice calls use phone and agent minutes. Number and usage rates are visible separately from Organization pricing.'
+        agentPlan,
+        'AI voice calls use phone and agent minutes. Number and usage rates are visible separately from plan pricing.'
       ]
     },
     related: [
@@ -479,8 +481,7 @@ export const DIALING_SOLUTIONS: SolutionContent[] = [
     ],
     cta: {
       title: 'Follow up on your next booked meeting',
-      description:
-        'Set up the reminder workflow inside your Organization workspace.'
+      description: 'Set up the reminder workflow inside your Ringee workspace.'
     },
     ai: true,
     faqs: [

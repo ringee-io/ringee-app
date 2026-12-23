@@ -21,8 +21,8 @@ export const SPANISH_TOPICS = [
         text: 'Si el prospecto necesita hablar con una persona, el agente puede solicitar un seguimiento. Tu equipo abre la llamada, revisa lo que se dijo y continúa con los datos recogidos.'
       },
       {
-        title: 'Precio por organización',
-        text: `Los agentes están disponibles en Organization por ${price} para usuarios ilimitados. Cada llamada consume minutos de telefonía y uso de voz y modelo. Prueba el agente en el navegador antes de llamar.`
+        title: 'Disponibles en ambos planes',
+        text: `Los agentes están en Freelancer, gratis para una persona, y en Organization, por ${price} para usuarios ilimitados. Si contesta un buzón de voz, el agente cuelga o deja tu mensaje. Cada llamada consume minutos de telefonía y uso de voz y modelo. Prueba el agente en el navegador antes de llamar.`
       }
     ],
     related: [
