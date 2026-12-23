@@ -2615,8 +2615,8 @@
   height: 17px;
   color: var(--em);
 }
-.atLogo {
-  height: 20px;
+.crmLogo {
+  height: 24px;
   width: auto;
 }
 .rg .rgLogo {
@@ -2792,6 +2792,44 @@
 .ln span {
   display: block;
   margin-top: 8px;
+}
+/* Ringee's page in each partner's store. */
+.igS {
+  padding: 0 48px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 16px;
+  color: var(--ink2);
+}
+.igS > span {
+  margin-right: 8px;
+}
+.store {
+  height: 48px;
+  padding: 0 14px 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    border-color 0.16s var(--ease),
+    background-color 0.16s var(--ease);
+}
+.store:hover {
+  border-color: var(--em);
+  background: var(--ivory);
+}
+.store .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--ink2);
 }
 .igA {
   padding: 0 48px 48px;
@@ -3225,11 +3263,27 @@
   margin-top: 18px;
   max-width: 52ch;
 }
-.pw {
-  margin-top: 6px;
+.prL {
+  margin-top: 20px;
+  display: grid;
+  gap: 10px 24px;
   font-size: 16px;
   line-height: 24px;
-  color: var(--ink2);
+}
+.prO .prL {
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+  column-gap: 40px;
+}
+.prL li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.prL .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--em);
 }
 .prN {
   padding: 28px 48px 0;
@@ -3557,7 +3611,8 @@
 }
 .ftB nav {
   display: flex;
-  gap: 22px;
+  flex-wrap: wrap;
+  gap: 0 22px;
 }
 .ftB a {
   display: inline-flex;
@@ -4951,6 +5006,7 @@ select.rqInput {
     margin: 0 0 -16px auto;
   }
   .more,
+  .igS,
   .igA,
   .prN,
   .prA {
@@ -5081,6 +5137,9 @@ select.rqInput {
   .tr p {
     font-size: 20px;
     line-height: 30px;
+  }
+  .prO .prL {
+    grid-template-columns: minmax(0, 1fr);
   }
   .pv strong {
     font-size: 52px;

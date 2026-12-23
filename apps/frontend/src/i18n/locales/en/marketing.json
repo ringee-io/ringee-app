@@ -737,7 +737,7 @@
   "conversion": {
     "teamPlan": "Unlimited users. One ${price}/month team plan.",
     "usage": "Free individual account. Calling usage billed separately.",
-    "aiUsage": "AI voice agents require the team plan. Calling, voice, and model usage billed separately.",
+    "aiUsage": "AI voice agents are included on both plans. Calls, voice, and model usage billed separately.",
     "description": "Start with a free individual account, or bring your whole team to Ringee. Open source, pay-as-you-go calling, and no per-user fees."
   },
   "aiVoiceLanding": {
@@ -1207,7 +1207,7 @@
         },
         "aiAgents": {
           "question": "Can AI voice agents make real phone calls?",
-          "answer": "Yes. An AI voice agent places a real outbound call and holds the conversation itself: it books appointments against your real availability, confirms reminders and schedules callbacks. AI voice agents need the Organization plan."
+          "answer": "Yes. An AI voice agent places a real outbound call and holds the conversation itself: it books appointments against your real availability, confirms reminders and schedules callbacks. AI voice agents are on both plans, Freelancer and Organization."
         },
         "install": {
           "question": "Do I need to install anything?",

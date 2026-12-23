@@ -113,8 +113,8 @@ node verification does not publish workflow submissions. The catalog still
 marks the workflows as drafts, so the launch retains real local JSON downloads.
 
 Subscription prices come from the existing marketing `PRICING` owner. Usage
-prices remain on the canonical pricing/country pages. Preserve the requirement
-for Organization for AI voice agents and separate telephony, number and AI costs.
+prices remain on the canonical pricing/country pages. AI voice agents are on
+both plans (`AGENT-011`); keep telephony, number and AI costs separate.
 
 See [ANALYTICS.md](ANALYTICS.md#n8n-acquisition) for the funnel, bounded click
 events and limits on cross-device attribution.

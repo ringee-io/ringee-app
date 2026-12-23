@@ -31,6 +31,7 @@ export async function SiteFooter({ locale }: { locale?: MarketingLocale }) {
     {
       title: t('footer.integrations'),
       links: [
+        ['HubSpot', '/integrations/hubspot'],
         ['Attio', '/integrations/attio'],
         ['Google Calendar', '/integrations/google-calendar'],
         ['Odoo', '/integrations/odoo'],

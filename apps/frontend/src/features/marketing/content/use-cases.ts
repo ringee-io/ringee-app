@@ -241,14 +241,14 @@ export const USE_CASES: UseCaseContent[] = [
     name: 'Freelancers',
     icon: User,
     tagline:
-      'Start calling for free, keep your follow-ups tight, and only pay for minutes.',
-    metaTitle: 'Ringee for Freelancers | Free Human Outbound Calling',
+      'Call by hand or with an AI voice agent, free of monthly fees. Pay only for usage.',
+    metaTitle: 'Free Dialer & AI Voice Agents for Freelancers | Ringee',
     metaDescription:
-      'Freelancers get Ringee human calling for free — manual dialer, recording, real-time transcription, meetings, prospecting, CRM sync, and AI orchestration.',
-    h1: 'Free human outbound calling for freelancers',
+      'Freelancers get Ringee’s dialer and AI voice agents with no monthly fee. Recording, live transcription, meetings and CRM sync included. Pay for usage.',
+    h1: 'Free outbound calling for freelancers, AI voice agents included',
     intro: [
-      'When you are a team of one, you need a calling tool that is affordable, complete, and reliable. Ringee’s Freelancer plan includes the manual dialer, recording, real-time transcription, meetings, lead prospecting, CRM sync, and AI orchestration with no monthly subscription.',
-      'You only pay for the calling minutes you use, so your costs scale with your work. The Organization plan adds unlimited members, campaigns, and AI voice agents that place and hold calls.'
+      'When you are a team of one, you need a calling tool that is affordable, complete, and reliable. Ringee’s Freelancer plan includes the manual dialer, AI voice agents, recording, real-time transcription, meetings, lead prospecting, CRM sync, and AI orchestration with no monthly subscription.',
+      'You only pay for your calls and the AI usage of your agents, so your costs scale with your work. The Organization plan adds unlimited members and calling campaigns.'
     ],
     painPoints: [
       'Monthly user fees are hard to justify solo',
@@ -266,6 +266,11 @@ export const USE_CASES: UseCaseContent[] = [
         title: 'A complete human dialer',
         description:
           'Recording, real-time transcription, meetings, prospecting, CRM sync, and AI orchestration are available in your solo workspace.'
+      },
+      {
+        title: 'An agent that calls for you',
+        description:
+          'AI voice agents call leads, book meetings on your calendar and confirm them. If a voicemail answers, the agent hangs up or leaves your message.'
       },
       {
         title: 'Tight follow-ups',
@@ -297,12 +302,12 @@ export const USE_CASES: UseCaseContent[] = [
       {
         question: 'Is the Freelancer plan really free?',
         answer:
-          'Yes. The Freelancer plan is $0/month. You only pay, pay-as-you-go, for the calling credits you use to place calls.'
+          'Yes. The Freelancer plan is $0/month. You only pay, pay-as-you-go, for the calls you place and the AI usage of your agents.'
       },
       {
         question: 'Do freelancers get fewer features?',
         answer:
-          'Freelancer includes Ringee’s human calling, recording, real-time transcription, meetings, lead prospecting, CRM sync, and AI orchestration for one person. AI voice agents, calling campaigns, and unlimited members require an Organization workspace.'
+          'Freelancer includes Ringee’s manual dialer, AI voice agents, recording, real-time transcription, meetings, lead prospecting, CRM sync, and AI orchestration for one person. Calling campaigns, an AI receptionist for inbound calls, and unlimited members require an Organization workspace.'
       },
       {
         question: 'Can I upgrade later?',
@@ -436,7 +441,7 @@ export const USE_CASES: UseCaseContent[] = [
       'Queue them into a campaign.',
       'Dial, record, and disposition each call.',
       'Schedule callbacks for warm leads.',
-      'Sync everything to Attio or Odoo.'
+      'Sync everything to HubSpot, Attio or Odoo.'
     ],
     faqs: [
       {

@@ -16,9 +16,9 @@ import {
 } from '@/features/marketing/content/integrations';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Integrations — n8n, Apollo, Attio & AI Tools | Ringee',
+  title: 'Integrations — HubSpot, n8n, Attio & AI Tools | Ringee',
   description:
-    'Connect Ringee to n8n, lead sources, CRMs, and AI tools. Automate real phone calls, qualify leads, and sync conversation results with your business workflows.',
+    'Connect Ringee to HubSpot, Attio, Odoo, n8n, lead sources and AI tools. Automate real phone calls, qualify leads and sync every result with your CRM.',
   path: '/integrations'
 });
 

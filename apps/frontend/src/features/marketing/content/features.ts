@@ -76,8 +76,7 @@ export const FEATURE_CATEGORIES: CategoryMeta[] = [
   },
   {
     name: 'Sync',
-    blurb:
-      'Connect Ringee with Apollo, Prospeo, Attio, Odoo, and CRM workflows.',
+    blurb: 'Connect Ringee with HubSpot, Attio, Odoo, Apollo, and Prospeo.',
     icon: RefreshCw
   },
   {
@@ -438,7 +437,7 @@ export const FEATURES: FeatureContent[] = [
       {
         question: 'Do outcomes sync to my CRM?',
         answer:
-          'When you connect a CRM such as Attio or Odoo, call activity and outcomes can be reflected against the matching record.'
+          'When you connect a CRM such as HubSpot, Attio or Odoo, call activity and outcomes can be reflected against the matching record.'
       }
     ]
   },
@@ -714,10 +713,10 @@ export const FEATURES: FeatureContent[] = [
       'Keep your CRM up to date by syncing calls, outcomes, and activity automatically.',
     metaTitle: 'CRM Sync for Calling | Ringee',
     metaDescription:
-      'Sync calls, outcomes, and notes from Ringee to your CRM. Keep Attio, Odoo, and your outbound activity aligned without manual data entry.',
+      'Sync calls, outcomes, and notes from Ringee to your CRM. Keep HubSpot, Attio, or Odoo aligned with your outbound activity, without manual data entry.',
     h1: 'Keep your CRM in sync with every call',
     intro: [
-      'Outbound only works when your records stay current. Ringee connects to CRMs such as Attio and Odoo so your call activity, outcomes, and notes show up where your team already works.',
+      'Outbound only works when your records stay current. Ringee connects to HubSpot, Attio, and Odoo so your call activity, outcomes, and notes show up where your team already works.',
       'Instead of copying data by hand after every call, let Ringee reflect what happened against the matching record — so your CRM is an accurate picture of your outbound effort.'
     ],
     whoFor: [
@@ -730,7 +729,7 @@ export const FEATURES: FeatureContent[] = [
       {
         title: 'Connect your CRM',
         description:
-          'Link Ringee to a supported CRM such as Attio or Odoo from your workspace settings.'
+          'Link Ringee to HubSpot, Attio or Odoo from your workspace settings.'
       },
       {
         title: 'Call as usual',
@@ -759,7 +758,7 @@ export const FEATURES: FeatureContent[] = [
       {
         question: 'Which CRMs does Ringee support?',
         answer:
-          'Ringee integrates with Attio and Odoo today, plus lead sources like Apollo and Prospeo for getting contacts into Ringee.'
+          'Ringee integrates with HubSpot, Attio and Odoo today, plus lead sources like Apollo and Prospeo for getting contacts into Ringee.'
       },
       {
         question: 'What syncs to the CRM?',

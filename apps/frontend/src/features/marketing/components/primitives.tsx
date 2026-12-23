@@ -204,12 +204,15 @@ export function CtaButtons({
   primaryLabel = CTA.primary.label,
   secondaryHref = CTA.secondary.href,
   secondaryLabel = CTA.secondary.label,
+  secondaryExternal = false,
   className
 }: {
   primaryHref?: string;
   primaryLabel?: string;
   secondaryHref?: string;
   secondaryLabel?: string;
+  /** Opens the secondary destination in a new tab, with its arrow. */
+  secondaryExternal?: boolean;
   className?: string;
 }) {
   return (
@@ -218,7 +221,12 @@ export function CtaButtons({
         {primaryLabel}
         <ArrowRight className='h-4 w-4' aria-hidden />
       </ButtonLink>
-      <ButtonLink href={secondaryHref} variant='secondary'>
+      <ButtonLink
+        href={secondaryHref}
+        variant='secondary'
+        external={secondaryExternal}
+        withArrow={secondaryExternal}
+      >
         {secondaryLabel}
       </ButtonLink>
     </div>

@@ -192,7 +192,7 @@ export default async function NumberTypePage({ params }: Params) {
       question: `Can an AI voice agent call from this number?`,
       answer: `Yes. The same number can be used by people and by AI voice agents. An agent conversation costs ${formatPerMinute(
         AI_VOICE_AGENT_PRICING.perMinuteUsd
-      )} per minute plus the call itself, and needs an Organization workspace at $20/month with unlimited users.`
+      )} per minute plus the call itself, on the Freelancer and Organization plans alike.`
     },
     {
       question: 'How long does activation take?',

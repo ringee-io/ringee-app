@@ -390,7 +390,7 @@ export const N8N_FAQS: Faq[] = [
   {
     question: 'Can I connect my CRM through n8n?',
     answer:
-      'Yes. Combine Ringee’s contact operations and call events with your CRM’s n8n nodes. The templates include HubSpot and GoHighLevel workflows; set up and test your own credentials and field mappings.'
+      'Yes. Combine Ringee’s contact operations and call events with your CRM’s n8n nodes. The templates include HubSpot and GoHighLevel workflows; set up and test your own credentials and field mappings. For calls your team makes, Ringee also has a native HubSpot integration.'
   },
   {
     question: 'Can I use my own phone numbers or carrier?',
@@ -399,7 +399,7 @@ export const N8N_FAQS: Faq[] = [
   },
   {
     question: 'Which Ringee plan do I need?',
-    answer: `The free ${PRICING.freelancer.name} plan covers human calling, contacts, call history, and integrations for one person. AI voice agents need ${PRICING.organization.name}: $${PRICING.organization.price}/month per organization, with unlimited members and no per-user fees.`
+    answer: `The free ${PRICING.freelancer.name} plan covers human calling, AI voice agents, contacts, call history, and integrations for one person. ${PRICING.organization.name} is $${PRICING.organization.price}/month per organization, with unlimited members, calling campaigns and no per-user fees.`
   },
   {
     question: 'How much does an AI phone call cost?',

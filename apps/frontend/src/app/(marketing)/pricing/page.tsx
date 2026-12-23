@@ -22,7 +22,7 @@ import { PRICING, REQUEST_DEMO_URL, SITE_URL } from '@/features/marketing/site';
 
 export const metadata: Metadata = buildMetadata({
   title: `Sales Dialer Pricing — $${PRICING.organization.price}/mo, Unlimited Users | Ringee`,
-  description: `Freelancer is $${PRICING.freelancer.price}/month for human calling. Organization is $${PRICING.organization.price}/month with unlimited users, campaigns and AI voice agents. Calls are pay as you go.`,
+  description: `Freelancer is $${PRICING.freelancer.price}/month for one person, AI voice agents included. Organization is $${PRICING.organization.price}/month with unlimited users and campaigns. Pay as you go calls.`,
   path: '/pricing',
   languages: languageAlternates('/pricing')
 });
@@ -35,17 +35,19 @@ const PLANS = [
     description: PRICING.freelancer.blurb,
     cta: 'Get free access',
     highlighted: false,
-    tagline: 'Human calling and automation for one person.',
+    tagline: 'Human and AI calling for one person.',
     features: [
       'Single user — your own solo workspace',
       'Manual dialer — call from your browser and iOS',
+      'AI voice agents that call leads, book and confirm meetings',
+      'Voicemail detection — your agent hangs up or leaves your message',
       'Contacts, notes, and call outcomes',
       'Callbacks and meeting scheduling (Google Calendar)',
       'Call recording and real-time transcription',
       'Lead prospecting with Apollo and Prospeo',
       'CRM sync with HubSpot, Attio and Odoo',
       'AI orchestration — ChatGPT, Claude, MCP, CLI, and webhooks',
-      'Pay only for the calling credits you use'
+      'Pay only for the calls and AI usage you use'
     ]
   },
   {
@@ -60,8 +62,8 @@ const PLANS = [
       'Everything in Freelancer, plus:',
       'Create an organization for your team',
       'Unlimited team members — invite and call together',
-      'Calling campaigns',
-      'AI voice agents that place and hold outbound calls'
+      'Calling campaigns with a power dialer',
+      'AI voice agents with voicemail detection, shared by your team'
       // 'Shared contacts and call activity',
       // 'Team-wide recording and transcription settings'
     ]
@@ -87,12 +89,22 @@ const PRICING_FAQS = [
   {
     question: 'What is the difference between Freelancer and Organization?',
     answer:
-      'Freelancer gives one person Ringee’s human dialer, recording and real-time transcription, meetings, prospecting, CRM sync, and AI orchestration for free. The Organization plan adds unlimited members, calling campaigns, and AI voice agents for a flat $20/month subscription.'
+      'Freelancer gives one person the manual dialer, AI voice agents with voicemail detection, recording and real-time transcription, meetings, prospecting, CRM sync, and AI orchestration for free. The Organization plan adds unlimited members, calling campaigns, and an AI receptionist for inbound calls, for a flat $20/month subscription.'
+  },
+  {
+    question: 'Can freelancers use AI voice agents?',
+    answer:
+      'Yes. AI voice agents are available on the Freelancer plan with no monthly fee. Your agent can call leads, book meetings on your calendar, and confirm them before they happen. You pay for the calls and the voice and model usage.'
+  },
+  {
+    question: 'How does voicemail detection work?',
+    answer:
+      'When someone picks up an AI voice agent’s call, Ringee checks whether it is a person or a voicemail. If it is a voicemail, the agent hangs up or leaves the message you wrote. It is on by default for outbound agent calls, on both plans. Each answered call adds a small detection charge from your credit; the agent’s settings show the price.'
   },
   {
     question: 'How are AI voice agent calls billed?',
     answer:
-      'AI voice agents require an active Organization workspace. Each real call uses workspace credit for telephony plus voice and model usage, so its final cost depends on the destination and agent configuration. Browser test conversations do not place a phone call.'
+      'Each real call uses workspace credit for telephony plus voice and model usage, so its final cost depends on the destination and agent configuration. It works the same way on both plans. Browser test conversations do not place a phone call.'
   },
   {
     question: 'Can I start for free?',
@@ -122,10 +134,9 @@ export default function PricingPage() {
             Affordable pricing, no per-user fees
           </h1>
           <p className='text-muted-foreground mt-6 text-lg text-pretty'>
-            Start human calling free as a freelancer, or run your whole team and
-            AI voice agents on a flat $20 per month Organization plan with
-            unlimited users. Calling and AI voice/model usage are billed
-            separately from the subscription.
+            Start free on your own, with the dialer and AI voice agents. Bring
+            your whole team for a flat $20 per month, with unlimited users.
+            Calls and AI voice and model usage are billed separately.
           </p>
         </Container>
       </Section>
@@ -178,6 +189,9 @@ export default function PricingPage() {
                 </ul>
                 <Link
                   href={REQUEST_DEMO_URL}
+                  data-marketing-action={
+                    plan.highlighted ? 'primary' : 'secondary'
+                  }
                   className={
                     plan.highlighted
                       ? 'mt-8 inline-flex h-11 items-center justify-center rounded-xl bg-emerald-700 px-6 text-sm font-semibold text-white hover:bg-emerald-700/90'
@@ -191,9 +205,9 @@ export default function PricingPage() {
           </div>
           <p className='text-muted-foreground mx-auto mt-6 max-w-2xl text-center text-sm'>
             Calling credits are billed separately, so you pay for the usage you
-            create. AI voice-agent calls also include voice and model usage.
-            There is no per-user price; add as many users as you need on the
-            Organization plan.
+            create. AI voice agent calls also include voice and model usage,
+            plus voicemail detection on each answered call. There is no per-user
+            price; add as many users as you need on the Organization plan.
           </p>
           <p className='mt-4 text-center text-sm'>
             <Link
@@ -231,7 +245,7 @@ export default function PricingPage() {
         data={softwareAppJsonLd({
           name: 'Ringee',
           description:
-            'Open calling infrastructure with flat, per-organization pricing and no per-user fees. Freelancer is free for human calling; Organization is $20/month for unlimited users, campaigns, and AI voice agents.',
+            'Open calling infrastructure with flat, per-organization pricing and no per-user fees. Freelancer is free for one person, with manual calling and AI voice agents; Organization is $20/month for unlimited users and calling campaigns.',
           url: SITE_URL
         })}
       />

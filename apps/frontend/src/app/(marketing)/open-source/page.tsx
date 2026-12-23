@@ -91,7 +91,7 @@ const OPEN_SOURCE_FAQS = [
   },
   {
     question: 'Does open source mean phone calls are free?',
-    answer: `The hosted Freelancer plan costs $${PRICING.freelancer.price}/month for one person’s human calling and automation. The hosted Organization plan costs $${PRICING.organization.price}/month for unlimited users, campaigns and AI voice agents. Calling, numbers and AI usage are billed separately. Self-hosting also requires infrastructure and connected providers.`
+    answer: `The hosted Freelancer plan costs $${PRICING.freelancer.price}/month for one person, with manual calling and AI voice agents. The hosted Organization plan costs $${PRICING.organization.price}/month for unlimited users and campaigns. Calling, numbers and AI usage are billed separately. Self-hosting also requires infrastructure and connected providers.`
   },
   {
     question: 'Can I keep my existing carrier and phone numbers?',
@@ -247,10 +247,10 @@ export default function OpenSourcePage() {
             <h3 className='text-lg font-semibold'>Use Ringee Cloud</h3>
             <p className='text-muted-foreground mt-3 text-sm'>
               The Freelancer plan is ${PRICING.freelancer.price}/month for one
-              person’s human calling and automation. The Organization plan is $
-              {PRICING.organization.price}/month for unlimited users, team
-              campaigns and AI voice agents. Calling, phone numbers and AI usage
-              are billed separately.
+              person, with manual calling and AI voice agents. The Organization
+              plan is ${PRICING.organization.price}/month for unlimited users
+              and team campaigns. Calling, phone numbers and AI usage are billed
+              separately.
             </p>
             <Link
               href='/pricing'

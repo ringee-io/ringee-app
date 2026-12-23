@@ -882,9 +882,8 @@ const STEPS: { title: string; body: ReactNode }[] = [
         >
           Register for Ringee
         </N8nLink>{' '}
-        or use the free-access request above. For AI calls, activate
-        Organization, add credit and configure a voice agent with an eligible
-        caller number in Ringee.
+        or use the free-access request above. For AI calls, add credit and
+        configure a voice agent with an eligible caller number in Ringee.
       </>
     )
   },
@@ -1031,8 +1030,8 @@ function Pricing() {
               <span className='text-muted-foreground text-sm'>/month</span>
             </p>
             <p className='text-muted-foreground mt-4 text-sm text-pretty'>
-              For one person: human calling, contacts, call history and
-              integrations. No AI voice agents.
+              For one person: human calling, AI voice agents with voicemail
+              detection, contacts, call history and integrations.
             </p>
           </Card>
           <Card className='border-emerald-500/40 p-6 ring-1 ring-emerald-500/10 sm:p-7'>
@@ -1049,7 +1048,7 @@ function Pricing() {
               className='mt-4 text-sm'
               items={[
                 'Unlimited members, no per-user fees',
-                'AI voice agents and calling campaigns',
+                'Calling campaigns and shared AI voice agents',
                 'Human and AI calls in one history'
               ]}
             />

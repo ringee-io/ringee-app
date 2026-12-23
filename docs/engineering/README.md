@@ -19,6 +19,7 @@ System knowledge, separated from agent instructions on purpose:
 | [CANONICAL_IMPLEMENTATIONS.md](CANONICAL_IMPLEMENTATIONS.md) | Before writing any new helper, service or abstraction                                            |
 | [ARCHITECTURE_DEBT.md](ARCHITECTURE_DEBT.md)                 | You hit something that looks wrong — check whether it is known, and whether it was already fixed |
 | [MARKETING_VISUALS.md](MARKETING_VISUALS.md)                 | You are changing the marketing site's imagery, or re-rendering the 3D hero asset                 |
+| [HUBSPOT_LANDING.md](HUBSPOT_LANDING.md)                     | You are changing `/integrations/hubspot`, or a public claim about what syncs with HubSpot        |
 | [decisions/](decisions/)                                     | You are making a decision future readers will have to live with                                  |
 
 ## Conventions

@@ -204,7 +204,7 @@ export default async function CountryPhoneNumbersPage({ params }: Params) {
         callFrom
           ? `, from ${formatPerMinute(callFrom)}/min to ${country.countryName}`
           : ''
-      }. AI voice agents require an Organization workspace at $20/month with unlimited users.`
+      }. AI voice agents are available on both plans, Freelancer and Organization, with no monthly fee of their own.`
     },
     {
       question: `Can I call ${country.countryName} without buying a number there?`,

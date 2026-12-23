@@ -1143,7 +1143,7 @@
         },
         "aiAgents": {
           "question": "¿Los agentes de voz con IA hacen llamadas reales?",
-          "answer": "Sí. Un agente de voz con IA hace una llamada saliente real y mantiene la conversación: agenda citas según tu disponibilidad real, confirma recordatorios y programa nuevas llamadas. Los agentes de voz con IA requieren el plan Organization."
+          "answer": "Sí. Un agente de voz con IA hace una llamada saliente real y mantiene la conversación: agenda citas según tu disponibilidad real, confirma recordatorios y programa nuevas llamadas. Los agentes de voz con IA están en ambos planes, Freelancer y Organization."
         },
         "install": {
           "question": "¿Tengo que instalar algo?",
@@ -1260,7 +1260,7 @@
   "conversion": {
     "teamPlan": "Usuarios ilimitados. Un plan de equipo de ${price}/mes.",
     "usage": "Cuenta individual gratuita. El uso de llamadas se factura por separado.",
-    "aiUsage": "Los agentes de voz con IA requieren el plan de equipo. Llamadas, voz y modelo se facturan por separado.",
+    "aiUsage": "Los agentes de voz con IA están en ambos planes. Llamadas, voz y modelo se facturan por separado.",
     "description": "Empieza con una cuenta individual gratuita o incorpora a todo tu equipo. Código abierto, llamadas de pago por uso y sin tarifas por usuario."
   },
   "callingHero": {

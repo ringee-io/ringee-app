@@ -291,8 +291,8 @@ export function AgentCostBreakdown({
         </p>
       </div>
       <p className='text-muted-foreground mt-3 text-xs'>
-        Agent calls need an Organization workspace ($20/month, unlimited users).
-        Browser test conversations place no phone call and cost no telephony.
+        Agent calls work on both plans, Freelancer and Organization. Browser
+        test conversations place no phone call and cost no telephony.
       </p>
     </Card>
   );

@@ -26,10 +26,11 @@ import {
 type Params = { params: Promise<{ slug: string }> };
 
 export function generateStaticParams() {
-  // n8n owns a dedicated landing page at the static sibling route.
-  return INTEGRATIONS.filter((integration) => integration.slug !== 'n8n').map(
-    (integration) => ({ slug: integration.slug })
-  );
+  // These own a dedicated landing page at the static sibling route.
+  const dedicated = ['n8n', 'hubspot'];
+  return INTEGRATIONS.filter(
+    (integration) => !dedicated.includes(integration.slug)
+  ).map((integration) => ({ slug: integration.slug }));
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -79,6 +80,7 @@ export default async function IntegrationDetailPage({ params }: Params) {
         eyebrow={integration.category}
         title={integration.h1}
         intro={integration.intro}
+        listing={integration.listing}
       />
 
       <Section>

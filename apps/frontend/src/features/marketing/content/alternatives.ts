@@ -296,7 +296,7 @@ export const ALTERNATIVES: AlternativesContent[] = [
       {
         question: 'Is there a free Aircall alternative?',
         answer:
-          'Ringee has a free Freelancer plan for one person, with browser calling, recording, transcription, callbacks, meetings and CRM sync. Calls are pay as you go from workspace credit.'
+          'Ringee has a free Freelancer plan for one person, with browser calling, AI voice agents, recording, transcription, callbacks, meetings and CRM sync. Calls are pay as you go from workspace credit.'
       },
       {
         question: 'Which Aircall alternative is cheapest for a growing team?',

@@ -1,9 +1,15 @@
+import Image from 'next/image';
 import type { ReactNode } from 'react';
-import { ArrowUpRight, Play, Star } from 'lucide-react';
+import { ArrowUpRight, Check, Play, Star } from 'lucide-react';
 import { AskAi } from '../components/ask-ai';
 import { WALL_OF_LOVE } from '../content/wall-of-love';
 import type { MarketingLocale } from '../locale';
-import { PRICING, SOURCE_LICENSE } from '../site';
+import {
+  ATTIO_APP_URL,
+  HUBSPOT_MARKETPLACE_URL,
+  PRICING,
+  SOURCE_LICENSE
+} from '../site';
 import { Assistants } from './assistants';
 import { CampaignTabs } from './campaign';
 import { cx, LANDING_REQUEST_URL } from './copy';
@@ -24,6 +30,31 @@ import { VoiceSample } from './voice';
 import { Wordmark } from './wordmark';
 import s from './landing.module.css';
 
+/** Where a CRM's own users install Ringee: the partner's logo names its store. */
+const STORES = [
+  {
+    key: 'hubspotStore',
+    href: HUBSPOT_MARKETPLACE_URL,
+    logo: {
+      src: '/companies/hubspot.svg',
+      alt: 'HubSpot',
+      width: 78,
+      height: 22
+    }
+  },
+  {
+    key: 'attioStore',
+    href: ATTIO_APP_URL,
+    logo: { src: '/companies/attio.svg', alt: 'Attio', width: 76, height: 19 }
+  }
+] as const;
+
+/** What each plan's cell lists. Voice agents and their voicemail detection are in both. */
+const PLAN_FEATURES = {
+  organization: ['users', 'campaigns', 'agents', 'voicemail'],
+  freelancer: ['dialer', 'agents', 'voicemail', 'contacts']
+} as const;
+
 /**
  * The new ringee.io home, «Book the meeting before you hang up», from the
  * Bitácora screen `portada-bn` (Ringee-App): the opening shows the moment Ana
@@ -43,6 +74,16 @@ export async function LandingPage({
     (entry) => entry.id === 'trustpilot-muhammad-uzair'
   );
   const quote = review?.source === 'trustpilot' ? review : undefined;
+  const planFeatures = (plan: keyof typeof PLAN_FEATURES) => (
+    <ul className={s.prL} data-rv=''>
+      {PLAN_FEATURES[plan].map((feature) => (
+        <li key={feature}>
+          <Check className={s.ic} aria-hidden />
+          {t(`pricing.features.${feature}`)}
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <LandingShell className={className}>
@@ -102,6 +143,9 @@ export async function LandingPage({
 
           <CustomerLogos locale={locale} />
           <nav className={s.proof} aria-label={t('clients.proofLabel')}>
+            <LandingLink href='/integrations/hubspot'>
+              {t('clients.hubspot')}
+            </LandingLink>
             <LandingLink href='/open-source'>
               {t('clients.openSource', { license: SOURCE_LICENSE.name })}
             </LandingLink>
@@ -197,10 +241,33 @@ export async function LandingPage({
             intro={t('integrations.intro')}
           />
           <IntegrationsDiagram />
+          <div className={s.igS} data-rv=''>
+            <span>{t('integrations.install')}</span>
+            {STORES.map(({ key, href, logo }) => (
+              <a
+                key={key}
+                className={s.store}
+                href={href}
+                target='_blank'
+                rel='noopener noreferrer'
+              >
+                <Image {...logo} unoptimized />
+                <span>{t(`integrations.${key}`)}</span>
+                <ArrowUpRight className={s.ic} aria-hidden />
+              </a>
+            ))}
+          </div>
           <div className={s.igA} data-rv=''>
-            <LandingLink className={s.lk} href='/integrations'>
-              <span>{t('integrations.see')}</span>
+            <LandingLink className={s.lk} href='/integrations/hubspot'>
+              <span>{t('integrations.hubspot')}</span>
               <Arrow />
+            </LandingLink>
+            <LandingLink className={s.lk} href='/integrations/attio'>
+              <span>{t('integrations.attio')}</span>
+              <Arrow />
+            </LandingLink>
+            <LandingLink className={cx(s.lk, s.dim)} href='/integrations'>
+              <span>{t('integrations.see')}</span>
             </LandingLink>
             <p>{t('integrations.also')}</p>
           </div>
@@ -298,9 +365,7 @@ export async function LandingPage({
               <p className={s.pd} data-rv=''>
                 {t('pricing.organization')}
               </p>
-              <p className={s.pw} data-rv=''>
-                {t('pricing.organizationWho')}
-              </p>
+              {planFeatures('organization')}
             </div>
             <div className={s.prF}>
               <div className={s.pn} data-rv=''>
@@ -313,9 +378,7 @@ export async function LandingPage({
               <p className={s.pd} data-rv=''>
                 {t('pricing.freelancer')}
               </p>
-              <p className={s.pw} data-rv=''>
-                {t('pricing.freelancerWho')}
-              </p>
+              {planFeatures('freelancer')}
             </div>
           </div>
           <div className={s.prN} data-rv=''>

@@ -6,7 +6,7 @@ import {
 } from '@/features/marketing/components/detail';
 import { FaqSection } from '@/features/marketing/components/faq';
 import { LanguageLink } from '@/features/marketing/components/language-link';
-import { Card } from '@/features/marketing/components/primitives';
+import { Card, CheckList } from '@/features/marketing/components/primitives';
 import { ScalabilityCalculator } from '@/features/marketing/components/scalability-calculator';
 import { languageAlternates } from '@/features/marketing/locale';
 import { buildMetadata } from '@/features/marketing/seo';
@@ -18,7 +18,7 @@ const path = '/es/pricing';
 export const metadata = buildMetadata({
   title: `Precios de Ringee: ${teamPrice}, usuarios ilimitados`,
   description:
-    'Freelancer incluye marcación manual sin cuota. Organization suma campañas y agentes de voz con IA para usuarios ilimitados. Llamadas por consumo.',
+    'Freelancer incluye marcador manual y agentes de voz con IA sin cuota. Organization suma campañas y usuarios ilimitados. Las llamadas se pagan por consumo.',
   path,
   locale: 'es',
   languages: languageAlternates(path)
@@ -28,14 +28,25 @@ const plans = [
   {
     name: PRICING.freelancer.name,
     price: PRICING.freelancer.price,
-    detail:
-      'Para una persona. Marcación manual, historial, grabaciones, notas, resultados y devoluciones de llamada.'
+    detail: 'Para una persona que llama por su cuenta o con un agente de IA.',
+    features: [
+      'Marcador manual desde el navegador y el móvil',
+      'Agentes de voz con IA que llaman, agendan y confirman reuniones',
+      'Detección de buzón de voz: el agente cuelga o deja tu mensaje',
+      'Historial, grabaciones, transcripciones, notas y resultados',
+      'Sincronización con HubSpot, Attio y Odoo'
+    ]
   },
   {
     name: PRICING.organization.name,
     price: PRICING.organization.price,
-    detail:
-      'Para todo el equipo. Usuarios ilimitados, campañas con power dialer, agentes de voz con IA y opción de conectar tu operador.'
+    detail: 'Para todo el equipo. Todo lo de Freelancer, más:',
+    features: [
+      'Usuarios ilimitados por un precio fijo',
+      'Campañas con power dialer',
+      'Agentes de voz con detección de buzón, compartidos con tu equipo',
+      'Opción de conectar tu operador'
+    ]
   }
 ];
 
@@ -71,6 +82,7 @@ export default function SpanishPricingPage() {
                 </span>
               </p>
               <p className='text-muted-foreground mt-3'>{plan.detail}</p>
+              <CheckList items={plan.features} className='mt-5 text-sm' />
             </Card>
           ))}
         </div>
@@ -89,6 +101,16 @@ export default function SpanishPricingPage() {
             question: '¿Puedo usar el power dialer en Freelancer?',
             answer:
               'Freelancer incluye marcación manual y listas para trabajar manualmente. Las campañas progresivas requieren Organization.'
+          },
+          {
+            question: '¿Puedo usar agentes de voz con IA en Freelancer?',
+            answer:
+              'Sí. Freelancer incluye los agentes de voz con IA sin cuota mensual. Tu agente puede llamar a prospectos, agendar reuniones en tu calendario y confirmarlas. Pagas las llamadas y el uso de voz y modelo.'
+          },
+          {
+            question: '¿Cómo funciona la detección de buzón de voz?',
+            answer:
+              'Cuando contestan la llamada de un agente, Ringee comprueba si es una persona o un buzón de voz. Si es un buzón, el agente cuelga o deja el mensaje que escribiste. Viene activada en las llamadas salientes de los agentes, en ambos planes. Cada llamada contestada suma un pequeño cargo de detección a tu crédito; el precio aparece en la configuración del agente.'
           },
           {
             question: '¿Cómo se cobran los agentes de voz con IA?',
