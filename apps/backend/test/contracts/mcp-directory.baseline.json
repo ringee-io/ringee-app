@@ -196,7 +196,7 @@
       "annotations": {
         "title": "Cancel callback",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
@@ -277,7 +277,7 @@
       "annotations": {
         "title": "Complete callback",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
@@ -1681,7 +1681,7 @@
       "annotations": {
         "title": "Log call outcome",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
@@ -1890,7 +1890,7 @@
       "annotations": {
         "title": "Reschedule callback",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
@@ -1922,7 +1922,7 @@
       "annotations": {
         "title": "Reveal lead",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -1959,7 +1959,7 @@
       "annotations": {
         "title": "Schedule meeting",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -2377,7 +2377,7 @@
       "annotations": {
         "title": "Start an AI voice agent call",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -2466,7 +2466,7 @@
       "annotations": {
         "title": "Update call session",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
@@ -2574,7 +2574,7 @@
       "annotations": {
         "title": "Update campaign status",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
@@ -2610,7 +2610,7 @@
       "annotations": {
         "title": "Update contact",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
@@ -2701,7 +2701,7 @@
       "annotations": {
         "title": "Update meeting",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": true
       },
@@ -2753,7 +2753,7 @@
       "annotations": {
         "title": "Create or update contact",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },

@@ -129,7 +129,9 @@ La revisión puede tardar unas semanas y la aprobación no está garantizada.
 
 ## Si piden cambios
 
-Los criterios piden `destructiveHint: true` en las herramientas que "modifican o borran" datos. Ringee lo reserva para las irreversibles, así que `update_contact` o `cancel_callback` declaran `false`. Cambiarlo hace que los clientes ya conectados pidan más confirmaciones, y el control de contratos lo trata como una ruptura: requiere una decisión y su propio PR.
+Los criterios piden `destructiveHint: true` en las herramientas que "modifican o borran" datos. La dirección del directorio lo declara en doce más (`CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS`): las que sobrescriben, cancelan o cierran algo, y las que envían o gastan algo que no se recupera. El análisis automático de OpenAI marcó diez, y no las mismas en cada pasada. El MCP completo conserva las que ya tenía: subirlo allí hace que los clientes ya conectados pidan más confirmaciones, y el control de contratos lo trata como una ruptura.
+
+Después de desplegar un cambio de herramientas hay que volver a leerlas en los dos portales.
 
 ## Después de la aprobación
 

@@ -1,5 +1,6 @@
 /**
- * What the endpoint listed in Claude's Connectors Directory serves (MCP-011):
+ * What the endpoint submitted to Claude's Connectors Directory and to ChatGPT's
+ * plugin directory serves (MCP-011):
  * `POST /api/mcp/directory`, next to the canonical endpoint and with the same
  * sign-in, workspace and tool rules.
  *
@@ -92,6 +93,30 @@ export const CLAUDE_DIRECTORY_EXCLUSIONS: Readonly<Record<string, string>> = {
   update_lead_qualification_agent:
     "Configures agents that call from outside this connector",
 };
+
+/**
+ * Tools that declare `destructiveHint` here and not on the canonical endpoint.
+ * Both directories want it on writes that overwrite, cancel or close something,
+ * and OpenAI also on sends and purchases that cannot be undone. Its scan named
+ * the first ten on 2026-12-22 — not the same ones on each run — and its rule
+ * covers the last two: a real phone call, and an enrichment credit spent. The
+ * canonical endpoint keeps the hints it has: its clients have cached them, and
+ * raising one there is a breaking change.
+ */
+export const CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS: readonly string[] = [
+  "upsert_contact",
+  "update_contact",
+  "reschedule_callback",
+  "complete_callback",
+  "cancel_callback",
+  "update_meeting",
+  "update_call_session",
+  "update_campaign_status",
+  "log_call_outcome",
+  "schedule_meeting",
+  "start_ai_voice_agent_call",
+  "reveal_lead",
+];
 
 /** Descriptions of the tools that behave differently on this endpoint. */
 export const CLAUDE_DIRECTORY_DESCRIPTIONS: Readonly<Record<string, string>> = {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   CLAUDE_DIRECTORY_DESCRIPTIONS,
+  CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS,
   CLAUDE_DIRECTORY_EXCLUSIONS,
   CLAUDE_DIRECTORY_TOOLS,
   MCP_TOOLS,
@@ -33,4 +34,15 @@ test("the calling tool says that the agent announces an AI and the recording", (
     CLAUDE_DIRECTORY_DESCRIPTIONS.start_ai_voice_agent_call!,
     /Every call opens with the agent saying that it is an AI assistant on a recorded line/,
   );
+});
+
+test("a tool declared destructive only here is served and is a write", () => {
+  for (const name of CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS) {
+    assert.ok(CLAUDE_DIRECTORY_TOOLS.includes(name), name);
+    const { annotations: hints } = MCP_TOOLS.find(
+      ({ tool }) => tool.name === name,
+    )!.tool;
+    assert.equal(hints.readOnlyHint, false, name);
+    assert.equal(hints.destructiveHint, false, `${name} already says so`);
+  }
 });

@@ -1,6 +1,7 @@
 import type { ExecutionContext, OwnershipContext } from "@ringee/platform";
 import {
   CLAUDE_DIRECTORY_DESCRIPTIONS,
+  CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS,
   CLAUDE_DIRECTORY_TOOLS,
 } from "../generated/agent-contracts/operations";
 import type {
@@ -17,6 +18,8 @@ export interface McpSurface {
   tools: ReadonlySet<string>;
   /** The description of a tool that behaves differently here. */
   descriptions: Readonly<Record<string, string>>;
+  /** Tools that declare `destructiveHint` here, whatever the catalog says. */
+  destructive: ReadonlySet<string>;
   /** The server instructions, before the catalog policies. */
   instructions: string;
   /** Tools this endpoint runs its own way; the rest run as registered. */
@@ -125,14 +128,16 @@ Guidelines
 `.trim();
 
 /**
- * The endpoint Claude's Connectors Directory lists (MCP-011). Same sign-in,
- * workspace rules and services as the canonical one, with two differences: the
- * AI voice agent calls it starts introduce themselves as such on a recorded
- * line (AGENT-027), and what was said on any other call never leaves it.
+ * The endpoint submitted to the Claude and ChatGPT directories (MCP-011). Same
+ * sign-in, workspace rules and services as the canonical one, with three
+ * differences: the AI voice agent calls it starts introduce themselves as such
+ * on a recorded line (AGENT-027), what was said on any other call never leaves
+ * it, and more of its writes are declared destructive.
  */
 export const CLAUDE_DIRECTORY_SURFACE: McpSurface = {
   tools: new Set(CLAUDE_DIRECTORY_TOOLS),
   descriptions: CLAUDE_DIRECTORY_DESCRIPTIONS,
+  destructive: new Set(CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS),
   instructions: INSTRUCTIONS,
   runs: {
     start_ai_voice_agent_call: (func, ctx, input, execution) =>

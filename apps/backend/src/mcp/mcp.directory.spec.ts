@@ -13,7 +13,10 @@ import {
   startStubMcpServer,
 } from "../../test/contracts/mcp-harness";
 import { instructingDescriptions } from "../../test/contracts/tool-wording";
-import { CLAUDE_DIRECTORY_TOOLS } from "../generated/agent-contracts/operations";
+import {
+  CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS,
+  CLAUDE_DIRECTORY_TOOLS,
+} from "../generated/agent-contracts/operations";
 import { CLAUDE_DIRECTORY_SURFACE } from "./mcp.directory";
 
 /** What Claude's directory shows people and caches, tool by tool (MCP-011). */
@@ -74,6 +77,27 @@ describe("the endpoint listed in Claude's Connectors Directory (MCP-011)", () =>
     for (const tool of live.tools)
       assert.ok(String(tool.annotations.title ?? "").trim(), tool.name);
     assert.deepEqual(instructingDescriptions(live.tools), []);
+  });
+
+  it("declares destructive the writes the directories want marked, and only here", async () => {
+    const hintsOf = async (surface?: typeof CLAUDE_DIRECTORY_SURFACE) => {
+      const server = await startStubMcpServer(surface);
+      const { tools } = await readMcpContract(server.client);
+      await server.close();
+      return new Map(tools.map((tool) => [tool.name, tool.annotations]));
+    };
+    const directory = await hintsOf(CLAUDE_DIRECTORY_SURFACE);
+    const canonical = await hintsOf();
+    for (const [name, hints] of directory)
+      assert.deepEqual(
+        hints,
+        CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS.includes(name)
+          ? { ...canonical.get(name), destructiveHint: true }
+          : canonical.get(name),
+        name,
+      );
+    for (const name of CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS)
+      assert.equal(canonical.get(name)!.destructiveHint, false, name);
   });
 
   it("serves no ChatGPT card", async () => {
