@@ -1913,10 +1913,11 @@ differences:
   answered as a list of the fields that stay, so a field added later does not
   reach it by itself, and `CLAUDE_DIRECTORY_TOOLS` is a list too: a new tool is
   served only when it is added there, and excluded with a reason otherwise;
-- eight more writes that overwrite, cancel or close something declare
-  `destructiveHint` (`CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS`), as both directories
-  ask. The hint only makes clients ask before running the tool; what the tool
-  does is the same.
+- twelve more writes declare `destructiveHint`
+  (`CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS`): they overwrite, cancel or close
+  something, or send or spend something that cannot be taken back. Both
+  directories ask for it. The hint only makes clients ask before running the
+  tool; what the tool does is the same.
 
 The canonical endpoint keeps every tool, hint and result as it is.
 

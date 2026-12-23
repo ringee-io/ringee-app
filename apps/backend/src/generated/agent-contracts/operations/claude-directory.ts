@@ -101,9 +101,11 @@ export const CLAUDE_DIRECTORY_EXCLUSIONS: Readonly<Record<string, string>> = {
 /**
  * Tools that declare `destructiveHint` here and not on the canonical endpoint.
  * Both directories want it on writes that overwrite, cancel or close something,
- * and these are the ones OpenAI's scan named on 2026-12-22. The canonical
- * endpoint keeps the hint for what cannot be undone: its clients have cached it,
- * and raising it there is a breaking change.
+ * and OpenAI also on sends and purchases that cannot be undone. Its scan named
+ * the first ten on 2026-12-22 — not the same ones on each run — and its rule
+ * covers the last two: a real phone call, and an enrichment credit spent. The
+ * canonical endpoint keeps the hints it has: its clients have cached them, and
+ * raising one there is a breaking change.
  */
 export const CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS: readonly string[] = [
   "upsert_contact",
@@ -114,6 +116,10 @@ export const CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS: readonly string[] = [
   "update_meeting",
   "update_call_session",
   "update_campaign_status",
+  "log_call_outcome",
+  "schedule_meeting",
+  "start_ai_voice_agent_call",
+  "reveal_lead",
 ];
 
 /** Descriptions of the tools that behave differently on this endpoint. */

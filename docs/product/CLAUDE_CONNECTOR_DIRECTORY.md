@@ -129,7 +129,7 @@ La revisión puede tardar unas semanas y la aprobación no está garantizada.
 
 ## Si piden cambios
 
-Los criterios piden `destructiveHint: true` en las herramientas que "modifican o borran" datos. La dirección del directorio lo declara en las que sobrescriben, cancelan o cierran algo (`CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS`), porque el análisis automático de OpenAI marcó esas mismas ocho. El MCP completo sigue reservándolo para lo irreversible: subirlo allí hace que los clientes ya conectados pidan más confirmaciones, y el control de contratos lo trata como una ruptura.
+Los criterios piden `destructiveHint: true` en las herramientas que "modifican o borran" datos. La dirección del directorio lo declara en doce más (`CLAUDE_DIRECTORY_DESTRUCTIVE_TOOLS`): las que sobrescriben, cancelan o cierran algo, y las que envían o gastan algo que no se recupera. El análisis automático de OpenAI marcó diez, y no las mismas en cada pasada. El MCP completo conserva las que ya tenía: subirlo allí hace que los clientes ya conectados pidan más confirmaciones, y el control de contratos lo trata como una ruptura.
 
 Después de desplegar un cambio de herramientas hay que volver a leerlas en los dos portales.
 

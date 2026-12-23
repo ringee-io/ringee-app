@@ -1681,7 +1681,7 @@
       "annotations": {
         "title": "Log call outcome",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false
       },
@@ -1922,7 +1922,7 @@
       "annotations": {
         "title": "Reveal lead",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -1959,7 +1959,7 @@
       "annotations": {
         "title": "Schedule meeting",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
@@ -2377,7 +2377,7 @@
       "annotations": {
         "title": "Start an AI voice agent call",
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
       },
