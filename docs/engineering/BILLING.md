@@ -219,6 +219,15 @@ and `setup_intent.*`.
 Signature verification runs over `req.rawBody` before anything else, and a
 failure returns 400 without touching state (`HOOK-001`).
 
+The Organization checkout returns to
+`/dashboard/overview?payment=success&purchase=organization&session_id=…`, where
+the dashboard celebrates the payment and opens the create-organization dialog
+(`useOrganizationPurchaseReturn`). The URL only says which payment it was. The
+form waits until `GET /subscriptions/available` confirms the plan, because
+`customer.subscription.created` can land after the buyer does, and an
+organization created before it would be left without its plan:
+`organization.created` assigns whatever plan the user has at that moment.
+
 ## Free trial
 
 `User.freeCallTrial` bypasses the pre-call and on-answer credit gates. Note that

@@ -11,7 +11,8 @@
     "manageOrganization": "Gestisci organizzazione",
     "createOrganization": "Crea organizzazione",
     "createNewOrganization": "Crea nuova organizzazione",
-    "subscriptionReady": "Abbonamento pronto"
+    "subscriptionReady": "Abbonamento pronto",
+    "opening": "Apertura della tua organizzazione…"
   },
   "create": {
     "title": "Crea organizzazione",
@@ -57,5 +58,14 @@
     "required": "Abbonamento richiesto",
     "requiredDescription": "È necessario un abbonamento attivo per creare un'altra organizzazione.",
     "subscribeNow": "Abbonati ora"
+  },
+  "purchaseReturn": {
+    "paidTitle": "Pagamento riuscito 🎉",
+    "paidDescription": "Ora hai il piano Organizzazione.",
+    "confirmingTitle": "Attivazione del piano in corso…",
+    "confirmingDescription": "Il pagamento è andato a buon fine. Tra pochi secondi potrai creare la tua organizzazione.",
+    "delayedTitle": "Il tuo piano richiede ancora un momento",
+    "delayedDescription": "Il pagamento è andato a buon fine, ma la conferma non ci è ancora arrivata. Non pagare di nuovo: appena arriva potrai creare la tua organizzazione.",
+    "checkAgain": "Controlla di nuovo"
   }
 }

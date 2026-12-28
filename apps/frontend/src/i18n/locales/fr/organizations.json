@@ -11,7 +11,8 @@
     "manageOrganization": "Gérer l'organisation",
     "createOrganization": "Créer une organisation",
     "createNewOrganization": "Créer une nouvelle organisation",
-    "subscriptionReady": "Abonnement prêt"
+    "subscriptionReady": "Abonnement prêt",
+    "opening": "Ouverture de votre organisation…"
   },
   "create": {
     "title": "Créer une organisation",
@@ -57,5 +58,14 @@
     "required": "Abonnement requis",
     "requiredDescription": "Vous avez besoin d'un abonnement actif pour créer une autre organisation.",
     "subscribeNow": "S'abonner maintenant"
+  },
+  "purchaseReturn": {
+    "paidTitle": "Paiement réussi 🎉",
+    "paidDescription": "Vous avez maintenant le forfait Organisation.",
+    "confirmingTitle": "Activation de votre forfait…",
+    "confirmingDescription": "Votre paiement a bien été effectué. Dans quelques secondes, vous pourrez créer votre organisation.",
+    "delayedTitle": "Votre forfait prend un peu plus de temps",
+    "delayedDescription": "Votre paiement a bien été effectué, mais sa confirmation ne nous est pas encore parvenue. Ne payez pas une seconde fois : dès qu'elle arrivera, vous pourrez créer votre organisation.",
+    "checkAgain": "Vérifier à nouveau"
   }
 }

@@ -2,9 +2,7 @@
 
 import { useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-// @ts-ignore
-import confetti from "canvas-confetti";
-import { toast } from "sonner";
+import { celebratePayment } from "../lib/celebrate-payment";
 import { useAnalytics } from "./use.analytics";
 import { usePathname } from "next/navigation";
 
@@ -17,28 +15,12 @@ export function useCongrats() {
   useEffect(() => {
     const paymentStatus = searchParams.get("payment");
     if (!paymentStatus) return;
-
-    const showConfetti = () => {
-      confetti({
-        particleCount: 140,
-        spread: 75,
-        origin: { y: 0.6 },
-        ticks: 250,
-        gravity: 0.8,
-        scalar: 1.1,
-        colors: ["#10b981", "#14b8a6", "#06b6d4", "#34d399"],
-      });
-    };
+    // Not credit: `useOrganizationPurchaseReturn` announces the Organization
+    // plan and opens the step that follows it.
+    if (searchParams.get("purchase") === "organization") return;
 
     if (paymentStatus === "success") {
-      showConfetti();
-
-      toast("Payment Successful 🎉", {
-        duration: 5000,
-        className:
-          "border border-emerald-500/60 bg-background/95 text-foreground shadow-lg backdrop-blur-md",
-        description: searchParams.get("msg"),
-      });
+      celebratePayment("Payment Successful 🎉", searchParams.get("msg"));
 
       const tab = searchParams.get("tab");
       const amount = Number(searchParams.get("amount")) || 0;

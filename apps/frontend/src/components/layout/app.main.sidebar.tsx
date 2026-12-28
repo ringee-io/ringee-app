@@ -15,6 +15,7 @@ import { PublicNumberPromptDialog } from '@/features/calls/components/public-num
 import { useNotifications } from '@/features/calls/hooks/use.notifications';
 import { useListeners } from '@/features/calls/hooks/use.listeners';
 import { SettingsDialog } from '@/features/settings';
+import { CreateOrganizationDialog } from '@/features/organizations/components/create-organization-dialog';
 
 export default function AppMainSidebar({ useMock }: any) {
   useAnalytics({
@@ -50,6 +51,9 @@ export default function AppMainSidebar({ useMock }: any) {
       {/* One instance for the whole dashboard — the sidebar user menu and the
           ⇧⌘, shortcut both drive it through the settings dialog store. */}
       {!useMock ? <SettingsDialog /> : null}
+      {/* Likewise for creating an organization, which also opens by itself on
+          the way back from paying for the plan. */}
+      {!useMock ? <CreateOrganizationDialog /> : null}
 
       <AppSidebar useMock={useMock} />
     </>

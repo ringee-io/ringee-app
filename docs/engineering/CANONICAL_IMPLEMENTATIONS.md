@@ -275,6 +275,9 @@ pick the one matching your runtime.
 | Starting a campaign session            | `AgentWorkspace` (`useDialerSession`); from elsewhere `AgentSessionDialog autoStart` + `SessionStartCard`         |
 | A campaign's calling window            | `useCallingWindowText` — `features/campaigns/lib/calling-window.ts`                                               |
 | Selling the Organization plan          | `OrganizationUpgradePanel` — `frontend-shared/src/components/organization-upgrade-panel.tsx`                      |
+| Creating an organization               | `useOrganizationCreationStore.openDialog()` → `CreateOrganizationDialog` — `features/organizations/`              |
+| Back from paying for that plan         | `useOrganizationPurchaseReturn` — `features/organizations/hooks/use-organization-purchase-return.ts`              |
+| Announcing a payment (confetti, toast) | `celebratePayment` — `frontend-shared/src/lib/celebrate-payment.ts`                                               |
 | Sidebar product updates                | `SidebarUpdates` (`features/offers`) reads eligible `SIDEBAR` offers authored in Backoffice.                      |
 | Ringee logo mark (the globe)           | `RingeeMark` / `RINGEE_MARK_PATH` — `frontend-shared/src/components/ringee-mark.tsx`                              |
 | Campaign disposition write             | `useDisposeLead` — `apps/frontend/src/features/dialer/hooks/use-dispose-lead.ts`                                  |

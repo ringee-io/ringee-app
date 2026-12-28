@@ -11,7 +11,8 @@
     "manageOrganization": "Organisation verwalten",
     "createOrganization": "Organisation erstellen",
     "createNewOrganization": "Neue Organisation erstellen",
-    "subscriptionReady": "Abonnement bereit"
+    "subscriptionReady": "Abonnement bereit",
+    "opening": "Ihre Organisation wird geöffnet…"
   },
   "create": {
     "title": "Organisation erstellen",
@@ -57,5 +58,14 @@
     "required": "Abonnement erforderlich",
     "requiredDescription": "Sie benötigen ein aktives Abonnement, um eine weitere Organisation zu erstellen.",
     "subscribeNow": "Jetzt abonnieren"
+  },
+  "purchaseReturn": {
+    "paidTitle": "Zahlung erfolgreich 🎉",
+    "paidDescription": "Sie haben jetzt den Organisationstarif.",
+    "confirmingTitle": "Ihr Tarif wird aktiviert…",
+    "confirmingDescription": "Ihre Zahlung war erfolgreich. In wenigen Sekunden können Sie Ihre Organisation erstellen.",
+    "delayedTitle": "Die Aktivierung Ihres Tarifs dauert etwas länger",
+    "delayedDescription": "Ihre Zahlung war erfolgreich, aber die Bestätigung ist noch nicht bei uns eingegangen. Bitte zahlen Sie nicht noch einmal: Sobald sie eintrifft, können Sie Ihre Organisation erstellen.",
+    "checkAgain": "Erneut prüfen"
   }
 }

@@ -11,7 +11,8 @@
     "manageOrganization": "Organisatie beheren",
     "createOrganization": "Organisatie aanmaken",
     "createNewOrganization": "Nieuwe organisatie aanmaken",
-    "subscriptionReady": "Abonnement klaar"
+    "subscriptionReady": "Abonnement klaar",
+    "opening": "Je organisatie wordt geopend…"
   },
   "create": {
     "title": "Organisatie aanmaken",
@@ -57,5 +58,14 @@
     "required": "Abonnement vereist",
     "requiredDescription": "U heeft een actief abonnement nodig om nog een organisatie aan te maken.",
     "subscribeNow": "Nu abonneren"
+  },
+  "purchaseReturn": {
+    "paidTitle": "Betaling gelukt 🎉",
+    "paidDescription": "Je hebt nu het Organisatie-abonnement.",
+    "confirmingTitle": "Je abonnement wordt geactiveerd…",
+    "confirmingDescription": "Je betaling is gelukt. Over een paar seconden kun je je organisatie aanmaken.",
+    "delayedTitle": "Je abonnement duurt iets langer",
+    "delayedDescription": "Je betaling is gelukt, maar de bevestiging is nog niet bij ons binnen. Betaal niet opnieuw: zodra die binnen is, kun je je organisatie aanmaken.",
+    "checkAgain": "Opnieuw controleren"
   }
 }

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import { useOrganization, useOrganizationList } from "@clerk/nextjs";
-import { CreateOrganization, OrganizationProfile } from "@clerk/nextjs";
+import { OrganizationProfile } from "@clerk/nextjs";
 import { useTranslations } from "next-intl";
 
 import {
@@ -35,6 +35,7 @@ import { OrganizationUpgradePanel } from "./organization-upgrade-panel";
 import { cn } from "../lib/utils";
 import { useRouter } from "next/navigation";
 import { useApi } from "../hooks/use.api";
+import { useOrganizationCreationStore } from "../hooks/use-organization-creation";
 
 // Mock data for demo/development purposes
 const mockOrganization = {
@@ -93,12 +94,15 @@ export function OrgSwitcher({ useMock }: { useMock?: boolean }) {
   const router = useRouter();
   const api = useApi();
 
-  const [isCreateOpen, setIsCreateOpen] = React.useState(false);
   const [isManageOpen, setIsManageOpen] = React.useState(false);
   const [isUpgradePopoverOpen, setIsUpgradePopoverOpen] = React.useState(false);
-  const [isUpgradeCreateOpen, setIsUpgradeCreateOpen] = React.useState(false);
-  const [hasAvailableSubscription, setHasAvailableSubscription] =
-    React.useState(false);
+  const hasAvailableSubscription = useOrganizationCreationStore(
+    (state) => state.hasPlan,
+  );
+  const loadPlan = useOrganizationCreationStore((state) => state.loadPlan);
+  const openCreateDialog = useOrganizationCreationStore(
+    (state) => state.openDialog,
+  );
   const [isLoadingSubscription, setIsLoadingSubscription] = React.useState(
     useMock ? false : true,
   );
@@ -109,19 +113,15 @@ export function OrgSwitcher({ useMock }: { useMock?: boolean }) {
 
     const checkSubscription = async () => {
       try {
-        const response = await api.get<{ hasAvailable: boolean }>(
-          "/subscriptions/available",
-        );
-        setHasAvailableSubscription(response.hasAvailable);
+        await loadPlan(api);
       } catch (error) {
         console.error("Error checking subscription:", error);
-        setHasAvailableSubscription(false);
       } finally {
         setIsLoadingSubscription(false);
       }
     };
     checkSubscription();
-  }, [api, useMock]);
+  }, [api, loadPlan, useMock]);
 
   if (!isOrgLoaded || !isMembershipsLoaded || isLoadingSubscription) {
     return (
@@ -140,11 +140,8 @@ export function OrgSwitcher({ useMock }: { useMock?: boolean }) {
   }
 
   const isAdmin = membership?.role === "org:admin";
-  const hasOrgs = userMemberships.data && userMemberships.data.length > 0;
-
-  const handleCreateOrg = () => {
-    setIsUpgradeCreateOpen(true);
-  };
+  // The active one is known before the list is.
+  const hasOrgs = !!activeOrganization || !!userMemberships.data?.length;
 
   const handleSetOrg = async (org: string | null) => {
     setIsSwitchingOrg(true);
@@ -156,14 +153,16 @@ export function OrgSwitcher({ useMock }: { useMock?: boolean }) {
     }
   };
 
-  // Has subscription but no org yet - show Create Organization button
-  if (hasAvailableSubscription) {
+  // Has subscription but no org yet - show Create Organization button. With one
+  // it is an item of the menu: the plan of an organization just created still
+  // reads as available until Clerk's webhook has assigned it.
+  if (hasAvailableSubscription && !hasOrgs) {
     return (
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton
             size="lg"
-            onClick={handleCreateOrg}
+            onClick={() => openCreateDialog()}
             className={cn(
               "group relative flex items-center gap-2 overflow-hidden rounded-xl px-5 py-2.5 font-semibold",
               "transition-all duration-300 ease-out",
@@ -189,18 +188,6 @@ export function OrgSwitcher({ useMock }: { useMock?: boolean }) {
               </span>
             </div>
           </SidebarMenuButton>
-
-          <Dialog
-            open={isUpgradeCreateOpen}
-            onOpenChange={setIsUpgradeCreateOpen}
-          >
-            <DialogContent className="sm:max-w-[425px] p-0 border-none bg-transparent shadow-none">
-              <DialogHeader className="sr-only">
-                <DialogTitle>{tSwitcher("createOrganization")}</DialogTitle>
-              </DialogHeader>
-              <CreateOrganization afterCreateOrganizationUrl="/" />
-            </DialogContent>
-          </Dialog>
         </SidebarMenuItem>
       </SidebarMenu>
     );
@@ -365,30 +352,17 @@ export function OrgSwitcher({ useMock }: { useMock?: boolean }) {
               </>
             )}
             {hasAvailableSubscription ? (
-              <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-                <DialogTrigger asChild>
-                  <DropdownMenuItem
-                    onSelect={(e) => {
-                      e.preventDefault();
-                      setIsCreateOpen(true);
-                    }}
-                    className="gap-2 p-2"
-                  >
-                    <div className="flex size-6 items-center justify-center rounded-md border bg-background">
-                      <Plus className="size-4" />
-                    </div>
-                    <div className="font-medium text-muted-foreground">
-                      {tSwitcher("createOrganization")}
-                    </div>
-                  </DropdownMenuItem>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px] p-0 border-none bg-transparent shadow-none">
-                  <DialogHeader className="sr-only">
-                    <DialogTitle>{tSwitcher("createOrganization")}</DialogTitle>
-                  </DialogHeader>
-                  <CreateOrganization afterCreateOrganizationUrl="/" />
-                </DialogContent>
-              </Dialog>
+              <DropdownMenuItem
+                onSelect={() => openCreateDialog()}
+                className="gap-2 p-2"
+              >
+                <div className="flex size-6 items-center justify-center rounded-md border bg-background">
+                  <Plus className="size-4" />
+                </div>
+                <div className="font-medium text-muted-foreground">
+                  {tSwitcher("createOrganization")}
+                </div>
+              </DropdownMenuItem>
             ) : (
               <>
                 <DropdownMenuItem

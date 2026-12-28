@@ -786,7 +786,12 @@ export class StripeService {
       trustedFrontendOrigin(frontendOrigin) || process.env.FRONTEND_URL!;
     const callbackUrl = baseUrl + "/dashboard/overview";
     const cancelUrl = callbackUrl + "?payment=cancel";
-    const successUrl = callbackUrl + `?payment=success&msg=${msg}`;
+    // `purchase` is how the dashboard knows that an organization is waiting to
+    // be created, and opens that step on its own. Stripe fills in the session
+    // id, which lets it do so once per purchase.
+    const successUrl =
+      callbackUrl +
+      `?payment=success&purchase=organization&session_id={CHECKOUT_SESSION_ID}&msg=${msg}`;
 
     // $20/month, or $200/year (billed annually = two months free) to reward
     // the longer commitment. The interval flows through to the Stripe Price so

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CreateOrganization, useOrganizationList } from '@clerk/nextjs';
+import { useOrganizationList } from '@clerk/nextjs';
 import { useTranslations } from 'next-intl';
 import {
   ArrowRight,
@@ -14,12 +14,6 @@ import {
 } from 'lucide-react';
 import { Button } from '@ringee/frontend-shared/components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle
-} from '@ringee/frontend-shared/components/ui/dialog';
-import {
   Popover,
   PopoverContent,
   PopoverTrigger
@@ -27,6 +21,7 @@ import {
 import { Skeleton } from '@ringee/frontend-shared/components/ui/skeleton';
 import { OrganizationUpgradePanel } from '@ringee/frontend-shared/components/organization-upgrade-panel';
 import { useApi } from '@ringee/frontend-shared/hooks/use.api';
+import { useOrganizationCreationStore } from '@ringee/frontend-shared/hooks/use-organization-creation';
 import { cn } from '@ringee/frontend-shared/lib/utils';
 
 /** Where a workspace switch or a new organization lands: on the tab itself. */
@@ -175,13 +170,14 @@ export function UnlockCampaignsContent({
  */
 export function UnlockCampaignsButton({ className }: { className?: string }) {
   const tTabs = useTranslations('calls.myDay.tabs');
-  const tSwitcher = useTranslations('organizations.switcher');
   const api = useApi();
   const { isLoaded, userMemberships, setActive } = useOrganizationList({
     userMemberships: { infinite: true }
   });
+  const openCreateDialog = useOrganizationCreationStore(
+    (state) => state.openDialog
+  );
   const [open, setOpen] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
   // `null` = not known yet. A read that fails stays unknown: it must never
   // pass for "no plan" and offer a second checkout to someone already paying.
@@ -222,62 +218,51 @@ export function UnlockCampaignsButton({ className }: { className?: string }) {
   };
 
   return (
-    <>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            type='button'
-            className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-md px-4 text-sm font-medium whitespace-nowrap text-emerald-700 transition-colors outline-none dark:text-emerald-300',
-              'hover:bg-background/70 focus-visible:ring-ring/50 focus-visible:ring-[3px]',
-              'data-[state=open]:bg-background data-[state=open]:shadow-sm',
-              className
-            )}
-          >
-            <Lock className='size-3.5' />
-            {tTabs('unlockCampaigns')}
-          </button>
-        </PopoverTrigger>
-        <PopoverContent
-          align='end'
-          sideOffset={8}
-          className='border-border/50 bg-background w-[min(360px,calc(100vw-2rem))] rounded-xl border p-6 shadow-2xl'
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type='button'
+          className={cn(
+            'inline-flex h-8 items-center gap-1.5 rounded-md px-4 text-sm font-medium whitespace-nowrap text-emerald-700 transition-colors outline-none dark:text-emerald-300',
+            'hover:bg-background/70 focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+            'data-[state=open]:bg-background data-[state=open]:shadow-sm',
+            className
+          )}
         >
-          <UnlockCampaignsContent
-            loading={
-              hasSubscription === null || !isLoaded || userMemberships.isLoading
-            }
-            failed={subscriptionFailed}
-            onRetry={() => {
-              setSubscriptionFailed(false);
-              setSubscriptionAttempt((attempt) => attempt + 1);
-            }}
-            hasSubscription={hasSubscription === true}
-            organizations={(userMemberships.data ?? []).map(
-              ({ organization }) => ({
-                id: organization.id,
-                name: organization.name,
-                imageUrl: organization.imageUrl || null
-              })
-            )}
-            switchingTo={switchingTo}
-            onCreateOrganization={() => {
-              setOpen(false);
-              setCreateOpen(true);
-            }}
-            onSwitch={(organizationId) => void switchTo(organizationId)}
-          />
-        </PopoverContent>
-      </Popover>
-
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className='border-none bg-transparent p-0 shadow-none sm:max-w-[425px]'>
-          <DialogHeader className='sr-only'>
-            <DialogTitle>{tSwitcher('createOrganization')}</DialogTitle>
-          </DialogHeader>
-          <CreateOrganization afterCreateOrganizationUrl={CAMPAIGNS_TAB_URL} />
-        </DialogContent>
-      </Dialog>
-    </>
+          <Lock className='size-3.5' />
+          {tTabs('unlockCampaigns')}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align='end'
+        sideOffset={8}
+        className='border-border/50 bg-background w-[min(360px,calc(100vw-2rem))] rounded-xl border p-6 shadow-2xl'
+      >
+        <UnlockCampaignsContent
+          loading={
+            hasSubscription === null || !isLoaded || userMemberships.isLoading
+          }
+          failed={subscriptionFailed}
+          onRetry={() => {
+            setSubscriptionFailed(false);
+            setSubscriptionAttempt((attempt) => attempt + 1);
+          }}
+          hasSubscription={hasSubscription === true}
+          organizations={(userMemberships.data ?? []).map(
+            ({ organization }) => ({
+              id: organization.id,
+              name: organization.name,
+              imageUrl: organization.imageUrl || null
+            })
+          )}
+          switchingTo={switchingTo}
+          onCreateOrganization={() => {
+            setOpen(false);
+            openCreateDialog(CAMPAIGNS_TAB_URL);
+          }}
+          onSwitch={(organizationId) => void switchTo(organizationId)}
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
