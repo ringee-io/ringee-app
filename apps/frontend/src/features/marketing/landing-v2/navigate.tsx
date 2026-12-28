@@ -105,7 +105,7 @@ const GLIDE_GAP = 24;
  * place comes from layout, not from its box on screen, so an entrance still
  * moving it does not shift where the glide ends.
  */
-function glideTo(element: HTMLElement | null) {
+export function glideTo(element: HTMLElement | null) {
   if (!element) return;
   let top = 0;
   for (

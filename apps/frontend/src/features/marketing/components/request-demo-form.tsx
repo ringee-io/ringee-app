@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, CheckCircle2, ChevronDown, Loader2 } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import PhoneInput, {
   type Country,
   type Value as E164Number,
@@ -14,10 +14,6 @@ import PhoneInput, {
 import 'react-phone-number-input/style.css';
 
 import { cn } from '@ringee/frontend-shared/lib/utils';
-import { captureClientEvent } from '@ringee/frontend-shared/lib/analytics/posthog';
-import { marketingAttribution } from '../attribution';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api';
 
 const NUMBER_OF_USERS_OPTIONS = [
   'Just me',
@@ -68,7 +64,7 @@ const schema = z.object({
     .trim()
     .max(255)
     .regex(/^(https?:\/\/)?[\w-]+(\.[\w-]+)+\S*$/i, {
-      message: 'Enter a valid link, e.g. acme.com or linkedin.com/in/janedoe'
+      message: 'Enter a valid website, e.g. acme.com'
     }),
   numberOfUsers: z.string().min(1, { message: 'Select your team size' }),
   referralSource: z.string().min(1, { message: 'Tell us how you found us' }),
@@ -77,6 +73,35 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
+
+/** What the visitor sends: the form, and the country their browser is in. */
+export type RequestDemoValues = FormValues & { country?: string };
+
+/** One thing the review could not verify, as `POST /demo-requests` says it. */
+export type RequestDemoIssue = {
+  field: 'name' | 'email' | 'phone' | 'company_website' | 'team_size' | 'other';
+  problem: string;
+  request: string;
+};
+
+/** The field each issue is corrected in; `other` belongs to none. */
+const ISSUE_FIELD = {
+  name: 'firstName',
+  email: 'email',
+  phone: 'phoneNumber',
+  company_website: 'companyWebsite',
+  team_size: 'numberOfUsers',
+  other: null
+} as const satisfies Record<RequestDemoIssue['field'], keyof FormValues | null>;
+
+/** The fields in the order they are read, to land on the first one marked. */
+const FIELD_IDS = [
+  ['firstName', 'demo-first-name'],
+  ['email', 'demo-email'],
+  ['phoneNumber', 'demo-phone'],
+  ['companyWebsite', 'demo-website'],
+  ['numberOfUsers', 'demo-users']
+] as const;
 
 const inputClass =
   'border-border/80 bg-background placeholder:text-muted-foreground/70 h-12 w-full rounded-xl border px-4 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none';
@@ -119,12 +144,15 @@ function Field({
   label,
   htmlFor,
   error,
+  needed,
   hint,
   children
 }: {
   label: string;
   htmlFor: string;
   error?: string;
+  /** What to enter instead, when the review sent it back. */
+  needed?: string;
   hint?: string;
   children: React.ReactNode;
 }) {
@@ -135,9 +163,10 @@ function Field({
       </label>
       {children}
       {error ? (
-        <p role='alert' className='text-sm text-red-600 dark:text-red-400'>
-          {error}
-        </p>
+        <div role='alert' className='text-sm'>
+          <p className='text-red-600 dark:text-red-400'>{error}</p>
+          {needed ? <p className='text-muted-foreground'>{needed}</p> : null}
+        </div>
       ) : hint ? (
         <p className='text-muted-foreground text-xs'>{hint}</p>
       ) : null}
@@ -157,26 +186,28 @@ export type RequestDemoFormClassNames = {
 };
 
 /**
- * The /request-demo form. Public — posts to the backend's unauthenticated
- * `POST /demo-requests` endpoint, which stores the request and emails both
- * the Ringee team and the requester. The team vets the profile and creates
- * the account directly — no meeting is scheduled.
+ * The /request-demo form: the fields and what is wrong with them. Whoever
+ * renders it sends the values; what the review could not verify comes back as
+ * `issues`, each marked on its field.
  */
 export function RequestDemoForm({
   classNames,
-  submitLabel = 'Get free access',
-  notice = 'We review every request personally and only use these details to set up your account — no spam, no sharing with third parties.'
+  submitLabel,
+  notice,
+  issues,
+  error,
+  onSubmit
 }: {
   classNames?: RequestDemoFormClassNames;
-  submitLabel?: string;
-  notice?: string;
-} = {}) {
+  submitLabel: string;
+  notice: string;
+  issues: RequestDemoIssue[];
+  /** Why the request could not be sent. */
+  error?: string;
+  onSubmit: (values: RequestDemoValues) => void;
+}) {
   const input = classNames?.input ?? inputClass;
   const invalid = classNames?.invalid ?? errorInputClass;
-  const [status, setStatus] = useState<'idle' | 'submitting' | 'success'>(
-    'idle'
-  );
-  const [submitError, setSubmitError] = useState<string | null>(null);
   // Detected after mount: `navigator` doesn't exist during SSR, and resolving
   // it in an effect keeps the server and first client render identical.
   const [detectedCountry, setDetectedCountry] = useState<Country | undefined>();
@@ -188,6 +219,7 @@ export function RequestDemoForm({
     register,
     control,
     setValue,
+    setError,
     handleSubmit,
     formState: { errors }
   } = useForm<FormValues>({
@@ -214,62 +246,59 @@ export function RequestDemoForm({
     }
   }, [setValue]);
 
-  const onSubmit = async (values: FormValues) => {
-    setStatus('submitting');
-    setSubmitError(null);
-    try {
-      const res = await fetch(`${API_URL}/demo-requests`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...values,
-          country: detectedCountry,
-          ...marketingAttribution()
-        })
-      });
-      if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
-      setStatus('success');
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('integration') === 'n8n' || params.get('ref') === 'n8n') {
-        captureClientEvent('integration_access_request_submitted', {
-          integration: 'n8n',
-          intent: params.get('interest') === 'agency' ? 'agency' : 'account'
-        });
-      }
-    } catch {
-      setStatus('idle');
-      setSubmitError(
-        'Something went wrong sending your request. Please try again, or email us at edisonpadilla.dev@gmail.com.'
-      );
+  useEffect(() => {
+    if (!issues.length) return;
+    for (const { field, problem } of issues) {
+      const name = ISSUE_FIELD[field];
+      if (name) setError(name, { type: 'review', message: problem });
     }
-  };
+    const [, id] =
+      FIELD_IDS.find(([name]) =>
+        issues.some(({ field }) => ISSUE_FIELD[field] === name)
+      ) ?? [];
+    if (id) document.getElementById(id)?.focus({ preventScroll: true });
+  }, [issues, setError]);
 
-  if (status === 'success') {
-    return (
-      <div className='flex flex-col items-center gap-4 py-10 text-center'>
-        <span className='flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10'>
-          <CheckCircle2
-            className='h-8 w-8 text-emerald-600 dark:text-emerald-400'
-            aria-hidden
-          />
-        </span>
-        <h2 className='text-2xl font-bold tracking-tight'>Request received</h2>
-        <p className='text-muted-foreground max-w-sm text-pretty'>
-          Thanks — we&apos;re reviewing your details. Once approved, we&apos;ll
-          set up your account and email you access, usually within one business
-          day. No meeting needed. A confirmation email is on its way.
-        </p>
-      </div>
-    );
-  }
+  /** What the review asked for on a field it sent back, until it is edited. */
+  const needed = (name: keyof FormValues) =>
+    errors[name]?.type === 'review'
+      ? issues.find(({ field }) => ISSUE_FIELD[field] === name)?.request
+      : undefined;
+  const general = issues.filter(({ field }) => !ISSUE_FIELD[field]);
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className='grid gap-5'>
+    <form
+      onSubmit={handleSubmit((values) =>
+        onSubmit({ ...values, country: detectedCountry })
+      )}
+      noValidate
+      className='grid gap-5'
+    >
+      {error ? (
+        <p
+          role='alert'
+          className='rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-sm text-red-600 dark:text-red-400'
+        >
+          {error}
+        </p>
+      ) : null}
+      {general.map(({ problem, request }) => (
+        <div
+          key={problem}
+          role='alert'
+          className='rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-sm'
+        >
+          <p className='text-red-600 dark:text-red-400'>{problem}</p>
+          <p className='text-muted-foreground'>{request}</p>
+        </div>
+      ))}
+
       <div className='grid gap-5 sm:grid-cols-2'>
         <Field
           label='First name'
           htmlFor='demo-first-name'
           error={errors.firstName?.message}
+          needed={needed('firstName')}
         >
           <input
             id='demo-first-name'
@@ -300,6 +329,7 @@ export function RequestDemoForm({
         label='Work email'
         htmlFor='demo-email'
         error={errors.email?.message}
+        needed={needed('email')}
       >
         <input
           id='demo-email'
@@ -315,6 +345,7 @@ export function RequestDemoForm({
         label='Phone number'
         htmlFor='demo-phone'
         error={errors.phoneNumber?.message}
+        needed={needed('phoneNumber')}
       >
         <Controller
           name='phoneNumber'
@@ -344,14 +375,15 @@ export function RequestDemoForm({
         label='Company website'
         htmlFor='demo-website'
         error={errors.companyWebsite?.message}
-        hint='No website? Your LinkedIn or the social profile you use for work is fine too.'
+        needed={needed('companyWebsite')}
+        hint='Your company’s own site, on the same domain as your work email.'
       >
         <input
           id='demo-website'
           type='text'
           autoComplete='url'
           inputMode='url'
-          placeholder='acme.com or linkedin.com/in/janedoe'
+          placeholder='acme.com'
           className={cn(input, errors.companyWebsite && invalid)}
           {...register('companyWebsite')}
         />
@@ -362,6 +394,7 @@ export function RequestDemoForm({
           label='Number of users'
           htmlFor='demo-users'
           error={errors.numberOfUsers?.message}
+          needed={needed('numberOfUsers')}
         >
           <div className='relative'>
             <select
@@ -437,34 +470,15 @@ export function RequestDemoForm({
         />
       </div>
 
-      {submitError ? (
-        <p
-          role='alert'
-          className='rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-sm text-red-600 dark:text-red-400'
-        >
-          {submitError}
-        </p>
-      ) : null}
-
       <button
         type='submit'
-        disabled={status === 'submitting'}
         className={
           classNames?.submit ??
           'focus-visible:ring-offset-background inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 text-sm font-semibold text-white shadow-lg shadow-emerald-700/20 transition-all hover:bg-emerald-700/90 hover:shadow-xl hover:shadow-emerald-700/30 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60'
         }
       >
-        {status === 'submitting' ? (
-          <>
-            <Loader2 className='h-4 w-4 animate-spin' aria-hidden />
-            Sending…
-          </>
-        ) : (
-          <>
-            {submitLabel}
-            <ArrowRight className='h-4 w-4' aria-hidden />
-          </>
-        )}
+        {submitLabel}
+        <ArrowRight className='h-4 w-4' aria-hidden />
       </button>
 
       <p className='text-muted-foreground text-center text-xs text-pretty'>

@@ -43,6 +43,15 @@ export interface DemoRequestReview {
   model: string | null;
 }
 
+/** What the form can tell the requester once their request was looked at. */
+export type DemoRequestOutcome =
+  /** Their account exists and its credentials are in their inbox. */
+  | { outcome: "account_created" }
+  /** Something could not be verified: what, and what to send instead. */
+  | { outcome: "needs_info"; issues: ProfileIssue[] }
+  /** Nothing for them to do here: the answer comes by email. */
+  | { outcome: "pending" };
+
 /** What the AI review answered, once read and cleaned. */
 export interface ModelVerdict {
   decision: "approve" | "needs_info";
@@ -58,6 +67,9 @@ const FALLBACK_ISSUE: ProfileIssue = {
   request:
     "A short description of your company, its website, and how you plan to use Ringee.",
 };
+
+/** The requester may be waiting on the form: past this, it is an outage. */
+const MODEL_TIMEOUT_MS = 30_000;
 
 const MAX_MODEL_ISSUES = 6;
 const MAX_ISSUE_TEXT = 280;
@@ -136,13 +148,15 @@ links. Write in English.`;
 /**
  * Reviews every demo request (LIFE-004) and acts on the verdict: a profile
  * that verifies itself gets its account and credentials; any other is asked,
- * by email, for what could not be verified. Both emails copy the team, who
- * take over from the requester's reply. What automation cannot finish goes to
- * the team as `manual_review`.
+ * by email, for what could not be verified. The team learns of both, and takes
+ * over from the requester's reply. What automation cannot finish goes to the
+ * team as `manual_review`.
  *
- * Runs in a Temporal activity, so it is retried. Every step is guarded by the
- * request's own state: a retry resumes where the last attempt stopped, and no
- * account or email is produced twice.
+ * Runs while the requester waits on the form, and in a Temporal activity when
+ * that attempt could not finish. Every step is guarded by the request's own
+ * state: a retry resumes where the last attempt stopped, and no account or
+ * email is produced twice. Two attempts must not overlap, though: both would
+ * reach for the same login.
  */
 @Injectable()
 export class DemoRequestReviewService {
@@ -156,7 +170,15 @@ export class DemoRequestReviewService {
     private readonly accounts: AccountProvisioningService,
   ) {}
 
-  async review(demoRequestId: string): Promise<void> {
+  /**
+   * `emailDetails: false` leaves out the email asking for details, for a
+   * correction: the form shows what is still missing, and the email went out
+   * for the request it corrects.
+   */
+  async review(
+    demoRequestId: string,
+    { emailDetails = true }: { emailDetails?: boolean } = {},
+  ): Promise<void> {
     let request = await this.requests.findById(demoRequestId);
     if (!request) {
       this.logger.warn(`Demo request ${demoRequestId} no longer exists`);
@@ -178,13 +200,14 @@ export class DemoRequestReviewService {
       if (!request) return;
     }
 
-    // The outcome email went out; there is nothing left to do.
+    // The requester has their outcome; there is nothing left to do.
     if (request.notifiedAt) return;
 
     if (request.status === "approved" || request.status === "account_created") {
       await this.openAccount(request);
     } else if (request.status === "needs_info") {
-      await this.askForDetails(request);
+      if (emailDetails) await this.askForDetails(request);
+      await this.requests.markNotified(request.id);
     } else if (request.status === "manual_review") {
       // An earlier attempt handed it over but could not tell the team.
       await this.alertTeam(request);
@@ -242,6 +265,7 @@ export class DemoRequestReviewService {
         messages: [{ role: "user", content: describeRequest(request, checks) }],
         tools: [REVIEW_TOOL],
         toolChoice: "required",
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       }),
     );
     return parseModelVerdict(args, usage?.model ?? null);
@@ -281,10 +305,9 @@ export class DemoRequestReviewService {
   }
 
   private async askForDetails(request: DemoRequest): Promise<void> {
-    const issues = storedReview(request.review)?.issues ?? [];
     const { subject, html } = buildDetailsRequestEmail(
       request,
-      issues.length ? issues : [FALLBACK_ISSUE],
+      issuesOf(request),
     );
     const sent = await this.send(
       request.email,
@@ -297,7 +320,6 @@ export class DemoRequestReviewService {
         `The details request for demo request ${request.id} was not accepted`,
       );
     }
-    await this.requests.markNotified(request.id);
     this.logger.log(`Demo request ${request.id}: details requested`);
   }
 
@@ -344,6 +366,21 @@ export class DemoRequestReviewService {
       .catch((error: Error) => ({ error }));
     return wasEmailAccepted(result);
   }
+}
+
+/**
+ * Where a request stands, as the form shows it. An account is ready only once
+ * its credentials were delivered: until then a retry replaces the password,
+ * which would sign out somebody already inside.
+ */
+export function outcomeOf(request: DemoRequest): DemoRequestOutcome {
+  if (request.status === "account_created" && request.notifiedAt) {
+    return { outcome: "account_created" };
+  }
+  if (request.status === "needs_info") {
+    return { outcome: "needs_info", issues: issuesOf(request) };
+  }
+  return { outcome: "pending" };
 }
 
 /**
@@ -485,6 +522,12 @@ async function collectToolCall(
     else if (event.type === "error") throw new Error(event.error);
   }
   return { args, usage };
+}
+
+/** What a request in `needs_info` was asked for. */
+function issuesOf(request: DemoRequest): ProfileIssue[] {
+  const issues = storedReview(request.review)?.issues ?? [];
+  return issues.length ? issues : [FALLBACK_ISSUE];
 }
 
 /** The stored review, read back defensively — it is JSON from the database. */

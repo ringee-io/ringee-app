@@ -63,7 +63,7 @@
     "lede": "Call from your browser or set up an AI voice agent to call for you. See every outcome in the same call history.",
     "request": "Request access",
     "demo": "Watch demo",
-    "fine": "Access by email after approval."
+    "fine": "Instant access once your details check out."
   },
   "tour": {
     "start": "Start interactive tour",
@@ -491,7 +491,7 @@
     "install": "Do I need to install anything?",
     "installAnswer": "You can call from your browser. There’s also a Chrome extension and mobile apps.",
     "access": "When do I get access?",
-    "accessAnswer": "We review every request. If we approve it, we email you access, usually within one business day. You don’t need to book a sales call.",
+    "accessAnswer": "Usually right away. We check your details when you send the form, and your work email has to match your company’s website. If everything is in order, we create your account and you sign in with a code sent to your email. If something needs a closer look, we email you, usually within one business day. You don’t need to book a sales call.",
     "definition": "What is Ringee?",
     "definitionAnswer": "Ringee is an open-source sales dialer and AI voice agent platform. Reps call from the browser with a power dialer. AI voice agents call leads, book and confirm meetings. Organization costs ${price}/month for unlimited users, plus usage.",
     "powerDialer": "Is Ringee a power dialer?",
@@ -505,7 +505,7 @@
     "title": "Make your next call with Ringee",
     "text": "Start on your own or invite your team. One subscription covers your whole organization.",
     "request": "Request access",
-    "fine": "We review your request. If it’s approved, you’ll get access by email."
+    "fine": "We check your details on the spot. If they’re in order, you’re in."
   },
   "footer": {
     "product": "Product",
@@ -552,26 +552,68 @@
   "request": {
     "meta": {
       "title": "Request access — Ringee",
-      "description": "Request your Ringee account. We review every request and email you access, usually within one business day. No sales call to book."
+      "description": "Request your Ringee account. We check your details on the spot and, if they’re in order, you’re in right away. No sales call to book."
     },
     "eyebrow": "Request access",
     "title": "Your Ringee account,",
     "accent": "without a sales call.",
-    "lede": "Tell us a little about your team. We review every request, set up your account and email you access, usually within one business day.",
+    "lede": "Tell us a little about your team. We check your details on the spot and, if they’re in order, you go straight into Ringee.",
     "next": "What happens next",
-    "review": "We review your request",
-    "reviewText": "Use your work email. When its domain matches your company’s website, the review is fastest.",
-    "email": "Your access arrives by email",
-    "emailText": "If we approve it, we create your login and email it to you. If something can’t be verified, we tell you what to send.",
+    "review": "We check your details on the spot",
+    "reviewText": "Use your work email and your company’s website: they have to be on the same domain.",
+    "email": "You confirm your email",
+    "emailText": "We send you a 6-digit code to get in, and your sign-in details for later. If something doesn’t match, the form tells you what to correct.",
     "call": "Make your first call",
     "callText": "From your browser, the Chrome extension or the mobile apps. Invite your team when you’re ready.",
     "formTitle": "Tell us about your team",
     "formNote": "All fields are required.",
     "submit": "Request access",
     "notice": "We use these details only to review your request and set up your account. No spam.",
-    "closingTitle": "We’ll answer either way",
-    "closingText": "Send the form and we’ll email you your access, or what we need to approve it.",
-    "back": "Back to the form"
+    "closingTitle": "You’ll know where you stand",
+    "closingText": "Send the form and it tells you, right there, whether you’re in or what to correct.",
+    "back": "Back to the form",
+    "fix": {
+      "title": "We couldn’t verify everything",
+      "text": "Correct what’s marked and send it again. If you can’t, reply to the email we sent you."
+    },
+    "failed": "We couldn’t send your request. Try again, or email us at {email}.",
+    "tooMany": "That’s a lot of requests in a short time. Try again in an hour, or email us at {email}.",
+    "checking": {
+      "title": "Checking your details",
+      "text": "This usually takes a few seconds.",
+      "long": "Still on it. A little longer than usual.",
+      "name": "Name",
+      "email": "Work email",
+      "website": "Company website",
+      "phone": "Phone number",
+      "done": "Everything checks out",
+      "doneText": "Your account is ready.",
+      "fix": "Almost there",
+      "fixText": "There’s something to correct."
+    },
+    "code": {
+      "title": "Check your email",
+      "sending": "Sending a code to <b>{email}</b>",
+      "text": "Enter the code we sent to <b>{email}</b>",
+      "account": "Your account is ready: <b>{email}</b>",
+      "label": "6-digit code",
+      "wrong": "That code isn’t right. Check it and try again.",
+      "expired": "That code no longer works. Ask for a new one.",
+      "unchecked": "We couldn’t check the code. Try again.",
+      "unsent": "We couldn’t send the code. Try again in a moment.",
+      "resend": "Send a new code",
+      "resendIn": "Send a new code in {seconds} s",
+      "password": "We also emailed your sign-in details. <a>Use your password</a>",
+      "change": "Use another email",
+      "signedIn": "This browser is already signed in to another Ringee account. Sign out there first, or open Ringee with it.",
+      "open": "Open Ringee"
+    },
+    "opening": "Opening Ringee",
+    "pending": {
+      "title": "We’re finishing your review",
+      "text": "It needs a little more time. We’ll email you at <b>{email}</b>, usually within one business day.",
+      "signIn": "Already have an account? <a>Sign in</a>"
+    }
   },
   "reviews": {
     "eyebrow": "Wall of love",

@@ -1,3 +1,4 @@
+import type { DemoRequestOutcome } from "./demo-request-review.service";
 import type { ProfileField, ProfileIssue } from "./profile-checks";
 
 /**
@@ -18,6 +19,15 @@ export interface DemoRequestDetails {
   country?: string | null;
 }
 
+/** How far the review had got when the team is told about a request. */
+export type DemoRequestProgress =
+  /** Decided while the requester waited. */
+  | "reviewed"
+  /** It could not finish there; the worker is on it. */
+  | "retrying"
+  /** Nothing is working on it. */
+  | "stopped";
+
 const FIELD_LABELS: Record<ProfileField, string> = {
   name: "Name",
   email: "Work email",
@@ -29,6 +39,46 @@ const FIELD_LABELS: Record<ProfileField, string> = {
 
 const SHELL_STYLE =
   "font-family: -apple-system, Segoe UI, Roboto, sans-serif; color: #171717; line-height: 1.5;";
+
+/** Tells the team about a new request: who, and where it stands. */
+export function buildTeamEmail(
+  request: DemoRequestDetails,
+  answer: DemoRequestOutcome,
+  progress: DemoRequestProgress,
+): { subject: string; html: string } {
+  const fullName = `${request.firstName} ${request.lastName}`.trim();
+  const html = `
+    <div style="${SHELL_STYLE}">
+      <h2 style="margin: 0 0 12px;">New demo request</h2>
+      <p>${escapeHtml(fullName)} requested a Ringee demo from the marketing site.</p>
+      ${whereItStands(answer, progress)}
+      ${detailsTable(request)}
+      <p style="margin-top: 16px; color: #737373;">
+        Reply to this email to reach them directly.
+      </p>
+    </div>
+  `;
+
+  return { subject: `New demo request — ${fullName}`, html };
+}
+
+function whereItStands(
+  answer: DemoRequestOutcome,
+  progress: DemoRequestProgress,
+): string {
+  if (progress === "stopped") {
+    return "<p>The automatic review could not run. Vet the profile and create their account from the backoffice (New account).</p>";
+  }
+  if (answer.outcome === "account_created") {
+    return "<p>Their profile checked out while they waited: the account is created and its credentials are in their inbox.</p>";
+  }
+  if (answer.outcome === "needs_info") {
+    return `<p>Not approved yet. The form asked them to correct this:</p>${issueList(answer.issues)}`;
+  }
+  return progress === "retrying"
+    ? "<p>The automatic review could not finish while they waited, so it is being retried. You will be told the outcome: their account, or the details they are asked for.</p>"
+    : "<p>It needs your review. A separate email says why.</p>";
+}
 
 /**
  * Asks the requester for what the review could not verify (LIFE-004): each
@@ -109,16 +159,7 @@ export function buildManualReviewEmail(
     : "";
   const verdict = review
     ? `<p style="margin: 16px 0 4px;"><strong>Automatic review:</strong> ${escapeHtml(review.summary)}</p>
-       ${
-         review.issues.length
-           ? `<ul style="padding-left: 20px; margin-top: 4px;">${review.issues
-               .map(
-                 (issue) =>
-                   `<li>${FIELD_LABELS[issue.field]}: ${escapeHtml(issue.problem)}</li>`,
-               )
-               .join("")}</ul>`
-           : ""
-       }`
+       ${review.issues.length ? issueList(review.issues) : ""}`
     : "";
 
   const html = `
@@ -144,6 +185,16 @@ export function buildManualReviewEmail(
     subject: `Demo request needs manual review — ${fullName}`,
     html,
   };
+}
+
+function issueList(issues: ProfileIssue[]): string {
+  const items = issues
+    .map(
+      (issue) =>
+        `<li>${FIELD_LABELS[issue.field]}: ${escapeHtml(issue.problem)}</li>`,
+    )
+    .join("");
+  return `<ul style="padding-left: 20px; margin-top: 4px;">${items}</ul>`;
 }
 
 export function detailsTable(data: DemoRequestDetails): string {

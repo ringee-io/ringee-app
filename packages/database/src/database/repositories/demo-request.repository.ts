@@ -15,29 +15,49 @@ export interface CreateDemoRequestData {
   acquisitionChannel?: string | null;
 }
 
+/** Whether a submission was stored, and what the same email had sent before. */
+export interface DemoRequestIntake {
+  /** The stored request; null when it was not admitted. */
+  created: DemoRequest | null;
+  /** This email's earlier requests in the window, newest first. */
+  recent: DemoRequest[];
+}
+
 /**
  * Every move of a request's review is a compare-and-set on the state it moves
- * from, so the review workflow's retries and the team acting by hand cannot
- * overwrite each other (LIFE-004). Each returns whether this call made it.
+ * from, so the review's retries and the team acting by hand cannot overwrite
+ * each other (LIFE-004). Each returns whether this call made it.
  */
 @Injectable()
 export class DemoRequestRepository {
   constructor(private prisma: PrismaService) {}
 
-  create(data: CreateDemoRequestData): Promise<DemoRequest> {
-    return this.prisma.demoRequest.create({ data });
+  /**
+   * Store a submission when `admit` accepts what the same email sent since
+   * `since`. The look and the insert hold a lock on the email, so two
+   * submissions sent together are judged one after the other and cannot both
+   * get in on the same reading.
+   */
+  async createIfAdmitted(
+    data: CreateDemoRequestData,
+    since: Date,
+    admit: (recent: DemoRequest[]) => boolean,
+  ): Promise<DemoRequestIntake> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`demo-request:${data.email}`}, 0))`;
+      const recent = await tx.demoRequest.findMany({
+        where: { email: data.email, createdAt: { gte: since } },
+        orderBy: { createdAt: "desc" },
+      });
+      const created = admit(recent)
+        ? await tx.demoRequest.create({ data })
+        : null;
+      return { created, recent };
+    });
   }
 
   findById(id: string): Promise<DemoRequest | null> {
     return this.prisma.demoRequest.findUnique({ where: { id } });
-  }
-
-  /** Most recent request from this email since `since`, used to rate-limit. */
-  findRecentByEmail(email: string, since: Date): Promise<DemoRequest | null> {
-    return this.prisma.demoRequest.findFirst({
-      where: { email, createdAt: { gte: since } },
-      orderBy: { createdAt: "desc" },
-    });
   }
 
   /** The newest request from this email that has no login yet. */
@@ -94,7 +114,7 @@ export class DemoRequestRepository {
     return count === 1;
   }
 
-  /** The outcome email was accepted — it is never sent again. */
+  /** The outcome reached the requester — it is never sent again. */
   async markNotified(id: string): Promise<boolean> {
     const { count } = await this.prisma.demoRequest.updateMany({
       where: { id, notifiedAt: null },

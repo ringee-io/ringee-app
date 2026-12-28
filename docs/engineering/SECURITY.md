@@ -60,9 +60,17 @@ allowed. If you cannot, do not add it.
 The demo-request form is the one public route that can end in an account
 (`LIFE-004`). What authorizes that account is not the form, and not the AI
 review — it reads text the requester controls and may only refuse — but the
-automatic checks: the credentials are emailed to a mailbox at the company's
-own live website, so only someone who controls that company's email can use
-them.
+automatic checks and the mailbox they tie it to: its credentials and its
+sign-in code are emailed to an address at the company's own live website, so
+only someone who controls that company's email can use them. Never answer the
+form with a session, a sign-in token or the password, however sound the profile
+looks: anyone can type somebody else's company. These accounts owe no phone
+verification (`LIFE-005`), so the mailbox is the only proof there is.
+
+The review opens a website the visitor chose, in the process that is answering
+calls. The website and the AI have a deadline, what is read is capped, and the
+page is searched with plain searches: a pattern that backtracks lets one page
+stop the process (`pageTitle`, `htmlToText`).
 
 ## Signature verification
 
@@ -127,6 +135,11 @@ Railway's `X-Real-IP` when the API runs there, `req.ip` otherwise. Behind a
 proxy nobody declared, `req.ip` is the proxy, so a limit keyed on it puts every
 client in one bucket. The Stripe limiter and the public SSE limiter
 (`SseRateLimitGuard`) share it; a new limiter does too.
+
+A guard that only paces (`ClientRateLimitGuard`, `SseRateLimitGuard`,
+`PublicApiRateLimitGuard`) lets requests through while Redis is down. It admits
+nobody: something else on the route proves the caller, or, on the demo-request
+form, what the request can lead to. A guard that authorizes fails closed.
 
 ## Proofs that are not a session
 

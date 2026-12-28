@@ -24,7 +24,10 @@ Use the existing clients — do not hand-roll `fetch` with an auth header.
 - Errors surface as `ApiError` with `status` and `data`. Handle `402`
   (out of credit) and `409` (already on a call) explicitly on dial surfaces.
 - `ClerkProvider` wraps only the authenticated route groups
-  (`ClerkAppProvider`); the root `<Toaster />` sits outside it. Content
+  (`ClerkAppProvider`), plus the code step of `/request-demo`, which is loaded
+  once an account exists (`landing-v2/confirm-email.tsx`): never import it
+  statically, or Clerk lands on a marketing page. The root `<Toaster />` sits
+  outside it. Content
   rendered through `toast.custom` must not call a Clerk hook — `useApi()`
   included — or the whole app crashes the moment the toast shows. Build the
   client in the dashboard tree and pass it in (`useIncomingCallToasts`).

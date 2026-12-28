@@ -2895,10 +2895,10 @@ resurrect revoked integration tokens.
 
 ### LIFE-004 — A demo request gets an account on its own only when its profile verifies itself
 
-Sign-up is closed; `/request-demo` is the way in. Every request is reviewed in
-a Temporal workflow (`reviewDemoRequestWorkflow`): automatic checks first, then
-an AI verdict. The account is created automatically only when **all** of these
-hold:
+Sign-up is closed; `/request-demo` is the way in. Every request is reviewed
+while its visitor waits on the form, inside the API request that sends it
+(`DemoRequestService.createRequest`): automatic checks first, then an AI
+verdict. The account is created automatically only when **all** of these hold:
 
 - the email is not at a personal or temporary provider — the maintained lists
   of `free-email-domains` and `disposable-email-domains-js`, checked against
@@ -2913,27 +2913,57 @@ hold:
 
 A failed check can never be overridden by the AI. The AI reads text the
 requester wrote and their website, so it is told that all of it is untrusted,
-and the checks are what make an automatic account safe: its credentials go to
-a mailbox at the company's own live website.
+and the checks are what make an automatic account safe: what opens it goes to a
+mailbox at the company's own live website.
 
-Any other request is emailed what could not be verified and what to send; the
-team takes over from the reply. Both outcome emails copy
-`edison@getringee.com`. A request automation cannot finish — the AI
-unavailable with no check failing, an email that already has a login, retries
-exhausted, the workflow unable to start — becomes `manual_review` and the team
-is emailed why. That alert is recorded apart from the hand-over
-(`teamNotifiedAt`) and retried until the email provider accepts it. The
-requester keeps the usual confirmation email either way.
+**The review never signs anybody in.** Anyone can type somebody else's email
+and company, so an approved request is only told that its account exists. The
+session is opened by Clerk with a 6-digit code emailed to that address, typed
+on the same page, and the visitor lands on the Call page. The form is answered
+with one of these:
+
+- `account_created` — once the credentials email was accepted. Until then a
+  retry replaces the password and ends the login's sessions, so the account is
+  not offered yet.
+- `needs_info` — each problem on the field it concerns, to correct and send
+  again. The same list is emailed once, and the team takes over from the reply;
+  a correction is answered on the form only.
+- `pending` — the answer comes by email, and only then does the requester get
+  the "we are reviewing it" confirmation.
+
+An email is reviewed once an hour, plus four corrections while its last request
+is missing something; the look and the insert hold a lock on the email
+(`createIfAdmitted`), and a repeat gets the first one's answer. A client address
+may send thirty requests an hour (`DemoRequestRateLimitGuard`), and an API
+instance, which is also answering calls, runs three reviews at a time.
+
+The workflow (`reviewDemoRequestWorkflow`) is the way back from a failure. It
+takes at once a review that could not finish: the AI or the email provider down,
+a fourth one at a time. It also looks at every request again an hour after it
+arrived (`revisitDemoRequest`), because an API that stops in the middle of a
+review runs no handler: a finished request needs nothing, and one cut short
+resumes from its state. Two reviews of one request must never overlap, as both
+would reach for the same login. In the worker they cannot: a request has a single
+run, left waiting for that hour and brought forward when a review is handed over.
+Against the API, an hour is past any review still running there.
+
+A request automation cannot finish — the AI unavailable with no check failing,
+an email that already has a login, retries exhausted, the workflow unable to
+start — becomes `manual_review` and the team is emailed why. That alert is
+recorded apart from the hand-over (`teamNotifiedAt`) and retried until the email
+provider accepts it.
 
 - **States:** `received → approved → account_created`,
   `received → needs_info`, and `manual_review` from any state whose outcome
-  email has not gone out. Every move is a compare-and-set, and the outcome
-  email is sent once (`notifiedAt`), so the workflow's retries resume rather
-  than repeat.
+  has not reached the requester. Every move is a compare-and-set, and the
+  outcome is delivered once (`notifiedAt`), so a retry resumes rather than
+  repeats. A correction is a new request, never the old one reopened.
 - Requests stored before 2026-10-10 are `manual_review`.
 - **Source of truth:** `packages/services/src/services/demo-requests/`
-  (`DemoRequestReviewService`, `profile-checks.ts`, + specs),
-  `DemoRequestRepository`
+  (`DemoRequestService`, `DemoRequestReviewService`, `profile-checks.ts`, and
+  their specs), `DemoRequestRepository`; the form and the code in
+  `apps/frontend/src/features/marketing/landing-v2/` (`request-access.tsx`,
+  `confirm-email.tsx`)
 - **Risk if violated:** accounts — and the first-list gift (`BILL-022`) —
   handed to identities nobody verified; or a requester never told anything.
 
@@ -2943,8 +2973,14 @@ requester keeps the usual confirmation email either way.
 (first name, last name, email) or for an approved demo request — with a
 16-character password from a cryptographic source, and emails it to the person
 with `edison@getringee.com` in cc. The backoffice sees the password only when
-that email could not be sent, so it can be handed over by hand. Phone
-verification at first sign-in still applies (`phoneRequired`).
+that email could not be sent, so it can be handed over by hand.
+
+Phone verification at first sign-in (`phoneRequired`) still applies to a login
+made from the backoffice. One made for an approved demo request has not owed it
+since 2026-12-28: only the company's own mailbox opens that account. The waiver
+is written in the login's private metadata and read once, by whichever path
+creates the Ringee user (`LIFE-001`); from then on the requirement is staff's to
+change.
 
 - A demo request's login is made at most once: the request records
   `clerkUserId`, and the Clerk user carries `provisionedBy` / `demoRequestId`

@@ -63,7 +63,7 @@
     "lede": "Llama desde el navegador o configura un agente de voz con IA para que llame por ti. Consulta cada resultado en el mismo historial de llamadas.",
     "request": "Solicitar acceso",
     "demo": "Ver la demo",
-    "fine": "Recibe el acceso por correo tras la aprobación."
+    "fine": "Acceso inmediato si tus datos están en orden."
   },
   "tour": {
     "start": "Iniciar recorrido interactivo",
@@ -491,7 +491,7 @@
     "install": "¿Necesito instalar algo?",
     "installAnswer": "Puedes llamar desde el navegador. También hay una extensión de Chrome y aplicaciones móviles.",
     "access": "¿Cuándo recibo acceso?",
-    "accessAnswer": "Revisamos cada solicitud. Si la aprobamos, te enviamos el acceso por correo, normalmente en un día hábil. Puedes solicitarlo sin agendar una llamada comercial.",
+    "accessAnswer": "Normalmente, al momento. Comprobamos tus datos cuando envías el formulario, y tu correo de trabajo tiene que coincidir con la web de tu empresa. Si todo está en orden, creamos tu cuenta y entras con un código que te llega por correo. Si hay algo que revisar con calma, te escribimos, normalmente en un día hábil. No necesitas agendar una llamada comercial.",
     "definition": "¿Qué es Ringee?",
     "definitionAnswer": "Ringee es una plataforma de código abierto con marcador de ventas y agentes de voz con IA. Tu equipo llama desde el navegador. Los agentes llaman a prospectos, agendan reuniones y las confirman. Organization cuesta ${price} al mes por usuarios ilimitados, más consumo.",
     "powerDialer": "¿Ringee tiene power dialer?",
@@ -505,7 +505,7 @@
     "title": "Haz tu próxima llamada desde Ringee",
     "text": "Empieza por tu cuenta o invita a tu equipo. Una suscripción cubre a toda tu organización.",
     "request": "Solicitar acceso",
-    "fine": "Revisamos tu solicitud. Si la aprobamos, recibirás el acceso por correo."
+    "fine": "Comprobamos tus datos al momento. Si están en orden, entras."
   },
   "footer": {
     "product": "Producto",
@@ -552,26 +552,68 @@
   "request": {
     "meta": {
       "title": "Solicita acceso — Ringee",
-      "description": "Solicita tu cuenta de Ringee. Revisamos cada solicitud y te enviamos el acceso por correo, normalmente en un día hábil. Puedes solicitarlo sin una llamada comercial."
+      "description": "Solicita tu cuenta de Ringee. Comprobamos tus datos al momento y, si están en orden, entras enseguida. Sin llamada comercial."
     },
     "eyebrow": "Solicitar acceso",
     "title": "Tu cuenta de Ringee",
     "accent": "sin una llamada comercial.",
-    "lede": "Cuéntanos un poco sobre tu equipo. Revisamos cada solicitud, preparamos tu cuenta y te enviamos el acceso por correo, normalmente en un día hábil.",
+    "lede": "Cuéntanos un poco sobre tu equipo. Comprobamos tus datos al momento y, si están en orden, entras directo a Ringee.",
     "next": "Qué pasa después",
-    "review": "Revisamos tu solicitud",
-    "reviewText": "Usa tu correo de trabajo. La revisión es más rápida si su dominio coincide con la web de tu empresa.",
-    "email": "Recibes el acceso por correo",
-    "emailText": "Si aprobamos la solicitud, creamos tu cuenta y te enviamos el acceso por correo. Si nos falta algún dato para verificarla, te diremos qué enviar.",
+    "review": "Comprobamos tus datos al momento",
+    "reviewText": "Usa tu correo de trabajo y la web de tu empresa: tienen que ser del mismo dominio.",
+    "email": "Confirmas tu correo",
+    "emailText": "Te enviamos un código de 6 dígitos para entrar y tus datos de acceso para después. Si algo no coincide, el formulario te dice qué corregir.",
     "call": "Haz tu primera llamada",
     "callText": "Llama desde el navegador, la extensión de Chrome o las aplicaciones móviles. Invita a tu equipo cuando quieras.",
     "formTitle": "Cuéntanos sobre tu equipo",
     "formNote": "Todos los campos son obligatorios.",
     "submit": "Solicitar acceso",
     "notice": "Usamos estos datos para revisar tu solicitud y preparar tu cuenta. No enviamos correo no deseado.",
-    "closingTitle": "Te responderemos por correo",
-    "closingText": "Envía el formulario y recibirás el acceso o te diremos qué información necesitamos para aprobarlo.",
-    "back": "Volver al formulario"
+    "closingTitle": "Sabrás la respuesta al momento",
+    "closingText": "Envía el formulario y ahí mismo te dirá si ya estás dentro o qué debes corregir.",
+    "back": "Volver al formulario",
+    "fix": {
+      "title": "No pudimos verificarlo todo",
+      "text": "Corrige lo marcado y envíalo de nuevo. Si no puedes, responde al correo que te enviamos."
+    },
+    "failed": "No pudimos enviar tu solicitud. Inténtalo de nuevo o escríbenos a {email}.",
+    "tooMany": "Son muchas solicitudes en poco tiempo. Inténtalo en una hora o escríbenos a {email}.",
+    "checking": {
+      "title": "Comprobando tus datos",
+      "text": "Suele tardar unos segundos.",
+      "long": "Seguimos en ello. Tarda más de lo normal.",
+      "name": "Nombre",
+      "email": "Correo de trabajo",
+      "website": "Web de la empresa",
+      "phone": "Teléfono",
+      "done": "Todo está en orden",
+      "doneText": "Tu cuenta está lista.",
+      "fix": "Ya casi está",
+      "fixText": "Hay algo que corregir."
+    },
+    "code": {
+      "title": "Revisa tu correo",
+      "sending": "Enviando un código a <b>{email}</b>",
+      "text": "Escribe el código que enviamos a <b>{email}</b>",
+      "account": "Tu cuenta está lista: <b>{email}</b>",
+      "label": "Código de 6 dígitos",
+      "wrong": "Ese código no es correcto. Revísalo e inténtalo de nuevo.",
+      "expired": "Ese código ya no sirve. Pide uno nuevo.",
+      "unchecked": "No pudimos comprobar el código. Inténtalo de nuevo.",
+      "unsent": "No pudimos enviar el código. Inténtalo de nuevo en un momento.",
+      "resend": "Enviar un código nuevo",
+      "resendIn": "Enviar un código nuevo en {seconds} s",
+      "password": "También te enviamos tus datos de acceso. <a>Usar contraseña</a>",
+      "change": "Usar otro correo",
+      "signedIn": "Este navegador ya tiene abierta otra cuenta de Ringee. Cierra sesión en ella primero, o abre Ringee con esa cuenta.",
+      "open": "Abrir Ringee"
+    },
+    "opening": "Abriendo Ringee",
+    "pending": {
+      "title": "Estamos terminando tu revisión",
+      "text": "Necesita un poco más de tiempo. Te escribiremos a <b>{email}</b>, normalmente en un día hábil.",
+      "signIn": "¿Ya tienes una cuenta? <a>Inicia sesión</a>"
+    }
   },
   "reviews": {
     "eyebrow": "Opiniones de clientes",

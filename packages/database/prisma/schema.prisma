@@ -431,7 +431,8 @@ model User {
   phoneNumber           String?   @unique @db.VarChar(32)
   phoneVerified         Boolean   @default(false)
   // Per-user onboarding requirement. Super admins can waive it when Clerk
-  // cannot deliver an SMS to the user's country.
+  // cannot deliver an SMS to the user's country, and an account opened from an
+  // approved demo request never owes it (LIFE-005).
   phoneRequired         Boolean   @default(true)
   encryptionKey         String?   @db.Text
 
@@ -580,7 +581,8 @@ model DemoRequest {
   clerkUserId        String?
   accountCreatedAt   DateTime?
   /// When the outcome reached the requester: its email (credentials, or the
-  /// request for details) was accepted, or staff created the login themselves.
+  /// request for details) was accepted, the form showed a correction what is
+  /// still missing, or staff created the login themselves.
   notifiedAt         DateTime?
   createdAt          DateTime          @default(now())
 
