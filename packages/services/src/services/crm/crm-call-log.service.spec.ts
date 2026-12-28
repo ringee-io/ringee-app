@@ -341,6 +341,75 @@ describe("CrmCallLogService — a first call to someone the CRM lacks", () => {
   });
 });
 
+describe("CrmCallLogService.manualRetry", () => {
+  for (const [status, queued] of [
+    ["failed", true],
+    ["needs_resolution", true],
+    ["in_progress", false],
+    ["done", false],
+  ] as const)
+    it(`${queued ? "queues" : "leaves alone"} a call log that is ${status}`, async () => {
+      const row = {
+        id: "sync-1",
+        callId: call.id,
+        connectionId: "conn-1",
+        provider: "hubspot",
+        status: status as string,
+      };
+      const events: AnyRecord[] = [];
+      const service = new CrmCallLogService(
+        {
+          findById: async () => connection,
+          assertAccess: async () => undefined,
+        } as never,
+        {} as never,
+        {
+          findById: async () => ({ ...row }),
+          markStatus: async (_id: string, next: string) => {
+            row.status = next;
+          },
+          mergeSnapshot: async (
+            _id: string,
+            _patch: AnyRecord,
+            statuses: string[],
+            options: {
+              nextStatus: string;
+              afterMerge: (merged: AnyRecord, tx: unknown) => Promise<void>;
+            },
+          ) => {
+            if (!statuses.includes(row.status)) return null;
+            row.status = options.nextStatus;
+            await options.afterMerge(row, "tx");
+            return row;
+          },
+        } as never,
+        {
+          enqueue: async (event: AnyRecord) => {
+            events.push(event);
+          },
+        } as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+      );
+
+      await service.manualRetry(
+        { userId: "u-ana", organizationId: "org-1" },
+        row.id,
+      );
+
+      assert.equal(row.status, queued ? "pending" : status);
+      assert.deepEqual(
+        events.map((event) => event.kind),
+        queued ? ["call.log"] : [],
+      );
+    });
+});
+
 describe("CrmSyncService call log push", () => {
   it("follows up before settling so a failed settlement never replays the call", async () => {
     const steps: string[] = [];

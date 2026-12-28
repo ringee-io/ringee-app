@@ -351,7 +351,8 @@ establish where an earlier export landed.
 
 noCRM person imports checkpoint the next lead offset after processing each
 page, including partial pages returned when the daily quota runs out. A later
-pass resumes there. Phone lookup narrows the collection to possible matches
+pass resumes there. People that could not be saved are queued as
+`record.refresh` before the checkpoint moves past them. Phone lookup narrows the collection to possible matches
 using the lead descriptions, then checks the typed phone and mobile fields.
 
 **Per-connection capabilities.** A provider's `capabilities` constant says what

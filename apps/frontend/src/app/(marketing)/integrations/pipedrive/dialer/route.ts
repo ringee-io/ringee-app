@@ -5,7 +5,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 
 export const dynamic = 'force-dynamic';
 
-const DEFAULT_API = 'https://api.ringee.io';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api';
 const NO_STORE = {
   'Cache-Control': 'no-store',
   'Referrer-Policy': 'no-referrer'
@@ -13,7 +13,7 @@ const NO_STORE = {
 
 export async function GET(request: NextRequest) {
   const t = await getTranslations('crm.pipedriveDialer');
-  const api = new URL(process.env.NEXT_PUBLIC_API_URL || DEFAULT_API).origin;
+  const api = new URL(API_URL).origin;
   const { searchParams } = request.nextUrl;
   const token = searchParams.get('token');
   const companyId = searchParams.get('companyId');

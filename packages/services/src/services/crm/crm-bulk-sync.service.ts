@@ -1,5 +1,9 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { CrmConnection, CrmConnectionRepository } from "@ringee/database";
+import {
+  CrmConnection,
+  CrmConnectionRepository,
+  CrmOutboxRepository,
+} from "@ringee/database";
 import {
   CrmProviderRegistry,
   OwnershipContext,
@@ -27,6 +31,7 @@ export class CrmBulkSyncService {
     private readonly connectionService: CrmConnectionService,
     private readonly contactSync: CrmContactSyncService,
     private readonly companySync: CrmCompanySyncService,
+    private readonly outbox: CrmOutboxRepository,
   ) {}
 
   async syncAllActiveConnections(): Promise<void> {
@@ -160,6 +165,7 @@ export class CrmBulkSyncService {
         `BulkSync: syncing contacts for connection ${connection.id}`,
       );
       const resumable = connection.provider === "nocrm";
+      const passId = new Date().toISOString();
       let pageToken = resumable ? connection.contactImportCursor : null;
       let pages = 0;
 
@@ -168,6 +174,7 @@ export class CrmBulkSyncService {
           const page = await readPage(() =>
             provider.listPersons!(creds, pageToken, PAGE_SIZE),
           );
+          const failedIds: string[] = [];
           for (const contactResult of page.data) {
             try {
               const r = await this.contactSync.upsertContact(
@@ -188,11 +195,29 @@ export class CrmBulkSyncService {
               }
             } catch (err) {
               result.contacts.errors++;
+              failedIds.push(contactResult.contact.externalId);
               this.logger.warn(
                 `BulkSync contact error: ${err instanceof Error ? err.message : err}`,
               );
             }
           }
+          // The checkpoint moves past this page, and it can take days of quota
+          // to come around again. A failed person is retried from the outbox;
+          // if that cannot be queued, the checkpoint stays here.
+          if (resumable)
+            await this.outbox.enqueueOnce(
+              failedIds.map((externalId) => ({
+                connectionId: connection.id,
+                provider: connection.provider,
+                kind: "record.refresh",
+                payload: {
+                  externalId,
+                  accountId: connection.externalAccountId,
+                  recordType: "person",
+                },
+                dedupeKey: `record.refresh:${connection.provider}:${connection.id}:import:${passId}:person:${externalId}`,
+              })),
+            );
           if (
             resumable &&
             pageToken !== page.nextPageToken &&

@@ -582,16 +582,31 @@ export class CrmCallLogService {
     const connection = await this.connections.findById(sync.connectionId);
     if (!connection) throw new NotFoundException("sync not found");
     await this.connections.assertAccess(ctx, connection);
-    await this.syncRepo.markStatus(sync.id, "pending", null);
-    await this.outbox.enqueue({
-      connectionId: sync.connectionId,
-      provider: sync.provider,
-      kind: "call.log",
-      subjectId: sync.id,
-      payload: { syncId: sync.id } as Record<string, unknown>,
-      dedupeKey: `call.log:${sync.connectionId}:${sync.callId}:v1`,
-      nextAttemptAt: new Date(),
-    });
+    // Only a call that has not reached the CRM goes back to pending. Once it
+    // has, its outbox event is settled and nothing would complete it again, so
+    // every later disposition would keep waiting for it.
+    await this.syncRepo.mergeSnapshot(
+      sync.id,
+      {},
+      ["pending", "failed", "needs_resolution"],
+      {
+        nextStatus: "pending",
+        afterMerge: async (_merged, tx) => {
+          await this.outbox.enqueue(
+            {
+              connectionId: sync.connectionId,
+              provider: sync.provider,
+              kind: "call.log",
+              subjectId: sync.id,
+              payload: { syncId: sync.id },
+              dedupeKey: `call.log:${sync.connectionId}:${sync.callId}:v1`,
+              nextAttemptAt: new Date(),
+            },
+            tx,
+          );
+        },
+      },
+    );
   }
 
   async enqueueRecordingNote(
