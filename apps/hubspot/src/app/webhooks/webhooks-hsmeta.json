@@ -3,7 +3,7 @@
   "type": "webhooks",
   "config": {
     "settings": {
-      "targetUrl": "https://example.com/webhook",
+      "targetUrl": "https://api.ringee.io/api/crm/hubspot/webhook",
       "maxConcurrentRequests": 10
     },
     "subscriptions": {
@@ -11,26 +11,57 @@
         {
           "subscriptionType": "object.creation",
           "objectType": "contact",
-          "active": false
+          "active": true
         },
         {
           "subscriptionType": "object.propertyChange",
           "objectType": "contact",
           "propertyName": "firstname",
-          "active": false
-        }
-      ],
-      "legacyCrmObjects": [
-        {
-          "subscriptionType": "contact.propertyChange",
-          "propertyName": "lastname",
-          "active": false
+          "active": true
         },
         {
-          "subscriptionType": "contact.deletion",
-          "active": false
+          "subscriptionType": "object.propertyChange",
+          "objectType": "contact",
+          "propertyName": "lastname",
+          "active": true
+        },
+        {
+          "subscriptionType": "object.propertyChange",
+          "objectType": "contact",
+          "propertyName": "email",
+          "active": true
+        },
+        {
+          "subscriptionType": "object.propertyChange",
+          "objectType": "contact",
+          "propertyName": "phone",
+          "active": true
+        },
+        {
+          "subscriptionType": "object.propertyChange",
+          "objectType": "contact",
+          "propertyName": "mobilephone",
+          "active": true
+        },
+        {
+          "subscriptionType": "object.creation",
+          "objectType": "company",
+          "active": true
+        },
+        {
+          "subscriptionType": "object.propertyChange",
+          "objectType": "company",
+          "propertyName": "name",
+          "active": true
+        },
+        {
+          "subscriptionType": "object.propertyChange",
+          "objectType": "company",
+          "propertyName": "domain",
+          "active": true
         }
       ],
+      "legacyCrmObjects": [],
       "hubEvents": [
         {
           "subscriptionType": "contact.privacyDeletion",

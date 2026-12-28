@@ -553,7 +553,7 @@ export abstract class OdooBaseProvider extends AbstractCrmProvider {
 
     // Odoo logs into the partner's chatter (no separate activity id we can
     // reliably surface), so the record IS the target and activityId is null.
-    return { record: target, activityId: null };
+    return { record: target, activityId: null, dispositionApplied: true };
   }
 
   async addNote(

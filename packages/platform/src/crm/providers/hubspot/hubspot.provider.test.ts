@@ -609,6 +609,7 @@ describe("HubSpotProvider contact owner", () => {
     expect(result).toEqual({
       record: { externalId: "504", externalType: "person" },
       activityId: "call-20",
+      dispositionApplied: true,
     });
     expect(created[0]).toMatchObject({
       company: "Analytical Engines",
@@ -684,6 +685,7 @@ describe("HubSpotProvider.logCall", () => {
     expect(result).toEqual({
       record: { externalId: "101", externalType: "person" },
       activityId: "call-9",
+      dispositionApplied: true,
     });
     const dedupe = requests[0].body as {
       filterGroups: Array<{ filters: Array<Record<string, string>> }>;
@@ -724,6 +726,7 @@ describe("HubSpotProvider.logCall", () => {
     const result = await provider().logCall(credentials, callInput());
 
     expect(result.activityId).toBe("call-1");
+    expect(result.dispositionApplied).toBe(false);
     expect(requests).toHaveLength(1);
   });
 

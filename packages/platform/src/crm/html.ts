@@ -1,8 +1,6 @@
 /**
- * HubSpot renders activity bodies (`hs_call_body`, `hs_note_body`,
- * `hs_task_body`, `hs_meeting_body`) as rich text — HTML, not markdown. Every
- * body this adapter writes is assembled here, so escaping lives in one place:
- * note text is typed by users and a transcript is whatever the caller said.
+ * Some CRMs expect rich text for activity bodies. Escape user-entered notes
+ * and transcripts before adding HTML markup.
  */
 
 /**
@@ -13,11 +11,10 @@
 const MARK = "";
 const MARKS = //g;
 const PLACEHOLDER = /(\d+)/g;
-const MARKDOWN_LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 const BARE_URL = /\bhttps?:\/\/[^\s<>"']+/g;
 const BOLD = /\*\*([^*\n]+?)\*\*/g;
 /** Punctuation and markdown emphasis that end a sentence, not a URL. */
-const TRAILING_PUNCTUATION = /[.,;:!?)\]*_]+$/;
+const TRAILING_PUNCTUATION = ".,;:!?)]*_";
 const LIST_ITEM = /^\s*[-*]\s+/;
 const HEADING = /^#{1,6}\s+/;
 
@@ -90,14 +87,11 @@ function renderInline(text: string): string {
   const anchors: string[] = [];
   const stash = (html: string) => `${MARK}${anchors.push(html) - 1}${MARK}`;
 
-  let out = text
-    .replace(MARKS, "")
-    .replace(MARKDOWN_LINK, (match, label: string, href: string) => {
-      const url = safeHttpUrl(href);
-      return url ? stash(htmlLink(url, label)) : match;
-    });
+  let out = renderMarkdownLinks(text.replace(MARKS, ""), stash);
   out = out.replace(BARE_URL, (match) => {
-    const trimmed = match.replace(TRAILING_PUNCTUATION, "");
+    let end = match.length;
+    while (end > 0 && TRAILING_PUNCTUATION.includes(match[end - 1])) end--;
+    const trimmed = match.slice(0, end);
     const url = safeHttpUrl(trimmed);
     return url
       ? stash(htmlLink(url, trimmed)) + match.slice(trimmed.length)
@@ -108,6 +102,41 @@ function renderInline(text: string): string {
     PLACEHOLDER,
     (_match, index: string) => anchors[Number(index)] ?? "",
   );
+}
+
+function renderMarkdownLinks(
+  text: string,
+  stash: (anchor: string) => string,
+): string {
+  const chunks: string[] = [];
+  let labelStart = -1;
+  let copiedThrough = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "[" && labelStart === -1) labelStart = i;
+    if (text[i] !== "]" || labelStart === -1) continue;
+    const start = labelStart;
+    labelStart = -1;
+    if (i === start + 1 || text[i + 1] !== "(") continue;
+
+    const hrefStart = i + 2;
+    let end = hrefStart;
+    while (end < text.length && text[end] !== ")" && !/\s/.test(text[end]))
+      end++;
+    if (end > hrefStart && text[end] === ")") {
+      const url = safeHttpUrl(text.slice(hrefStart, end));
+      if (url) {
+        chunks.push(
+          text.slice(copiedThrough, start),
+          stash(htmlLink(url, text.slice(start + 1, i))),
+        );
+        copiedThrough = end + 1;
+      }
+    }
+    // Resume at the delimiter without rescanning the URL.
+    i = end - 1;
+  }
+  chunks.push(text.slice(copiedThrough));
+  return chunks.join("");
 }
 
 /**

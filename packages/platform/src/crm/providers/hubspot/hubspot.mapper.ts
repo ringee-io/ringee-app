@@ -18,7 +18,7 @@ import {
   markdownToHtml,
   safeHttpUrl,
   textToHtml,
-} from "./hubspot.html";
+} from "../../html";
 import type {
   HubSpotObject,
   HubSpotOwner,

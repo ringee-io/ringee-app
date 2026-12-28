@@ -1,5 +1,8 @@
 import { Logger } from "@nestjs/common";
 import { CrmProviderType } from "@ringee/database";
+import { setTimeout as wait } from "node:timers/promises";
+import type { RedisService } from "../redis/redis.service";
+import { requestPublic } from "../net/public-network";
 import { CrmError } from "./errors";
 import type { CrmProvider } from "./provider";
 import type {
@@ -35,7 +38,14 @@ export type CrmHttpRequest = {
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
   timeoutMs?: number;
+  redirect?: RequestRedirect;
+  publicNetwork?: boolean;
 };
+
+export type CrmRateLimitCache = Pick<
+  RedisService,
+  "incrementWithExpiry" | "set" | "ttlSeconds"
+>;
 
 export abstract class AbstractCrmProvider implements CrmProvider {
   protected readonly logger: Logger;
@@ -49,7 +59,10 @@ export abstract class AbstractCrmProvider implements CrmProvider {
 
   abstract getAuthorizationUrl(params: CrmAuthorizeParams): string;
   abstract exchangeCode(params: CrmExchangeParams): Promise<CrmTokenSet>;
-  abstract refreshToken(refreshToken: string): Promise<CrmTokenSet>;
+  abstract refreshToken(
+    refreshToken: string,
+    credentials?: CrmCredentials,
+  ): Promise<CrmTokenSet>;
   abstract getWorkspaceInfo(creds: CrmCredentials): Promise<CrmWorkspaceInfo>;
   abstract searchByPhone(
     creds: CrmCredentials,
@@ -112,23 +125,48 @@ export abstract class AbstractCrmProvider implements CrmProvider {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     const url = this.buildUrl(req.url, req.query);
+    const isForm = req.body instanceof URLSearchParams;
+    const bytes =
+      req.body instanceof Uint8Array ? Uint8Array.from(req.body) : undefined;
+    const headers = {
+      "User-Agent": "ringee/1.0",
+      Accept: "application/json",
+      ...(req.body !== undefined
+        ? {
+            "Content-Type": bytes
+              ? "application/octet-stream"
+              : isForm
+                ? "application/x-www-form-urlencoded"
+                : "application/json",
+          }
+        : {}),
+      ...(req.headers ?? {}),
+    };
+    const body =
+      bytes ??
+      (req.body === undefined
+        ? undefined
+        : isForm
+          ? String(req.body)
+          : JSON.stringify(req.body));
     const init: RequestInit = {
       method: req.method,
-      headers: {
-        "User-Agent": "ringee/1.0",
-        Accept: "application/json",
-        ...(req.body !== undefined
-          ? { "Content-Type": "application/json" }
-          : {}),
-        ...(req.headers ?? {}),
-      },
+      headers,
+      body,
       signal: controller.signal,
+      redirect: req.redirect,
     };
-    if (req.body !== undefined) init.body = JSON.stringify(req.body);
-
     let res: Response;
     try {
-      res = await fetch(url, init);
+      res = req.publicNetwork
+        ? await requestPublic(new URL(url), {
+            method: req.method,
+            headers,
+            body,
+            timeoutMs,
+            maxBodyBytes: 4_000_000,
+          })
+        : await fetch(url, init);
     } catch (err: unknown) {
       clearTimeout(timer);
       const message = err instanceof Error ? err.message : String(err);
@@ -149,12 +187,67 @@ export abstract class AbstractCrmProvider implements CrmProvider {
       throw this.classifyHttpError(
         res.status,
         parsed,
-        res.headers.get("retry-after"),
+        this.retryAfter(res.headers),
       );
     }
 
     if (res.status === 204) return undefined as unknown as T;
     return (await res.json()) as T;
+  }
+
+  protected retryAfter(headers: Headers): string | null {
+    return headers.get("retry-after");
+  }
+
+  protected async withRateLimit<T>(
+    cache: CrmRateLimitCache,
+    accountId: string,
+    window: { seconds: number; requests: number },
+    request: () => Promise<T>,
+  ): Promise<T> {
+    const key = `crm:${this.type}:rate-limit:${accountId}`;
+    const reserve = async () => {
+      const cooldown = await cache.ttlSeconds(key);
+      if (cooldown >= 0) {
+        throw new CrmError(
+          "RATE_LIMITED",
+          true,
+          "CRM API rate limited",
+          (cooldown + 1) * 1000,
+        );
+      }
+      const count = await cache.incrementWithExpiry(
+        `${key}:window`,
+        window.seconds,
+      );
+      return count <= window.requests;
+    };
+    let reserved = await reserve();
+    // A contact lookup followed by a write can span multiple short windows.
+    // Wait only when no API request was sent and the next window is close.
+    if (!reserved && window.seconds <= 2) {
+      await wait(window.seconds * 1000);
+      reserved = await reserve();
+    }
+    if (!reserved)
+      throw new CrmError(
+        "RATE_LIMITED",
+        true,
+        "CRM API rate limited",
+        window.seconds * 1000,
+      );
+    try {
+      return await request();
+    } catch (error) {
+      if (error instanceof CrmError && error.code === "RATE_LIMITED") {
+        await cache.set(
+          key,
+          "1",
+          Math.max(1000, error.retryAfterMs ?? window.seconds * 1000),
+        );
+      }
+      throw error;
+    }
   }
 
   /**
@@ -225,6 +318,8 @@ export abstract class AbstractCrmProvider implements CrmProvider {
     headers: Record<string, string>;
     formData: FormData;
     timeoutMs?: number;
+    redirect?: RequestRedirect;
+    publicNetwork?: boolean;
   }): Promise<T> {
     const timeoutMs = req.timeoutMs ?? 60_000;
     const controller = new AbortController();
@@ -239,11 +334,22 @@ export abstract class AbstractCrmProvider implements CrmProvider {
       },
       body: req.formData,
       signal: controller.signal,
+      redirect: req.redirect,
     };
 
     let res: Response;
     try {
-      res = await fetch(req.url, init);
+      if (req.publicNetwork) {
+        const request = new Request(req.url, init);
+        res = await requestPublic(new URL(req.url), {
+          method: "POST",
+          timeoutMs,
+          headers: Object.fromEntries(request.headers.entries()),
+          body: new Uint8Array(await request.arrayBuffer()),
+        });
+      } else {
+        res = await fetch(req.url, init);
+      }
     } catch (err: unknown) {
       clearTimeout(timer);
       const message = err instanceof Error ? err.message : String(err);
@@ -264,7 +370,7 @@ export abstract class AbstractCrmProvider implements CrmProvider {
       throw this.classifyHttpError(
         res.status,
         parsed,
-        res.headers.get("retry-after"),
+        this.retryAfter(res.headers),
       );
     }
 

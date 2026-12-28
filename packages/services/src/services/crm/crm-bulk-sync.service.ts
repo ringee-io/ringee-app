@@ -1,11 +1,18 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { CrmConnection, CrmConnectionRepository } from "@ringee/database";
+import {
+  CrmConnection,
+  CrmConnectionRepository,
+  CrmOutboxRepository,
+} from "@ringee/database";
 import {
   CrmProviderRegistry,
   OwnershipContext,
   CrmError,
 } from "@ringee/platform";
-import { CrmConnectionService } from "./crm-connection.service";
+import {
+  CrmConnectionService,
+  toCrmCredentials,
+} from "./crm-connection.service";
 import { CrmContactSyncService } from "./crm-contact-sync.service";
 import { CrmCompanySyncService } from "./crm-company-sync.service";
 
@@ -24,6 +31,7 @@ export class CrmBulkSyncService {
     private readonly connectionService: CrmConnectionService,
     private readonly contactSync: CrmContactSyncService,
     private readonly companySync: CrmCompanySyncService,
+    private readonly outbox: CrmOutboxRepository,
   ) {}
 
   async syncAllActiveConnections(): Promise<void> {
@@ -61,14 +69,18 @@ export class CrmBulkSyncService {
 
     let decrypted =
       await this.connectionService.getValidCredentials(connection);
-    let creds = {
-      accessToken: decrypted.accessToken,
-      refreshToken: decrypted.refreshToken,
-      accountId: connection.externalAccountId,
-      connectionId: connection.id,
-    };
+    let creds = toCrmCredentials(decrypted);
 
-    const withAuthRetry = async <T>(fn: () => Promise<T>): Promise<T> => {
+    const throttleMs = Math.max(
+      THROTTLE_MS,
+      // The adapters enforce their full quota windows. This only spaces bursty
+      // requests, so a daily quota does not become a long delay between pages.
+      Math.min(
+        500,
+        Math.ceil(60_000 / provider.capabilities.rateLimit.requestsPerMinute),
+      ),
+    );
+    const readPage = async <T>(fn: () => Promise<T>): Promise<T> => {
       try {
         return await fn();
       } catch (err) {
@@ -76,12 +88,16 @@ export class CrmBulkSyncService {
           decrypted = await this.connectionService.forceRefresh(
             decrypted.connection,
           );
-          creds = {
-            accessToken: decrypted.accessToken,
-            refreshToken: decrypted.refreshToken,
-            accountId: decrypted.connection.externalAccountId,
-            connectionId: decrypted.connection.id,
-          };
+          creds = toCrmCredentials(decrypted);
+          return fn();
+        }
+        if (
+          err instanceof CrmError &&
+          err.code === "RATE_LIMITED" &&
+          err.retryAfterMs != null &&
+          err.retryAfterMs <= 2_000
+        ) {
+          await this.throttle(Math.max(err.retryAfterMs, throttleMs));
           return fn();
         }
         throw err;
@@ -100,7 +116,11 @@ export class CrmBulkSyncService {
       companies: { synced: 0, created: 0, errors: 0 },
     };
 
-    if (provider.listCompanies) {
+    let completed = true;
+    if (
+      provider.listCompanies &&
+      this.connectionService.allows(connection, "supportsCompanies")
+    ) {
       this.logger.log(
         `BulkSync: syncing companies for connection ${connection.id}`,
       );
@@ -109,7 +129,7 @@ export class CrmBulkSyncService {
 
       do {
         try {
-          const page = await withAuthRetry(() =>
+          const page = await readPage(() =>
             provider.listCompanies!(creds, pageToken, PAGE_SIZE),
           );
           for (const companyResult of page.data) {
@@ -130,9 +150,11 @@ export class CrmBulkSyncService {
           }
           pageToken = page.nextPageToken;
           pages++;
-          if (pageToken) await this.throttle();
+          await this.throttle(throttleMs);
         } catch (err) {
-          this.handleProviderError(connection, err);
+          completed = false;
+          result.companies.errors++;
+          await this.handleProviderError(connection, err);
           break;
         }
       } while (pageToken && pages < MAX_PAGES);
@@ -142,14 +164,17 @@ export class CrmBulkSyncService {
       this.logger.log(
         `BulkSync: syncing contacts for connection ${connection.id}`,
       );
-      let pageToken: string | null = null;
+      const resumable = connection.provider === "nocrm";
+      const passId = new Date().toISOString();
+      let pageToken = resumable ? connection.contactImportCursor : null;
       let pages = 0;
 
       do {
         try {
-          const page = await withAuthRetry(() =>
+          const page = await readPage(() =>
             provider.listPersons!(creds, pageToken, PAGE_SIZE),
           );
+          const failedIds: string[] = [];
           for (const contactResult of page.data) {
             try {
               const r = await this.contactSync.upsertContact(
@@ -170,22 +195,56 @@ export class CrmBulkSyncService {
               }
             } catch (err) {
               result.contacts.errors++;
+              failedIds.push(contactResult.contact.externalId);
               this.logger.warn(
                 `BulkSync contact error: ${err instanceof Error ? err.message : err}`,
               );
             }
           }
+          // The checkpoint moves past this page, and it can take days of quota
+          // to come around again. A failed person is retried from the outbox;
+          // if that cannot be queued, the checkpoint stays here.
+          if (resumable)
+            await this.outbox.enqueueOnce(
+              failedIds.map((externalId) => ({
+                connectionId: connection.id,
+                provider: connection.provider,
+                kind: "record.refresh",
+                payload: {
+                  externalId,
+                  accountId: connection.externalAccountId,
+                  recordType: "person",
+                },
+                dedupeKey: `record.refresh:${connection.provider}:${connection.id}:import:${passId}:person:${externalId}`,
+              })),
+            );
+          if (
+            resumable &&
+            pageToken !== page.nextPageToken &&
+            !(await this.connectionRepo.advanceContactImportCursor(
+              connection,
+              pageToken,
+              page.nextPageToken,
+            ))
+          ) {
+            // A concurrent pass advanced the checkpoint or the connection changed.
+            completed = false;
+            break;
+          }
           pageToken = page.nextPageToken;
           pages++;
-          if (pageToken) await this.throttle();
+          if (pageToken) await this.throttle(throttleMs);
         } catch (err) {
-          this.handleProviderError(connection, err);
+          completed = false;
+          result.contacts.errors++;
+          await this.handleProviderError(connection, err);
           break;
         }
       } while (pageToken && pages < MAX_PAGES);
+      if (resumable && pageToken) completed = false;
     }
 
-    await this.connectionService.touchLastSync(connection.id);
+    if (completed) await this.connectionService.touchLastSync(connection.id);
     this.logger.log(
       `BulkSync completed for ${connection.id}: ` +
         `contacts(synced=${result.contacts.synced},created=${result.contacts.created},` +
@@ -228,7 +287,7 @@ export class CrmBulkSyncService {
     }
   }
 
-  private throttle(): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, THROTTLE_MS));
+  private throttle(delayMs: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, delayMs));
   }
 }

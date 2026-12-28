@@ -7,6 +7,7 @@ import {
   Prisma,
 } from "@prisma/client";
 import { PrismaService } from "../prisma.service";
+import { lockWorkspace } from "./calendar.repository";
 
 export type CrmConnectionContext = {
   scope: CrmConnectionScope;
@@ -70,7 +71,9 @@ export class CrmConnectionRepository {
     scopes?: string[];
     providerMetadata?: Record<string, unknown> | null;
     capabilities?: Record<string, unknown> | null;
-  }): Promise<CrmConnection> {
+    preserveAccount?: boolean;
+    preserveMetadataFields?: readonly string[];
+  }): Promise<CrmConnection | null> {
     const {
       ctx,
       externalAccountId,
@@ -81,6 +84,8 @@ export class CrmConnectionRepository {
       scopes,
       providerMetadata,
       capabilities,
+      preserveAccount,
+      preserveMetadataFields,
     } = input;
 
     const findWhere: Prisma.CrmConnectionWhereInput =
@@ -97,74 +102,121 @@ export class CrmConnectionRepository {
             organizationId: null,
           };
 
-    const existing = await this.prisma.crmConnection.findFirst({
-      where: findWhere,
-    });
-
-    if (existing) {
-      return this.prisma.crmConnection.update({
-        where: { id: existing.id },
+    const organizationId =
+      ctx.scope === "organization" ? (ctx.organizationId ?? null) : null;
+    const data = {
+      externalAccountId,
+      externalAccountName: externalAccountName ?? null,
+      accessTokenCiphertext,
+      refreshTokenCiphertext: refreshTokenCiphertext ?? null,
+      tokenExpiresAt: tokenExpiresAt ?? null,
+      scopes: scopes ?? [],
+      providerMetadata: (providerMetadata ?? undefined) as
+        | Prisma.InputJsonValue
+        | undefined,
+      capabilities: (capabilities ?? undefined) as
+        | Prisma.InputJsonValue
+        | undefined,
+      status: "active" as const,
+    };
+    return this.prisma.$transaction(async (tx) => {
+      await lockWorkspace(tx, { userId: ctx.userId, organizationId });
+      const existing = await tx.crmConnection.findFirst({ where: findWhere });
+      if (existing) {
+        if (preserveAccount && existing.externalAccountId !== externalAccountId)
+          return null;
+        const previousMetadata = existing.providerMetadata as Record<
+          string,
+          unknown
+        > | null;
+        if (
+          preserveMetadataFields?.some(
+            (field) =>
+              previousMetadata?.[field] != null &&
+              previousMetadata[field] !== providerMetadata?.[field],
+          )
+        )
+          return null;
+        return tx.crmConnection.update({
+          where: { id: existing.id },
+          data: { ...data, lastErrorCode: null, lastErrorAt: null },
+        });
+      }
+      return tx.crmConnection.create({
         data: {
-          externalAccountId,
-          externalAccountName: externalAccountName ?? null,
-          accessTokenCiphertext,
-          refreshTokenCiphertext: refreshTokenCiphertext ?? null,
-          tokenExpiresAt: tokenExpiresAt ?? null,
-          scopes: scopes ?? [],
-          providerMetadata: (providerMetadata ?? undefined) as
-            | Prisma.InputJsonValue
-            | undefined,
-          capabilities: (capabilities ?? undefined) as
-            | Prisma.InputJsonValue
-            | undefined,
-          status: "active",
-          lastErrorCode: null,
-          lastErrorAt: null,
+          ...data,
+          provider: ctx.provider,
+          scope: ctx.scope,
+          userId: ctx.userId,
+          organizationId,
         },
       });
-    }
-
-    return this.prisma.crmConnection.create({
-      data: {
-        provider: ctx.provider,
-        scope: ctx.scope,
-        userId: ctx.userId,
-        organizationId:
-          ctx.scope === "organization" ? (ctx.organizationId ?? null) : null,
-        externalAccountId,
-        externalAccountName: externalAccountName ?? null,
-        accessTokenCiphertext,
-        refreshTokenCiphertext: refreshTokenCiphertext ?? null,
-        tokenExpiresAt: tokenExpiresAt ?? null,
-        scopes: scopes ?? [],
-        providerMetadata: (providerMetadata ?? undefined) as
-          | Prisma.InputJsonValue
-          | undefined,
-        capabilities: (capabilities ?? undefined) as
-          | Prisma.InputJsonValue
-          | undefined,
-        status: "active",
-      },
     });
   }
 
-  updateTokens(
+  async updateTokens(
     id: string,
+    expectedCiphertext: string,
     data: {
       accessTokenCiphertext: string;
       refreshTokenCiphertext?: string | null;
       tokenExpiresAt?: Date | null;
+      providerMetadata?: Record<string, unknown>;
     },
-  ): Promise<CrmConnection> {
-    return this.prisma.crmConnection.update({
-      where: { id },
+  ): Promise<CrmConnection | null> {
+    const [updated] = await this.prisma.crmConnection.updateManyAndReturn({
+      where: {
+        id,
+        accessTokenCiphertext: expectedCiphertext,
+        status: "active",
+      },
       data: {
         accessTokenCiphertext: data.accessTokenCiphertext,
         refreshTokenCiphertext: data.refreshTokenCiphertext ?? undefined,
-        tokenExpiresAt: data.tokenExpiresAt ?? undefined,
+        tokenExpiresAt: data.tokenExpiresAt,
+        providerMetadata: data.providerMetadata as
+          | Prisma.InputJsonValue
+          | undefined,
         status: "active",
         lastErrorCode: null,
         lastErrorAt: null,
+      },
+    });
+    return updated ?? null;
+  }
+
+  async advanceContactImportCursor(
+    connection: Pick<CrmConnection, "id" | "externalAccountId">,
+    expected: string | null,
+    next: string | null,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.crmConnection.updateMany({
+      where: {
+        id: connection.id,
+        externalAccountId: connection.externalAccountId,
+        status: "active",
+        contactImportCursor: expected,
+      },
+      data: { contactImportCursor: next },
+    });
+    return count === 1;
+  }
+
+  async revokeCurrentTokens(
+    id: string,
+    expectedCiphertext: string,
+    errorCode: string,
+  ): Promise<void> {
+    await this.prisma.crmConnection.updateMany({
+      where: {
+        id,
+        accessTokenCiphertext: expectedCiphertext,
+        status: "active",
+      },
+      data: {
+        status: "revoked",
+        lastErrorCode: errorCode,
+        lastErrorAt: new Date(),
       },
     });
   }
@@ -195,6 +247,19 @@ export class CrmConnectionRepository {
     return this.prisma.crmConnection.findMany({
       where: { status: "active" },
       orderBy: { lastSyncAt: "asc" },
+    });
+  }
+
+  listActiveForAccounts(
+    provider: CrmProviderType,
+    accountIds: string[],
+  ): Promise<CrmConnection[]> {
+    return this.prisma.crmConnection.findMany({
+      where: {
+        provider,
+        externalAccountId: { in: accountIds },
+        status: "active",
+      },
     });
   }
 

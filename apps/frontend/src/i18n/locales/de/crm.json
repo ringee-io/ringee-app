@@ -1,4 +1,17 @@
 {
+  "pipedriveDialer": {
+    "title": "Ringee-Telefon",
+    "label": "Veröffentlichbarer Ringee-Schlüssel",
+    "connect": "Telefon verbinden",
+    "changeKey": "Schlüssel ändern",
+    "opening": "Telefon wird geöffnet…",
+    "checking": "Veröffentlichbarer Schlüssel wird geprüft…",
+    "badKey": "Die Verbindung mit diesem veröffentlichbaren Schlüssel ist fehlgeschlagen. Prüfe den Schlüssel und versuche es erneut.",
+    "invalidKey": "Gib den veröffentlichbaren Schlüssel deiner Ringee-Integration ein.",
+    "endCall": "Beende den Anruf, bevor du den Schlüssel änderst.",
+    "reopen": "Lade die Pipedrive-Seite neu und öffne das Ringee-Telefon erneut.",
+    "verificationFailed": "Pipedrive konnte die Sitzung des Ringee-Telefons nicht verifizieren. Lade die Pipedrive-Seite neu und öffne das Telefon erneut."
+  },
   "title": "CRM",
   "description": "Synchronisieren Sie Kontakte und Aktivitäten mit Ihrem CRM.",
   "connected": "Verbunden",
@@ -8,6 +21,24 @@
   "lastSync": "Letzte Synchronisierung: {time}",
   "neverSynced": "Noch nie synchronisiert",
   "syncNow": "Jetzt synchronisieren",
+  "oauthSettings": {
+    "boardDescription": "Kopiere die numerischen IDs aus den URLs deiner monday CRM-Boards.",
+    "portalDescription": "Gib dein Bitrix24-Cloud-Portal ein, zum Beispiel team.bitrix24.de.",
+    "contacts": "Board-ID für Kontakte",
+    "accounts": "Board-ID für Unternehmen",
+    "tasks": "Board-ID für Aufgaben (optional)",
+    "invalidBoard": "Gib eine numerische Board-ID ein."
+  },
+  "apiKey": {
+    "connect": "{provider} verbinden",
+    "description": "Gib die Kontoadresse und den API-Schlüssel aus dem Adminbereich von {provider} ein.",
+    "account": "Kontoadresse",
+    "key": "API-Schlüssel",
+    "workspace": "Arbeitsbereich",
+    "connecting": "Verbindung wird hergestellt…",
+    "accountRequired": "Gib eine gültige Kontoadresse ein.",
+    "keyRequired": "Gib einen gültigen API-Schlüssel ein."
+  },
   "providers": {
     "attio": "Attio",
     "odoo": "Odoo",

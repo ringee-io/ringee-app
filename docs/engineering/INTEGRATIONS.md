@@ -297,13 +297,63 @@ Its call history carries `outcome` (canonical) and, additively, `dispositionName
 ### CRM sync (`packages/platform/src/crm`, `packages/services/src/services/crm`)
 
 Provider registry pattern: `provider.ts` + `registry.ts` + `providers/*`.
-Implemented adapters: Attio, HubSpot and Odoo (14–18 and 19+). `salesforce` and
-a legacy `gohighlevel` exist only as `CrmProviderType` values (the latter kept
-for existing records). Syncs contacts, companies, calls, notes, meetings, tasks
-and recording uploads through an outbox drained by a Temporal schedule.
+Registered adapters include Attio, HubSpot, Odoo (14–18 and 19+), Pipedrive,
+HighLevel, Kommo, Zoho CRM, noCRM.io, Capsule, monday CRM, Bitrix24 and
+ActiveCampaign. `salesforce` remains an enum value reserved for a future
+adapter. Sync uses an outbox drained by Temporal. See the [CRM matrix](../product/CRM_INTEGRATIONS.md)
+for provider capabilities, tests and external dependencies.
+
+**Opening a CRM.** Registering an adapter does not offer it to customers.
+`connectableCrmProviders` (`packages/platform/src/crm/connectable.ts`) decides
+which CRMs accept new connections in a deployment: an OAuth CRM once its client
+id and secret are set, and a CRM that uses the customer's own API key once
+`CRM_API_KEY_PROVIDERS` names it. `GET /crm/providers` returns that list and
+the catalog shows the others as "Soon". When the API cannot answer, the catalog
+falls back to `available` in the frontend's `PROVIDER_META`, so a new CRM
+starts there as `false`. Closing a CRM stops new connections only. Existing
+ones stay registered, but an OAuth connection cannot renew its token without
+the app credentials. The API and the workers both need them.
+
+Provider routing data lives in `CrmConnection.providerMetadata`. The provider
+checks its own tenant identifiers and HTTPS origins, and calls customer
+subdomains through the public-network transport. Build provider credentials
+with `toCrmCredentials` or `runWithFreshCredentials`. OAuth state is encrypted,
+bound to the initiating browser and consumed once via Redis. Token refresh
+renews a per-connection lease through the exchange and credential write and
+updates the row only while it still holds the previous ciphertext.
+
+Verified HighLevel, HubSpot and monday events enqueue `record.refresh` in the
+existing outbox. Deliveries are deduplicated per connection and read the
+source record with its current tenant credential. monday also restricts
+records to the boards selected for that connection.
+Apply the CRM outbox compatibility migration manually before deploying the API
+and workers. New refreshes, call logs, disposition follow-ups, and jobs for new
+providers use `pending_v2` and `in_progress_v2`. Workers that only claim
+`pending` and `in_progress` leave those jobs available for a compatible worker,
+including after rollback. Keep the additive migration in place during rollback.
+Creation of a local person or company reserves the connection and external
+record key on its CRM link in the same transaction. A retry can find the
+original record by that key even when the provider has changed its phone or
+name.
 
 Matching uses `normalizePhoneE164` and `phoneMatchesSuffix` from
 `packages/platform/src/crm/phone.ts` — the server-side phone helpers.
+Call logs with a failed match lookup carry the pending phone in the outbox
+snapshot. The worker resolves the match before sending the call. A disposition
+saved during delivery updates the snapshot for retries and schedules a note
+against the final external record in the same database transaction. The worker
+stores the external account with the call result and sends the follow-up only
+to that account. Only an adapter confirmation that it wrote the disposition
+allows the worker to skip a matching follow-up revision.
+For call logs that predate the account receipt, a call-linked follow-up fails
+with an account verification error. A connection's current account cannot
+establish where an earlier export landed.
+
+noCRM person imports checkpoint the next lead offset after processing each
+page, including partial pages returned when the daily quota runs out. A later
+pass resumes there. People that could not be saved are queued as
+`record.refresh` before the checkpoint moves past them. Phone lookup narrows the collection to possible matches
+using the lead descriptions, then checks the typed phone and mobile fields.
 
 **Per-connection capabilities.** A provider's `capabilities` constant says what
 the adapter can do; `CrmConnection.capabilities` says what one connected

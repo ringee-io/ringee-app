@@ -4,9 +4,13 @@ import {
   Logger,
   UnauthorizedException,
 } from "@nestjs/common";
-import { randomBytes, timingSafeEqual } from "crypto";
+import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { apiConfiguration } from "@ringee/configuration";
-import { CrmProviderType } from "@ringee/database";
+import {
+  CrmProviderType,
+  OrganizationRepository,
+  UserRepository,
+} from "@ringee/database";
 import {
   CrmProviderRegistry,
   CryptoService,
@@ -20,6 +24,7 @@ export type OAuthStartOptions = {
   provider: CrmProviderType;
   scope?: "personal" | "organization";
   redirectFrontendUrl?: string;
+  providerMetadata?: Record<string, unknown>;
 };
 
 export type OAuthStatePayload = {
@@ -29,6 +34,8 @@ export type OAuthStatePayload = {
   provider: CrmProviderType;
   nonce: string;
   redirectFrontendUrl?: string;
+  providerMetadata?: Record<string, unknown>;
+  codeVerifier?: string;
 };
 
 const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -42,6 +49,8 @@ export class CrmOAuthService {
     private readonly crypto: CryptoService,
     private readonly redis: RedisService,
     private readonly connections: CrmConnectionService,
+    private readonly organizations: OrganizationRepository,
+    private readonly users: UserRepository,
   ) {}
 
   getBackendRedirectUri(provider: CrmProviderType): string {
@@ -61,6 +70,13 @@ export class CrmOAuthService {
     opts: OAuthStartOptions,
   ): Promise<{ url: string; browserBinding: string }> {
     const provider = this.registry.get(opts.provider);
+    if (
+      opts.scope !== undefined &&
+      opts.scope !== "personal" &&
+      opts.scope !== "organization"
+    ) {
+      throw new BadRequestException("invalid CRM workspace scope");
+    }
     const scope: "personal" | "organization" =
       opts.scope ?? (ctx.organizationId ? "organization" : "personal");
 
@@ -71,6 +87,9 @@ export class CrmOAuthService {
     }
 
     const nonce = this.randomHex(16);
+    const codeVerifier = provider.requiresPkce
+      ? randomBytes(32).toString("base64url")
+      : undefined;
     const state = this.crypto.encrypt({
       v: 1,
       userId: ctx.userId,
@@ -78,18 +97,22 @@ export class CrmOAuthService {
       scope,
       provider: opts.provider,
       nonce,
+      codeVerifier,
+      providerMetadata: opts.providerMetadata,
       // Only back to one of Ringee's own frontends; anything else would make
       // the callback an open redirect.
       redirectFrontendUrl: safeReturnUrl(opts.redirectFrontendUrl),
     });
 
-    await this.redis.set(this.nonceKey(nonce), "1", STATE_TTL_MS);
-
-    const url = await provider.getAuthorizationUrl({
+    const url = provider.getAuthorizationUrl({
       redirectUri: this.getBackendRedirectUri(opts.provider),
       state,
-      scope: undefined,
+      providerMetadata: opts.providerMetadata,
+      codeChallenge: codeVerifier
+        ? createHash("sha256").update(codeVerifier).digest("base64url")
+        : undefined,
     });
+    await this.redis.set(this.nonceKey(nonce), "1", STATE_TTL_MS);
     return { url, browserBinding: nonce };
   }
 
@@ -97,6 +120,8 @@ export class CrmOAuthService {
     stateRaw: string,
     browserBinding: string | null,
   ): Promise<OAuthStatePayload> {
+    if (typeof stateRaw !== "string" || stateRaw.length > 5000)
+      throw new UnauthorizedException("invalid oauth state");
     let decoded: Record<string, unknown>;
     try {
       decoded = this.crypto.decrypt(stateRaw);
@@ -117,17 +142,23 @@ export class CrmOAuthService {
         "oauth state was not started in this browser",
       );
     }
-    const exists = await this.redis.has(this.nonceKey(payload.nonce));
-    if (!exists) {
+    if (
+      !(await this.redis.compareAndSwap(
+        this.nonceKey(payload.nonce),
+        "1",
+        null,
+      ))
+    ) {
       throw new UnauthorizedException("oauth state expired or already used");
     }
-    await this.redis.del(this.nonceKey(payload.nonce));
     return {
       userId: payload.userId,
       organizationId: payload.organizationId ?? null,
       scope: payload.scope,
       provider: payload.provider,
       nonce: payload.nonce,
+      codeVerifier: payload.codeVerifier,
+      providerMetadata: payload.providerMetadata,
       redirectFrontendUrl:
         safeReturnUrl(payload.redirectFrontendUrl) ?? undefined,
     };
@@ -138,6 +169,7 @@ export class CrmOAuthService {
     code: string,
     stateRaw: string,
     browserBinding: string | null,
+    providerMetadata?: Record<string, unknown>,
   ): Promise<{
     connectionId: string;
     accountName: string | null;
@@ -147,24 +179,32 @@ export class CrmOAuthService {
     if (state.provider !== provider) {
       throw new UnauthorizedException("oauth provider mismatch");
     }
+    const ctx: OwnershipContext = {
+      userId: state.userId,
+      organizationId:
+        state.scope === "organization" ? state.organizationId : null,
+    };
     const providerImpl = this.registry.get(provider);
     const redirectUri = this.getBackendRedirectUri(provider);
 
-    const tokens = await providerImpl.exchangeCode({ code, redirectUri });
+    await this.assertWorkspaceAdmin(ctx);
+
+    const tokens = await providerImpl.exchangeCode({
+      code,
+      redirectUri,
+      codeVerifier: state.codeVerifier,
+      providerMetadata: { ...providerMetadata, ...state.providerMetadata },
+    });
 
     const workspace = await providerImpl.getWorkspaceInfo({
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken ?? null,
       accountId: "",
       connectionId: "",
+      providerMetadata: tokens.providerMetadata,
     });
 
-    const ctx: OwnershipContext = {
-      userId: state.userId,
-      organizationId:
-        state.scope === "organization" ? state.organizationId : null,
-    };
-
+    await this.assertWorkspaceAdmin(ctx);
     const connection = await this.connections.upsertFromOAuth(ctx, provider, {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken ?? null,
@@ -172,7 +212,7 @@ export class CrmOAuthService {
       scopes: tokens.scopes,
       externalAccountId: workspace.accountId,
       externalAccountName: workspace.accountName,
-      providerMetadata: workspace.metadata ?? null,
+      providerMetadata: workspace.metadata ?? tokens.providerMetadata ?? null,
       capabilities: (workspace.capabilities ?? null) as Record<
         string,
         unknown
@@ -184,6 +224,19 @@ export class CrmOAuthService {
       accountName: workspace.accountName,
       redirectFrontendUrl: state.redirectFrontendUrl,
     };
+  }
+
+  private async assertWorkspaceAdmin(ctx: OwnershipContext): Promise<void> {
+    const user = await this.users.findById(ctx.userId);
+    if (
+      !user ||
+      user.blockedAt ||
+      !(await this.organizations.isWorkspaceAdmin(ctx))
+    ) {
+      throw new UnauthorizedException(
+        "CRM connection requires workspace admin access",
+      );
+    }
   }
 
   private nonceKey(nonce: string): string {

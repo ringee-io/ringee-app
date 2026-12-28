@@ -21,46 +21,65 @@ import { useOrganization } from '@clerk/nextjs';
 import { Plus, Sparkles, Users, User } from 'lucide-react';
 import Image from 'next/image';
 import { useState } from 'react';
-import type { CrmProviderType } from '../types/crm';
+import type { CrmAuthorize, CrmProviderType } from '../types/crm';
 import { PROVIDER_META } from '../types/crm';
 import { OdooConnectDialog } from './odoo-connect-dialog';
+import {
+  CrmConnectDialog,
+  needsCrmConnectionSettings
+} from './crm-connect-dialog';
 
 interface Props {
-  onConnect: (
-    provider: CrmProviderType,
-    scope: 'personal' | 'organization'
-  ) => void;
+  /** The CRMs open to new connections. The rest are listed as soon. */
+  connectable: CrmProviderType[];
+  onConnect: CrmAuthorize;
   connectedProviders: CrmProviderType[];
   onReload?: () => void;
+  initialProvider?: CrmProviderType;
 }
 
 const PROVIDER_ORDER: CrmProviderType[] = [
-  'attio',
+  'pipedrive',
+  'gohighlevel',
   'hubspot',
+  'kommo',
+  'zoho',
+  'nocrm',
+  'capsule',
+  'monday',
+  'bitrix24',
+  'activecampaign',
+  'attio',
   'odoo_14_18',
   'odoo_19_plus',
   'salesforce'
 ];
 
 export function ProviderCatalog({
+  connectable,
   onConnect,
   connectedProviders,
-  onReload
+  onReload,
+  initialProvider
 }: Props) {
+  const isOpen = (provider: CrmProviderType) => connectable.includes(provider);
+  const providers = [
+    ...PROVIDER_ORDER.filter(isOpen),
+    ...PROVIDER_ORDER.filter((provider) => !isOpen(provider))
+  ];
   return (
     <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-      {PROVIDER_ORDER.map((provider) => {
+      {providers.map((provider) => {
         const meta = PROVIDER_META[provider];
+        const available = isOpen(provider);
         const alreadyConnected = connectedProviders.includes(provider);
         return (
           <div
             key={provider}
             className={cn(
               'bg-card relative flex flex-col gap-3 rounded-xl border p-4 transition-colors',
-              meta.available &&
-                !alreadyConnected &&
-                'hover:border-foreground/20',
-              !meta.available && 'opacity-70'
+              available && !alreadyConnected && 'hover:border-foreground/20',
+              !available && 'opacity-70'
             )}
           >
             <div className='flex items-center gap-3'>
@@ -70,16 +89,22 @@ export function ProviderCatalog({
                   meta.color
                 )}
               >
-                <Image
-                  src={meta.logo}
-                  alt={`${meta.name} logo`}
-                  width={24}
-                  height={24}
-                  className={cn(
-                    'h-5 w-5 object-contain',
-                    meta.logoDarkInvert && 'dark:invert'
-                  )}
-                />
+                {meta.logo ? (
+                  <Image
+                    src={meta.logo}
+                    alt=''
+                    width={24}
+                    height={24}
+                    className={cn(
+                      'h-5 w-5 object-contain',
+                      meta.logoDarkInvert && 'dark:invert'
+                    )}
+                  />
+                ) : (
+                  <span aria-hidden='true' className='font-semibold'>
+                    {meta.name.slice(0, 1)}
+                  </span>
+                )}
               </div>
               <div className='flex-1'>
                 <div className='flex items-center gap-2'>
@@ -89,7 +114,7 @@ export function ProviderCatalog({
                       {meta.subtitle}
                     </Badge>
                   )}
-                  {!meta.available && (
+                  {!available && (
                     <Badge variant='outline' className='text-[10px]'>
                       <Sparkles className='mr-0.5 h-2.5 w-2.5' /> Soon
                     </Badge>
@@ -101,18 +126,25 @@ export function ProviderCatalog({
               {meta.description}
             </p>
             <div className='mt-auto pt-2'>
-              {meta.available ? (
+              {available ? (
                 meta.authKind === 'odoo_credentials' ? (
                   <OdooConnectDialog
                     provider={provider as 'odoo_14_18' | 'odoo_19_plus'}
                     alreadyConnected={alreadyConnected}
                     onConnected={() => onReload?.()}
                   />
+                ) : needsCrmConnectionSettings(provider) ? (
+                  <CrmConnectDialog
+                    provider={provider}
+                    onConnected={() => onReload?.()}
+                    onAuthorize={onConnect}
+                  />
                 ) : (
                   <ConnectButton
                     provider={provider}
                     onConnect={onConnect}
                     alreadyConnected={alreadyConnected}
+                    initiallyOpen={initialProvider === provider}
                   />
                 )
               ) : (
@@ -131,7 +163,8 @@ export function ProviderCatalog({
 function ConnectButton({
   provider,
   onConnect,
-  alreadyConnected
+  alreadyConnected,
+  initiallyOpen
 }: {
   provider: CrmProviderType;
   onConnect: (
@@ -139,9 +172,10 @@ function ConnectButton({
     scope: 'personal' | 'organization'
   ) => void;
   alreadyConnected: boolean;
+  initiallyOpen: boolean;
 }) {
   const { organization } = useOrganization();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [scope, setScope] = useState<'personal' | 'organization'>(
     organization ? 'organization' : 'personal'
   );

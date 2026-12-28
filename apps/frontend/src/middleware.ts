@@ -10,6 +10,13 @@ const isProtectedRoute = createRouteMatcher([
   '/cli(.*)'
 ]);
 
+/** Landing paths shown in the visitor's own language. */
+const VISITOR_LOCALE_PATHS = new Set([
+  '/request-demo',
+  // The dialer Pipedrive embeds, not a marketing page.
+  '/integrations/pipedrive/dialer'
+]);
+
 export default clerkMiddleware(async (auth, req: NextRequest) => {
   if (isProtectedRoute(req)) await auth.protect();
 
@@ -25,7 +32,7 @@ export default clerkMiddleware(async (auth, req: NextRequest) => {
   headers.delete('x-ringee-shared-call');
   if (path === '/es' || path.startsWith('/es/')) {
     headers.set('x-ringee-locale', 'es');
-  } else if (isLandingPath(path) && path !== '/request-demo') {
+  } else if (isLandingPath(path) && !VISITOR_LOCALE_PATHS.has(path)) {
     headers.set('x-ringee-locale', 'en');
   }
   // A shared call's URL is its credential (CALL-017): the root layout leaves

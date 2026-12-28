@@ -13,8 +13,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { useCrmConnections } from '../../hooks/use-crm-connections';
-import type { CrmConnectionSummary, CrmProviderType } from '../../types/crm';
+import {
+  useConnectableCrms,
+  useCrmConnections
+} from '../../hooks/use-crm-connections';
+import type {
+  CrmAuthorize,
+  CrmConnectionSummary,
+  CrmProviderType
+} from '../../types/crm';
 import { PROVIDER_META } from '../../types/crm';
 import { AttioAppTokenSection } from '../attio-app-token-section';
 import { ConnectionManagementSheet } from '../connection-management-sheet';
@@ -42,6 +49,7 @@ export function CrmTab({ oauthReturnUrl }: CrmTabProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { connections, loading, error, reload } = useCrmConnections();
+  const connectable = useConnectableCrms();
   const [manageConnection, setManageConnection] =
     useState<CrmConnectionSummary | null>(null);
   const [disconnectingId, setDisconnectingId] = useState<string | null>(null);
@@ -78,10 +86,7 @@ export function CrmTab({ oauthReturnUrl }: CrmTabProps) {
     router.replace(url.pathname + (url.search ? url.search : ''));
   }, [searchParams, router, reload]);
 
-  const handleConnect = async (
-    provider: CrmProviderType,
-    scope: 'personal' | 'organization'
-  ) => {
+  const handleConnect: CrmAuthorize = async (provider, scope, settings) => {
     // Odoo uses credential-based auth (not OAuth) — we show a hint and let
     // the user re-enter credentials via the dialog in the catalog below.
     if (provider === 'odoo_14_18' || provider === 'odoo_19_plus') {
@@ -103,7 +108,7 @@ export function CrmTab({ oauthReturnUrl }: CrmTabProps) {
             ).toString();
       const res = await api.get<{ url: string }>(
         `/crm/${provider}/oauth/start`,
-        { scope, ...(current ? { redirect: current } : {}) }
+        { ...settings, scope, ...(current ? { redirect: current } : {}) }
       );
       if (res?.url) {
         window.location.href = res.url;
@@ -240,6 +245,7 @@ export function CrmTab({ oauthReturnUrl }: CrmTabProps) {
                   onReconnect={handleConnect}
                   onViewHistory={(id) => handleManage(id)}
                   onManage={handleManage}
+                  onReload={reload}
                   onSync={handleSync}
                   syncing={syncingId === c.id}
                   disconnecting={disconnectingId === c.id}
@@ -260,11 +266,25 @@ export function CrmTab({ oauthReturnUrl }: CrmTabProps) {
               {t('connections.availableDescription')}
             </p>
           </div>
-          <ProviderCatalog
-            onConnect={handleConnect}
-            connectedProviders={connectedProviders}
-            onReload={reload}
-          />
+          {connectable ? (
+            <ProviderCatalog
+              connectable={connectable}
+              onConnect={handleConnect}
+              connectedProviders={connectedProviders}
+              onReload={reload}
+              initialProvider={
+                searchParams.get('install') === 'pipedrive'
+                  ? 'pipedrive'
+                  : undefined
+              }
+            />
+          ) : (
+            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className='h-40 w-full rounded-xl' />
+              ))}
+            </div>
+          )}
         </section>
       </div>
 

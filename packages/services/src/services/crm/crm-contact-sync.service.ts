@@ -92,15 +92,12 @@ export class CrmContactSyncService {
       throw new Error(`${connection.provider} does not support fetchPerson`);
     }
 
-    const decrypted = await this.connections.getValidCredentials(connection);
-    const creds = {
-      accessToken: decrypted.accessToken,
-      refreshToken: decrypted.refreshToken,
-      accountId: connection.externalAccountId,
-      connectionId: connection.id,
-    };
-
-    const result = await provider.fetchPerson(creds, externalId);
+    await this.connections.assertAccess(ctx, connection);
+    const fetchPerson = provider.fetchPerson.bind(provider);
+    const result = await this.connections.runWithFreshCredentials(
+      connection,
+      (credentials) => fetchPerson(credentials, externalId),
+    );
     return this.upsertContact(connection, result, ctx);
   }
 
@@ -124,6 +121,7 @@ export class CrmContactSyncService {
 
     if (existingLink?.contactId) {
       await this.updateExistingContact(
+        ctx,
         existingLink.contactId,
         result,
         primaryPhone,
@@ -167,7 +165,12 @@ export class CrmContactSyncService {
         : null);
 
     if (existingContactId) {
-      await this.updateExistingContact(existingContactId, result, primaryPhone);
+      await this.updateExistingContact(
+        ctx,
+        existingContactId,
+        result,
+        primaryPhone,
+      );
       await this.syncPhones(existingContactId, phones);
       await this.syncEmails(existingContactId, result.emails);
       await this.linkRepo.upsertLink({
@@ -193,19 +196,30 @@ export class CrmContactSyncService {
       return { contactId: null, created: false, skipped: "no_phone" };
     }
 
-    const contact = await this.contactRepo.create(ctx, {
-      name: result.displayName ?? undefined,
-      firstName: result.firstName ?? undefined,
-      lastName: result.lastName ?? undefined,
-      phoneNumber: primaryPhone,
-      email: primaryEmail ?? undefined,
-      jobTitle: result.jobTitle ?? undefined,
-      source: `crm:${connection.provider}`,
-      crmMetadata: {
-        lastSyncedFrom: connection.provider,
+    const { contact, created } = await this.contactRepo.createUnlessPhoneTaken(
+      ctx,
+      primaryPhone,
+      {
+        name: result.displayName ?? undefined,
+        firstName: result.firstName ?? undefined,
+        lastName: result.lastName ?? undefined,
+        phoneNumber: primaryPhone,
+        email: primaryEmail ?? undefined,
+        jobTitle: result.jobTitle ?? undefined,
+        source: `crm:${connection.provider}`,
+        crmMetadata: {
+          lastSyncedFrom: connection.provider,
+          externalId: result.contact.externalId,
+        } as unknown as Prisma.InputJsonValue,
+      },
+      {
+        connectionId: connection.id,
+        provider: connection.provider,
         externalId: result.contact.externalId,
-      } as unknown as Prisma.InputJsonValue,
-    });
+      },
+    );
+    if (!created)
+      await this.updateExistingContact(ctx, contact.id, result, primaryPhone);
 
     await this.syncPhones(contact.id, phones);
     await this.syncEmails(contact.id, result.emails);
@@ -221,7 +235,7 @@ export class CrmContactSyncService {
       rawSnapshot: (result.raw ?? null) as Record<string, unknown> | null,
     });
 
-    return this.finish(connection, result, ctx, contact.id, true);
+    return this.finish(connection, result, ctx, contact.id, created);
   }
 
   /**
@@ -317,11 +331,14 @@ export class CrmContactSyncService {
   }
 
   private async updateExistingContact(
+    ctx: OwnershipContext,
     contactId: string,
     result: CrmContactSyncResult,
     primaryPhone: string | null,
   ): Promise<void> {
-    const updates: Prisma.ContactUpdateInput = {};
+    const existing = await this.contactRepo.findByIdForOwner(ctx, contactId);
+    if (!existing) throw new NotFoundException("CRM-linked contact not found");
+    const updates: Prisma.ContactUpdateManyMutationInput = {};
     if (result.displayName) updates.name = result.displayName;
     if (result.firstName) updates.firstName = result.firstName;
     if (result.lastName) updates.lastName = result.lastName;
@@ -330,21 +347,17 @@ export class CrmContactSyncService {
 
     // Heal rows whose phone is a placeholder left by an earlier sync: as soon
     // as the CRM has a real number, the contact becomes dialable again.
-    if (primaryPhone) {
-      const existing = await this.contactRepo.findBasicById(contactId);
-      if (existing && !normalizePhoneE164(existing.phoneNumber)) {
-        updates.phoneNumber = primaryPhone;
-      }
+    if (primaryPhone && !normalizePhoneE164(existing.phoneNumber)) {
+      updates.phoneNumber = primaryPhone;
     }
 
     if (Object.keys(updates).length > 0) {
-      await this.contactRepo.update(contactId, updates).catch((err) => {
-        this.logger.warn(
-          `contact ${contactId} update failed: ${
-            err instanceof Error ? err.message : String(err)
-          }`,
-        );
-      });
+      const updated = await this.contactRepo.updateForOwner(
+        ctx,
+        contactId,
+        updates,
+      );
+      if (!updated) throw new NotFoundException("CRM-linked contact not found");
     }
   }
 
@@ -416,12 +429,11 @@ export class CrmContactSyncService {
 
     for (const rec of await this.emailRepo.findByEmail(email)) {
       if (candidates.includes(rec.contactId)) continue;
-      const contact = await this.contactRepo.findById(rec.contactId);
-      if (!contact || contact.deletedAt) continue;
-      const matchesCtx = ctx.organizationId
-        ? contact.organizationId === ctx.organizationId
-        : contact.userId === ctx.userId && !contact.organizationId;
-      if (matchesCtx) candidates.push(contact.id);
+      const contact = await this.contactRepo.findByIdForOwner(
+        ctx,
+        rec.contactId,
+      );
+      if (contact) candidates.push(contact.id);
     }
 
     for (const contactId of candidates) {

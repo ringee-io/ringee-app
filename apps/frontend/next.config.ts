@@ -17,7 +17,6 @@ const securityHeaders = [
     value: 'max-age=63072000; includeSubDomains; preload'
   },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-DNS-Prefetch-Control', value: 'on' },
   // The web dialer uses WebRTC, so the microphone is allowed on same-origin.
@@ -92,6 +91,10 @@ const baseConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      {
+        source: '/:path((?!integrations/pipedrive/dialer$).*)',
+        headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }]
+      },
       {
         source:
           '/:all*(svg|jpg|jpeg|png|gif|ico|webp|avif|woff|woff2|ttf|otf|mp3|wav)',

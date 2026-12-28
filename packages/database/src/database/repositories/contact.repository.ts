@@ -155,23 +155,55 @@ export class ContactRepository {
     ctx: OwnershipContext,
     phoneNumber: string,
     data: Omit<Prisma.ContactCreateInput, "user" | "organization">,
+    crmIdentity?: Pick<
+      Prisma.CrmContactLinkUncheckedCreateInput,
+      "connectionId" | "provider" | "externalId"
+    >,
   ): Promise<{ contact: Contact; created: boolean }> {
     return this.prisma.$transaction(async (tx) => {
       await lockContactPhone(tx, ctx, phoneNumber);
+      // Reserve the external identity before any local creation. The link's
+      // unique key serializes imports even when the CRM has changed the phone.
+      const link = crmIdentity
+        ? await tx.crmContactLink.upsert({
+            where: {
+              connectionId_externalType_externalId: {
+                connectionId: crmIdentity.connectionId,
+                externalType: "person",
+                externalId: crmIdentity.externalId,
+              },
+            },
+            create: { ...crmIdentity, externalType: "person" },
+            update: { updatedAt: new Date() },
+          })
+        : null;
+      const scope = { ...buildOwnershipFilter(ctx), deletedAt: null };
+      if (link?.contactId) {
+        const contact = await tx.contact.findFirstOrThrow({
+          where: { ...scope, id: link.contactId },
+        });
+        return { contact, created: false };
+      }
       const existing = await tx.contact.findFirst({
-        where: { ...buildOwnershipFilter(ctx), phoneNumber, deletedAt: null },
+        where: { ...scope, phoneNumber },
       });
-      if (existing) return { contact: existing, created: false };
-      const contact = await tx.contact.create({
-        data: {
-          ...data,
-          user: { connect: { id: ctx.userId } },
-          organization: ctx.organizationId
-            ? { connect: { id: ctx.organizationId } }
-            : undefined,
-        },
-      });
-      return { contact, created: true };
+      const contact =
+        existing ??
+        (await tx.contact.create({
+          data: {
+            ...data,
+            user: { connect: { id: ctx.userId } },
+            organization: ctx.organizationId
+              ? { connect: { id: ctx.organizationId } }
+              : undefined,
+          },
+        }));
+      if (link)
+        await tx.crmContactLink.update({
+          where: { id: link.id },
+          data: { contactId: contact.id },
+        });
+      return { contact, created: !existing };
     });
   }
 

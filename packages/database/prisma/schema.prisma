@@ -224,10 +224,18 @@ enum CrmProviderType {
   attio
   hubspot
   salesforce
-  /// Legacy provider kept to preserve existing CRM records.
+  /// Stable provider value also used by the historical HighLevel integration.
   gohighlevel
   odoo_14_18
   odoo_19_plus
+  pipedrive
+  kommo
+  zoho
+  nocrm
+  capsule
+  monday
+  bitrix24
+  activecampaign
 }
 
 enum CrmConnectionScope {
@@ -261,6 +269,8 @@ enum CrmSyncStatus {
 enum CrmOutboxStatus {
   pending
   in_progress
+  pending_v2
+  in_progress_v2
   sent
   failed
 }
@@ -2809,6 +2819,8 @@ model CrmConnection {
   lastErrorAt   DateTime?
   lastSyncAt    DateTime?
 
+  contactImportCursor String?
+
   providerMetadata Json?
   capabilities     Json?
 
@@ -2827,6 +2839,7 @@ model CrmConnection {
   @@unique([scope, organizationId, provider])
   @@unique([scope, userId, provider, organizationId])
   @@index([provider, status])
+  @@index([provider, externalAccountId, status], map: "CrmConnection_provider_account_status_idx")
   @@index([userId])
   @@index([organizationId])
 }
