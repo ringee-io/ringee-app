@@ -141,6 +141,11 @@ export const PROVIDER_META: Record<
     name: string;
     description: string;
     color: string;
+    /**
+     * Fallback for when the API cannot say which CRMs are open. Normally it
+     * decides (`useConnectableCrms`): a CRM opens once this deployment has its
+     * credentials.
+     */
     available: boolean;
     logo?: string;
     logoDarkInvert: boolean;
@@ -154,7 +159,7 @@ export const PROVIDER_META: Record<
     description:
       'Sync people and organizations, log calls, and send notes, tasks, meetings and recordings.',
     color: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20',
-    available: true,
+    available: false,
     logoDarkInvert: false,
     authKind: 'oauth'
   },
@@ -163,7 +168,7 @@ export const PROVIDER_META: Record<
     description:
       'Sync contacts and businesses with your sub-account. Log calls and meetings on the contact timeline.',
     color: 'bg-blue-500/15 text-blue-600 border-blue-500/20',
-    available: true,
+    available: false,
     logoDarkInvert: false,
     authKind: 'oauth'
   },
@@ -172,7 +177,7 @@ export const PROVIDER_META: Record<
     description:
       'Sync contacts and companies, and log calls, notes, tasks and meeting activities.',
     color: 'bg-indigo-500/15 text-indigo-600 border-indigo-500/20',
-    available: true,
+    available: false,
     logoDarkInvert: false,
     authKind: 'oauth'
   },
@@ -181,7 +186,7 @@ export const PROVIDER_META: Record<
     description:
       'Sync contacts and accounts, and send calls, meetings, tasks, notes and recordings to Zoho CRM.',
     color: 'bg-red-500/15 text-red-600 border-red-500/20',
-    available: true,
+    available: false,
     logoDarkInvert: false,
     authKind: 'oauth'
   },
@@ -190,7 +195,7 @@ export const PROVIDER_META: Record<
     description:
       'Import leads and client folders, and log calls, notes, meetings and recordings on leads.',
     color: 'bg-cyan-500/15 text-cyan-600 border-cyan-500/20',
-    available: true,
+    available: false,
     logoDarkInvert: false,
     authKind: 'api_key'
   },
@@ -199,7 +204,7 @@ export const PROVIDER_META: Record<
     description:
       'Sync people and organizations, and log calls, meetings, tasks and recordings in Capsule.',
     color: 'bg-sky-500/15 text-sky-600 border-sky-500/20',
-    available: true,
+    available: false,
     logoDarkInvert: false,
     authKind: 'oauth'
   },
@@ -208,7 +213,7 @@ export const PROVIDER_META: Record<
     description:
       'Sync contact and account boards. Send call and meeting summaries, notes and follow-up tasks.',
     color: 'bg-rose-500/15 text-rose-600 border-rose-500/20',
-    available: true,
+    available: false,
     logoDarkInvert: false,
     authKind: 'oauth'
   },
@@ -217,7 +222,7 @@ export const PROVIDER_META: Record<
     description:
       'Sync contacts and companies with your cloud portal and send CRM activities.',
     color: 'bg-sky-500/15 text-sky-600 border-sky-500/20',
-    available: true,
+    available: false,
     logoDarkInvert: false,
     authKind: 'oauth'
   },
@@ -226,7 +231,7 @@ export const PROVIDER_META: Record<
     description:
       'Sync contacts and accounts, and send call summaries, notes and follow-up tasks.',
     color: 'bg-blue-500/15 text-blue-600 border-blue-500/20',
-    available: true,
+    available: false,
     logoDarkInvert: false,
     authKind: 'api_key'
   },

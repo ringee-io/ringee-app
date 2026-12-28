@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useApi } from '@ringee/frontend-shared/hooks/use.api';
-import type {
-  CrmCallSyncRow,
-  CrmConnectionSummary,
-  CrmFieldMapping,
-  CrmListRef,
-  CrmMemberLink,
-  CrmMemberLinksView
+import {
+  PROVIDER_META,
+  type CrmCallSyncRow,
+  type CrmConnectionSummary,
+  type CrmFieldMapping,
+  type CrmListRef,
+  type CrmMemberLink,
+  type CrmMemberLinksView,
+  type CrmProviderType
 } from '../types/crm';
 
 export function useCrmConnections() {
@@ -37,6 +39,37 @@ export function useCrmConnections() {
   }, [load]);
 
   return { connections, loading, error, reload: load };
+}
+
+/**
+ * The CRMs open to new connections, null until known. An API that cannot say
+ * leaves the ones already live (`available` in PROVIDER_META).
+ */
+export function useConnectableCrms(): CrmProviderType[] | null {
+  const api = useApi();
+  const [connectable, setConnectable] = useState<CrmProviderType[] | null>(
+    null
+  );
+
+  useEffect(() => {
+    let current = true;
+    api
+      .get<{ connectable: CrmProviderType[] }>('/crm/providers')
+      .then((res) => res.connectable)
+      .catch(() =>
+        (Object.keys(PROVIDER_META) as CrmProviderType[]).filter(
+          (provider) => PROVIDER_META[provider].available
+        )
+      )
+      .then((providers) => {
+        if (current) setConnectable(providers);
+      });
+    return () => {
+      current = false;
+    };
+  }, [api]);
+
+  return connectable;
 }
 
 export function useConnectionSyncs(connectionId: string | null) {

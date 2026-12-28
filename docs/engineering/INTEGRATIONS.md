@@ -303,6 +303,17 @@ ActiveCampaign. `salesforce` remains an enum value reserved for a future
 adapter. Sync uses an outbox drained by Temporal. See the [CRM matrix](../product/CRM_INTEGRATIONS.md)
 for provider capabilities, tests and external dependencies.
 
+**Opening a CRM.** Registering an adapter does not offer it to customers.
+`connectableCrmProviders` (`packages/platform/src/crm/connectable.ts`) decides
+which CRMs accept new connections in a deployment: an OAuth CRM once its client
+id and secret are set, and a CRM that uses the customer's own API key once
+`CRM_API_KEY_PROVIDERS` names it. `GET /crm/providers` returns that list and
+the catalog shows the others as "Soon". When the API cannot answer, the catalog
+falls back to `available` in the frontend's `PROVIDER_META`, so a new CRM
+starts there as `false`. Closing a CRM stops new connections only. Existing
+ones stay registered, but an OAuth connection cannot renew its token without
+the app credentials. The API and the workers both need them.
+
 Provider routing data lives in `CrmConnection.providerMetadata`. The provider
 checks its own tenant identifiers and HTTPS origins, and calls customer
 subdomains through the public-network transport. Build provider credentials

@@ -5,6 +5,7 @@ export * from "./campaign-field";
 export * from "./provider";
 export * from "./abstract-provider";
 export * from "./registry";
+export * from "./connectable";
 export * from "./crm.module";
 export * from "./providers/attio/attio.provider";
 export * from "./providers/attio/attio.capabilities";

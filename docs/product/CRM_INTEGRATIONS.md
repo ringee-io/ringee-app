@@ -4,6 +4,8 @@ Alcance de la entrega al 21 de diciembre de 2026. La auditoría de `main` encont
 
 Los diez proveedores se prueban con respuestas simuladas. La columna de publicación recoge lo que queda por validar en una cuenta de prueba y en cada portal. Consulta la [guía de instalación y revisión](CRM_MARKETPLACE.md) para la configuración y los guiones de demostración.
 
+Desplegar un adaptador no lo ofrece a los clientes. Cada CRM se abre a conexiones nuevas cuando el entorno tiene sus credenciales, como explica [Activar una integración](CRM_MARKETPLACE.md#activar-una-integración).
+
 ## Contrato y referencias internas
 
 - `CrmProvider` y `CrmProviderRegistry` son la interfaz y el registro de adaptadores. `CrmCapabilities` declara empresas, tareas, listas, reuniones, grabaciones, transcripciones, llamadas nativas y asignación de responsables. El adaptador normaliza los registros y errores antes de entregarlos a los servicios.

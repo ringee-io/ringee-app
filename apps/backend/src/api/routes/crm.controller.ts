@@ -104,6 +104,12 @@ export class CrmController {
     return this.status.listConnections(ctx);
   }
 
+  /** The CRMs open to new connections. The catalog shows the rest as soon. */
+  @Get("providers")
+  listProviders(): { connectable: CrmProviderType[] } {
+    return { connectable: this.connections.listConnectable() };
+  }
+
   @Public()
   @Post("pipedrive/dialer/verify")
   @HttpCode(204)

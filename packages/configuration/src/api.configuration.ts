@@ -250,6 +250,15 @@ const apiConfiguration = {
   TRIGGERLOOP_API_KEY: process.env.TRIGGERLOOP_API_KEY!,
   TRIGGERLOOP_PROJECT_KEY: process.env.TRIGGERLOOP_PROJECT_KEY || "ringee",
   // ── CRM Integrations ──
+  // An OAuth CRM opens to new connections once its client id and secret are
+  // set; until then the catalog shows it as coming soon.
+  // CRMs connected with the customer's own API key have no credentials of ours
+  // to wait for, so they open by name: a comma-separated list of `nocrm` and
+  // `activecampaign`. Empty (the default) keeps both closed.
+  CRM_API_KEY_PROVIDERS: (process.env.CRM_API_KEY_PROVIDERS ?? "")
+    .split(",")
+    .map((provider) => provider.trim())
+    .filter(Boolean),
   PIPEDRIVE_OAUTH_CLIENT_ID: process.env.PIPEDRIVE_OAUTH_CLIENT_ID,
   PIPEDRIVE_OAUTH_CLIENT_SECRET: process.env.PIPEDRIVE_OAUTH_CLIENT_SECRET,
   PIPEDRIVE_DIALER_JWT_SECRET: process.env.PIPEDRIVE_DIALER_JWT_SECRET,

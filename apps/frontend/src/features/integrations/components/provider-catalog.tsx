@@ -30,6 +30,8 @@ import {
 } from './crm-connect-dialog';
 
 interface Props {
+  /** The CRMs open to new connections. The rest are listed as soon. */
+  connectable: CrmProviderType[];
   onConnect: CrmAuthorize;
   connectedProviders: CrmProviderType[];
   onReload?: () => void;
@@ -54,25 +56,30 @@ const PROVIDER_ORDER: CrmProviderType[] = [
 ];
 
 export function ProviderCatalog({
+  connectable,
   onConnect,
   connectedProviders,
   onReload,
   initialProvider
 }: Props) {
+  const isOpen = (provider: CrmProviderType) => connectable.includes(provider);
+  const providers = [
+    ...PROVIDER_ORDER.filter(isOpen),
+    ...PROVIDER_ORDER.filter((provider) => !isOpen(provider))
+  ];
   return (
     <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-      {PROVIDER_ORDER.map((provider) => {
+      {providers.map((provider) => {
         const meta = PROVIDER_META[provider];
+        const available = isOpen(provider);
         const alreadyConnected = connectedProviders.includes(provider);
         return (
           <div
             key={provider}
             className={cn(
               'bg-card relative flex flex-col gap-3 rounded-xl border p-4 transition-colors',
-              meta.available &&
-                !alreadyConnected &&
-                'hover:border-foreground/20',
-              !meta.available && 'opacity-70'
+              available && !alreadyConnected && 'hover:border-foreground/20',
+              !available && 'opacity-70'
             )}
           >
             <div className='flex items-center gap-3'>
@@ -107,7 +114,7 @@ export function ProviderCatalog({
                       {meta.subtitle}
                     </Badge>
                   )}
-                  {!meta.available && (
+                  {!available && (
                     <Badge variant='outline' className='text-[10px]'>
                       <Sparkles className='mr-0.5 h-2.5 w-2.5' /> Soon
                     </Badge>
@@ -119,7 +126,7 @@ export function ProviderCatalog({
               {meta.description}
             </p>
             <div className='mt-auto pt-2'>
-              {meta.available ? (
+              {available ? (
                 meta.authKind === 'odoo_credentials' ? (
                   <OdooConnectDialog
                     provider={provider as 'odoo_14_18' | 'odoo_19_plus'}

@@ -1,8 +1,53 @@
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 import { it } from "node:test";
+import { apiConfiguration } from "@ringee/configuration";
 import type { CrmCredentials } from "@ringee/platform";
 import { CrmConnectionService } from "./crm-connection.service";
+
+it("sends no API key to a CRM that is not open to new connections", async (t) => {
+  const opened = apiConfiguration.CRM_API_KEY_PROVIDERS;
+  t.after(() => {
+    apiConfiguration.CRM_API_KEY_PROVIDERS = opened;
+  });
+  let checked = 0;
+  const service = new CrmConnectionService(
+    {
+      upsertConnection: async () => ({
+        id: "connection-1",
+        externalAccountName: "acme",
+      }),
+    } as never,
+    { encrypt: () => "ciphertext" } as never,
+    {
+      tryGet: () => ({
+        acceptsApiKey: true,
+        getWorkspaceInfo: async () => {
+          checked++;
+          return { accountId: "acme", accountName: "acme" };
+        },
+      }),
+    } as never,
+    {} as never,
+  );
+  const connect = () =>
+    service.connectApiKey(
+      { userId: "user-1", organizationId: "org-1" },
+      "activecampaign",
+      "acme.api-us1.com",
+      "test-key",
+    );
+
+  apiConfiguration.CRM_API_KEY_PROVIDERS = ["nocrm"];
+  await assert.rejects(connect(), /not open to new connections/);
+  assert.equal(checked, 0);
+
+  apiConfiguration.CRM_API_KEY_PROVIDERS = ["nocrm", "activecampaign"];
+  assert.deepEqual(await connect(), {
+    id: "connection-1",
+    accountName: "acme",
+  });
+});
 
 it("keeps one rotating token exchange through provider latency and delayed persistence", async (t) => {
   t.mock.timers.enable({ apis: ["Date", "setInterval"], now: 1000 });

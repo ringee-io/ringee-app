@@ -15,6 +15,7 @@ import {
   CrmProviderType,
 } from "@ringee/database";
 import {
+  connectableCrmProviders,
   CrmError,
   CrmProviderRegistry,
   CryptoService,
@@ -78,6 +79,11 @@ export class CrmConnectionService {
       return { scope: "organization", organizationId: ctx.organizationId };
     }
     return { scope: "personal", organizationId: null };
+  }
+
+  /** The CRMs open to new connections, for the catalog. */
+  listConnectable(): CrmProviderType[] {
+    return connectableCrmProviders();
   }
 
   listVisible(ctx: OwnershipContext): Promise<CrmConnection[]> {
@@ -221,6 +227,12 @@ export class CrmConnectionService {
     if (!provider?.acceptsApiKey)
       throw new BadRequestException(
         "CRM provider does not support an API key connection",
+      );
+    // An OAuth adapter refuses by itself without its credentials. An API key
+    // adapter has none, so a closed one is refused here.
+    if (!this.listConnectable().includes(type))
+      throw new ServiceUnavailableException(
+        "This CRM is not open to new connections yet",
       );
     if (
       typeof accountHost !== "string" ||

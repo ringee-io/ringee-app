@@ -13,6 +13,28 @@ Guía de instalación, ficha y revisión para las diez integraciones de la [matr
 - **Datos y permisos** La instalación autoriza el acceso a registros del CRM según el usuario y el plan. Ringee guarda las credenciales cifradas para el workspace. Contactos y empresas pueden importarse a Ringee. Las actividades salientes pueden incluir teléfonos, fechas, resultados, notas, resúmenes, transcripciones y enlaces o archivos de grabación. Desconectar desde Ringee detiene futuras sincronizaciones. Los registros históricos se conservan en sus sistemas correspondientes según sus políticas de retención.
 - **Precio** La ficha debe distinguir los requisitos de la cuenta CRM y el plan de Ringee. El coste de consumo de telefonía debe mostrarse con el plan comercial aprobado. Las condiciones de revisión y costes por confirmar se indican en cada proveedor.
 
+## Activar una integración
+
+Cada CRM aparece como "Soon" en **Configuración → Integraciones → CRM** hasta que el entorno la abre. Así se pueden desplegar todos los adaptadores y activar cada uno por separado.
+
+| CRM            | Se abre con                                                       | Opcional                            |
+| -------------- | ----------------------------------------------------------------- | ----------------------------------- |
+| Pipedrive      | `PIPEDRIVE_OAUTH_CLIENT_ID` y `PIPEDRIVE_OAUTH_CLIENT_SECRET`     | `PIPEDRIVE_DIALER_JWT_SECRET`       |
+| GoHighLevel    | `GOHIGHLEVEL_OAUTH_CLIENT_ID` y `GOHIGHLEVEL_OAUTH_CLIENT_SECRET` | `GOHIGHLEVEL_OAUTH_SCOPES`          |
+| Kommo          | `KOMMO_OAUTH_CLIENT_ID` y `KOMMO_OAUTH_CLIENT_SECRET`             |                                     |
+| Zoho CRM       | `ZOHO_OAUTH_CLIENT_ID` y `ZOHO_OAUTH_CLIENT_SECRET`               | Secretos y región de `.env.example` |
+| Capsule        | `CAPSULE_OAUTH_CLIENT_ID` y `CAPSULE_OAUTH_CLIENT_SECRET`         |                                     |
+| monday CRM     | `MONDAY_OAUTH_CLIENT_ID` y `MONDAY_OAUTH_CLIENT_SECRET`           | `MONDAY_WEBHOOK_SIGNING_SECRET`     |
+| Bitrix24       | `BITRIX24_OAUTH_CLIENT_ID` y `BITRIX24_OAUTH_CLIENT_SECRET`       |                                     |
+| noCRM.io       | `nocrm` en `CRM_API_KEY_PROVIDERS`                                | `NOCRM_API_PARTNER_KEY`             |
+| ActiveCampaign | `activecampaign` en `CRM_API_KEY_PROVIDERS`                       |                                     |
+
+1. Registrar la app del proveedor con su callback y cargar las dos credenciales. Una variable vacía cuenta como ausente. noCRM.io y ActiveCampaign usan la clave de cada cliente, por lo que se abren por nombre: `CRM_API_KEY_PROVIDERS="nocrm,activecampaign"`.
+2. Reiniciar la API y el orchestrator. La API abre la conexión y el orchestrator renueva los tokens al sincronizar, así que ambos necesitan las credenciales.
+3. Comprobar que la tarjeta del CRM ofrece conectar y seguir la verificación de abajo con una cuenta de prueba.
+
+Vaciar las credenciales vuelve a cerrar el CRM a conexiones nuevas. Las conexiones OAuth existentes dejan de sincronizar cuando vence su token, por lo que conviene desconectarlas antes.
+
 ## Instalación y verificación
 
 1. Preparar la URL HTTPS de Ringee y su API. Configurar cada callback bajo `${BACKEND_URL}/api/crm/<proveedor>/oauth/callback`, con el identificador empleado en la sección correspondiente. Mantener las credenciales de la app en el gestor de secretos y reiniciar los procesos que consumen la configuración.
