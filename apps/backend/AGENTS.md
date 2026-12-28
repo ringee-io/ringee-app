@@ -94,10 +94,14 @@ the integration's `allowedOrigins`, not by widening the static list.
 ## Long-running work
 
 The API process does not do slow work inline. Start a Temporal workflow via
-`OrchestratorService`. The one deliberate exception is
-`DialerOrchestrationService.startPolling()`, started from
-`AppModule.onApplicationBootstrap` in every API instance and never in the
-worker — see the comment in `app.module.ts` before touching it.
+`OrchestratorService`. There are two deliberate exceptions:
+
+- `DialerOrchestrationService.startPolling()`, started from
+  `AppModule.onApplicationBootstrap` in every API instance and never in the
+  worker — see the comment in `app.module.ts` before touching it.
+- The review of a demo request (`LIFE-004`), because its visitor is waiting for
+  the answer. The website and the AI have a deadline, an instance runs three
+  at a time, and what does not finish goes to the workflow.
 
 SSE events go through `SSEBridgeService`, which relays them between API
 instances over Redis (`RealtimeBusService`): the instance that emits (the dialer

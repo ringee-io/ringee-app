@@ -5,6 +5,7 @@ import { InboundCallController } from "./inbound-call.controller";
 import { Module } from "@nestjs/common";
 import { SseRateLimitGuard } from "../guards/sse-rate-limit.guard";
 import { SharedCallRateLimitGuard } from "../guards/shared-call-rate-limit.guard";
+import { DemoRequestRateLimitGuard } from "../guards/demo-request-rate-limit.guard";
 import { ChatAuthController } from "./chat.auth.controller";
 import { WhatsappController } from "./whatsapp.controller";
 import { McpModule } from "../../mcp/mcp.module";
@@ -201,6 +202,7 @@ import { McpAuthGuard } from "../guards/mcp-auth.guard";
   providers: [
     SseRateLimitGuard,
     SharedCallRateLimitGuard,
+    DemoRequestRateLimitGuard,
     EnrichmentFeatureGuard,
     TranscriptionMediaGateway,
     StripeAbuseProtectionService,

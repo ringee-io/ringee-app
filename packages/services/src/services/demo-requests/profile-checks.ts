@@ -145,7 +145,10 @@ const SOCIAL_PROFILE_DOMAINS = [
 ];
 
 const MX_TIMEOUT_MS = 5_000;
+/** For one page; a website that redirects opens several. */
 const PAGE_TIMEOUT_MS = 10_000;
+/** For the whole website: the requester may be waiting on the form. */
+const WEBSITE_TIMEOUT_MS = 15_000;
 const MAX_PAGE_TEXT_CHARACTERS = 6_000;
 const USER_AGENT =
   "Mozilla/5.0 (compatible; RingeeBot/1.0; +https://www.ringee.io)";
@@ -365,6 +368,14 @@ function readPhone(
   }
 }
 
+/** A website nothing could be read from. */
+const NO_ANSWER: WebsiteProbe = {
+  status: null,
+  finalUrl: null,
+  title: null,
+  text: null,
+};
+
 /** The real lookups: DNS for the mailbox, the public web for the website. */
 export const liveProfileProbes: ProfileProbes = {
   async receivesEmail(domain) {
@@ -383,48 +394,60 @@ export const liveProfileProbes: ProfileProbes = {
   },
 
   async fetchWebsite(url) {
-    const nothing: WebsiteProbe = {
-      status: null,
-      finalUrl: null,
-      title: null,
-      text: null,
-    };
     try {
-      const response = await fetchPublicPage(url, {
-        timeoutMs: PAGE_TIMEOUT_MS,
-        headers: {
-          Accept: "text/html,application/xhtml+xml",
-          "User-Agent": USER_AGENT,
-        },
-      });
-      if (!response) return nothing;
-
-      // A page larger than the budget is cut; the review reads its beginning.
-      const html =
-        response.ok && isHtml(response) ? await readPageText(response) : null;
-      return {
-        status: response.status,
-        finalUrl: response.url || url.href,
-        title: html ? pageTitle(html) : null,
-        text: html
-          ? htmlToText(html).slice(0, MAX_PAGE_TEXT_CHARACTERS) || null
-          : null,
-      };
+      return (
+        (await withTimeout(openWebsite(url), WEBSITE_TIMEOUT_MS)) ?? NO_ANSWER
+      );
     } catch {
       // Unresolvable, refused, timed out: an ordinary answer about this site.
-      return nothing;
+      return NO_ANSWER;
     }
   },
 };
+
+async function openWebsite(url: URL): Promise<WebsiteProbe> {
+  const response = await fetchPublicPage(url, {
+    timeoutMs: PAGE_TIMEOUT_MS,
+    headers: {
+      Accept: "text/html,application/xhtml+xml",
+      "User-Agent": USER_AGENT,
+    },
+  });
+  if (!response) return NO_ANSWER;
+
+  // A page larger than the budget is cut; the review reads its beginning.
+  const html =
+    response.ok && isHtml(response) ? await readPageText(response) : null;
+  return {
+    status: response.status,
+    finalUrl: response.url || url.href,
+    title: html ? pageTitle(html) : null,
+    text: html
+      ? htmlToText(html).slice(0, MAX_PAGE_TEXT_CHARACTERS) || null
+      : null,
+  };
+}
 
 function isHtml(response: Response): boolean {
   const type = response.headers.get("content-type");
   return !type || /html|xml/i.test(type);
 }
 
-function pageTitle(html: string): string | null {
-  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
-  return title ? htmlToText(title).slice(0, 200) || null : null;
+/**
+ * Plain searches, never one pattern from tag to tag: the page is someone
+ * else's, and a thousand unclosed `<title>` would have a pattern read it again
+ * from each of them — in the process that is answering calls.
+ */
+export function pageTitle(html: string): string | null {
+  const tag = html.search(/<title[\s/>]/i);
+  const open = tag === -1 ? -1 : html.indexOf(">", tag);
+  if (open === -1) return null;
+
+  const rest = html.slice(open + 1);
+  const end = rest.search(/<\/title[\s/>]/i);
+  return end === -1
+    ? null
+    : htmlToText(rest.slice(0, end)).slice(0, 200) || null;
 }
 
 /** Undefined when the lookup outlives `ms`. */

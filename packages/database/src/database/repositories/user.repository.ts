@@ -151,6 +151,11 @@ export class UserRepository {
       const created = await this.prisma.user.create({
         data: {
           ...mapped,
+          // Said by whoever made the login (LIFE-005), and read only here:
+          // from then on the requirement is the backoffice's to change.
+          ...(clerkUser.privateMetadata?.phoneRequired === false && {
+            phoneRequired: false,
+          }),
           freeCallTrial: false,
           encryptionKey: this.generateEncryptionKey(),
         },

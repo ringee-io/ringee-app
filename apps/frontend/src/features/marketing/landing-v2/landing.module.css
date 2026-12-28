@@ -4555,17 +4555,55 @@
   background: var(--card);
   box-shadow: var(--raise);
 }
-.rqCard > h2 {
+.rqTitle {
   font-size: 24px;
   line-height: 30px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-.rqCard > p {
+.lp .rqPanel [role='status']:focus-visible {
+  outline: none;
+}
+.rqNote {
   margin-top: 4px;
+  text-wrap: balance;
   font-size: 15px;
   line-height: 22px;
   color: var(--ink2);
+}
+.rqNote b {
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* One panel leaves, the card glides to the next one's height (use-stage.ts)
+   and that one comes in, line by line. */
+.rqPanel {
+  transition:
+    opacity 0.16s ease-in,
+    transform 0.16s ease-in;
+}
+.rqPanel[data-leaving] {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.rqPanel[data-moved]:not([data-leaving]) > * {
+  animation: rqIn 0.55s var(--ease) both;
+}
+.rqPanel[data-moved] > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.rqPanel[data-moved] > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.rqPanel[data-moved] > :nth-child(n + 4) {
+  animation-delay: 180ms;
+}
+@keyframes rqIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 .rqForm {
   margin-top: 24px;
@@ -4658,9 +4696,316 @@ select.rqInput {
 .rqSubmit:hover svg {
   transform: translateX(3px);
 }
-.rqSubmit:disabled {
-  opacity: 0.6;
-  pointer-events: none;
+.rqLink {
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.rqLink:hover:not(:disabled) {
+  text-decoration-color: currentColor;
+}
+.rqLink:disabled {
+  color: var(--ink2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  cursor: default;
+}
+
+/* The wait: the visitor's own details, one looked at after another. A row is
+   only marked with its own result, once the answer is in. */
+.rqPanel [role='status'] > * {
+  animation: fadeIn 0.45s var(--ease) both;
+}
+.rqChecks {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rqChecks li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 22px;
+}
+.rqChecks li:last-child {
+  padding-bottom: 0;
+}
+.rqPanel[data-moved]:not([data-leaving]) .rqChecks li {
+  animation: rqIn 0.55s var(--ease) calc(120ms + var(--i) * 70ms) both;
+}
+.rqChecks span {
+  flex: none;
+  color: var(--ink2);
+}
+.rqChecks b {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  transition: opacity 0.4s var(--ease);
+}
+.rqChecks [data-state='wait'] b {
+  opacity: 0.45;
+}
+.rqMark {
+  --fix: #fdb022;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--line2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rqMark circle {
+  fill: transparent;
+  transition:
+    fill 0.3s var(--ease),
+    stroke 0.3s var(--ease),
+    opacity 0.3s var(--ease);
+}
+.rqArc {
+  stroke: var(--em);
+  stroke-dasharray: 26 74;
+  opacity: 0;
+  transform-origin: center;
+  animation: rqTurn 0.9s linear infinite;
+}
+.rqTick,
+.rqBang {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition: stroke-dashoffset 0.4s var(--ease);
+}
+.rqChecks [data-state='look'] .rqArc {
+  opacity: 1;
+}
+.rqChecks [data-state='ok'] *,
+.rqChecks [data-state='fix'] * {
+  transition-delay: calc(var(--i) * 130ms);
+}
+.rqChecks [data-state='ok'] circle:first-child {
+  fill: var(--em);
+  stroke: var(--em);
+}
+.rqChecks [data-state='ok'] .rqTick {
+  stroke: var(--on-em);
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+.rqChecks [data-state='fix'] circle:first-child {
+  stroke: var(--fix);
+}
+.rqChecks [data-state='fix'] .rqBang {
+  stroke: var(--fix);
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+@keyframes rqTurn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* The code that opens the account. */
+.rqCode {
+  margin-top: 24px;
+  display: flex;
+  gap: 8px;
+}
+.lp .rqCode input:focus-visible {
+  outline: none;
+}
+.rqCode:has([data-state='wrong']) {
+  animation: rqShake 0.4s var(--ease);
+}
+.rqDigit {
+  flex: 1;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--field);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color 0.2s var(--ease),
+    box-shadow 0.2s var(--ease),
+    background-color 0.3s var(--ease),
+    color 0.3s var(--ease);
+}
+.rqDigit:nth-child(4) {
+  margin-left: 8px;
+}
+.rqDigit[data-filled] {
+  border-color: color-mix(in srgb, var(--ink) 36%, transparent);
+}
+.rqDigit[data-active] {
+  border-color: var(--em);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--em) 18%, transparent);
+}
+.rqDigit[data-active]:not([data-filled])::after {
+  content: '';
+  width: 1.5px;
+  height: 24px;
+  background: var(--ink);
+  animation: rqCaret 1.1s steps(1) infinite;
+}
+.rqDigit[data-state='sending'],
+.rqDigit[data-state='verifying'] {
+  animation: rqWave 1.3s ease-in-out calc(var(--i) * 90ms) infinite;
+}
+.rqDigit[data-state='wrong'] {
+  border-color: #f97066;
+}
+.rqDigit[data-state='wrong'][data-active] {
+  box-shadow: 0 0 0 3px rgba(249, 112, 102, 0.18);
+}
+.rqDigit[data-state='done'],
+.rqDigit[data-state='opening'] {
+  border-color: var(--em);
+  background: color-mix(in srgb, var(--em) 14%, var(--field));
+  color: var(--em);
+  transition-delay: calc(var(--i) * 45ms);
+}
+@keyframes rqWave {
+  50% {
+    opacity: 0.4;
+  }
+}
+@keyframes rqCaret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes rqShake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+.rqCodeFoot {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 20px;
+}
+.rqProblem {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  font-size: 14px;
+  line-height: 20px;
+  color: #f97066;
+  transition: grid-template-rows 0.3s var(--ease);
+}
+.rqProblem:has(p) {
+  grid-template-rows: 1fr;
+}
+.rqProblem p {
+  min-height: 0;
+  overflow: hidden;
+  animation: fadeIn 0.3s var(--ease) both;
+}
+.rqAside {
+  margin-top: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink2);
+}
+.rqAside a {
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 4px;
+}
+.rqAside a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* The page gives way to the app, on the app's own background. Outside the page
+   root, so nothing here comes from its tokens. */
+.rqVeil {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+  background: #0a0a0a;
+  color: #fafafa;
+  animation: fadeIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.rqVeil[data-app='light'] {
+  background: #ffffff;
+  color: #0a0a0a;
+}
+.rqVeil > div {
+  display: grid;
+  justify-items: center;
+  animation: rqIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+.rqVeil svg {
+  width: 148px;
+  height: auto;
+}
+.rqVeil i {
+  position: relative;
+  width: 148px;
+  height: 2px;
+  margin-top: 28px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.rqVeil i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: #00bc7d;
+  animation: rqRun 1.25s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.rqVeil p {
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  opacity: 0.64;
+}
+@keyframes rqRun {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
 }
 
 /* Customers' own words: an email in large type, then the reviews as cards. */
@@ -5165,9 +5510,15 @@ select.rqInput {
 @media (prefers-reduced-motion: reduce) {
   .lp *,
   .lp *::before,
-  .lp *::after {
+  .lp *::after,
+  .rqVeil,
+  .rqVeil > div {
     transition: none !important;
     animation: none !important;
+  }
+  /* Standing still, a bar part of the way along would say it is stuck. */
+  .rqVeil i {
+    display: none;
   }
   .wmG,
   .when::after,

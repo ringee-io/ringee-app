@@ -191,6 +191,7 @@ describe("AccountProvisioningService.ensureDemoRequestLogin", () => {
     assert.deepEqual(created[0].privateMetadata, {
       provisionedBy: "demo_request",
       demoRequestId: "request-1",
+      phoneRequired: false,
     });
     assert.equal(created[0].password, "pw-1");
   });

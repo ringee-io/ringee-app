@@ -179,7 +179,13 @@ export class AccountProvisioningService {
         firstName: request.firstName,
         lastName: request.lastName,
         password,
-        privateMetadata: { provisionedBy, demoRequestId: request.id },
+        // Only the company's own mailbox can open this account (LIFE-004), so
+        // it owes no phone verification on top.
+        privateMetadata: {
+          provisionedBy,
+          demoRequestId: request.id,
+          phoneRequired: false,
+        },
       });
       await this.syncUser(id);
       return { kind: "created", clerkUserId: id };

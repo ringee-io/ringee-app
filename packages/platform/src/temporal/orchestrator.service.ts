@@ -15,6 +15,19 @@ import {
 } from "./contracts";
 
 /**
+ * Reaching a run that waits for its delay is all this signal is for: Temporal
+ * then starts it at once. No workflow handles it.
+ */
+const START_NOW_SIGNAL = "startNow";
+
+interface WorkflowTiming {
+  /** Hold the run back this long. */
+  delayMs?: number;
+  /** Start now, bringing forward a run that is being held back. */
+  now?: boolean;
+}
+
+/**
  * Durable replacement for the old fire-and-forget Redis pub/sub WorkerService.
  * Starting a workflow persists it on the Temporal server before returning, so
  * jobs survive orchestrator downtime and execute when workers come back.
@@ -56,15 +69,36 @@ export class OrchestratorService {
   }
 
   /**
-   * Review a demo request and, from the verdict, create the account or ask
-   * the requester for what is missing (LIFE-004). One run per request.
+   * Have the worker look at a demo request after `delayMs`, in case the API
+   * stops in the middle of its review (LIFE-004). A request has one run, so the
+   * worker never reviews it twice at once; `reviewDemoRequest` brings this one
+   * forward.
+   */
+  async revisitDemoRequest(
+    demoRequestId: string,
+    delayMs: number,
+  ): Promise<string> {
+    return this.startDemoRequestReview(demoRequestId, { delayMs });
+  }
+
+  /**
+   * Finish a demo request's review in the worker now, when the API could not
+   * (LIFE-004): the run `revisitDemoRequest` left waiting, or a new one.
    */
   async reviewDemoRequest(demoRequestId: string): Promise<string> {
+    return this.startDemoRequestReview(demoRequestId, { now: true });
+  }
+
+  private startDemoRequestReview(
+    demoRequestId: string,
+    timing: WorkflowTiming,
+  ): Promise<string> {
     const input: ReviewDemoRequestInput = { demoRequestId };
     return this.startWorkflow(
       WORKFLOW_NAMES.reviewDemoRequest,
       `demo-request-review:${demoRequestId}`,
       [input],
+      timing,
     );
   }
 
@@ -100,17 +134,27 @@ export class OrchestratorService {
     workflowType: WorkflowName,
     workflowId: string,
     args: unknown[],
+    timing: WorkflowTiming = {},
   ): Promise<string> {
     const client = await this.temporalClient.getClient();
+    const options = {
+      workflowId,
+      taskQueue: apiConfiguration.TEMPORAL_TASK_QUEUE,
+      args,
+      workflowIdReusePolicy: WorkflowIdReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
+      workflowIdConflictPolicy: WorkflowIdConflictPolicy.USE_EXISTING,
+    };
     try {
-      const handle = await client.workflow.start(workflowType, {
-        workflowId,
-        taskQueue: apiConfiguration.TEMPORAL_TASK_QUEUE,
-        args,
-        workflowIdReusePolicy:
-          WorkflowIdReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
-        workflowIdConflictPolicy: WorkflowIdConflictPolicy.USE_EXISTING,
-      });
+      const handle = timing.now
+        ? await client.workflow.signalWithStart(workflowType, {
+            ...options,
+            signal: START_NOW_SIGNAL,
+            signalArgs: [],
+          })
+        : await client.workflow.start(workflowType, {
+            ...options,
+            startDelay: timing.delayMs,
+          });
       this.logger.debug(
         `Workflow started: ${workflowType} - ID: ${handle.workflowId}`,
       );

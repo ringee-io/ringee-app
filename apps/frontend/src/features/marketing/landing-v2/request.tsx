@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Mail, Phone, Play, ScanSearch } from 'lucide-react';
 import { AskAi } from '../components/ask-ai';
-import { RequestDemoForm } from '../components/request-demo-form';
 import { PRICING } from '../site';
 import { cx, enterDelay as delay, LANDING_HOME } from './copy';
 import { landingText } from './copy.server';
@@ -10,6 +9,7 @@ import { DemoVideo, WatchDemo } from './demo';
 import { Header } from './header';
 import { LandingLink } from './navigate';
 import { Arrow, Faq } from './parts';
+import { RequestAccess } from './request-access';
 import { Reviews } from './reviews';
 import { LandingShell } from './shell';
 import { SiteFooter } from './site-footer';
@@ -35,9 +35,10 @@ const STEPS: Array<{ key: 'review' | 'email' | 'call'; icon: ReactNode }> = [
 
 /**
  * The access form in the home's frame: the light home fades into it
- * and back (`@view-transition` in the stylesheet). The opening holds the form
- * beside what happens after it is sent, then the customers, their own words,
- * the access questions and a way back to the form.
+ * and back (`@view-transition` in the stylesheet). The opening holds the
+ * access card, which goes from the form to the app, beside what happens in it;
+ * then the customers, their own words, the access questions and a way back to
+ * the form.
  */
 export async function RequestPage({ className }: { className?: string }) {
   const t = await landingText();
@@ -100,20 +101,7 @@ export async function RequestPage({ className }: { className?: string }) {
                 style={delay(180)}
                 id='request'
               >
-                <h2>{t('request.formTitle')}</h2>
-                <p>{t('request.formNote')}</p>
-                <div className={s.rqForm}>
-                  <RequestDemoForm
-                    classNames={{
-                      input: s.rqInput,
-                      phone: s.rqPhone,
-                      invalid: s.rqInvalid,
-                      submit: s.rqSubmit
-                    }}
-                    submitLabel={t('request.submit')}
-                    notice={t('request.notice')}
-                  />
-                </div>
+                <RequestAccess />
               </div>
             </div>
           </div>

@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import {
   checkProfile,
   domainsMatch,
+  pageTitle,
   type ProfileInput,
   type ProfileProbes,
   type WebsiteProbe,
@@ -222,5 +223,30 @@ describe("checkProfile", () => {
       checks.issues.map((issue) => issue.field),
       ["company_website", "phone"],
     );
+  });
+});
+
+describe("pageTitle", () => {
+  it("reads the title whatever its case, attributes or markup", () => {
+    assert.equal(
+      pageTitle(
+        '<head><TITLE data-x="1">\n Molu <b>Supply</b> </TITLE></head>',
+      ),
+      "Molu Supply",
+    );
+    assert.equal(pageTitle("<title></title>"), null);
+    assert.equal(pageTitle("<title>never closed"), null);
+    assert.equal(pageTitle("<p>no title</p>"), null);
+    assert.equal(pageTitle("<title-card>Contact us</title-card>"), null);
+    assert.equal(
+      pageTitle("<title>Molu</title-x> Supply</title >"),
+      "Molu Supply",
+    );
+  });
+
+  it("does not stall on a page made to be read over and over", () => {
+    const started = performance.now();
+    assert.equal(pageTitle("<title>".repeat(140_000)), null);
+    assert.ok(performance.now() - started < 1_000);
   });
 });

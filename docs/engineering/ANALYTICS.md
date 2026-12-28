@@ -128,8 +128,9 @@ access-request insert stores a canonical path and a bounded channel on the
 same row. Bots and duplicate requests are filtered before the insert. The
 submission and approval projectors both use rows with a stored channel, so
 they recover approvals that precede the worker's first run and preserve the
-original cohort during an outbox outage. Confirmation and review startup
-have no analytics write in their path.
+original cohort during an outbox outage. The review has no analytics write in
+its path. A correction sent from the form is a new request with its own ID, so
+a visitor who corrects their details counts once per submission.
 
 The accepted paths are generated from the marketing sitemap. If a sitemap
 URL changes, run `pnpm --filter ./apps/frontend run analytics:sync-paths`.

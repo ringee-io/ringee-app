@@ -22,6 +22,7 @@ Adding a second implementation of one of these is a defect, not a refactor.
 | Client-side role state                    | `useOrgRole()` — `packages/frontend-shared/src/hooks/use-org-role.ts`                                                                                                                                                |
 | Creating a login (+ emailed password)     | `AccountProvisioningService` — `services/accounts/` (LIFE-005)                                                                                                                                                       |
 | Vetting a demo request                    | `DemoRequestReviewService` — `services/demo-requests/` (LIFE-004)                                                                                                                                                    |
+| Pacing a public route per client address  | `ClientRateLimitGuard`: extend it with the limit — `apps/backend/src/api/guards/`                                                                                                                                    |
 
 ## Money
 

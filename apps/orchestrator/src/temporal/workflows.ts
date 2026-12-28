@@ -103,9 +103,10 @@ export async function transcribeRecordingWorkflow(
 }
 
 /**
- * Demo-request review (LIFE-004). Its steps are short calls to the AI
- * provider, the requester's website, Clerk and the email provider, so it takes
- * the recording pipeline's retry policy for transient failures. Each step is
+ * Finishes the review of a demo request that the API could not (LIFE-004). Its
+ * steps are short calls to the AI provider, the requester's website, Clerk and
+ * the email provider, so it takes the recording pipeline's retry policy for
+ * transient failures. Each step is
  * guarded by the request's own state, so a retry resumes instead of repeating.
  * When retries run out, the request is handed to the team — retried until it
  * is (`handoffJobs`).
