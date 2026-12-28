@@ -10,8 +10,9 @@ import {
   type RequestDemoValues
 } from '../components/request-demo-form';
 import { marketingAttribution } from '../attribution';
+import { motionReduced } from './navigate';
 import { RequestChecks, type ChecksResult } from './request-checks';
-import { motionReduced, useStage } from './use-stage';
+import { useStage } from './use-stage';
 import s from './landing.module.css';
 
 const ConfirmEmail = dynamic(

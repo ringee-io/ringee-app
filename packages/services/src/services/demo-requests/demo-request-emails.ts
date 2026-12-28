@@ -42,7 +42,7 @@ const SHELL_STYLE =
 
 /** Tells the team about a new request: who, and where it stands. */
 export function buildTeamEmail(
-  request: DemoRequestDetails,
+  request: DemoRequestDetails & { clerkUserId: string | null },
   answer: DemoRequestOutcome,
   progress: DemoRequestProgress,
 ): { subject: string; html: string } {
@@ -51,7 +51,7 @@ export function buildTeamEmail(
     <div style="${SHELL_STYLE}">
       <h2 style="margin: 0 0 12px;">New demo request</h2>
       <p>${escapeHtml(fullName)} requested a Ringee demo from the marketing site.</p>
-      ${whereItStands(answer, progress)}
+      ${whereItStands(request.clerkUserId, answer, progress)}
       ${detailsTable(request)}
       <p style="margin-top: 16px; color: #737373;">
         Reply to this email to reach them directly.
@@ -63,11 +63,14 @@ export function buildTeamEmail(
 }
 
 function whereItStands(
+  clerkUserId: string | null,
   answer: DemoRequestOutcome,
   progress: DemoRequestProgress,
 ): string {
   if (progress === "stopped") {
-    return "<p>The automatic review could not run. Vet the profile and create their account from the backoffice (New account).</p>";
+    return clerkUserId
+      ? `<p>The automatic review could not finish.</p>${undeliveredLogin(clerkUserId)}`
+      : "<p>The automatic review could not run. Vet the profile and create their account from the backoffice (New account).</p>";
   }
   if (answer.outcome === "account_created") {
     return "<p>Their profile checked out while they waited: the account is created and its credentials are in their inbox.</p>";
@@ -150,12 +153,7 @@ export function buildManualReviewEmail(
 ): { subject: string; html: string } {
   const fullName = `${request.firstName} ${request.lastName}`.trim();
   const login = request.clerkUserId
-    ? `<p>
-        A login already exists for them (Clerk user
-        <code>${escapeHtml(request.clerkUserId)}</code>), but its credentials
-        were not delivered. Set a new password for it in Clerk and send it to
-        them.
-      </p>`
+    ? undeliveredLogin(request.clerkUserId)
     : "";
   const verdict = review
     ? `<p style="margin: 16px 0 4px;"><strong>Automatic review:</strong> ${escapeHtml(review.summary)}</p>
@@ -185,6 +183,16 @@ export function buildManualReviewEmail(
     subject: `Demo request needs manual review — ${fullName}`,
     html,
   };
+}
+
+/** Their login was made, so another cannot be: only its password is missing. */
+function undeliveredLogin(clerkUserId: string): string {
+  return `<p>
+        A login already exists for them (Clerk user
+        <code>${escapeHtml(clerkUserId)}</code>), but its credentials
+        were not delivered. Set a new password for it in Clerk and send it to
+        them.
+      </p>`;
 }
 
 function issueList(issues: ProfileIssue[]): string {

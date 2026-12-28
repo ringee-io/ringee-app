@@ -34,9 +34,10 @@ const MAX_REVIEWS_AT_ONCE = 3;
 /**
  * When the worker looks at every request again, in case this process stopped
  * in the middle of it. Two reviews of one request must not overlap, and by then
- * this one cannot still be running: each call it makes gives up within minutes.
+ * this one cannot still be running: it makes fewer than ten calls to other
+ * services, and Node gives up on each within ten minutes.
  */
-const REVISIT_AFTER_MS = 60 * 60 * 1000;
+const REVISIT_AFTER_MS = 3 * 60 * 60 * 1000;
 
 export interface CreateDemoRequestInput {
   firstName: string;

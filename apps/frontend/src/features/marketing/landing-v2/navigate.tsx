@@ -29,6 +29,9 @@ type Arrival = {
   done: Promise<unknown>;
 };
 
+export const motionReduced = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /** The longest the fade waits for the next page before it gives up. */
 const ARRIVAL_WAIT = 2500;
 
@@ -45,10 +48,10 @@ export function useLandingNavigate() {
       const hash = href.includes('#') ? href.slice(href.indexOf('#')) : '';
       const go = () => router.push(href, { scroll: false });
 
-      const still = window.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-      ).matches;
-      if (still || typeof document.startViewTransition !== 'function') {
+      if (
+        motionReduced() ||
+        typeof document.startViewTransition !== 'function'
+      ) {
         pending = { hash, settle, done: Promise.resolve() };
         go();
         return;
@@ -117,7 +120,7 @@ export function glideTo(element: HTMLElement | null) {
   const header = document.querySelector('header')?.offsetHeight ?? 0;
   window.scrollTo({
     top: Math.max(0, top - header - GLIDE_GAP),
-    behavior: 'smooth'
+    behavior: motionReduced() ? 'instant' : 'smooth'
   });
 }
 

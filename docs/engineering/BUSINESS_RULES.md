@@ -2939,13 +2939,13 @@ instance, which is also answering calls, runs three reviews at a time.
 
 The workflow (`reviewDemoRequestWorkflow`) is the way back from a failure. It
 takes at once a review that could not finish: the AI or the email provider down,
-a fourth one at a time. It also looks at every request again an hour after it
+a fourth one at a time. It also looks at every request again three hours after it
 arrived (`revisitDemoRequest`), because an API that stops in the middle of a
 review runs no handler: a finished request needs nothing, and one cut short
 resumes from its state. Two reviews of one request must never overlap, as both
 would reach for the same login. In the worker they cannot: a request has a single
-run, left waiting for that hour and brought forward when a review is handed over.
-Against the API, an hour is past any review still running there.
+run, left waiting those three hours and brought forward when a review is handed
+over. Against the API, three hours are past any review still running there.
 
 A request automation cannot finish — the AI unavailable with no check failing,
 an email that already has a login, retries exhausted, the workflow unable to

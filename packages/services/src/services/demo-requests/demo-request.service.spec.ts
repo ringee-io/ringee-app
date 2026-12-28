@@ -275,6 +275,26 @@ describe("DemoRequestService.createRequest", () => {
     );
   });
 
+  it("does not tell the team to create a login that already exists", async () => {
+    const { service, to } = build({
+      endings: [
+        {
+          status: "account_created",
+          clerkUserId: "user_clerk_1",
+          fails: "The credentials email was not accepted",
+        },
+      ],
+      workerDown: true,
+    });
+
+    await service.createRequest(FORM);
+
+    const { html } = to(DEMO_REQUEST_TEAM_EMAIL)[0];
+    assert.match(html, /user_clerk_1/);
+    assert.match(html, /Set a new password for it/);
+    assert.doesNotMatch(html, /create their account/);
+  });
+
   it("does not count the team as told when their email was refused", async () => {
     const { service, rows } = build({
       endings: [{ fails: "The AI review is unavailable" }],
@@ -298,8 +318,8 @@ describe("DemoRequestService.createRequest", () => {
     // The review is still running: a crash now would find the way back ready.
     assert.equal(revisits.length, 1);
     assert.equal(revisits[0].id, "request-1");
-    // Late enough for neither review of it to be running still.
-    assert.ok(revisits[0].delayMs >= 60 * 60 * 1000);
+    // Past ten calls of ten minutes each, the most a review could take.
+    assert.ok(revisits[0].delayMs > 10 * 10 * 60 * 1000);
     release();
     await answer;
     assert.deepEqual(worker, []);
@@ -347,7 +367,7 @@ describe("DemoRequestService.createRequest", () => {
     assert.equal(reviews.length, 1);
     // The worker stays out of it: the two would reach for the same login.
     assert.deepEqual(worker, []);
-    assert.ok(revisits.every(({ delayMs }) => delayMs >= 60 * 60 * 1000));
+    assert.ok(revisits.every(({ delayMs }) => delayMs > 10 * 10 * 60 * 1000));
   });
 
   it("lets somebody who already has their account go on to the code", async () => {

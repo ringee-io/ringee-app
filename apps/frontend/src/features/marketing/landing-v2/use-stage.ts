@@ -1,14 +1,11 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { glideTo } from './navigate';
+import { glideTo, motionReduced } from './navigate';
 
 /** How long a panel takes to leave before the next one comes in. */
 const LEAVE_MS = 160;
 const GLIDE_MS = 620;
-
-export const motionReduced = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * One box that shows a panel at a time. The panel on show leaves, the box
