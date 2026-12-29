@@ -26,7 +26,7 @@ import {
 } from "./tooltip";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
+const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
@@ -59,6 +59,7 @@ function useSidebar() {
 
 function SidebarProvider({
   defaultOpen = true,
+  cookieName = SIDEBAR_COOKIE_NAME,
   open: openProp,
   onOpenChange: setOpenProp,
   className,
@@ -67,6 +68,8 @@ function SidebarProvider({
   ...props
 }: React.ComponentProps<"div"> & {
   defaultOpen?: boolean;
+  /** Where the state is saved between visits. */
+  cookieName?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -91,10 +94,10 @@ function SidebarProvider({
 
       // This sets the cookie to keep the sidebar state.
       if (options?.persist !== false) {
-        document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
+        document.cookie = `${cookieName}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
       }
     },
-    [setOpenProp, open],
+    [setOpenProp, open, cookieName],
   );
 
   // Helper to toggle the sidebar.

@@ -6,32 +6,24 @@ import { Dialer } from './dialer';
 import { useTranslations } from 'next-intl';
 
 export function DialerShortcutView({
-  defaultOpen,
+  defaultOpen = false,
+  cookieName,
   useMock
 }: {
   defaultOpen?: boolean;
+  cookieName: string;
   useMock?: boolean;
 }) {
   const t = useTranslations('dialer');
-  const { quickDial, quickDialState, setQuickDial } = useDialerStore();
+  const { quickDial, quickDialCookie, loadQuickDial } = useDialerStore();
 
   useEffect(() => {
-    if (defaultOpen) {
-      setQuickDial(true);
-    }
-  }, [defaultOpen]);
+    loadQuickDial(cookieName, defaultOpen);
+  }, [cookieName, defaultOpen, loadQuickDial]);
 
-  if (quickDialState === 'idle' && defaultOpen) {
-    return (
-      <div className='mt-4 hidden pr-4 md:block md:w-[30%]'>
-        <p className='mb-4 text-xl font-bold'>{t('quickCall')}</p>
-
-        <Dialer full useMock={useMock} />
-      </div>
-    );
-  }
-
-  if (!quickDial) return null;
+  // The store may be empty, or still hold whoever used this tab before.
+  const open = quickDialCookie === cookieName ? quickDial : defaultOpen;
+  if (!open) return null;
 
   return (
     <div className='mt-4 hidden pr-4 md:block md:w-[30%]'>
