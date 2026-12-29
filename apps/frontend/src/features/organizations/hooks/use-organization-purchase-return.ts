@@ -8,8 +8,8 @@ import { celebratePayment } from '@ringee/frontend-shared/lib/celebrate-payment'
 /** What the checkout's return URL carries (`StripeService`). */
 const RETURN_PARAMS = ['payment', 'purchase', 'session_id', 'msg'];
 
-/** The last purchase celebrated in this browser, by its checkout session. */
-const STORAGE_KEY = 'ringee:organization-purchase';
+/** One key per purchase celebrated in this browser, by its checkout session. */
+const STORAGE_PREFIX = 'ringee:organization-purchase';
 
 const CHECK_EVERY_MS = 2_000;
 /** Half a minute. Stripe repeats a delivery that failed much later than that. */
@@ -43,9 +43,10 @@ function isPurchaseReturn(url: URL): boolean {
  */
 function isFirstReturn(session: string | null): boolean {
   if (!session) return true;
+  const key = `${STORAGE_PREFIX}:${session}`;
   try {
-    if (localStorage.getItem(STORAGE_KEY) === session) return false;
-    localStorage.setItem(STORAGE_KEY, session);
+    if (localStorage.getItem(key) !== null) return false;
+    localStorage.setItem(key, new Date().toISOString());
   } catch {
     // Storage unavailable: every return counts.
   }

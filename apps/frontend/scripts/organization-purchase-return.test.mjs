@@ -252,18 +252,24 @@ test('a purchase is celebrated once, however often its URL is opened', async (t)
   const url = `/dashboard/overview?${BOUGHT}`;
   await dashboard(t, url, [true], storage).settle();
 
-  t.mock.timers.reset();
-  const again = dashboard(t, url, [false], storage);
-  await again.settle();
-  assert.deepEqual(again.celebrations, []);
-  assert.deepEqual(again.requests, []);
-  assert.equal(again.store.getState().dialogOpen, false);
-  assert.equal(again.url(), '/dashboard/overview');
+  const openAgain = async () => {
+    t.mock.timers.reset();
+    const again = dashboard(t, url, [false], storage);
+    await again.settle();
+    assert.deepEqual(again.celebrations, []);
+    assert.deepEqual(again.requests, []);
+    assert.equal(again.store.getState().dialogOpen, false);
+    assert.equal(again.url(), '/dashboard/overview');
+  };
+  await openAgain();
 
   t.mock.timers.reset();
   const next = dashboard(t, url.replace('cs_1', 'cs_2'), [true], storage);
   await next.settle();
   assert.equal(next.celebrations.length, 1);
+
+  // Another purchase does not make the first one new again.
+  await openAgain();
 });
 
 test('the credit congratulations leave this purchase alone', (t) => {
