@@ -124,6 +124,34 @@ export class AiMessageRepository {
     });
   }
 
+  /**
+   * The latest messages, oldest first, from after `since` when it is given.
+   * Past `limit` it is the oldest that are left out, never the newest.
+   */
+  async listSince(
+    conversationId: string,
+    since: Date | null,
+    limit: number,
+  ): Promise<AiMessage[]> {
+    const rows = await this.prisma.aiMessage.findMany({
+      where: {
+        conversationId,
+        ...(since ? { createdAt: { gt: since } } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+    });
+    return rows.reverse();
+  }
+
+  /** Replaces what a message carries beside its text. */
+  setPayload(id: string, payload: Record<string, unknown>): Promise<AiMessage> {
+    return this.prisma.aiMessage.update({
+      where: { id },
+      data: { toolPayload: payload as Prisma.InputJsonValue },
+    });
+  }
+
   /** Most recent N messages, returned in chronological order. */
   async recent(conversationId: string, take: number): Promise<AiMessage[]> {
     const rows = await this.prisma.aiMessage.findMany({

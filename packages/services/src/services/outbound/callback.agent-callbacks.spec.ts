@@ -101,8 +101,11 @@ function build(
     const row = store.get(where.id);
     if (!row) return null;
     return Object.entries(where).every(([key, value]) => {
+      if (value instanceof Date) return row[key]?.getTime() === value.getTime();
       if (value && typeof value === "object" && "not" in value)
         return row[key] !== value.not;
+      if (value && typeof value === "object" && "in" in value)
+        return value.in.includes(row[key]);
       if (value && typeof value === "object" && "notIn" in value)
         return !value.notIn.includes(row[key]);
       return row[key] === value;
@@ -665,6 +668,56 @@ describe("CallbackService — agent callbacks for a handoff request (AGENT-021)"
       assert.equal(row.status, "in_progress");
       assert.equal(row.claimToken, "worker");
       assert.equal(row.scheduledAt, SCHEDULED_AT);
+    }
+  });
+
+  it("undoes a change only while the callback waits for the time it was left at", async () => {
+    const at = new Date(Date.now() + 3_600_000);
+    const later = new Date(Date.now() + 86_400_000);
+    const left = { ifStillAt: at };
+    // A person's own callback and one an agent places take different writes.
+    for (const agentCallbackKind of [null, CallbackAgentKind.recovery]) {
+      const open = () =>
+        build({
+          callbacks: [agentCallback({ agentCallbackKind, scheduledAt: at })],
+        });
+      const undos: Array<(h: ReturnType<typeof build>) => Promise<unknown>> = [
+        (h) => h.service.cancel(DIAL_DECISION.ctx, "cb-1", left),
+        (h) => h.service.reschedule(DIAL_DECISION.ctx, "cb-1", later, left),
+      ];
+
+      const [cancelled, moved] = [open(), open()];
+      await undos[0]!(cancelled);
+      assert.equal(cancelled.store.get("cb-1")!.status, "cancelled");
+      await undos[1]!(moved);
+      assert.equal(moved.store.get("cb-1")!.scheduledAt, later);
+
+      for (const change of [
+        { scheduledAt: new Date(at.getTime() + 60_000) },
+        { status: CallbackStatus.completed },
+        { status: CallbackStatus.missed },
+        { status: CallbackStatus.cancelled },
+      ])
+        for (const undo of undos)
+          for (const between of [false, true]) {
+            const h = open();
+            const row = h.store.get("cb-1")!;
+            if (!between) Object.assign(row, change);
+            else {
+              // It changes once it was read and before it is written.
+              const read = h.repo.findByIdForOwner;
+              h.repo.findByIdForOwner = async (owner, id: string) => {
+                const found = await read(owner, id);
+                Object.assign(row, change);
+                return found;
+              };
+            }
+            await assert.rejects(undo(h), /changed since/);
+            assert.deepEqual(row, {
+              ...agentCallback({ agentCallbackKind, scheduledAt: at }),
+              ...change,
+            });
+          }
     }
   });
 

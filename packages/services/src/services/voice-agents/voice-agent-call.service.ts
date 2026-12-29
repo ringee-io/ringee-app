@@ -192,6 +192,16 @@ export function clientIdempotencyKey(scope: string, key: string): string {
 }
 
 /**
+ * Whose key it is when a person starts the call, over MCP or from the
+ * dashboard's assistant, and not an integration: theirs, in that workspace.
+ */
+export function personalClientScope(
+  ctx: Pick<OwnershipContext, "userId" | "organizationId">,
+): string {
+  return `personal:${ctx.userId}:${ctx.organizationId ?? "personal"}`;
+}
+
+/**
  * Whether an agent call failed before the provider accepted any leg, so nothing
  * was ever dialed for it. `closeUnplacedCall` is the only writer of `failed`
  * without a control id: a leg that may be live is never marked failed, and a
@@ -512,7 +522,11 @@ export class VoiceAgentCallService {
 
     await this.assertCallingAllowed(ctx, to);
 
-    const from = await this.resolveCallerId(ctx, agent, input.fromNumberId);
+    const { phoneNumber: from } = await this.resolveCallerId(
+      ctx,
+      agent,
+      input.fromNumberId,
+    );
 
     // A durable caller's earlier try under the same key already has its row:
     // whatever happened to it, this start must not place a second leg or
@@ -1788,12 +1802,15 @@ export class VoiceAgentCallService {
    * not something to decide by list order. Whichever id the caller supplies is
    * validated against the workspace's own outbound-capable list: an id from a
    * client is never trusted as authorization to use a number.
+   *
+   * Public so that whoever approves a call reads the number it will go out
+   * from, by the rule that places it.
    */
-  private async resolveCallerId(
+  async resolveCallerId(
     ctx: OwnershipContext,
-    agent: AiVoiceAgent,
+    agent: Pick<AiVoiceAgent, "callerNumberId">,
     fromNumberId?: string,
-  ): Promise<string> {
+  ): Promise<{ id: string; phoneNumber: string }> {
     const usable = await this.numbers.listOutboundCallerIds(ctx, {
       source: OutboundSource.ai_voice_agent,
       userId: ctx.userId,
@@ -1811,7 +1828,7 @@ export class VoiceAgentCallService {
           "That number is not available for AI agent calls.",
         );
       }
-      return chosen.phoneNumber;
+      return chosen;
     }
 
     if (agent.callerNumberId) {
@@ -1823,10 +1840,10 @@ export class VoiceAgentCallService {
           "The number assigned to this agent is no longer available. Assign another one, or choose a number for this call.",
         );
       }
-      return assigned.phoneNumber;
+      return assigned;
     }
 
-    if (usable.length === 1) return usable[0]!.phoneNumber;
+    if (usable.length === 1) return usable[0]!;
 
     throw new BadRequestException(
       "This agent has no number assigned. Assign one to the agent, or choose which number to call from.",
@@ -2021,13 +2038,21 @@ export class VoiceAgentCallService {
       : ctx.userId;
   }
 
+  /**
+   * One agent call of the workspace. With a member scope only the member's own
+   * opens, the same ones `listCalls` lists (WRK-003).
+   */
   async requireCall(
-    ctx: OwnershipContext,
+    ctx: OwnershipContext & { memberScopeUserId?: string },
     id: string,
   ): Promise<AiVoiceAgentCall> {
     assertVoiceAgentAccess(ctx);
     let call = await this.agentCalls.findByIdForOwner(ctx, id);
-    if (!call) throw new NotFoundException("AI voice agent call not found");
+    if (
+      !call ||
+      (ctx.memberScopeUserId && call.userId !== ctx.memberScopeUserId)
+    )
+      throw new NotFoundException("AI voice agent call not found");
     if (
       call.qualificationSnapshot &&
       ctx.organizationId &&

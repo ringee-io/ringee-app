@@ -528,6 +528,18 @@ export class ContactService {
     return this.repo.deleteContact(contactId);
   }
 
+  /**
+   * Takes back a contact that was just created. False, and nothing deleted,
+   * once somebody used it or changed it after `asOf`.
+   */
+  deleteUnused(
+    ctx: OwnershipContext,
+    contactId: string,
+    asOf: Date,
+  ): Promise<boolean> {
+    return this.repo.softDeleteIfUnused(ctx, contactId, asOf);
+  }
+
   async deleteNote(ctx: OwnershipContext, contactId: string, noteId: string) {
     await this.ensureOwned(ctx, contactId);
     return this.repo.deleteNote(contactId, noteId);

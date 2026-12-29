@@ -362,6 +362,20 @@ const apiConfiguration = {
   ),
   AI_PROMPT_CACHE_ENABLED: process.env.AI_PROMPT_CACHE_ENABLED !== "false",
 
+  // ── Ringee assistant (the floating bar) ──
+  // Always Claude, with a model and an effort of its own: it reads neither
+  // AI_PROVIDER nor ANTHROPIC_DEFAULT_MODEL, and AI_TOKEN_MARGIN never applies
+  // to it — people pay exactly what Claude charges (BILL-024). It is offered
+  // only when ANTHROPIC_API_KEY is set and the model has a price.
+  AI_ASSISTANT_ENABLED: process.env.AI_ASSISTANT_ENABLED !== "false",
+  AI_ASSISTANT_MODEL: process.env.AI_ASSISTANT_MODEL || "claude-haiku-5-5",
+  AI_ASSISTANT_EFFORT: (process.env.AI_ASSISTANT_EFFORT || "medium") as
+    | "low"
+    | "medium"
+    | "high"
+    | "xhigh"
+    | "max",
+
   // ── AI Voice Agents ──
   // Margin multiplier applied to the provider's own reported cost for an agent
   // conversation (voice engine + LLM tokens) before debiting credits.
@@ -575,6 +589,14 @@ if (
 
 if (!isFiniteAtLeast(apiConfiguration.AI_TOKEN_MARGIN, 1)) {
   errors.push("AI_TOKEN_MARGIN must be a finite number >= 1");
+}
+
+if (
+  !["low", "medium", "high", "xhigh", "max"].includes(
+    apiConfiguration.AI_ASSISTANT_EFFORT,
+  )
+) {
+  errors.push("AI_ASSISTANT_EFFORT must be low, medium, high, xhigh or max");
 }
 
 if (!isFiniteAtLeast(apiConfiguration.AI_VOICE_AGENT_PROFIT_MARGIN, 1)) {

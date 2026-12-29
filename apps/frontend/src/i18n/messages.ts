@@ -63,7 +63,8 @@ const NAMESPACES = [
   'modals',
   'transcription',
   'voicemail',
-  'aiVoiceAgents'
+  'aiVoiceAgents',
+  'assistant'
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];

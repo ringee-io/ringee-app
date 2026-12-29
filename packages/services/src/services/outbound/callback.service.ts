@@ -33,6 +33,7 @@ import {
   type CallbackHistoryFilters,
   type CallbackHistorySummary,
   type CallbackOwnerFilter,
+  WAITING_CALLBACK_STATUSES,
 } from "@ringee/database";
 import { ReminderService } from "../reminders/reminder.service";
 import { ContactRepository } from "@ringee/database";
@@ -765,15 +766,27 @@ export class CallbackService {
     return callback;
   }
 
-  async cancel(owner: CallbackOwnerFilter, id: string) {
+  /**
+   * `ifStillAt` cancels only one that still waits for that time, checked in the
+   * write itself: one called, finished or moved since is left as it is.
+   */
+  async cancel(
+    owner: CallbackOwnerFilter,
+    id: string,
+    { ifStillAt }: { ifStillAt?: Date } = {},
+  ) {
     const callback = await this.findOwnedById(id, owner);
     this.assertNotBeingPlaced(callback);
 
     // Conditional in the write itself: a worker may have claimed the row
     // since the read above, and overwriting its claim would let a second
     // call follow the one already ringing.
-    const updated = await this.callbackRepo.cancelUnlessBeingPlaced(id, owner);
-    if (!updated) throw beingPlaced();
+    const updated = await this.callbackRepo.cancelUnlessBeingPlaced(
+      id,
+      owner,
+      ifStillAt,
+    );
+    if (!updated) throw ifStillAt ? changedSince() : beingPlaced();
     await this.silentlyCancelReminders(id);
     return updated;
   }
@@ -810,10 +823,19 @@ export class CallbackService {
     return moved;
   }
 
-  async reschedule(owner: CallbackOwnerFilter, id: string, scheduledAt: Date) {
+  /** `ifStillAt` moves only one that still waits for that time, as in `cancel`. */
+  async reschedule(
+    owner: CallbackOwnerFilter,
+    id: string,
+    scheduledAt: Date,
+    { ifStillAt }: { ifStillAt?: Date } = {},
+  ) {
     const callback = await this.findOwnedById(id, owner);
     this.assertNotBeingPlaced(callback);
     assertFutureCallbackTime(scheduledAt);
+    // The writes below also require the status read here to be unchanged.
+    if (ifStillAt && !WAITING_CALLBACK_STATUSES.includes(callback.status))
+      throw changedSince();
 
     // The contact agreed this time on a call and was sent a receipt for it.
     // Only a call can record a new receipt, so a person cannot move it here.
@@ -841,8 +863,9 @@ export class CallbackService {
         callback.status,
         false,
         owner,
+        ifStillAt,
       );
-      if (!moved) throw beingPlaced();
+      if (!moved) throw ifStillAt ? changedSince() : beingPlaced();
       return moved;
     }
 
@@ -851,11 +874,14 @@ export class CallbackService {
       owner,
       scheduledAt,
       callback.status,
+      ifStillAt,
     );
     if (!updated)
-      throw new ConflictException(
-        "Callback changed. Reload it before rescheduling.",
-      );
+      throw ifStillAt
+        ? changedSince()
+        : new ConflictException(
+            "Callback changed. Reload it before rescheduling.",
+          );
 
     try {
       await this.reminderService.rescheduleForSubject({
@@ -1446,6 +1472,13 @@ function agentDialKey(callback: CallbackTask, tryNumber: number): string {
 function beingPlaced(): ConflictException {
   return new ConflictException(
     "The AI voice agent is placing this callback right now.",
+  );
+}
+
+/** What undoing a callback that is no longer as it was left is told. */
+function changedSince(): ConflictException {
+  return new ConflictException(
+    "This callback changed since, so it was left as it is.",
   );
 }
 

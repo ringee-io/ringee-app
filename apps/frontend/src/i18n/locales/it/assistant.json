@@ -1,0 +1,498 @@
+{
+  "name": "Assistente Ringee",
+  "title": "Ringee",
+  "open": "Chiedi a Ringee",
+  "newConversation": "Nuova conversazione",
+  "history": "Conversazioni recenti",
+  "minimize": "Riduci",
+  "minimizeHint": "Riduci (Esc)",
+  "you": "Tu",
+  "when": "{date} alle {time}",
+  "theirTime": "{time} a {place}",
+  "composer": {
+    "label": "Chiedi a Ringee o racconta cos’è successo",
+    "ask": "Cos’è successo? O chiedi",
+    "reply": "Rispondi o chiedi altro",
+    "send": "Invia",
+    "stop": "Ferma",
+    "stopping": "Arresto in corso",
+    "onPage": "in questa pagina",
+    "removeContact": "Togli questo contatto dal messaggio"
+  },
+  "home": {
+    "now": "Per te adesso",
+    "loading": "Guardo la tua giornata",
+    "starters": "Inizia una frase",
+    "trust": "Ringee chiede prima di chiamare o eliminare. Le risposte usano credito.",
+    "tags": {
+      "answer": "Risposta",
+      "callback": "Richiamo",
+      "asksFirst": "Chiede prima"
+    },
+    "briefCallback": "Aggiornami su {name} prima del richiamo delle {time}",
+    "briefOverdueCallback": "Aggiornami su {name} prima che richiami",
+    "briefMeeting": "Aggiornami su {name} prima della nostra riunione delle {time}",
+    "briefLaterMeeting": "Aggiornami su {name} prima della nostra riunione di {date}",
+    "briefContact": "Aggiornami su {name}",
+    "returnMissedCall": "Ricordami di richiamare {name} domani alle 10 di mattina",
+    "agentCall": "Fai chiamare {name} da un agente IA per fissare una riunione",
+    "today": "Come sta andando oggi?",
+    "week": "Come sono andate le mie chiamate questa settimana?",
+    "whoNext": "Chi dovrei chiamare adesso?",
+    "interested": "Trova i contatti che hanno mostrato interesse",
+    "abilities": "Cosa puoi fare per me?",
+    "logCall": "Annota una chiamata…",
+    "logCallText": "Ho parlato con ",
+    "bookMeeting": "Fissa una riunione con…",
+    "bookMeetingText": "Fissa una demo con ",
+    "findContacts": "Trova contatti che…",
+    "findContactsText": "Trova i contatti che ",
+    "checkCampaign": "Vedi una campagna…",
+    "checkCampaignText": "Come va la campagna "
+  },
+  "past": {
+    "today": "Oggi",
+    "yesterday": "Ieri",
+    "earlier": "Prima",
+    "loading": "Caricamento delle tue conversazioni",
+    "empty": "Le tue conversazioni appariranno qui.",
+    "failed": "Impossibile caricare le tue conversazioni.",
+    "untitled": "Conversazione"
+  },
+  "thread": {
+    "label": "Conversazione",
+    "loading": "Apertura della conversazione",
+    "thinking": "Sto pensando",
+    "stoppedAfterSteps": "Fermato. Sono stati fatti solo i passaggi qui sopra.",
+    "stoppedNothing": "Fermato. Non è stato cambiato nulla.",
+    "retry": "Riprova",
+    "ends": {
+      "refusal": "Non posso aiutarti con questo.",
+      "length": "La risposta era troppo lunga ed è stata tagliata.",
+      "step_limit": "Servivano troppi passaggi, quindi mi sono fermato.",
+      "insufficient_credit": "Il credito è finito, quindi mi sono fermato qui.",
+      "timeout": "Ci è voluto troppo tempo, quindi mi sono fermato.",
+      "interrupted": "Sono stato interrotto prima di finire.",
+      "error": "Qualcosa è andato storto e mi sono fermato."
+    }
+  },
+  "peek": {
+    "needsOk": "{what}: da approvare",
+    "several": "{count, plural, one {# azione attende} other {# azioni attendono}} il tuo OK",
+    "answer": "La tua risposta è pronta",
+    "unfinished": "Non sono riuscito a finire",
+    "review": "Esamina",
+    "view": "Vedi"
+  },
+  "status": {
+    "ready": "Ringee ha risposto",
+    "waiting": "In attesa del tuo OK"
+  },
+  "problems": {
+    "failed": "Il tuo messaggio non è stato inviato. Controlla la connessione e riprova.",
+    "unavailable": "L’assistente non è disponibile in questo momento. Riprova tra poco.",
+    "busy": "Sto ancora finendo il messaggio precedente. Riprova tra poco.",
+    "gone": "Quella conversazione non è più disponibile.",
+    "open": "Impossibile aprire la conversazione. Riprova.",
+    "stop": "Impossibile fermarlo. Riprova.",
+    "action": "Impossibile farlo in questo momento. Riprova."
+  },
+  "credit": {
+    "title": "Hai finito il credito",
+    "admin": "Aggiungine per continuare a chiedere. La tua conversazione resta qui.",
+    "memberTitle": "La tua organizzazione ha finito il credito",
+    "member": "Chiedi a un amministratore di aggiungerne. La tua conversazione resta qui.",
+    "add": "Aggiungi credito"
+  },
+  "steps": {
+    "summary": "{count, plural, one {# passaggio fatto} other {# passaggi fatti}}",
+    "summaryFailed": "{count, plural, one {# passaggio} other {# passaggi}}, {failed} non {failed, plural, one {riuscito} other {riusciti}}",
+    "find_contacts": {
+      "now": "Cerco il contatto",
+      "nameCompany": "Ho trovato <b>{name}</b>, {company}",
+      "name": "Ho trovato <b>{name}</b>",
+      "count": "{count, plural, =0 {Non ho trovato nessuno} other {Ho trovato <b>{count, plural, one {# contatto} other {# contatti}}</b>}}",
+      "done": "Ho cercato nei tuoi contatti",
+      "failed": "Non sono riuscito a cercare nei tuoi contatti"
+    },
+    "read_contact": {
+      "now": "Leggo il contatto",
+      "name": "Ho letto quello che sai su <b>{name}</b>",
+      "done": "Ho letto il contatto",
+      "failed": "Non sono riuscito a leggere il contatto"
+    },
+    "save_contact": {
+      "now": "Salvo il contatto",
+      "name": "Ho salvato <b>{name}</b>",
+      "done": "Ho salvato il contatto",
+      "failed": "Non sono riuscito a salvare il contatto"
+    },
+    "save_note": {
+      "now": "Aggiungo la nota",
+      "done": "Ho aggiunto la nota",
+      "failed": "Non sono riuscito ad aggiungere la nota"
+    },
+    "save_outcome": {
+      "now": "Salvo l’esito",
+      "outcome": "Ho salvato l’esito: <b>{outcome}</b>",
+      "done": "Ho salvato l’esito",
+      "failed": "Non sono riuscito a salvare l’esito"
+    },
+    "read_calls": {
+      "now": "Leggo le tue chiamate",
+      "count": "{count, plural, =0 {Non ho trovato chiamate} other {Ho letto <b>{count, plural, one {# chiamata} other {# chiamate}}</b>}}",
+      "done": "Ho letto le tue chiamate",
+      "failed": "Non sono riuscito a leggere le tue chiamate"
+    },
+    "read_call": {
+      "now": "Leggo la chiamata",
+      "nameAt": "Ho letto la chiamata con <b>{name}</b> (<b>{at}</b>)",
+      "at": "Ho letto la chiamata (<b>{at}</b>)",
+      "done": "Ho letto la chiamata",
+      "failed": "Non sono riuscito a leggere la chiamata"
+    },
+    "read_day": {
+      "now": "Leggo la giornata",
+      "count": "{count, plural, =0 {Ho letto la giornata: ancora nessuna chiamata} other {Ho letto la giornata: <b>{count, plural, one {# chiamata} other {# chiamate}}</b>}}",
+      "done": "Ho letto la giornata",
+      "failed": "Non sono riuscito a leggere la giornata"
+    },
+    "read_analytics": {
+      "now": "Calcolo i numeri",
+      "done": "Ho calcolato i numeri",
+      "failed": "Non sono riuscito a calcolare i numeri"
+    },
+    "read_callbacks": {
+      "now": "Controllo i tuoi richiami",
+      "count": "{count, plural, =0 {Non ho trovato richiami} other {Ho controllato <b>{count, plural, one {# richiamo} other {# richiami}}</b>}}",
+      "done": "Ho controllato i tuoi richiami",
+      "failed": "Non sono riuscito a controllare i tuoi richiami"
+    },
+    "schedule_callback": {
+      "now": "Pianifico il richiamo",
+      "at": "Ho pianificato il richiamo: <b>{at}</b>",
+      "done": "Ho pianificato il richiamo",
+      "failed": "Non sono riuscito a pianificare il richiamo"
+    },
+    "move_callback": {
+      "now": "Sposto il richiamo",
+      "at": "Ho spostato il richiamo: <b>{at}</b>",
+      "done": "Ho spostato il richiamo",
+      "failed": "Non sono riuscito a spostare il richiamo"
+    },
+    "cancel_callback": {
+      "now": "Annullo il richiamo",
+      "done": "Ho annullato il richiamo",
+      "failed": "Non sono riuscito ad annullare il richiamo"
+    },
+    "complete_callback": {
+      "now": "Completo il richiamo",
+      "done": "Ho segnato il richiamo come fatto",
+      "failed": "Non sono riuscito a completare il richiamo"
+    },
+    "read_meetings": {
+      "now": "Controllo le tue riunioni",
+      "count": "{count, plural, =0 {Non ho trovato riunioni} other {Ho controllato <b>{count, plural, one {# riunione} other {# riunioni}}</b>}}",
+      "done": "Ho controllato le tue riunioni",
+      "failed": "Non sono riuscito a controllare le tue riunioni"
+    },
+    "book_meeting": {
+      "now": "Fisso la riunione",
+      "at": "Ho fissato la riunione: <b>{at}</b>",
+      "done": "Ho fissato la riunione",
+      "failed": "Non sono riuscito a fissare la riunione"
+    },
+    "change_meeting": {
+      "now": "Modifico la riunione",
+      "done": "Ho modificato la riunione",
+      "failed": "Non sono riuscito a modificare la riunione"
+    },
+    "read_campaigns": {
+      "now": "Controllo le tue campagne",
+      "count": "{count, plural, =0 {Non ho trovato campagne} other {Ho controllato <b>{count, plural, one {# campagna} other {# campagne}}</b>}}",
+      "done": "Ho controllato la campagna",
+      "failed": "Non sono riuscito a controllare le tue campagne"
+    },
+    "read_leads": {
+      "now": "Leggo i contatti della campagna",
+      "count": "{count, plural, =0 {Non ho trovato nessuno nella campagna} other {Ho letto <b>{count, plural, one {# contatto} other {# contatti}}</b> della campagna}}",
+      "done": "Ho letto i contatti della campagna",
+      "failed": "Non sono riuscito a leggere i contatti della campagna"
+    },
+    "change_campaign": {
+      "now": "Modifico la campagna",
+      "done": "Ho modificato la campagna",
+      "failed": "Non sono riuscito a modificare la campagna"
+    },
+    "check_dnc": {
+      "now": "Controllo la lista Non chiamare",
+      "done": "Ho controllato la lista Non chiamare",
+      "failed": "Non sono riuscito a controllare la lista Non chiamare"
+    },
+    "read_dnc": {
+      "now": "Leggo la lista Non chiamare",
+      "done": "Ho letto la lista Non chiamare",
+      "failed": "Non sono riuscito a leggere la lista Non chiamare"
+    },
+    "add_dnc": {
+      "now": "Aggiungo alla lista Non chiamare",
+      "done": "Aggiunto alla lista Non chiamare",
+      "failed": "Non sono riuscito ad aggiungere alla lista Non chiamare"
+    },
+    "read_lists": {
+      "now": "Leggo le tue liste",
+      "done": "Ho letto le tue liste",
+      "failed": "Non sono riuscito a leggere le tue liste"
+    },
+    "read_options": {
+      "now": "Guardo i termini del tuo spazio di lavoro",
+      "done": "Ho guardato i termini del tuo spazio di lavoro",
+      "failed": "Non sono riuscito a vedere i termini del tuo spazio di lavoro"
+    },
+    "read_sessions": {
+      "now": "Controllo le tue sessioni di chiamate",
+      "done": "Ho controllato le tue sessioni di chiamate",
+      "failed": "Non sono riuscito a controllare le tue sessioni di chiamate"
+    },
+    "read_agents": {
+      "now": "Guardo i tuoi agenti IA",
+      "count": "{count, plural, =0 {Non ho trovato agenti IA} other {Ho guardato <b>{count, plural, one {# agente IA} other {# agenti IA}}</b>}}",
+      "done": "Ho guardato i tuoi agenti IA",
+      "failed": "Non sono riuscito a vedere i tuoi agenti IA"
+    },
+    "read_agent_calls": {
+      "now": "Controllo le tue chiamate IA",
+      "done": "Ho controllato le tue chiamate IA",
+      "failed": "Non sono riuscito a controllare le tue chiamate IA"
+    },
+    "change_agent": {
+      "now": "Salvo l’agente",
+      "done": "Ho salvato l’agente",
+      "failed": "Non sono riuscito a salvare l’agente"
+    },
+    "read_insights": {
+      "now": "Leggo i risultati dei tuoi lead",
+      "done": "Ho letto i risultati dei tuoi lead",
+      "failed": "Non sono riuscito a leggere i risultati dei tuoi lead"
+    },
+    "read_account": {
+      "now": "Controllo il tuo spazio di lavoro",
+      "done": "Ho controllato il tuo spazio di lavoro",
+      "failed": "Non sono riuscito a controllare il tuo spazio di lavoro"
+    },
+    "prepare_approval": {
+      "now": "Lo preparo per il tuo OK",
+      "name": "Pronto per il tuo OK: <b>{name}</b>",
+      "done": "Pronto per il tuo OK",
+      "failed": "Non sono riuscito a prepararlo"
+    },
+    "offer": {
+      "now": "Preparo un pulsante",
+      "done": "Ho preparato un pulsante",
+      "failed": "Non sono riuscito a preparare il pulsante"
+    },
+    "read": {
+      "now": "Sto controllando",
+      "done": "Ho controllato",
+      "failed": "Non sono riuscito a controllare"
+    },
+    "write": {
+      "now": "Sto salvando",
+      "done": "Salvato",
+      "failed": "Non sono riuscito a salvare"
+    }
+  },
+  "cards": {
+    "someone": "questo contatto",
+    "undo": "Annulla",
+    "undoAll": "Annulla tutto",
+    "undone": "Annullato",
+    "undoLabel": "Annulla: {what}",
+    "changeTime": "Cambia orario",
+    "changeTimeText": "Spostalo a ",
+    "things": "{count, plural, one {# cosa salvata} other {# cose salvate}}",
+    "thingsUndone": "Annullato. Non è stato salvato nulla.",
+    "titles": {
+      "callback_scheduled": "Richiamo pianificato",
+      "callback_moved": "Richiamo spostato",
+      "callback_cancelled": "Richiamo annullato",
+      "callback_completed": "Richiamo fatto",
+      "outcome_saved": "Esito della chiamata salvato",
+      "note_saved": "Nota salvata",
+      "contact_created": "Contatto creato",
+      "contact_updated": "Contatto aggiornato",
+      "meeting_booked": "Riunione fissata",
+      "meeting_updated": "Riunione aggiornata",
+      "dnc_added": "{count, plural, =0 {Già nella lista Non chiamare} other {Aggiunto alla lista Non chiamare}}",
+      "campaign_status": "Campagna aggiornata",
+      "campaign_leads_added": "{count, plural, =0 {Nessuno di nuovo per la campagna} one {# contatto aggiunto alla campagna} other {# contatti aggiunti alla campagna}}",
+      "agent_saved": "Agente salvato",
+      "calendarFailed": "Fissata, ma non è nel tuo calendario"
+    },
+    "undoneTitles": {
+      "callback_scheduled": "Annullato. Il richiamo non c’è più.",
+      "callback_moved": "Annullato. Il richiamo è tornato al suo orario.",
+      "note_saved": "Annullato. La nota è stata rimossa.",
+      "contact_created": "Annullato. Il contatto è stato rimosso.",
+      "dnc_added": "Annullato. Si può chiamare di nuovo."
+    },
+    "rows": {
+      "who": "Chi",
+      "when": "Quando",
+      "why": "Motivo",
+      "where": "Dove",
+      "what": "Cosa",
+      "note": "Nota",
+      "outcome": "Esito",
+      "callback": "Richiamo",
+      "meeting": "Riunione",
+      "contact": "Contatto",
+      "company": "Azienda",
+      "phone": "Telefono",
+      "campaign": "Campagna",
+      "status": "Stato",
+      "skipped": "Saltati",
+      "numbers": "Numeri",
+      "agent": "Agente",
+      "saved": "Salvato"
+    },
+    "moreNumbers": "e altri {count}",
+    "alreadyInCampaign": "{count, plural, one {# c’era già} other {# c’erano già}}",
+    "calendarFailedNote": "La riunione è in Ringee. Il tuo calendario collegato non l’ha accettata.",
+    "checkCalendar": "Controlla i calendari",
+    "open": {
+      "callback": "Apri in Richiami",
+      "meeting": "Apri in Riunioni",
+      "call": "Apri la chiamata",
+      "contact": "Apri il contatto",
+      "campaign": "Apri la campagna",
+      "agent": "Apri l’agente",
+      "dnc": "Apri la lista"
+    },
+    "numbers": {
+      "calls": "chiamate",
+      "conversations": "conversazioni",
+      "meetings": "riunioni fissate",
+      "answerRate": "risposte"
+    }
+  },
+  "offers": {
+    "call": "Chiama {name}",
+    "pages": {
+      "ai_agents": "Apri Agenti IA",
+      "call": "Apri Chiamate",
+      "contacts": "Apri Contatti",
+      "lists": "Apri Liste",
+      "activities": "Apri Attività",
+      "callbacks": "Apri Richiami",
+      "meetings": "Apri Riunioni",
+      "campaigns": "Apri Campagne",
+      "dnc": "Apri DNC",
+      "ai_voice_agents": "Apri AI Voice Agents",
+      "integrations": "Apri Integrazioni",
+      "numbers": "Apri i numeri di telefono",
+      "billing": "Apri Fatturazione",
+      "settings": "Apri Impostazioni"
+    }
+  },
+  "approval": {
+    "needsOk": "Attende il tuo OK",
+    "working": "In corso",
+    "cancel": "Annulla",
+    "keep": "Mantieni",
+    "askAgain": "Chiedi di nuovo",
+    "declined": "Annullato. Non è stato cambiato nulla.",
+    "expired": "Ha atteso troppo, quindi non è stato fatto nulla.",
+    "failed": "Non fatto: {what}",
+    "interrupted": "Non è arrivata risposta. Controlla se è stato fatto prima di chiederlo di nuovo.",
+    "available": "Hai {amount} disponibili.",
+    "rows": {
+      "to": "A",
+      "from": "Da",
+      "agent": "Agente",
+      "voice": "Voce: {voice}",
+      "contacts": "Contatti",
+      "result": "Esito",
+      "summary": "Riepilogo",
+      "link": "Link"
+    },
+    "titles": {
+      "agent_call": "Chiamata IA a {who}",
+      "cancel_agent_call": "Annullare la chiamata IA a {who}",
+      "delete_contact": "Eliminare {who}",
+      "cancel_meeting": "Annullare la riunione con {who}",
+      "activate_campaign": "Avviare {name}",
+      "remove_lead": "Togliere {who} da {name}",
+      "release_dnc": "Consentire le chiamate a {who}",
+      "create_session": "Nuova sessione di chiamate",
+      "update_session": "Modificare la sessione di chiamate",
+      "revoke_session": "Chiudere la sessione di chiamate"
+    },
+    "notes": {
+      "agent_call": "Una chiamata vera, pagata con il tuo credito.",
+      "agent_call_member": "Una chiamata vera, pagata con il credito della tua organizzazione.",
+      "cancel_agent_call": "L’agente non farà questa chiamata.",
+      "delete_contact": "L’operazione è irreversibile.",
+      "cancel_meeting": "L’operazione è irreversibile. L’invitato potrebbe ricevere un’email.",
+      "activate_campaign": "Le sue chiamate sono vere e si pagano con il tuo credito.",
+      "remove_lead": "Resta tra i tuoi contatti.",
+      "release_dnc": "Il numero si potrà chiamare di nuovo.",
+      "create_session": "Chi ha il link può chiamare questi contatti con il tuo credito.",
+      "update_session": "Il link resta lo stesso.",
+      "revoke_session": "Il link smette di funzionare.",
+      "spendsCredit": "Questo usa il tuo credito."
+    },
+    "accept": {
+      "agent_call": "Avvia chiamata",
+      "cancel_agent_call": "Annulla la chiamata",
+      "delete_contact": "Elimina",
+      "cancel_meeting": "Annulla riunione",
+      "activate_campaign": "Avvia campagna",
+      "remove_lead": "Togli",
+      "release_dnc": "Consenti chiamate",
+      "create_session": "Crea sessione",
+      "update_session": "Salva modifiche",
+      "revoke_session": "Chiudi sessione",
+      "other": "Approva"
+    },
+    "done": {
+      "agent_call": "Chiamata IA a {who} richiesta",
+      "cancel_agent_call": "Chiamata IA a {who} annullata",
+      "delete_contact": "Contatto eliminato: {who}",
+      "cancel_meeting": "Riunione annullata",
+      "activate_campaign": "{name} è in corso",
+      "remove_lead": "Contatto tolto da {name}: {who}",
+      "release_dnc": "Si può chiamare di nuovo {who}",
+      "create_session": "Sessione di chiamate pronta",
+      "update_session": "Sessione di chiamate aggiornata",
+      "revoke_session": "Sessione di chiamate chiusa",
+      "other": "Fatto: {title}"
+    },
+    "notCalled": "Annullato. Nessuna chiamata a {who}.",
+    "couldNotCall": "La chiamata a {who} non è partita",
+    "campaign": "questa campagna",
+    "copyLink": "Copia link",
+    "copied": "Copiato",
+    "linkOnce": "Copialo ora: viene mostrato una sola volta.",
+    "call": {
+      "calling": "Chiamata in corso: {who}",
+      "keepWorking": "Continua a lavorare. Ti dirò qui com’è andata.",
+      "ended": "La chiamata con {who} è terminata",
+      "openActivities": "Apri Attività",
+      "status": {
+        "created": "In coda",
+        "queued": "In coda",
+        "initiating": "In composizione",
+        "ringing": "Squilla",
+        "in_progress": "In chiamata",
+        "completed": "Chiamata terminata",
+        "no_answer": "Nessuna risposta",
+        "busy": "Linea occupata",
+        "voicemail": "Segreteria",
+        "failed": "Chiamata non riuscita",
+        "cancelled": "Chiamata annullata",
+        "expired": "Non chiamato"
+      }
+    }
+  }
+}

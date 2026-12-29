@@ -3751,6 +3751,9 @@ enum AiAgentType {
   crm
   call_coach
   analytics
+  /// The floating assistant on every dashboard page, not an AI Agents chat:
+  /// its conversations are private to the person who started them (WRK-008).
+  assistant
 }
 
 enum AiMessageRole {

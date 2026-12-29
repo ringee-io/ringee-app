@@ -28,6 +28,11 @@ export class AiConversationRepository {
     return this.prisma.aiConversation.findUnique({ where: { id } });
   }
 
+  /**
+   * The workspace's conversations; an organization's are shared by its members.
+   * The assistant's are not (WRK-008): they are listed only when asked for by
+   * name, and only to the person who started them.
+   */
   listForOwner(input: {
     userId: string;
     organizationId: string | null;
@@ -36,10 +41,13 @@ export class AiConversationRepository {
   }): Promise<AiConversation[]> {
     const where: Prisma.AiConversationWhereInput = {
       archivedAt: null,
-      ...(input.agent ? { agent: input.agent } : {}),
+      agent: input.agent ?? { not: AiAgentType.assistant },
       ...(input.organizationId
         ? { organizationId: input.organizationId }
         : { userId: input.userId, organizationId: null }),
+      ...(input.agent === AiAgentType.assistant
+        ? { userId: input.userId }
+        : {}),
     };
     return this.prisma.aiConversation.findMany({
       where,
@@ -73,6 +81,44 @@ export class AiConversationRepository {
       where: { id },
       data: { agentState: patch as Prisma.InputJsonValue },
     });
+  }
+
+  /**
+   * Changes a few keys of a conversation's state and leaves the rest, in one
+   * statement: two writers never overwrite each other's keys.
+   */
+  async patchAgentState(
+    id: string,
+    patch: Record<string, unknown>,
+  ): Promise<void> {
+    await this.prisma.$executeRaw`
+      UPDATE "AiConversation"
+      SET "agentState" = COALESCE("agentState", '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb,
+          "updatedAt" = (now() AT TIME ZONE 'UTC')
+      WHERE "id" = ${id}::uuid
+    `;
+  }
+
+  /**
+   * A summary and where it ends, saved together or not at all. `after` is where
+   * the summary it was written from ended: when another one was saved since,
+   * this one is dropped, so the conversation never goes back to an older one.
+   */
+  async saveSummary(
+    id: string,
+    summary: { text: string; tokens: number | null; through: string },
+    after: string | null,
+  ): Promise<boolean> {
+    const saved = await this.prisma.$executeRaw`
+      UPDATE "AiConversation"
+      SET "summary" = ${summary.text},
+          "summaryTokens" = ${summary.tokens},
+          "agentState" = COALESCE("agentState", '{}'::jsonb) || ${JSON.stringify({ summarizedThrough: summary.through })}::jsonb,
+          "updatedAt" = (now() AT TIME ZONE 'UTC')
+      WHERE "id" = ${id}::uuid
+        AND ("agentState" ->> 'summarizedThrough') IS NOT DISTINCT FROM ${after}
+    `;
+    return saved === 1;
   }
 
   setSummary(

@@ -1,5 +1,9 @@
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
-import { AiMessageRepository, AiToolEventRepository } from "@ringee/database";
+import {
+  AiAgentType,
+  AiMessageRepository,
+  AiToolEventRepository,
+} from "@ringee/database";
 import { OwnershipContext } from "@ringee/platform";
 import { LeadSearchService } from "../enrichment/lead-search.service";
 import { AiConversationService } from "./ai-conversation.service";
@@ -96,7 +100,14 @@ export class AiConfirmationService {
       throw new BadRequestException("Confirmation not found");
     }
     if (event.resolved) return;
-    await this.conversations.getByIdScoped(ctx, conversationId);
+    const conversation = await this.conversations.getByIdScoped(
+      ctx,
+      conversationId,
+    );
+    // The assistant's approvals are claimed once, on their own route.
+    if (conversation.agent === AiAgentType.assistant) {
+      throw new BadRequestException("Confirmation not found");
+    }
 
     await this.toolEvents.resolve(confirmationId, { accepted: false });
     await this.messages.create({

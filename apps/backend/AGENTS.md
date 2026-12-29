@@ -38,6 +38,13 @@ generated CommonJS copy the backend compiles; never edit it. Handlers receive
 existing services. Business composition belongs in the owning service, not in
 `McpFunc` (DP-205).
 
+The dashboard's assistant runs these same tools (`MCP-012`), through `runTool`
+(`mcp.tool-runner.ts`). A new one is offered to it at once, under its catalog
+policy, so a policy that is too loose there reaches a chat too. Leave a tool out
+in `ASSISTANT_EXCLUDED_TOOLS` with the reason, and give it a step and a card in
+`services/assistant` (`assistant-steps.ts`, `AssistantCardsService`): without
+them the person only reads "Looked it up" or "Saved it".
+
 ## Authorization
 
 Every route is authenticated by default. The layers, in order:
@@ -94,7 +101,7 @@ the integration's `allowedOrigins`, not by widening the static list.
 ## Long-running work
 
 The API process does not do slow work inline. Start a Temporal workflow via
-`OrchestratorService`. There are two deliberate exceptions:
+`OrchestratorService`. There are three deliberate exceptions:
 
 - `DialerOrchestrationService.startPolling()`, started from
   `AppModule.onApplicationBootstrap` in every API instance and never in the
@@ -102,8 +109,12 @@ The API process does not do slow work inline. Start a Temporal workflow via
 - The review of a demo request (`LIFE-004`), because its visitor is waiting for
   the answer. The website and the AI have a deadline, an instance runs three
   at a time, and what does not finish goes to the workflow.
+- The assistant's turns (`AssistantTurnService`), because the person is reading
+  the answer as it is written. A turn has three minutes and a lease in Redis, so
+  a conversation has one at a time on any instance; a shutdown ends the running
+  ones, charged and written down.
 
 SSE events go through `SSEBridgeService`, which relays them between API
 instances over Redis (`RealtimeBusService`): the instance that emits (the dialer
-loop, a webhook, the Ringee AI chat) is often not the one holding the stream.
+loop, a webhook, a chat's turn) is often not the one holding the stream.
 Never push to an SSE stream through a process-local channel.

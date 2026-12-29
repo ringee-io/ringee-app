@@ -10,6 +10,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
 const RECONNECT_DELAY_MS = 3000;
 
 const EVENT_TYPES = [
+  // Only the floating assistant's conversations send it.
+  'turn_started',
   'message_started',
   'text_delta',
   'message_completed',
@@ -35,11 +37,19 @@ const EVENT_TYPES = [
  */
 export function useAiStream(
   conversationId: string | null,
-  onEvent: (msg: StreamMessage) => void
+  onEvent: (msg: StreamMessage) => void,
+  options: {
+    /** A ticket that is already here, used instead of asking for one. */
+    takeTicket?: () => string | null;
+    /** The stream is open: the first time, and after each reconnection. */
+    onOpen?: () => void;
+  } = {}
 ): void {
   const api = useApi();
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   useEffect(() => {
     if (!conversationId) return;
@@ -62,12 +72,14 @@ export function useAiStream(
     };
 
     const connect = async () => {
-      let ticket: string;
+      let ticket = optionsRef.current.takeTicket?.() ?? null;
       try {
-        ({ ticket } = await api.post<{ ticket: string }>(
-          `/ai/conversations/${conversationId}/stream-ticket`,
-          {}
-        ));
+        ticket ??= (
+          await api.post<{ ticket: string }>(
+            `/ai/conversations/${conversationId}/stream-ticket`,
+            {}
+          )
+        ).ticket;
       } catch {
         // No access (or the API is unreachable): try again later rather than
         // opening a stream the server would refuse.
@@ -81,6 +93,7 @@ export function useAiStream(
         es.addEventListener(type, handle as EventListener);
       }
       es.onmessage = handle;
+      es.onopen = () => optionsRef.current.onOpen?.();
       es.onerror = () => {
         // A ticket is good for a minute, so the browser's own retry would
         // soon be refused: reopen with a fresh ticket instead. The

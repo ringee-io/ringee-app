@@ -12,7 +12,7 @@ import {
   AiToolEvent,
   AiToolEventRepository,
 } from "@ringee/database";
-import { OwnershipContext } from "@ringee/platform";
+import { isInWorkspace, OwnershipContext } from "@ringee/platform";
 import type { ProspectingMode } from "./agents/prospecting-expert.agent";
 
 @Injectable()
@@ -79,7 +79,19 @@ export class AiConversationService {
     return this.events.listForConversation(conversationId);
   }
 
+  /**
+   * AI Agents conversations belong to the workspace. The assistant's belong to
+   * one person in it, an administrator included: anybody else is told it does
+   * not exist (WRK-008). Every read and write of a conversation passes here —
+   * messages, stream tickets, the open stream, rename, archive, confirmations.
+   */
   assertAccess(ctx: OwnershipContext, conv: AiConversation): void {
+    if (conv.agent === AiAgentType.assistant) {
+      if (conv.userId !== ctx.userId || !isInWorkspace(ctx, conv)) {
+        throw new NotFoundException("Conversation not found");
+      }
+      return;
+    }
     if (conv.organizationId) {
       if (conv.organizationId !== ctx.organizationId) {
         throw new ForbiddenException(

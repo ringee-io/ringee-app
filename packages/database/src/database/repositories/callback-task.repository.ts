@@ -98,10 +98,15 @@ function callbackOwnerWhere(owner: CallbackOwnerFilter) {
   };
 }
 
-/** A callback still to call: nobody has completed, missed or cancelled it. */
-export const PENDING_CALLBACK_STATUSES: CallbackStatus[] = [
+/** A callback nobody has started to call yet. */
+export const WAITING_CALLBACK_STATUSES: CallbackStatus[] = [
   CallbackStatus.scheduled,
   CallbackStatus.due,
+];
+
+/** A callback still to call: nobody has completed, missed or cancelled it. */
+export const PENDING_CALLBACK_STATUSES: CallbackStatus[] = [
+  ...WAITING_CALLBACK_STATUSES,
   CallbackStatus.in_progress,
 ];
 
@@ -1919,17 +1924,26 @@ export class CallbackTaskRepository {
    * compared in the write itself: a claim taken after the caller read the row
    * is never overwritten, so a call already ringing cannot be followed by a
    * second one. Null when the row was being placed.
+   *
+   * With `ifStillAt`, only one that still waits for that time: null too when it
+   * was called, finished or moved since.
    */
   async cancelUnlessBeingPlaced(
     id: string,
     owner: CallbackOwnerFilter,
+    ifStillAt?: Date,
   ): Promise<CallbackTask | null> {
     const [cancelled] = await this.prisma.callbackTask.updateManyAndReturn({
       where: {
         id,
         ...callbackOwnerWhere(owner),
         followUpId: null,
-        status: { not: CallbackStatus.in_progress },
+        ...(ifStillAt
+          ? {
+              status: { in: WAITING_CALLBACK_STATUSES },
+              scheduledAt: ifStillAt,
+            }
+          : { status: { not: CallbackStatus.in_progress } }),
       },
       data: { status: CallbackStatus.cancelled },
     });
@@ -1940,7 +1954,8 @@ export class CallbackTaskRepository {
    * Moves an agent callback only while its status still matches the read —
    * compare-and-set, like `beginAgentDial`. A new time is a new dial:
    * the dial and claim state start over, so the next try draws
-   * keys of its own. Null when the status changed in the meantime.
+   * keys of its own. Null when the status changed in the meantime, or the time
+   * did and `ifStillAt` names the one it had to be at.
    */
   async rescheduleAgentCallback(
     id: string,
@@ -1948,6 +1963,7 @@ export class CallbackTaskRepository {
     expectedStatus: CallbackStatus,
     recordAgreedReceipt = false,
     owner?: CallbackOwnerFilter,
+    ifStillAt?: Date,
   ): Promise<CallbackTask | null> {
     return this.prisma.$transaction(async (tx) => {
       const seed = await tx.callbackTask.findUnique({
@@ -1987,6 +2003,7 @@ export class CallbackTaskRepository {
           dispatchCommittedAt: null,
           status: expectedStatus,
           ...(expectedStatus === "completed" ? { followUpId: null } : {}),
+          ...(ifStillAt && { scheduledAt: ifStillAt }),
         },
         data: {
           scheduledAt,
@@ -2050,6 +2067,7 @@ export class CallbackTaskRepository {
     owner: CallbackOwnerFilter,
     scheduledAt: Date,
     expectedStatus: CallbackStatus,
+    ifStillAt?: Date,
   ): Promise<CallbackTask | null> {
     const [moved] = await this.prisma.callbackTask.updateManyAndReturn({
       where: {
@@ -2058,6 +2076,7 @@ export class CallbackTaskRepository {
         agentCallbackKind: null,
         followUpId: null,
         status: expectedStatus,
+        ...(ifStillAt && { scheduledAt: ifStillAt }),
       },
       data: {
         scheduledAt,

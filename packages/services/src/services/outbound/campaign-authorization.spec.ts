@@ -64,11 +64,10 @@ function fixture(
     campaignRepo: { findById: async () => campaign },
     campaignMemberRepo: { isMember: async () => options.assigned ?? true },
     campaignLeadRepo: {
-      findByIdWithContact: async () => ({
-        id: "lead",
-        campaignId: "campaign",
-        status: "pending",
-      }),
+      findByIdWithContact: async (id: string, campaignId = "campaign") =>
+        id === "lead" && campaignId === "campaign"
+          ? { id, campaignId, status: "pending" }
+          : null,
       deleteById: async () => {
         effects.push("delete");
       },
@@ -199,6 +198,24 @@ describe("programmable campaign access", () => {
       ForbiddenException,
     );
     assert.deepEqual(f.effects, []);
+  });
+
+  it("opens a lead inside a campaign the person may open, and nowhere else", async () => {
+    const f = fixture({ admin: false });
+    const lead = await f.campaigns.findLeadForClient(ctx, "campaign", "lead");
+    assert.equal(lead.id, "lead");
+    await assert.rejects(
+      f.campaigns.findLeadForClient(ctx, "campaign", "of-another-campaign"),
+      NotFoundException,
+    );
+    await assert.rejects(
+      fixture({ admin: false, assigned: false }).campaigns.findLeadForClient(
+        ctx,
+        "campaign",
+        "lead",
+      ),
+      ForbiddenException,
+    );
   });
 
   it("checks a person's campaign assignment before an analytics read", async () => {

@@ -8,6 +8,7 @@ import {
   DialerOrchestrationService,
   SSEBridgeService,
 } from "@ringee/services";
+import { AssistantModule } from "./assistant/assistant.module";
 import { McpModule } from "./mcp/mcp.module";
 import { RedisModule } from "@ringee/platform";
 import { APP_GUARD } from "@nestjs/core";
@@ -21,6 +22,7 @@ import { BackendRealtimeModule } from "./realtime/realtime.module";
     ApiModule,
     ServicesModule,
     McpModule,
+    AssistantModule,
     RedisModule,
     BackendRealtimeModule,
     TriggerLoopModule,

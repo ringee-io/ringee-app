@@ -1,0 +1,498 @@
+{
+  "name": "Assistente do Ringee",
+  "title": "Ringee",
+  "open": "Perguntar ao Ringee",
+  "newConversation": "Nova conversa",
+  "history": "Conversas recentes",
+  "minimize": "Minimizar",
+  "minimizeHint": "Minimizar (Esc)",
+  "you": "Você",
+  "when": "{date} às {time}",
+  "theirTime": "{time} em {place}",
+  "composer": {
+    "label": "Pergunte ao Ringee ou conte o que aconteceu",
+    "ask": "O que aconteceu? Ou pergunte",
+    "reply": "Responda ou pergunte mais",
+    "send": "Enviar",
+    "stop": "Parar",
+    "stopping": "A parar",
+    "onPage": "nesta página",
+    "removeContact": "Retirar este contacto da mensagem"
+  },
+  "home": {
+    "now": "Para si agora",
+    "loading": "A ver o seu dia",
+    "starters": "Comece uma frase",
+    "trust": "O Ringee pergunta antes de ligar ou eliminar. As respostas gastam crédito.",
+    "tags": {
+      "answer": "Resposta",
+      "callback": "Retorno",
+      "asksFirst": "Pergunta antes"
+    },
+    "briefCallback": "Faz-me um resumo sobre {name} antes do retorno das {time}",
+    "briefOverdueCallback": "Faz-me um resumo sobre {name} antes de eu ligar de volta",
+    "briefMeeting": "Faz-me um resumo sobre {name} antes da nossa reunião das {time}",
+    "briefLaterMeeting": "Faz-me um resumo sobre {name} antes da nossa reunião de {date}",
+    "briefContact": "Faz-me um resumo sobre {name}",
+    "returnMissedCall": "Lembra-me de ligar de volta a {name} amanhã às 10 da manhã",
+    "agentCall": "Põe um agente de IA a ligar a {name} para marcar uma reunião",
+    "today": "Como estou a ir hoje?",
+    "week": "Como correram as minhas chamadas esta semana?",
+    "whoNext": "A quem devo ligar a seguir?",
+    "interested": "Procura contactos que disseram ter interesse",
+    "abilities": "O que podes fazer por mim?",
+    "logCall": "Registar chamada…",
+    "logCallText": "Falei com ",
+    "bookMeeting": "Marcar reunião com…",
+    "bookMeetingText": "Marca uma demonstração com ",
+    "findContacts": "Procurar contactos que…",
+    "findContactsText": "Procura contactos que ",
+    "checkCampaign": "Ver uma campanha…",
+    "checkCampaignText": "Como está a campanha "
+  },
+  "past": {
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "earlier": "Antes",
+    "loading": "A carregar as suas conversas",
+    "empty": "As suas conversas aparecem aqui.",
+    "failed": "Não foi possível carregar as suas conversas.",
+    "untitled": "Conversa"
+  },
+  "thread": {
+    "label": "Conversa",
+    "loading": "A abrir a conversa",
+    "thinking": "A pensar",
+    "stoppedAfterSteps": "Parado. Só foram feitos os passos acima.",
+    "stoppedNothing": "Parado. Nada foi alterado.",
+    "retry": "Tentar novamente",
+    "ends": {
+      "refusal": "Não posso ajudar com isso.",
+      "length": "A resposta era demasiado longa e ficou cortada.",
+      "step_limit": "Isto precisava de demasiados passos, por isso parei.",
+      "insufficient_credit": "O crédito acabou, por isso parei aqui.",
+      "timeout": "Isto demorou demasiado, por isso parei.",
+      "interrupted": "Algo me interrompeu antes de terminar.",
+      "error": "Algo correu mal e parei."
+    }
+  },
+  "peek": {
+    "needsOk": "{what}: por aprovar",
+    "several": "{count, plural, one {# ação aguarda} other {# ações aguardam}} a sua aprovação",
+    "answer": "A sua resposta está pronta",
+    "unfinished": "Não consegui terminar",
+    "review": "Rever",
+    "view": "Ver"
+  },
+  "status": {
+    "ready": "O Ringee respondeu",
+    "waiting": "Aguarda a sua aprovação"
+  },
+  "problems": {
+    "failed": "A sua mensagem não foi enviada. Verifique a ligação e tente novamente.",
+    "unavailable": "O assistente não está disponível agora. Tente novamente daqui a pouco.",
+    "busy": "Ainda estou a terminar a mensagem anterior. Tente novamente daqui a pouco.",
+    "gone": "Essa conversa já não está disponível.",
+    "open": "Não foi possível abrir a conversa. Tente novamente.",
+    "stop": "Não foi possível parar. Tente novamente.",
+    "action": "Não foi possível fazê-lo agora. Tente novamente."
+  },
+  "credit": {
+    "title": "Ficou sem crédito",
+    "admin": "Adicione crédito para continuar a perguntar. A sua conversa fica aqui.",
+    "memberTitle": "A sua organização ficou sem crédito",
+    "member": "Peça a um administrador para adicionar crédito. A sua conversa fica aqui.",
+    "add": "Adicionar crédito"
+  },
+  "steps": {
+    "summary": "{count, plural, one {# passo feito} other {# passos feitos}}",
+    "summaryFailed": "{count, plural, one {# passo} other {# passos}}, {failed} por fazer",
+    "find_contacts": {
+      "now": "A procurar o contacto",
+      "nameCompany": "Encontrei <b>{name}</b>, {company}",
+      "name": "Encontrei <b>{name}</b>",
+      "count": "{count, plural, =0 {Não encontrei ninguém} other {Encontrei <b>{count, plural, one {# contacto} other {# contactos}}</b>}}",
+      "done": "Procurei nos seus contactos",
+      "failed": "Não consegui procurar nos seus contactos"
+    },
+    "read_contact": {
+      "now": "A ler o contacto",
+      "name": "Li o que sabe sobre <b>{name}</b>",
+      "done": "Li o contacto",
+      "failed": "Não consegui ler o contacto"
+    },
+    "save_contact": {
+      "now": "A guardar o contacto",
+      "name": "Guardei <b>{name}</b>",
+      "done": "Guardei o contacto",
+      "failed": "Não consegui guardar o contacto"
+    },
+    "save_note": {
+      "now": "A adicionar a nota",
+      "done": "Adicionei a nota",
+      "failed": "Não consegui adicionar a nota"
+    },
+    "save_outcome": {
+      "now": "A guardar o resultado",
+      "outcome": "Guardei o resultado: <b>{outcome}</b>",
+      "done": "Guardei o resultado",
+      "failed": "Não consegui guardar o resultado"
+    },
+    "read_calls": {
+      "now": "A ler as suas chamadas",
+      "count": "{count, plural, =0 {Não encontrei chamadas} other {Li <b>{count, plural, one {# chamada} other {# chamadas}}</b>}}",
+      "done": "Li as suas chamadas",
+      "failed": "Não consegui ler as suas chamadas"
+    },
+    "read_call": {
+      "now": "A ler a chamada",
+      "nameAt": "Li a chamada com <b>{name}</b> (<b>{at}</b>)",
+      "at": "Li a chamada (<b>{at}</b>)",
+      "done": "Li a chamada",
+      "failed": "Não consegui ler a chamada"
+    },
+    "read_day": {
+      "now": "A ler o dia",
+      "count": "{count, plural, =0 {Li o dia: ainda sem chamadas} other {Li o dia: <b>{count, plural, one {# chamada} other {# chamadas}}</b>}}",
+      "done": "Li o dia",
+      "failed": "Não consegui ler o dia"
+    },
+    "read_analytics": {
+      "now": "A calcular os números",
+      "done": "Calculei os números",
+      "failed": "Não consegui calcular os números"
+    },
+    "read_callbacks": {
+      "now": "A ver os seus retornos",
+      "count": "{count, plural, =0 {Não encontrei retornos} other {Vi <b>{count, plural, one {# retorno} other {# retornos}}</b>}}",
+      "done": "Vi os seus retornos",
+      "failed": "Não consegui ver os seus retornos"
+    },
+    "schedule_callback": {
+      "now": "A agendar o retorno",
+      "at": "Agendei o retorno: <b>{at}</b>",
+      "done": "Agendei o retorno",
+      "failed": "Não consegui agendar o retorno"
+    },
+    "move_callback": {
+      "now": "A mudar a hora do retorno",
+      "at": "Mudei a hora do retorno: <b>{at}</b>",
+      "done": "Mudei a hora do retorno",
+      "failed": "Não consegui mudar a hora do retorno"
+    },
+    "cancel_callback": {
+      "now": "A cancelar o retorno",
+      "done": "Cancelei o retorno",
+      "failed": "Não consegui cancelar o retorno"
+    },
+    "complete_callback": {
+      "now": "A concluir o retorno",
+      "done": "Marquei o retorno como feito",
+      "failed": "Não consegui concluir o retorno"
+    },
+    "read_meetings": {
+      "now": "A ver as suas reuniões",
+      "count": "{count, plural, =0 {Não encontrei reuniões} other {Vi <b>{count, plural, one {# reunião} other {# reuniões}}</b>}}",
+      "done": "Vi as suas reuniões",
+      "failed": "Não consegui ver as suas reuniões"
+    },
+    "book_meeting": {
+      "now": "A marcar a reunião",
+      "at": "Marquei a reunião: <b>{at}</b>",
+      "done": "Marquei a reunião",
+      "failed": "Não consegui marcar a reunião"
+    },
+    "change_meeting": {
+      "now": "A alterar a reunião",
+      "done": "Alterei a reunião",
+      "failed": "Não consegui alterar a reunião"
+    },
+    "read_campaigns": {
+      "now": "A ver as suas campanhas",
+      "count": "{count, plural, =0 {Não encontrei campanhas} other {Vi <b>{count, plural, one {# campanha} other {# campanhas}}</b>}}",
+      "done": "Vi a campanha",
+      "failed": "Não consegui ver as suas campanhas"
+    },
+    "read_leads": {
+      "now": "A ler os contactos da campanha",
+      "count": "{count, plural, =0 {Não encontrei ninguém na campanha} other {Li <b>{count, plural, one {# contacto} other {# contactos}}</b> da campanha}}",
+      "done": "Li os contactos da campanha",
+      "failed": "Não consegui ler os contactos da campanha"
+    },
+    "change_campaign": {
+      "now": "A alterar a campanha",
+      "done": "Alterei a campanha",
+      "failed": "Não consegui alterar a campanha"
+    },
+    "check_dnc": {
+      "now": "A consultar a lista Não ligar",
+      "done": "Consultei a lista Não ligar",
+      "failed": "Não consegui consultar a lista Não ligar"
+    },
+    "read_dnc": {
+      "now": "A ler a lista Não ligar",
+      "done": "Li a lista Não ligar",
+      "failed": "Não consegui ler a lista Não ligar"
+    },
+    "add_dnc": {
+      "now": "A adicionar à lista Não ligar",
+      "done": "Adicionado à lista Não ligar",
+      "failed": "Não consegui adicionar à lista Não ligar"
+    },
+    "read_lists": {
+      "now": "A ler as suas listas",
+      "done": "Li as suas listas",
+      "failed": "Não consegui ler as suas listas"
+    },
+    "read_options": {
+      "now": "A ver os termos do seu espaço de trabalho",
+      "done": "Vi os termos do seu espaço de trabalho",
+      "failed": "Não consegui ver os termos do seu espaço de trabalho"
+    },
+    "read_sessions": {
+      "now": "A ver as suas sessões de chamadas",
+      "done": "Vi as suas sessões de chamadas",
+      "failed": "Não consegui ver as suas sessões de chamadas"
+    },
+    "read_agents": {
+      "now": "A ver os seus agentes de IA",
+      "count": "{count, plural, =0 {Não encontrei agentes de IA} other {Vi <b>{count, plural, one {# agente de IA} other {# agentes de IA}}</b>}}",
+      "done": "Vi os seus agentes de IA",
+      "failed": "Não consegui ver os seus agentes de IA"
+    },
+    "read_agent_calls": {
+      "now": "A ver as suas chamadas de IA",
+      "done": "Vi as suas chamadas de IA",
+      "failed": "Não consegui ver as suas chamadas de IA"
+    },
+    "change_agent": {
+      "now": "A guardar o agente",
+      "done": "Guardei o agente",
+      "failed": "Não consegui guardar o agente"
+    },
+    "read_insights": {
+      "now": "A ler os resultados dos seus leads",
+      "done": "Li os resultados dos seus leads",
+      "failed": "Não consegui ler os resultados dos seus leads"
+    },
+    "read_account": {
+      "now": "A ver o seu espaço de trabalho",
+      "done": "Vi o seu espaço de trabalho",
+      "failed": "Não consegui ver o seu espaço de trabalho"
+    },
+    "prepare_approval": {
+      "now": "A preparar para a sua aprovação",
+      "name": "Pronto para a sua aprovação: <b>{name}</b>",
+      "done": "Pronto para a sua aprovação",
+      "failed": "Não consegui prepará-lo"
+    },
+    "offer": {
+      "now": "A preparar um botão",
+      "done": "Preparei um botão",
+      "failed": "Não consegui preparar o botão"
+    },
+    "read": {
+      "now": "A consultar",
+      "done": "Consulta feita",
+      "failed": "Não consegui consultar"
+    },
+    "write": {
+      "now": "A guardar",
+      "done": "Guardado",
+      "failed": "Não consegui guardar"
+    }
+  },
+  "cards": {
+    "someone": "este contacto",
+    "undo": "Anular",
+    "undoAll": "Anular tudo",
+    "undone": "Anulado",
+    "undoLabel": "Anular: {what}",
+    "changeTime": "Mudar a hora",
+    "changeTimeText": "Muda-o para ",
+    "things": "{count, plural, one {# coisa guardada} other {# coisas guardadas}}",
+    "thingsUndone": "Anulado. Nada foi guardado.",
+    "titles": {
+      "callback_scheduled": "Retorno agendado",
+      "callback_moved": "Hora do retorno alterada",
+      "callback_cancelled": "Retorno cancelado",
+      "callback_completed": "Retorno feito",
+      "outcome_saved": "Chamada registada",
+      "note_saved": "Nota guardada",
+      "contact_created": "Contacto criado",
+      "contact_updated": "Contacto atualizado",
+      "meeting_booked": "Reunião marcada",
+      "meeting_updated": "Reunião atualizada",
+      "dnc_added": "{count, plural, =0 {Já estava na lista Não ligar} other {Adicionado à lista Não ligar}}",
+      "campaign_status": "Campanha atualizada",
+      "campaign_leads_added": "{count, plural, =0 {Ninguém novo para a campanha} one {# contacto adicionado à campanha} other {# contactos adicionados à campanha}}",
+      "agent_saved": "Agente guardado",
+      "calendarFailed": "Marcada, mas não está no seu calendário"
+    },
+    "undoneTitles": {
+      "callback_scheduled": "Anulado. O retorno já não existe.",
+      "callback_moved": "Anulado. O retorno voltou à sua hora.",
+      "note_saved": "Anulado. A nota foi retirada.",
+      "contact_created": "Anulado. O contacto foi retirado.",
+      "dnc_added": "Anulado. Já é possível voltar a ligar."
+    },
+    "rows": {
+      "who": "Quem",
+      "when": "Quando",
+      "why": "Motivo",
+      "where": "Onde",
+      "what": "O quê",
+      "note": "Nota",
+      "outcome": "Resultado",
+      "callback": "Retorno",
+      "meeting": "Reunião",
+      "contact": "Contacto",
+      "company": "Empresa",
+      "phone": "Telefone",
+      "campaign": "Campanha",
+      "status": "Estado",
+      "skipped": "Ignorados",
+      "numbers": "Números",
+      "agent": "Agente",
+      "saved": "Guardado"
+    },
+    "moreNumbers": "e mais {count}",
+    "alreadyInCampaign": "{count, plural, one {# já estava nela} other {# já estavam nela}}",
+    "calendarFailedNote": "A reunião está no Ringee. O seu calendário ligado não a aceitou.",
+    "checkCalendar": "Ver calendários",
+    "open": {
+      "callback": "Abrir em Retornos",
+      "meeting": "Abrir em Reuniões",
+      "call": "Abrir a chamada",
+      "contact": "Abrir o contacto",
+      "campaign": "Abrir a campanha",
+      "agent": "Abrir o agente",
+      "dnc": "Abrir a lista"
+    },
+    "numbers": {
+      "calls": "chamadas",
+      "conversations": "conversas",
+      "meetings": "reuniões marcadas",
+      "answerRate": "atendidas"
+    }
+  },
+  "offers": {
+    "call": "Ligar a {name}",
+    "pages": {
+      "ai_agents": "Abrir Agentes de IA",
+      "call": "Abrir Chamadas",
+      "contacts": "Abrir Contactos",
+      "lists": "Abrir Listas",
+      "activities": "Abrir Atividades",
+      "callbacks": "Abrir Retornos",
+      "meetings": "Abrir Reuniões",
+      "campaigns": "Abrir Campanhas",
+      "dnc": "Abrir DNC",
+      "ai_voice_agents": "Abrir AI Voice Agents",
+      "integrations": "Abrir Integrações",
+      "numbers": "Abrir números de telefone",
+      "billing": "Abrir Faturação",
+      "settings": "Abrir Definições"
+    }
+  },
+  "approval": {
+    "needsOk": "Aguarda aprovação",
+    "working": "Em curso",
+    "cancel": "Cancelar",
+    "keep": "Manter",
+    "askAgain": "Pedir de novo",
+    "declined": "Cancelado. Nada foi alterado.",
+    "expired": "Esperou demasiado, por isso nada foi feito.",
+    "failed": "Não foi feito: {what}",
+    "interrupted": "Não houve resposta. Verifique se foi feito antes de pedir de novo.",
+    "available": "Tem {amount} disponíveis.",
+    "rows": {
+      "to": "Para",
+      "from": "De",
+      "agent": "Agente",
+      "voice": "Voz: {voice}",
+      "contacts": "Contactos",
+      "result": "Resultado",
+      "summary": "Resumo",
+      "link": "Link"
+    },
+    "titles": {
+      "agent_call": "Chamada de IA para {who}",
+      "cancel_agent_call": "Cancelar a chamada de IA para {who}",
+      "delete_contact": "Eliminar {who}",
+      "cancel_meeting": "Cancelar a reunião com {who}",
+      "activate_campaign": "Iniciar {name}",
+      "remove_lead": "Retirar {who} de {name}",
+      "release_dnc": "Permitir chamadas para {who}",
+      "create_session": "Nova sessão de chamadas",
+      "update_session": "Alterar a sessão de chamadas",
+      "revoke_session": "Fechar a sessão de chamadas"
+    },
+    "notes": {
+      "agent_call": "Uma chamada real, paga com o seu crédito.",
+      "agent_call_member": "Uma chamada real, paga com o crédito da sua organização.",
+      "cancel_agent_call": "O agente não fará esta chamada.",
+      "delete_contact": "Isto não pode ser anulado.",
+      "cancel_meeting": "Isto não pode ser anulado. O convidado pode receber um e-mail.",
+      "activate_campaign": "As chamadas são reais e pagas com o seu crédito.",
+      "remove_lead": "Continua nos seus contactos.",
+      "release_dnc": "Será possível voltar a ligar para este número.",
+      "create_session": "Quem tiver o link pode ligar a estes contactos com o seu crédito.",
+      "update_session": "O link continua o mesmo.",
+      "revoke_session": "O link deixa de funcionar.",
+      "spendsCredit": "Isto gasta o seu crédito."
+    },
+    "accept": {
+      "agent_call": "Iniciar chamada",
+      "cancel_agent_call": "Cancelar a chamada",
+      "delete_contact": "Eliminar",
+      "cancel_meeting": "Cancelar reunião",
+      "activate_campaign": "Iniciar campanha",
+      "remove_lead": "Retirar",
+      "release_dnc": "Permitir chamadas",
+      "create_session": "Criar sessão",
+      "update_session": "Guardar alterações",
+      "revoke_session": "Fechar sessão de chamadas",
+      "other": "Aprovar"
+    },
+    "done": {
+      "agent_call": "Chamada de IA para {who} pedida",
+      "cancel_agent_call": "Chamada de IA para {who} cancelada",
+      "delete_contact": "Contacto eliminado: {who}",
+      "cancel_meeting": "Reunião cancelada",
+      "activate_campaign": "{name} está em curso",
+      "remove_lead": "Contacto retirado de {name}: {who}",
+      "release_dnc": "Já é possível voltar a ligar a {who}",
+      "create_session": "Sessão de chamadas pronta",
+      "update_session": "Sessão de chamadas atualizada",
+      "revoke_session": "Sessão de chamadas fechada",
+      "other": "Feito: {title}"
+    },
+    "notCalled": "Cancelado. Não se ligou a {who}.",
+    "couldNotCall": "Não se ligou a {who}",
+    "campaign": "uma campanha",
+    "copyLink": "Copiar link",
+    "copied": "Copiado",
+    "linkOnce": "Copie-o agora: só é mostrado uma vez.",
+    "call": {
+      "calling": "A ligar a {who}",
+      "keepWorking": "Continue a trabalhar. Conto-lhe aqui como correu.",
+      "ended": "A chamada com {who} terminou",
+      "openActivities": "Abrir Atividades",
+      "status": {
+        "created": "Em fila",
+        "queued": "Em fila",
+        "initiating": "A marcar",
+        "ringing": "A chamar",
+        "in_progress": "Em chamada",
+        "completed": "Chamada terminada",
+        "no_answer": "Sem resposta",
+        "busy": "Linha ocupada",
+        "voicemail": "Correio de voz",
+        "failed": "A chamada falhou",
+        "cancelled": "Chamada cancelada",
+        "expired": "Não se ligou"
+      }
+    }
+  }
+}

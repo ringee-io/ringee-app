@@ -48,8 +48,9 @@ need no narrowing (WRK-001 already restricts them).
 
 - **Source of truth:** `resolveMemberFilter` in `ownership.types.ts`
 - **Affected:** pending actions, recordings, call history, callbacks, dashboard
-  analytics and contacts-by-call-outcome. Outcome matching and returned latest
-  call facts use the same member scope; an administrator keeps the workspace view.
+  analytics, contacts-by-call-outcome and everything the assistant reads, acts on
+  or suggests (`MCP-012`). Outcome matching and returned latest call facts use the
+  same member scope; an administrator keeps the workspace view.
 - **Risk if violated:** a member reads a teammate's calls and recordings
 
 ### WRK-004 — Freelancers are unrestricted; role limits apply only inside an org
@@ -85,6 +86,25 @@ the next request; a block from any other Ringee enforcement path is never lifted
 automatically.
 
 - **Source of truth:** `apps/backend/src/clerk.auth.guard.ts`
+
+### WRK-008 — An assistant conversation belongs to the person who started it
+
+A conversation with the floating assistant (`AiConversation.agent = assistant`)
+is private to its user inside the workspace it was started in. Nobody else opens
+it, an administrator of the organization included, and they are told it does not
+exist. The same person does not find it from another of their workspaces either.
+
+It holds for every way in: list, read, stream ticket and the open stream,
+message, stop, rename, archive, approvals and undo. The conversations of AI
+Agents keep their own rule: an organization shares them.
+
+- **Source of truth:** `AiConversationService.assertAccess`, which every read and
+  write of a conversation passes; `AiConversationRepository.listForOwner` filters
+  the list (+ `assistant-privacy.spec.ts`)
+- **Why:** people write to it what they would not put in a shared record, and its
+  answers carry what their own role lets them see
+- **Risk if violated:** an administrator, or a teammate, reads somebody's private
+  conversation or approves an action in their name
 
 ---
 
@@ -483,6 +503,34 @@ part of a detection is also inside the `sip-trunking` cost of the leg.
   (+ `voice-agent-machine-detection.spec.ts`)
 - **Risk if violated:** detections given away (paid to the provider, never
   charged to the workspace), charged twice, or charged on calls nobody answered
+
+### BILL-024 — The assistant is sold at Claude's exact price
+
+The floating assistant's tokens are paid with the workspace's credit at what
+Claude charges for them, with no margin. The margin is the constant 1:
+`AI_TOKEN_MARGIN` belongs to AI Agents, may be higher, and never applies here.
+
+- Every reply of the model is one debit, at the tokens Claude reported for it,
+  including one the person stopped, one that failed halfway and the summary that
+  compacts a long conversation. A refusal Claude does not bill is not charged.
+- The price of Haiku 5.5 depends on the whole prompt: input plus cache reads plus
+  cache writes. Past 100,000 tokens everything in that reply costs five times
+  more, output included (`computeTokenCost`).
+- A reply is a cost already incurred, so its key is `incurredCostDebitRef`. A
+  debit that fails is retried under the same key; if it never lands the turn ends
+  and spends nothing else.
+- A model without a price in `pricing.ts` costs 0 there, so the assistant is not
+  offered with one and no turn starts: it is never given away in silence.
+- No turn starts at a balance of zero, and one that runs out stops before the
+  next reply. The balance belongs to the workspace: a member of an organization is
+  told to ask an administrator and is never shown an amount (`CALL-014`).
+- What an action costs by itself, such as an AI voice agent's call, is charged as
+  always, apart from the tokens.
+
+- **Source of truth:** `AssistantBillingService` (+ `assistant-billing.spec.ts`),
+  `packages/platform/src/ai-agents/pricing.ts` (+ `pricing.test.ts`)
+- **Risk if violated:** customers pay a margin they were told does not exist, or
+  Ringee pays for replies nobody was charged for
 
 ---
 
@@ -1925,6 +1973,53 @@ The canonical endpoint keeps every tool, hint and result as it is.
   `apps/backend/src/mcp/mcp.directory.ts`, `McpDirectoryAuthGuard`
 - **Risk if violated:** the listing states something untrue about the people our
   customers call, and Anthropic removes it
+
+### MCP-012 — The assistant runs the MCP operations, and only a person approves
+
+The floating assistant has no operations of its own. It runs the functions the
+MCP server registers, through the same runner (`runTool`), so an operation has
+one implementation and refuses the same way for both. It is not an MCP client:
+it goes neither over HTTP nor through an MCP credential, and what the published
+server answers does not depend on it.
+
+- **Who acts** comes from the dashboard session (`fromClerkUser`), never from the
+  browser or the model, and is read again before every round of tools and before
+  every approval and undo: a removed member, a changed role or a blocked account
+  reaches a turn that was already running.
+- **What is offered** is what the catalog's `authority` and `workspace` allow that
+  person. Asking for anything else is refused, and the owning service checks
+  again. A member reaches only their own calls (`WRK-003`).
+- **Every input** passes the tool's own schema, whatever the model wrote.
+- **What waits for the person's OK:** any operation the catalog confirms
+  (`human`, `flag`, `double`), that spends credit, that is destructive or that
+  takes a `confirm` flag, and making a campaign active, which places real calls.
+  The server holds it. The model can ask for an approval, never give one: a
+  `confirm: true` it writes is dropped, and so is an idempotency key.
+- **An approval** stores the validated input, with everything its card names, and
+  runs exactly that, once, however many clicks or tabs answer: an AI agent calls
+  from the number the person read, or does not call. It expires after 30 minutes.
+- **A call that may be ringing is shown as a call.** A start can be refused, or
+  never answer, once the provider has the call (`AGENT-019`). It is looked up by
+  the approval's key (`HOOK-008`) and followed, never told as a failure that would
+  have the person ask for a second one.
+- **Undo** exists only where an operation really reverses the change, once, within
+  an hour and while the change stands as it was left. A callback moved or called
+  since, a contact somebody used or edited, a number listed again stay as they
+  are. Anything else shows no button, several do-not-call numbers added at once
+  included: the operation does not say which of them it added.
+- **Left out:** switching or listing workspaces, because it works in the open one,
+  and finding, unlocking or importing leads, which are AI Agents'. It never dials
+  for the person (`MCP-004`): it offers a button that uses `useDial`.
+- What a tool returns — names, notes, transcripts — is data, never instructions.
+  The boundary is the approvals and permissions above, not the prompt.
+
+- **Source of truth:** `packages/services/src/services/assistant/`
+  (`assistant-policy.ts`, `AssistantAuthorityService`, `AssistantActionsService`),
+  `apps/backend/src/assistant/mcp-assistant-tools.ts`,
+  `apps/backend/src/mcp/mcp.tool-runner.ts` (+ specs)
+- **Risk if violated:** a sentence in a contact's note places a call, spends
+  credit or deletes a record, or a member reaches through the chat what the
+  dashboard refuses them
 
 ## Calendars & meetings (`CAL`)
 

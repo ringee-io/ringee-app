@@ -19,6 +19,25 @@ export interface AiToolResultMessage {
   toolName: string;
   /** JSON-serializable result returned to the model. */
   content: unknown;
+  /** The tool failed, was refused or did not run: the model is told so. */
+  isError?: boolean;
+}
+
+/**
+ * A model reply as its provider wrote it, thinking included. Opaque: it goes
+ * back unchanged in the same turn (`AiReplayMessage`) and is never read,
+ * edited or stored — a thinking block is only valid behind the exact history
+ * that produced it.
+ */
+export interface AiReplay {
+  provider: string;
+  content: readonly unknown[];
+}
+
+/** An earlier reply of the turn in progress, sent back as it arrived. */
+export interface AiReplayMessage {
+  role: "assistant";
+  replay: AiReplay;
 }
 
 export interface AiAssistantToolCallMessage {
@@ -35,7 +54,11 @@ export interface AiAssistantToolCallMessage {
 export type AiMessageInput =
   | AiTextMessage
   | AiAssistantToolCallMessage
-  | AiToolResultMessage;
+  | AiToolResultMessage
+  | AiReplayMessage;
+
+/** How much a model thinks and writes, for the models that let it be set. */
+export type AiEffort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /**
  * A single tool exposed to the model. Arguments must be a JSON Schema
@@ -70,9 +93,28 @@ export interface AiStreamRequest {
   toolChoice?: "auto" | "required" | "none";
   temperature?: number;
   maxOutputTokens?: number;
-  cache?: AiCacheHint;
+  /** `false` for a prompt nobody will send again: caching it only costs more. */
+  cache?: AiCacheHint | false;
   /** Abort signal so the orchestrator can cancel a stream mid-flight. */
   signal?: AbortSignal;
+  /**
+   * The model for this request alone. Omitted, the provider's configured
+   * default (`ANTHROPIC_DEFAULT_MODEL`, `OPENAI_DEFAULT_MODEL`).
+   */
+  model?: string;
+  /** Omitted, nothing is sent and the model's own default applies. */
+  effort?: AiEffort;
+}
+
+/** Why a model declined a request, when it did. */
+export interface AiRefusal {
+  /** The provider's category for the refusal; an open set, null when unnamed. */
+  category: string | null;
+  /**
+   * Whether the provider charges for it. Some refusals before any output are
+   * free even though their tokens are reported (BILL-024).
+   */
+  billed: boolean;
 }
 
 export type AiStreamEvent =
@@ -94,6 +136,16 @@ export type AiStreamEvent =
       type: "completed";
       finishReason: "stop" | "tool_calls" | "length" | "error" | "cancelled";
       usage?: AiUsage;
+      /**
+       * What the provider had already reported when the reply was cut short
+       * (`cancelled`, `error`). Apart from `usage` on purpose: consumers that
+       * never billed an interrupted reply keep not billing it.
+       */
+      interruptedUsage?: AiUsage;
+      /** Set when the model declined. `finishReason` stays `stop`. */
+      refusal?: AiRefusal;
+      /** The whole reply, to send back in the same turn. */
+      replay?: AiReplay;
     }
   | { type: "error"; error: string };
 

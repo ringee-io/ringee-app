@@ -4,6 +4,7 @@ import { apiConfiguration } from "@ringee/configuration";
 import type {
   AiMessageInput,
   AiProvider,
+  AiRefusal,
   AiStreamEvent,
   AiStreamRequest,
   AiSummarizeRequest,
@@ -13,6 +14,25 @@ import type {
 } from "../types";
 
 type FinishReason = "stop" | "tool_calls" | "length" | "error" | "cancelled";
+
+/** Token counts as Claude reports them, whole or so far. */
+interface ReportedUsage {
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  cache_read_input_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+}
+
+/**
+ * The refusals Claude charges for even when it declined before writing
+ * anything. The rest are free in that case, and their tokens are reported all
+ * the same. https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/pricing
+ */
+const REFUSALS_BILLED_BEFORE_OUTPUT = new Set([
+  "bio",
+  "frontier_llm",
+  "reasoning_extraction",
+]);
 
 /**
  * Room for the thinking a required call does before it answers. A forced
@@ -57,8 +77,9 @@ export class AnthropicProvider implements AiProvider {
   }
 
   async *stream(req: AiStreamRequest): AsyncIterable<AiStreamEvent> {
-    const model = apiConfiguration.ANTHROPIC_DEFAULT_MODEL;
-    const cache = apiConfiguration.AI_PROMPT_CACHE_ENABLED;
+    const model = req.model ?? apiConfiguration.ANTHROPIC_DEFAULT_MODEL;
+    const cache =
+      apiConfiguration.AI_PROMPT_CACHE_ENABLED && req.cache !== false;
 
     const required = req.toolChoice === "required" && !!req.tools?.length;
     const system = buildSystem(
@@ -85,6 +106,7 @@ export class AnthropicProvider implements AiProvider {
           system,
           messages,
           ...(tools ? { tools, tool_choice: toolChoice } : {}),
+          ...(req.effort ? { output_config: { effort: req.effort } } : {}),
         },
         { signal: req.signal },
       );
@@ -95,9 +117,20 @@ export class AnthropicProvider implements AiProvider {
     }
 
     const startedToolCalls = new Set<string>();
+    // Claude bills a reply it was cut short in too: what it had reported by
+    // then is all that will ever be known about it.
+    let reported: ReportedUsage | undefined;
+    let refusalCategory: string | null = null;
+    const interrupted = () =>
+      reported ? { interruptedUsage: mapUsage(reported, model) } : {};
     try {
       for await (const event of stream) {
-        if (event.type === "content_block_delta") {
+        if (event.type === "message_start") {
+          reported = { ...event.message.usage };
+        } else if (event.type === "message_delta") {
+          reported = mergeUsage(reported, event.usage);
+          refusalCategory = event.delta.stop_details?.category ?? null;
+        } else if (event.type === "content_block_delta") {
           if (event.delta.type === "text_delta" && event.delta.text) {
             yield { type: "text_delta", delta: event.delta.text };
           }
@@ -155,14 +188,22 @@ export class AnthropicProvider implements AiProvider {
         type: "completed",
         finishReason: mapStopReason(final.stop_reason),
         usage: mapUsage(final.usage, model),
+        replay: { provider: this.name, content: final.content },
+        ...(final.stop_reason === "refusal"
+          ? { refusal: toRefusal(refusalCategory, final.content) }
+          : {}),
       };
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") {
-        yield { type: "completed", finishReason: "cancelled" };
+        yield {
+          type: "completed",
+          finishReason: "cancelled",
+          ...interrupted(),
+        };
         return;
       }
       yield { type: "error", error: errorMessage(err) };
-      yield { type: "completed", finishReason: "error" };
+      yield { type: "completed", finishReason: "error", ...interrupted() };
     }
   }
 
@@ -183,6 +224,38 @@ export class AnthropicProvider implements AiProvider {
       .join("");
     return { summary: text, usage: mapUsage(res.usage, model) };
   }
+}
+
+/** A decline before any output is free, except in the categories that are not. */
+function toRefusal(
+  category: string | null,
+  content: readonly Anthropic.ContentBlock[],
+): AiRefusal {
+  // A text block that was opened and never written to is not output.
+  const wroteOutput = content.some(
+    (block) => block.type !== "text" || block.text !== "",
+  );
+  return {
+    category,
+    billed:
+      wroteOutput ||
+      (category !== null && REFUSALS_BILLED_BEFORE_OUTPUT.has(category)),
+  };
+}
+
+/** `message_delta` counts are cumulative, and leave out what did not change. */
+function mergeUsage(
+  before: ReportedUsage | undefined,
+  now: ReportedUsage | undefined,
+): ReportedUsage {
+  return {
+    input_tokens: now?.input_tokens ?? before?.input_tokens,
+    output_tokens: now?.output_tokens ?? before?.output_tokens,
+    cache_read_input_tokens:
+      now?.cache_read_input_tokens ?? before?.cache_read_input_tokens,
+    cache_creation_input_tokens:
+      now?.cache_creation_input_tokens ?? before?.cache_creation_input_tokens,
+  };
 }
 
 function buildSystem(
@@ -288,8 +361,17 @@ function toContentBlocks(m: AiMessageInput): Anthropic.ContentBlockParam[] {
           typeof m.content === "string"
             ? m.content
             : JSON.stringify(m.content ?? null),
+        ...(m.isError ? { is_error: true } : {}),
       },
     ];
+  }
+
+  // Exactly as it arrived, thinking blocks included and in their order: an
+  // edited block is refused. Another provider's reply means nothing here.
+  if ("replay" in m) {
+    return m.replay.provider === "anthropic"
+      ? ([...m.replay.content] as Anthropic.ContentBlockParam[])
+      : [];
   }
 
   if (m.role === "assistant" && "toolCalls" in m && m.toolCalls?.length) {
@@ -319,17 +401,7 @@ function mapStopReason(reason: string | null): FinishReason {
   return "stop";
 }
 
-function mapUsage(
-  usage:
-    | {
-        input_tokens?: number;
-        output_tokens?: number;
-        cache_read_input_tokens?: number | null;
-        cache_creation_input_tokens?: number | null;
-      }
-    | undefined,
-  model: string,
-): AiUsage {
+function mapUsage(usage: ReportedUsage | undefined, model: string): AiUsage {
   if (!usage) return { model };
   return {
     inputTokens: usage.input_tokens ?? 0,

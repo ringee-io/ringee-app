@@ -94,6 +94,39 @@ decides who may act on a call from `AiVoiceAgentCall.agentId` alone — it asks
 `VoiceAgentHandoffService.grantFor`, which refuses the agent that handed the
 call away and binds the one that took it to the meeting it was handed.
 
+## The assistant — `services/assistant`
+
+The floating bar on every dashboard page (`WRK-008`, `BILL-024`, `MCP-012`). Not
+AI Agents (`services/ai-agents`): a change to one must not move the other. They
+share the conversation tables, the event types, which only grow, and the Claude
+adapter.
+
+- It adds no operations. Its tools are the MCP server's, behind the
+  `ASSISTANT_TOOLS` port that `apps/backend` implements, so its providers are
+  registered by the backend and not by `ServicesModule`.
+- What needs an OK is decided in `needsApproval` and enforced here. The prompt
+  only explains it to the model. Never make a rule out of a sentence in it.
+- Re-read the person's authority (`AssistantAuthorityService.refresh`) before
+  acting for them: a turn runs for minutes and an approval waits for thirty.
+- Within a turn the history only grows, and Claude's thinking goes back exactly
+  as it came (`AiReplay`): it is valid only behind the same instructions, tools
+  and messages.
+- The instructions and the tools are a fixed prefix that Claude caches. A date, a
+  name or a role goes in `renderContext`, with the message.
+- Charge first, then use the reply: `settle` runs before anything is done with it.
+- An Undo needs an operation that really reverses the change, and only while it
+  stands as the action left it. The owning service's write is what checks that
+  (`AssistantUndoService`): a read before it leaves room for a change in between.
+  Otherwise the card has no button. What it takes back is named by the operation's
+  own result, never looked up afterwards, and it reads `undone` only once it is.
+- A key is not stored as it was sent. An AI call is found again with
+  `clientIdempotencyKey(personalClientScope(ctx), key)`, as `McpFunc` starts it.
+- What an approval names on its card goes into its stored input
+  (`AssistantCardsService.approval`): the number a call goes out from is the one
+  the person read, not the one configured when they answer.
+- `payload`, `toolPayload` and `agentState` are JSONB, which gives keys back in
+  another order. Compare what is stored with `isDeepStrictEqual`, never as text.
+
 ## Campaigns and outbound
 
 - Campaigns are organization-only: `ensureOrganization(ctx)` first.
