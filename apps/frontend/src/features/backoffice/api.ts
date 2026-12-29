@@ -103,6 +103,61 @@ export interface AgentUsageStats {
   }[];
 }
 
+/**
+ * Usage of the floating assistant (GET /backoffice/assistant). Counts only:
+ * what people write to it is never sent (WRK-008).
+ */
+export interface AssistantUsageStats {
+  range: { start: string; end: string; timeZone: string };
+  totals: {
+    people: number;
+    newPeople: number;
+    returningPeople: number;
+    messages: number;
+    conversations: number;
+    callers: number;
+    callersUsingIt: number;
+    changes: { made: number; undone: number };
+    credit: number;
+  };
+  daily: { day: string; messages: number; people: number }[];
+  endings: {
+    end: string | null;
+    messages: number;
+    medianSeconds: number;
+    p90Seconds: number;
+  }[];
+  topics: { topic: string; conversations: number; people: number }[];
+  pages: { page: string | null; messages: number; people: number }[];
+  tools: {
+    /** Null for the names that are not one of the assistant's tools. */
+    toolName: string | null;
+    calls: number;
+    people: number;
+    failed: number;
+  }[];
+  approvals: {
+    toolName: string;
+    asked: number;
+    approved: number;
+    declined: number;
+    failed: number;
+  }[];
+  people: {
+    userId: string;
+    firstName: string | null;
+    lastName: string | null;
+    email: string | null;
+    organizationId: string | null;
+    organizationName: string | null;
+    messages: number;
+    conversations: number;
+    days: number;
+    credit: number;
+    lastMessageAt: string;
+  }[];
+}
+
 /** POST /backoffice/accounts — a login made from a name and an email. */
 export interface CreatedAccount {
   /** The Ringee user; null until the Clerk webhook writes it. */
@@ -560,6 +615,13 @@ export function useBackofficeApi() {
         api.get<AgentUsageStats>(`${BASE}/agents`, {
           start: start.toISOString(),
           end: end.toISOString()
+        }),
+      /** The days come in this browser's time zone, like the range. */
+      getAssistantUsage: (start: Date, end: Date) =>
+        api.get<AssistantUsageStats>(`${BASE}/assistant`, {
+          start: start.toISOString(),
+          end: end.toISOString(),
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
         }),
       getDashboard: (start: Date, end: Date) =>
         api.get<BackofficeDashboard>(`${BASE}/dashboard`, {

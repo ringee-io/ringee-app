@@ -9,6 +9,7 @@ import { AssistantSummaryService } from "./assistant-summary.service";
 import { AssistantTurnLockService } from "./assistant-turn-lock.service";
 import { AssistantTurnService } from "./assistant-turn.service";
 import { AssistantUndoService } from "./assistant-undo.service";
+import { AssistantUsageService } from "./assistant-usage.service";
 import { AssistantService } from "./assistant.service";
 
 export * from "./assistant.types";
@@ -16,6 +17,7 @@ export { mayUse, needsApproval } from "./assistant-policy";
 export * from "./assistant.service";
 export * from "./assistant-actions.service";
 export * from "./assistant-suggestions.service";
+export * from "./assistant-usage.service";
 
 /**
  * Registered by the backend's AssistantModule and not by ServicesModule: they
@@ -34,4 +36,5 @@ export const ASSISTANT_PROVIDERS: Provider[] = [
   AssistantSummaryService,
   AssistantSuggestionsService,
   AssistantUndoService,
+  AssistantUsageService,
 ];

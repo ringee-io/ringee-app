@@ -73,6 +73,7 @@ import { MessageEventRepository } from "./repositories/message-event.repository"
 import { AiConversationRepository } from "./repositories/ai-conversation.repository";
 import { AiMessageRepository } from "./repositories/ai-message.repository";
 import { AiToolEventRepository } from "./repositories/ai-tool-event.repository";
+import { AssistantUsageRepository } from "./repositories/assistant-usage.repository";
 import { CustomIntegrationRepository } from "./repositories/custom-integration.repository";
 import {
   CustomIntegrationContactLinkRepository,
@@ -187,6 +188,7 @@ const databaseProviders = [
   AiConversationRepository,
   AiMessageRepository,
   AiToolEventRepository,
+  AssistantUsageRepository,
   CustomIntegrationRepository,
   CustomIntegrationContactLinkRepository,
   CustomIntegrationCompanyLinkRepository,

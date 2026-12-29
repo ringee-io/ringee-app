@@ -90,7 +90,8 @@ outright for a non-admin.
 ### Private to one person
 
 A conversation with the floating assistant belongs to its user, not to the
-organization: an administrator does not open it either (`WRK-008`).
+organization: an administrator does not open it either, and the backoffice only
+counts how much it is used (`WRK-008`).
 
 ## Non-Clerk identities
 

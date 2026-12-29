@@ -54,6 +54,7 @@ import {
   formatWorkDays
 } from './campaign-bits';
 import { CampaignAttemptsLog } from './campaign-attempts-log';
+import { Empty, ShareBar } from './stat-bits';
 import { useBackofficeApi, type CampaignDetail } from '../api';
 import { rangeForPreset, type DateRange } from '../lib/date-presets';
 import {
@@ -109,27 +110,6 @@ function Kpi({
         {hint && <p className='text-muted-foreground text-xs'>{hint}</p>}
       </CardHeader>
     </Card>
-  );
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return (
-    <p className='text-muted-foreground py-6 text-center text-sm'>{children}</p>
-  );
-}
-
-/** Proportion bar used by the disposition and lead-status breakdowns. */
-function ShareBar({ percent }: { percent: number }) {
-  return (
-    <div className='bg-muted h-2 w-full overflow-hidden rounded-full'>
-      <div
-        className='h-full rounded-full'
-        style={{
-          width: `${Math.min(Math.max(percent, 0), 100)}%`,
-          backgroundColor: SERIES_PRIMARY
-        }}
-      />
-    </div>
   );
 }
 

@@ -24,6 +24,7 @@ import {
   IconGift,
   IconTerminal2,
   IconLayoutDashboard,
+  IconMessageChatbot,
   IconPhone,
   IconShieldLock,
   IconSpeakerphone,
@@ -50,6 +51,11 @@ const NAV = [
     icon: IconSpeakerphone
   },
   { href: '/backoffice/offers', label: 'Offers', icon: IconGift },
+  {
+    href: '/backoffice/assistant',
+    label: 'Assistant',
+    icon: IconMessageChatbot
+  },
   { href: '/backoffice/agents', label: 'MCP & CLI', icon: IconTerminal2 }
 ];
 

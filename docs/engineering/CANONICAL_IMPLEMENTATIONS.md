@@ -351,6 +351,7 @@ its own turns, tools, billing and privacy rule.
 | Approvals and undo                              | `AssistantActionsService`; what is shown of each, `AssistantCardsService`; taking it back, `AssistantUndoService`  |
 | Charging a reply (BILL-024)                     | `AssistantBillingService`                                                                                          |
 | Suggestions, from the person's own data         | `AssistantSuggestionsService`                                                                                      |
+| How much it is used, for the backoffice         | `AssistantUsageService` over `AssistantUsageRepository`: counts only (WRK-008), at `/backoffice/assistant`         |
 | The bar, the chat and where it shows            | `apps/frontend/src/features/assistant` (`placeOf` in `lib/page.ts`)                                                |
 
 ## Provider registries

@@ -29,6 +29,7 @@ import {
 } from "class-validator";
 import {
   AccountProvisioningService,
+  AssistantUsageService,
   BackofficeService,
   CreatedAccount,
   MAX_NUMBERS_PER_REGISTRATION,
@@ -199,6 +200,7 @@ export class BackofficeController {
     private readonly userAccess: UserAccessEnforcementService,
     private readonly mcpUsage: McpUsageService,
     private readonly accounts: AccountProvisioningService,
+    private readonly assistantUsage: AssistantUsageService,
   ) {}
 
   @Get("dashboard")
@@ -212,6 +214,18 @@ export class BackofficeController {
   getAgentUsage(@Query() q: { start?: string; end?: string }) {
     const { start, end } = parseRange(q);
     return this.mcpUsage.getStats(start, end);
+  }
+
+  /**
+   * How much the floating assistant is used, never what is written to it
+   * (WRK-008). `timeZone` is the reader's, for the days.
+   */
+  @Get("assistant")
+  getAssistantUsage(
+    @Query() q: { start?: string; end?: string; timeZone?: string },
+  ) {
+    const { start, end } = parseRange(q);
+    return this.assistantUsage.getStats(start, end, q.timeZone);
   }
 
   @Get("accounts")

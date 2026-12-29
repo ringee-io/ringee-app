@@ -98,9 +98,13 @@ It holds for every way in: list, read, stream ticket and the open stream,
 message, stop, rename, archive, approvals and undo. The conversations of AI
 Agents keep their own rule: an organization shares them.
 
+Ringee's own backoffice is no exception. It measures how much the assistant is
+used and by whom (messages, days, topics, tools, answers, credit), and never
+gets a title, a message, an answer, or what a tool was given or gave back.
+
 - **Source of truth:** `AiConversationService.assertAccess`, which every read and
   write of a conversation passes; `AiConversationRepository.listForOwner` filters
-  the list (+ `assistant-privacy.spec.ts`)
+  the list (+ `assistant-privacy.spec.ts`); `AssistantUsageRepository` only counts
 - **Why:** people write to it what they would not put in a shared record, and its
   answers carry what their own role lets them see
 - **Risk if violated:** an administrator, or a teammate, reads somebody's private
