@@ -51,8 +51,9 @@
         "newUpdate": "Produktneuigkeit erstellen",
         "title": "Neuigkeit in der Seitenleiste",
         "useCallSharingExample": "Beispiel zum Teilen von Anrufen verwenden",
-        "appLink": "Link in Ringee (optional)",
-        "invalidAppLink": "Gib einen Ringee-Pfad wie /dashboard/activities ein.",
+        "link": "Link (optional)",
+        "linkPlaceholder": "https://… oder /dashboard/activities",
+        "invalidLink": "Gib einen Link ein, der mit https:// beginnt, oder einen Ringee-Pfad wie /dashboard/activities.",
         "linkLabel": "Linktext",
         "videoLink": "YouTube-Link (optional)",
         "invalidVideoLink": "Gib einen gültigen Link zu einem YouTube-Video ein."

@@ -51,8 +51,9 @@
         "newUpdate": "Crear anuncio de producto",
         "title": "Novedad del panel lateral",
         "useCallSharingExample": "Usar el ejemplo de compartir llamadas",
-        "appLink": "Enlace dentro de Ringee (opcional)",
-        "invalidAppLink": "Ingresa una ruta de Ringee como /dashboard/activities.",
+        "link": "Enlace (opcional)",
+        "linkPlaceholder": "https://… o /dashboard/activities",
+        "invalidLink": "Ingresa un enlace que empiece con https:// o una ruta de Ringee como /dashboard/activities.",
         "linkLabel": "Texto del enlace",
         "videoLink": "Enlace de YouTube (opcional)",
         "invalidVideoLink": "Ingresa un enlace válido a un video de YouTube."

@@ -51,8 +51,9 @@
         "newUpdate": "New product update",
         "title": "Sidebar update",
         "useCallSharingExample": "Use call sharing example",
-        "appLink": "In-app link (optional)",
-        "invalidAppLink": "Enter an in-app path like /dashboard/activities.",
+        "link": "Link (optional)",
+        "linkPlaceholder": "https://… or /dashboard/activities",
+        "invalidLink": "Enter a link that starts with https:// or an in-app path like /dashboard/activities.",
         "linkLabel": "Link label",
         "videoLink": "YouTube link (optional)",
         "invalidVideoLink": "Enter a valid link to a YouTube video."

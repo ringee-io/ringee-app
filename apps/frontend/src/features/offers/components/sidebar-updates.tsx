@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
   IconArrowRight,
+  IconExternalLink,
   IconPlayerPlay,
   IconSpeakerphone,
   IconX
@@ -75,6 +76,9 @@ function SidebarUpdate({
   const compact = state === 'collapsed' && !isMobile;
   const visible = !compact || expanded;
   const href = sidebarUpdateHref(update.action.href);
+  // Another site opens in its own tab: leaving this page would end a live call.
+  const external = !!href && !href.startsWith('/');
+  const LinkIcon = external ? IconExternalLink : IconArrowRight;
   const hrefLabel =
     typeof update.action.hrefLabel === 'string'
       ? update.action.hrefLabel.trim()
@@ -157,6 +161,8 @@ function SidebarUpdate({
           {href && (
             <Link
               href={href}
+              target={external ? '_blank' : undefined}
+              rel={external ? 'noopener noreferrer' : undefined}
               className={cn(actionClass, !videoId && 'w-full justify-between')}
               onClick={() => {
                 trackClick();
@@ -167,10 +173,7 @@ function SidebarUpdate({
               <span className='wrap-anywhere'>
                 {hrefLabel || t('openFeature')}
               </span>
-              <IconArrowRight
-                aria-hidden='true'
-                className='size-3.5 shrink-0'
-              />
+              <LinkIcon aria-hidden='true' className='size-3.5 shrink-0' />
             </Link>
           )}
         </div>
