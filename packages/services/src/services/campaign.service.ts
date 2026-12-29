@@ -171,6 +171,21 @@ export class CampaignService {
     });
   }
 
+  /** One lead of a campaign the caller may open. */
+  async findLeadForClient(
+    ctx: OwnershipContext & { actor?: ExecutionContext["actor"] },
+    campaignId: string,
+    leadId: string,
+  ) {
+    await this.getForClient(ctx, campaignId);
+    const lead = await this.campaignLeadRepo.findByIdWithContact(
+      leadId,
+      campaignId,
+    );
+    if (!lead) throw new NotFoundException("Lead not found");
+    return lead;
+  }
+
   /**
    * Ownership + membership gate for the dialer (CMP-002).
    *

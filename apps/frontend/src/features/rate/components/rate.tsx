@@ -45,7 +45,7 @@ export function RateClient({ initialRates }: { initialRates: RateType[] }) {
   if (!selected) return null;
 
   return (
-    <div className='mx-auto flex justify-center space-y-10 px-6 py-10'>
+    <div className='mx-auto mb-[var(--assistant-air,0px)] flex justify-center space-y-10 px-6 py-10'>
       <Card className='border-border/40 w-full max-w-3xl overflow-hidden border shadow-md backdrop-blur-2xl'>
         <CardContent className='flex flex-col items-center justify-between gap-10 p-10 md:flex-row'>
           {/* Left */}

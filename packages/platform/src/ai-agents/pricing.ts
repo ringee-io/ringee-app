@@ -11,7 +11,7 @@
  * resolve to the right row.
  */
 
-export interface ModelPricing {
+export interface TokenRates {
   /** USD per 1M fresh (uncached) input tokens. */
   inputPerMTok: number;
   /** USD per 1M output tokens. */
@@ -20,6 +20,16 @@ export interface ModelPricing {
   cacheWritePerMTok: number;
   /** USD per 1M cache-read tokens. */
   cacheReadPerMTok: number;
+}
+
+export interface ModelPricing extends TokenRates {
+  /**
+   * The rates of a request whose prompt is longer than `aboveTokens`, for the
+   * models priced by prompt length. The prompt is everything the model read —
+   * fresh input, cache reads and cache writes — and the whole request pays
+   * these rates, not only the part past the limit.
+   */
+  longPrompt?: TokenRates & { aboveTokens: number };
 }
 
 /** Token counts for a single model turn, already split by kind. */
@@ -73,6 +83,20 @@ const PRICING: Record<string, ModelPricing> = {
     outputPerMTok: 15,
     cacheWritePerMTok: 3.75,
     cacheReadPerMTok: 0.3,
+  },
+  // Priced by prompt length, the only Claude model that is.
+  "claude-haiku-5-5": {
+    inputPerMTok: 0.1,
+    outputPerMTok: 0.5,
+    cacheWritePerMTok: 0.125,
+    cacheReadPerMTok: 0.01,
+    longPrompt: {
+      aboveTokens: 100_000,
+      inputPerMTok: 0.5,
+      outputPerMTok: 2.5,
+      cacheWritePerMTok: 0.625,
+      cacheReadPerMTok: 0.05,
+    },
   },
   "claude-haiku-4-5": {
     inputPerMTok: 1,
@@ -168,11 +192,17 @@ export function computeTokenCost(
   const cacheRead = Math.max(0, usage.cachedInputTokens ?? 0);
   const cacheWrite = Math.max(0, usage.cacheWriteTokens ?? 0);
 
+  const promptTokens = input + cacheRead + cacheWrite;
+  const rates: TokenRates =
+    pricing.longPrompt && promptTokens > pricing.longPrompt.aboveTokens
+      ? pricing.longPrompt
+      : pricing;
+
   const costUsd =
-    (input * pricing.inputPerMTok +
-      output * pricing.outputPerMTok +
-      cacheRead * pricing.cacheReadPerMTok +
-      cacheWrite * pricing.cacheWritePerMTok) /
+    (input * rates.inputPerMTok +
+      output * rates.outputPerMTok +
+      cacheRead * rates.cacheReadPerMTok +
+      cacheWrite * rates.cacheWritePerMTok) /
     1_000_000;
 
   const safeMargin = margin > 0 ? margin : 1;

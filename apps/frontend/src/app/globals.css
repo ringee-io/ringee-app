@@ -589,3 +589,18 @@
     );
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Toasts over the assistant's bar                                    */
+/*                                                                    */
+/* The assistant says on <body> how much of the bottom edge its bar   */
+/* takes. Without one, toasts stay where they were.                   */
+/* ------------------------------------------------------------------ */
+body [data-sonner-toaster][data-y-position='bottom'] {
+  bottom: max(var(--offset-bottom, 24px), var(--assistant-clear, 0px));
+}
+@media (max-width: 600px) {
+  body [data-sonner-toaster][data-y-position='bottom'] {
+    bottom: max(var(--mobile-offset-bottom, 16px), var(--assistant-clear, 0px));
+  }
+}

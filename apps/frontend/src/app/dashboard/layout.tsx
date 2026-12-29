@@ -10,6 +10,8 @@ import {
 } from '@ringee/frontend-shared/components/ui/sidebar';
 import { DialerShortcutView } from '@/features/calls/components/dialer.shortcut.view';
 import { VoiceAgentsRail } from '@/features/ai-voice-agents/automations/components/voice-agents-rail';
+import { Assistant } from '@/features/assistant/components/assistant';
+import { TOOLBAR_SLOT } from '@/features/assistant/lib/page';
 import { OnboardingGuideWrapper } from '@/features/onboarding/components/onboarding-guide-wrapper';
 import { AccountLockdownProvider } from '@/features/security';
 import { CreditBalanceLoader } from '@/features/credit/components/credit-balance-loader';
@@ -57,12 +59,19 @@ export default async function DashboardLayout({
                   reserves above its scroll area. */}
               <div className='flex h-12 shrink-0 items-center px-2'>
                 <SidebarTrigger className='size-9 cursor-pointer' />
+                {/* The assistant's button, on the pages that write below. */}
+                <div id={TOOLBAR_SLOT} className='ml-auto pr-2' />
               </div>
               {/* The balance's first load, which the header's credit popover
                   used to do. Renders nothing. */}
               <CreditBalanceLoader />
-              <div className='mt-1 flex gap-4'>
-                <div className='w-full min-w-0'>{children}</div>
+              <div className='mt-1 flex flex-1 gap-4'>
+                <div className='flex w-full min-w-0 flex-col'>
+                  <div className='min-w-0 flex-1'>{children}</div>
+                  {/* Centered on the page, not on the window: beside quick
+                      call and the voice agents, never over them. */}
+                  <Assistant />
+                </div>
                 <DialerShortcutView
                   defaultOpen={defaultDialerOpen}
                   cookieName={quickDialCookie}

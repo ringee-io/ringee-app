@@ -1,3 +1,4 @@
+import { apiConfiguration } from "@ringee/configuration";
 import { describe, expect, it, vi } from "vitest";
 import type { AiStreamEvent, AiStreamRequest } from "../types";
 import { AnthropicProvider } from "./anthropic.provider";
@@ -19,9 +20,12 @@ type ReplyBlock =
   | { type: "tool_use"; id: string; name: string; input: unknown };
 
 interface SentRequest {
+  model: string;
   max_tokens: number;
   system: Array<{ type: "text"; text: string }>;
+  messages: Array<{ role: string; content: unknown[] }>;
   tool_choice?: unknown;
+  output_config?: unknown;
 }
 
 /** A Claude client that answers `content`, recording every request it gets. */
@@ -184,5 +188,279 @@ describe("AnthropicProvider.stream with tool_choice auto", () => {
     expect(sent[0].max_tokens).toBe(1500);
     expect(events).toContainEqual({ type: "text_delta", delta: "Hello." });
     expect(events.some((event) => event.type === "error")).toBe(false);
+  });
+});
+
+/** A client that plays `events`, then ends with `final` or fails. */
+function play(events: unknown[], end: { final: unknown } | { error: Error }) {
+  const sent: SentRequest[] = [];
+  const client = {
+    messages: {
+      stream: (params: SentRequest) => {
+        sent.push(structuredClone(params));
+        return {
+          async *[Symbol.asyncIterator]() {
+            yield* events;
+            if ("error" in end) throw end.error;
+          },
+          finalMessage: async () => ("final" in end ? end.final : null),
+        };
+      },
+    },
+  };
+  const provider = new AnthropicProvider();
+  Object.assign(provider, { clientInstance: client });
+  return { provider, sent };
+}
+
+const QUESTION: AiStreamRequest = {
+  system: "You are Ringee.",
+  messages: [{ role: "user", content: "How am I doing today?" }],
+};
+
+describe("AnthropicProvider.stream with its own model and effort", () => {
+  it("sends the request's model and effort, and bills that model", async () => {
+    const { provider, sent } = build(
+      [{ type: "text", text: "Hi." }],
+      "end_turn",
+    );
+
+    const events = await collect(provider, {
+      ...QUESTION,
+      model: "claude-haiku-5-5",
+      effort: "medium",
+      maxOutputTokens: 16_000,
+    });
+
+    expect(sent[0].model).toBe("claude-haiku-5-5");
+    expect(sent[0].output_config).toEqual({ effort: "medium" });
+    expect(sent[0].max_tokens).toBe(16_000);
+    // All four are a 400 on Haiku 5.5.
+    for (const field of ["temperature", "top_p", "top_k", "thinking"]) {
+      expect(sent[0]).not.toHaveProperty(field);
+    }
+    expect(events.at(-1)).toMatchObject({
+      type: "completed",
+      usage: { model: "claude-haiku-5-5" },
+    });
+  });
+
+  it("without them sends exactly what it sent before", async () => {
+    const { provider, sent } = build(
+      [{ type: "text", text: "Hi." }],
+      "end_turn",
+    );
+
+    await collect(provider, QUESTION);
+
+    expect(sent[0]).toEqual({
+      model: "claude-opus-5-5",
+      max_tokens: 8192,
+      system: [{ type: "text", text: "You are Ringee." }],
+      messages: [
+        {
+          role: "user",
+          content: [{ type: "text", text: "How am I doing today?" }],
+        },
+      ],
+    });
+  });
+
+  it("keeps a prompt out of the cache only when it is told to", async () => {
+    const config = apiConfiguration as { AI_PROMPT_CACHE_ENABLED: boolean };
+    config.AI_PROMPT_CACHE_ENABLED = true;
+    try {
+      const { provider, sent } = build(
+        [{ type: "text", text: "Hi." }],
+        "end_turn",
+      );
+      await collect(provider, QUESTION);
+      await collect(provider, { ...QUESTION, cache: false });
+      expect(
+        sent.map((one) => /cache_control/.test(JSON.stringify(one))),
+      ).toEqual([true, false]);
+    } finally {
+      config.AI_PROMPT_CACHE_ENABLED = false;
+    }
+  });
+});
+
+describe("AnthropicProvider.stream in a tool loop", () => {
+  const reply = [
+    { type: "thinking", thinking: "", signature: "sig-1" },
+    { type: "text", text: "Checking." },
+    { type: "tool_use", id: "toolu_1", name: "list_calls", input: {} },
+    { type: "tool_use", id: "toolu_2", name: "list_callbacks", input: {} },
+  ];
+
+  it("hands the reply over whole, and sends it back untouched", async () => {
+    const first = play([], {
+      final: {
+        content: reply,
+        stop_reason: "tool_use",
+        usage: { input_tokens: 10, output_tokens: 5 },
+      },
+    });
+    const events = await collect(first.provider, QUESTION);
+    const completed = events.at(-1);
+    if (completed?.type !== "completed" || !completed.replay)
+      throw new Error("no replay");
+    expect(
+      events.filter((event) => event.type === "tool_call_completed"),
+    ).toHaveLength(2);
+
+    const second = build([{ type: "text", text: "Done." }], "end_turn");
+    await collect(second.provider, {
+      ...QUESTION,
+      messages: [
+        ...QUESTION.messages,
+        { role: "assistant", replay: completed.replay },
+        {
+          role: "tool",
+          toolCallId: "toolu_1",
+          toolName: "list_calls",
+          content: { total: 18 },
+        },
+        {
+          role: "tool",
+          toolCallId: "toolu_2",
+          toolName: "list_callbacks",
+          content: { error: "unavailable" },
+          isError: true,
+        },
+      ],
+    });
+
+    const [, assistant, results, ...rest] = second.sent[0].messages;
+    expect(assistant).toEqual({ role: "assistant", content: reply });
+    // Every result in one message: split, the model stops calling in parallel.
+    expect(results).toEqual({
+      role: "user",
+      content: [
+        {
+          type: "tool_result",
+          tool_use_id: "toolu_1",
+          content: '{"total":18}',
+        },
+        {
+          type: "tool_result",
+          tool_use_id: "toolu_2",
+          content: '{"error":"unavailable"}',
+          is_error: true,
+        },
+      ],
+    });
+    expect(rest).toEqual([]);
+  });
+});
+
+describe("AnthropicProvider.stream when the reply is cut short", () => {
+  const started = {
+    type: "message_start",
+    message: {
+      usage: {
+        input_tokens: 40,
+        output_tokens: 3,
+        cache_read_input_tokens: 21_000,
+        cache_creation_input_tokens: 500,
+      },
+    },
+  };
+
+  it("reports what Claude had counted, apart from the billed usage", async () => {
+    const { provider } = play(
+      [
+        started,
+        {
+          type: "content_block_delta",
+          delta: { type: "text_delta", text: "You have" },
+        },
+      ],
+      { error: new Error("Request was aborted.") },
+    );
+
+    const events = await collect(provider, {
+      ...QUESTION,
+      model: "claude-haiku-5-5",
+    });
+
+    expect(events.at(-1)).toEqual({
+      type: "completed",
+      finishReason: "error",
+      interruptedUsage: {
+        inputTokens: 40,
+        outputTokens: 3,
+        cachedInputTokens: 21_000,
+        cacheWriteTokens: 500,
+        model: "claude-haiku-5-5",
+      },
+    });
+  });
+
+  it("takes the last count when one arrived", async () => {
+    const { provider } = play(
+      [
+        started,
+        { type: "message_delta", delta: {}, usage: { output_tokens: 812 } },
+      ],
+      { error: new Error("socket hang up") },
+    );
+
+    const completed = (await collect(provider, QUESTION)).at(-1);
+
+    expect(completed).toMatchObject({
+      interruptedUsage: { outputTokens: 812, cachedInputTokens: 21_000 },
+    });
+  });
+
+  it("reports nothing when Claude never answered", async () => {
+    const { provider } = play([], { error: new Error("overloaded") });
+
+    expect((await collect(provider, QUESTION)).at(-1)).toEqual({
+      type: "completed",
+      finishReason: "error",
+    });
+  });
+});
+
+describe("AnthropicProvider.stream when Claude declines", () => {
+  const decline = (category: string | null, content: unknown[]) =>
+    play(
+      [
+        {
+          type: "message_delta",
+          delta: { stop_reason: "refusal", stop_details: { category } },
+          usage: { output_tokens: 0 },
+        },
+      ],
+      {
+        final: {
+          content,
+          stop_reason: "refusal",
+          usage: { input_tokens: 900, output_tokens: 0 },
+        },
+      },
+    );
+
+  it.each([
+    ["cyber", [], false],
+    ["general_harms", [], false],
+    [null, [], false],
+    ["bio", [], true],
+    ["frontier_llm", [], true],
+    ["reasoning_extraction", [], true],
+    ["cyber", [{ type: "text", text: "First," }], true],
+    // Opened, and declined before a single word went into it.
+    ["cyber", [{ type: "text", text: "" }], false],
+    ["cyber", [{ type: "thinking", thinking: "", signature: "s" }], true],
+  ])("%s with %j is billed: %s", async (category, content, billed) => {
+    const { provider } = decline(category, content);
+
+    expect((await collect(provider, QUESTION)).at(-1)).toMatchObject({
+      type: "completed",
+      // Consumers that predate refusals keep reading an ordinary end.
+      finishReason: "stop",
+      refusal: { category, billed },
+    });
   });
 });

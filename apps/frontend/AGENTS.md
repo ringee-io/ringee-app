@@ -72,6 +72,28 @@ Keep the rendered pages, JSON-LD and machine-readable content consistent.
   callback at 10:30 — is formatted with `Intl.DateTimeFormat` in the browser,
   once the data has loaded on the client.
 
+## The assistant
+
+`features/assistant` is mounted **once**, in `app/dashboard/layout.tsx`, so the
+conversation goes on from page to page. It is not `features/ai` (AI Agents); they
+share only `useAiStream`.
+
+- `placeOf` (`lib/page.ts`) decides how it shows: the bar, a button in the
+  toolbar on pages that write at the bottom themselves (AI Agents, Inbox), or
+  nothing (a campaign session). A new page with its own field below goes there.
+- It steps aside during a call and its wrap-up (`usePlace`), and `Escape` or a
+  press outside only minimizes it.
+- The bar covers nothing: `PageContainer` ends every page with `--assistant-air`.
+  A page that does not use it adds that margin itself (Profile and Rate do).
+  What floats at the bottom edge rises to `--assistant-clear`, and goes behind
+  the open chat with `body[data-assistant=open]`.
+- `types.ts` mirrors the API's types, since server packages stay out of the
+  bundle. `scripts/assistant.test.mjs` compares the two and checks that every
+  step, card and page has its words.
+- It is always dark, whatever the theme. Its copy is only in English for now
+  (`locales/en/assistant.json`); the other locales fall back to it, and the
+  assistant itself answers in the person's language.
+
 ## Telephony in the browser
 
 WebRTC lives in `src/features/calls`, `src/features/dialer` and

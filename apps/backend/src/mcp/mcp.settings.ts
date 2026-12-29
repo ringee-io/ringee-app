@@ -10,9 +10,9 @@ import {
   chatgptCardTemplates,
   chatgptCardTool,
 } from "./mcp.chatgpt-cards";
-import { surfaceContent, type McpSurface } from "./mcp.directory";
+import type { McpSurface } from "./mcp.directory";
+import { runTool } from "./mcp.tool-runner";
 import { McpToolsRepository } from "./mcp.tools.repository";
-import { HttpException } from "@nestjs/common";
 import {
   MCP_TOOLS,
   type OperationPolicy,
@@ -157,81 +157,6 @@ const noopJsonSchemaValidator = {
   }),
 } as never;
 
-/** Domain refusals keep their JSON text contract and also fail at protocol level. */
-function isRefusal(content: Array<{ type: string; text?: string }>): boolean {
-  return content.some((block) => {
-    if (block.type !== "text" || !block.text) return false;
-    try {
-      const value: unknown = JSON.parse(block.text);
-      return (
-        !!value &&
-        typeof value === "object" &&
-        "ok" in value &&
-        value.ok === false
-      );
-    } catch {
-      return false;
-    }
-  });
-}
-
-/**
- * The JSON object a tool's single text block carries, as `structuredContent`
- * (DP-204): clients that read structured results get exactly what the text
- * says, and the text itself stays byte-for-byte what it was. Null when the
- * text is not one JSON object.
- */
-function structuredOf(
-  content: Array<{ type: string; text?: string }>,
-): Record<string, unknown> | null {
-  if (content.length !== 1) return null;
-  const [block] = content;
-  if (block?.type !== "text" || !block.text) return null;
-  try {
-    const value: unknown = JSON.parse(block.text);
-    return value && typeof value === "object" && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function exceptionContent(error: HttpException) {
-  const response = error.getResponse();
-  const body =
-    typeof response === "object" ? (response as Record<string, unknown>) : {};
-  const message = body.message ?? response;
-  const codes: Record<number, string> = {
-    400: "validation_failed",
-    401: "unauthorized",
-    402: "insufficient_credits",
-    403: "forbidden",
-    404: "not_found",
-    409: "conflict",
-    422: "validation_failed",
-    429: "rate_limited",
-    503: "unavailable",
-  };
-  return [
-    {
-      type: "text" as const,
-      text: JSON.stringify(
-        {
-          ok: false,
-          error: Array.isArray(message) ? message.join("; ") : String(message),
-          code:
-            typeof body.code === "string"
-              ? body.code
-              : (codes[error.getStatus()] ?? "operation_failed"),
-        },
-        null,
-        2,
-      ),
-    },
-  ];
-}
-
 export class McpSettings {
   /**
    * `ctx` may be a function: a long-lived SSE session passes one so every tool
@@ -300,7 +225,6 @@ export class McpSettings {
         : entry.data.annotations;
       const description =
         surface?.descriptions[toolName] ?? entry.data.description;
-      const run = surface?.runs[toolName];
       const card = surface ? null : chatgptCardTool(toolName);
       const resultMeta = card?.templateUri
         ? { _meta: { "openai/outputTemplate": card.templateUri } }
@@ -309,34 +233,24 @@ export class McpSettings {
       const handler = async (input: Record<string, unknown>) => {
         const startedAt = Date.now();
         try {
-          const produced = run
-            ? await run(func, currentCtx(), input, execution?.())
-            : await (func as unknown as Record<string, Function>)[
-                entry.func as string
-              ].call(func, currentCtx(), input, execution?.());
-          const result = surface
-            ? surfaceContent(surface, toolName, produced)
-            : produced;
-          const refused = isRefusal(result);
+          const { content, structured, refused, threw } = await runTool(
+            func,
+            entry,
+            currentCtx(),
+            input,
+            execution?.(),
+            surface,
+          );
           observer?.onToolCall(toolName, !refused, Date.now() - startedAt);
-          const structured = structuredOf(result);
           return {
-            content: result,
+            content,
             ...(structured ? { structuredContent: structured } : {}),
             ...(refused ? { isError: true } : {}),
-            ...resultMeta,
+            // A card is only rendered from what the tool itself answered.
+            ...(threw ? {} : resultMeta),
           };
         } catch (err) {
           observer?.onToolCall(toolName, false, Date.now() - startedAt);
-          if (err instanceof HttpException) {
-            const content = exceptionContent(err);
-            const structured = structuredOf(content);
-            return {
-              content,
-              ...(structured ? { structuredContent: structured } : {}),
-              isError: true,
-            };
-          }
           throw err;
         }
       };

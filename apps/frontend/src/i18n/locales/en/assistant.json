@@ -1,0 +1,499 @@
+{
+  "locale": "en",
+  "name": "Ringee assistant",
+  "title": "Ringee",
+  "open": "Ask Ringee",
+  "newConversation": "New conversation",
+  "history": "Recent conversations",
+  "minimize": "Minimize",
+  "minimizeHint": "Minimize (Esc)",
+  "you": "You",
+  "when": "{date} at {time}",
+  "theirTime": "{time} in {place}",
+  "composer": {
+    "label": "Ask Ringee or tell it what happened",
+    "ask": "What happened? Or ask anything",
+    "reply": "Reply, or ask something else",
+    "send": "Send",
+    "stop": "Stop",
+    "stopping": "Stopping",
+    "onPage": "on this page",
+    "removeContact": "Remove this contact from the message"
+  },
+  "home": {
+    "now": "For you now",
+    "loading": "Looking at your day",
+    "starters": "Start a sentence",
+    "trust": "Ringee asks before it calls or deletes. Its answers use credit.",
+    "tags": {
+      "answer": "Answer",
+      "callback": "Callback",
+      "asksFirst": "Asks first"
+    },
+    "briefCallback": "Brief me on {name} before the {time} callback",
+    "briefOverdueCallback": "Brief me on {name} before I call them back",
+    "briefMeeting": "Brief me on {name} before our {time} meeting",
+    "briefLaterMeeting": "Brief me on {name} before our meeting on {date}",
+    "briefContact": "Brief me on {name}",
+    "returnMissedCall": "Remind me to call {name} back tomorrow at 10 AM",
+    "agentCall": "Have an AI agent call {name} to book a meeting",
+    "today": "How am I doing today?",
+    "week": "How did my calls go this week?",
+    "whoNext": "Who should I call next?",
+    "interested": "Find contacts who said they are interested",
+    "abilities": "What can you do for me?",
+    "logCall": "Log a call…",
+    "logCallText": "Talked to ",
+    "bookMeeting": "Book a meeting with…",
+    "bookMeetingText": "Book a demo with ",
+    "findContacts": "Find contacts who…",
+    "findContactsText": "Find contacts who ",
+    "checkCampaign": "Check a campaign…",
+    "checkCampaignText": "How is the campaign "
+  },
+  "past": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "earlier": "Earlier",
+    "loading": "Loading your conversations",
+    "empty": "Your conversations will be here.",
+    "failed": "Your conversations could not be loaded.",
+    "untitled": "Conversation"
+  },
+  "thread": {
+    "label": "Conversation",
+    "loading": "Opening the conversation",
+    "thinking": "Thinking",
+    "stoppedAfterSteps": "Stopped. Only the steps above were done.",
+    "stoppedNothing": "Stopped. Nothing was changed.",
+    "retry": "Try again",
+    "ends": {
+      "refusal": "I can't help with that one.",
+      "length": "The answer was too long and was cut short.",
+      "step_limit": "This took too many steps, so I stopped.",
+      "insufficient_credit": "The credit ran out, so I stopped here.",
+      "timeout": "This took too long, so I stopped.",
+      "interrupted": "I was interrupted before finishing.",
+      "error": "Something went wrong and I stopped."
+    }
+  },
+  "peek": {
+    "needsOk": "{what} needs your OK",
+    "several": "{count, plural, other {# things need your OK}}",
+    "answer": "Your answer is ready",
+    "unfinished": "I could not finish",
+    "review": "Review",
+    "view": "View"
+  },
+  "status": {
+    "ready": "Ringee answered",
+    "waiting": "Waiting for your OK"
+  },
+  "problems": {
+    "failed": "Your message was not sent. Check your connection and try again.",
+    "unavailable": "The assistant is not available right now. Try again in a moment.",
+    "busy": "I am still finishing the last message. Try again in a moment.",
+    "gone": "That conversation is no longer available.",
+    "open": "The conversation could not be opened. Try again.",
+    "stop": "It could not be stopped. Try again.",
+    "action": "It could not be done right now. Try again."
+  },
+  "credit": {
+    "title": "You're out of credit",
+    "admin": "Add some to keep asking. Your conversation stays here.",
+    "memberTitle": "Your organization is out of credit",
+    "member": "Ask an administrator to add some. Your conversation stays here.",
+    "add": "Add credit"
+  },
+  "steps": {
+    "summary": "{count, plural, one {1 step done} other {# steps done}}",
+    "summaryFailed": "{count, plural, one {1 step} other {# steps}}, {failed} not done",
+    "find_contacts": {
+      "now": "Looking for the contact",
+      "nameCompany": "Found <b>{name}</b>, {company}",
+      "name": "Found <b>{name}</b>",
+      "count": "{count, plural, =0 {Found nobody} other {Found <b>{count, plural, one {1 contact} other {# contacts}}</b>}}",
+      "done": "Searched your contacts",
+      "failed": "Couldn't search your contacts"
+    },
+    "read_contact": {
+      "now": "Reading the contact",
+      "name": "Read what you know about <b>{name}</b>",
+      "done": "Read the contact",
+      "failed": "Couldn't read the contact"
+    },
+    "save_contact": {
+      "now": "Saving the contact",
+      "name": "Saved <b>{name}</b>",
+      "done": "Saved the contact",
+      "failed": "Couldn't save the contact"
+    },
+    "save_note": {
+      "now": "Adding the note",
+      "done": "Added the note",
+      "failed": "Couldn't add the note"
+    },
+    "save_outcome": {
+      "now": "Saving the outcome",
+      "outcome": "Saved the outcome, <b>{outcome}</b>",
+      "done": "Saved the outcome",
+      "failed": "Couldn't save the outcome"
+    },
+    "read_calls": {
+      "now": "Reading your calls",
+      "count": "{count, plural, =0 {Found no calls} other {Read <b>{count, plural, one {1 call} other {# calls}}</b>}}",
+      "done": "Read your calls",
+      "failed": "Couldn't read your calls"
+    },
+    "read_call": {
+      "now": "Reading the call",
+      "nameAt": "Read the <b>{at}</b> call with <b>{name}</b>",
+      "at": "Read the <b>{at}</b> call",
+      "done": "Read the call",
+      "failed": "Couldn't read the call"
+    },
+    "read_day": {
+      "now": "Reading the day",
+      "count": "{count, plural, =0 {Read the day, no calls yet} other {Read the day, <b>{count, plural, one {1 call} other {# calls}}</b>}}",
+      "done": "Read the day",
+      "failed": "Couldn't read the day"
+    },
+    "read_analytics": {
+      "now": "Working out the numbers",
+      "done": "Worked out the numbers",
+      "failed": "Couldn't work out the numbers"
+    },
+    "read_callbacks": {
+      "now": "Checking your callbacks",
+      "count": "{count, plural, =0 {Found no callbacks} other {Checked <b>{count, plural, one {1 callback} other {# callbacks}}</b>}}",
+      "done": "Checked your callbacks",
+      "failed": "Couldn't check your callbacks"
+    },
+    "schedule_callback": {
+      "now": "Scheduling the callback",
+      "at": "Scheduled the callback for <b>{at}</b>",
+      "done": "Scheduled the callback",
+      "failed": "Couldn't schedule the callback"
+    },
+    "move_callback": {
+      "now": "Moving the callback",
+      "at": "Moved the callback to <b>{at}</b>",
+      "done": "Moved the callback",
+      "failed": "Couldn't move the callback"
+    },
+    "cancel_callback": {
+      "now": "Cancelling the callback",
+      "done": "Cancelled the callback",
+      "failed": "Couldn't cancel the callback"
+    },
+    "complete_callback": {
+      "now": "Completing the callback",
+      "done": "Marked the callback as done",
+      "failed": "Couldn't complete the callback"
+    },
+    "read_meetings": {
+      "now": "Checking your meetings",
+      "count": "{count, plural, =0 {Found no meetings} other {Checked <b>{count, plural, one {1 meeting} other {# meetings}}</b>}}",
+      "done": "Checked your meetings",
+      "failed": "Couldn't check your meetings"
+    },
+    "book_meeting": {
+      "now": "Booking the meeting",
+      "at": "Booked the meeting for <b>{at}</b>",
+      "done": "Booked the meeting",
+      "failed": "Couldn't book the meeting"
+    },
+    "change_meeting": {
+      "now": "Changing the meeting",
+      "done": "Changed the meeting",
+      "failed": "Couldn't change the meeting"
+    },
+    "read_campaigns": {
+      "now": "Checking your campaigns",
+      "count": "{count, plural, =0 {Found no campaigns} other {Checked <b>{count, plural, one {1 campaign} other {# campaigns}}</b>}}",
+      "done": "Checked the campaign",
+      "failed": "Couldn't check your campaigns"
+    },
+    "read_leads": {
+      "now": "Reading the campaign's contacts",
+      "count": "{count, plural, =0 {Found nobody in the campaign} other {Read <b>{count, plural, one {1 contact} other {# contacts}}</b> of the campaign}}",
+      "done": "Read the campaign's contacts",
+      "failed": "Couldn't read the campaign's contacts"
+    },
+    "change_campaign": {
+      "now": "Changing the campaign",
+      "done": "Changed the campaign",
+      "failed": "Couldn't change the campaign"
+    },
+    "check_dnc": {
+      "now": "Checking the Do Not Call list",
+      "done": "Checked the Do Not Call list",
+      "failed": "Couldn't check the Do Not Call list"
+    },
+    "read_dnc": {
+      "now": "Reading the Do Not Call list",
+      "done": "Read the Do Not Call list",
+      "failed": "Couldn't read the Do Not Call list"
+    },
+    "add_dnc": {
+      "now": "Adding to the Do Not Call list",
+      "done": "Added to the Do Not Call list",
+      "failed": "Couldn't add to the Do Not Call list"
+    },
+    "read_lists": {
+      "now": "Reading your lists",
+      "done": "Read your lists",
+      "failed": "Couldn't read your lists"
+    },
+    "read_options": {
+      "now": "Checking how your workspace names things",
+      "done": "Checked how your workspace names things",
+      "failed": "Couldn't check how your workspace names things"
+    },
+    "read_sessions": {
+      "now": "Checking your call sessions",
+      "done": "Checked your call sessions",
+      "failed": "Couldn't check your call sessions"
+    },
+    "read_agents": {
+      "now": "Looking at your AI agents",
+      "count": "{count, plural, =0 {Found no AI agents} other {Looked at <b>{count, plural, one {1 AI agent} other {# AI agents}}</b>}}",
+      "done": "Looked at your AI agents",
+      "failed": "Couldn't look at your AI agents"
+    },
+    "read_agent_calls": {
+      "now": "Checking your AI calls",
+      "done": "Checked your AI calls",
+      "failed": "Couldn't check your AI calls"
+    },
+    "change_agent": {
+      "now": "Saving the agent",
+      "done": "Saved the agent",
+      "failed": "Couldn't save the agent"
+    },
+    "read_insights": {
+      "now": "Reading your lead results",
+      "done": "Read your lead results",
+      "failed": "Couldn't read your lead results"
+    },
+    "read_account": {
+      "now": "Checking your workspace",
+      "done": "Checked your workspace",
+      "failed": "Couldn't check your workspace"
+    },
+    "prepare_approval": {
+      "now": "Getting it ready for your OK",
+      "name": "Got it ready for your OK, <b>{name}</b>",
+      "done": "Got it ready for your OK",
+      "failed": "Couldn't get it ready"
+    },
+    "offer": {
+      "now": "Getting a button ready",
+      "done": "Got a button ready",
+      "failed": "Couldn't get the button ready"
+    },
+    "read": {
+      "now": "Looking it up",
+      "done": "Looked it up",
+      "failed": "Couldn't look it up"
+    },
+    "write": {
+      "now": "Saving it",
+      "done": "Saved it",
+      "failed": "Couldn't save it"
+    }
+  },
+  "cards": {
+    "someone": "this contact",
+    "undo": "Undo",
+    "undoAll": "Undo all",
+    "undone": "Undone",
+    "undoLabel": "Undo: {what}",
+    "changeTime": "Change time",
+    "changeTimeText": "Move it to ",
+    "things": "{count, plural, one {1 thing saved} other {# things saved}}",
+    "thingsUndone": "Undone. Nothing was saved.",
+    "titles": {
+      "callback_scheduled": "Callback scheduled",
+      "callback_moved": "Callback moved",
+      "callback_cancelled": "Callback cancelled",
+      "callback_completed": "Callback done",
+      "outcome_saved": "Call logged",
+      "note_saved": "Note saved",
+      "contact_created": "Contact created",
+      "contact_updated": "Contact updated",
+      "meeting_booked": "Meeting booked",
+      "meeting_updated": "Meeting updated",
+      "dnc_added": "{count, plural, =0 {Already on the Do Not Call list} other {Added to the Do Not Call list}}",
+      "campaign_status": "Campaign updated",
+      "campaign_leads_added": "{count, plural, =0 {Nobody new for the campaign} one {1 contact added to the campaign} other {# contacts added to the campaign}}",
+      "agent_saved": "Agent saved",
+      "calendarFailed": "Booked, but not on your calendar"
+    },
+    "undoneTitles": {
+      "callback_scheduled": "Undone. The callback is gone.",
+      "callback_moved": "Undone. The callback is back at its time.",
+      "note_saved": "Undone. The note was removed.",
+      "contact_created": "Undone. The contact was removed.",
+      "dnc_added": "Undone. They can be called again."
+    },
+    "rows": {
+      "who": "Who",
+      "when": "When",
+      "why": "Why",
+      "where": "Where",
+      "what": "What",
+      "note": "Note",
+      "outcome": "Outcome",
+      "callback": "Callback",
+      "meeting": "Meeting",
+      "contact": "Contact",
+      "company": "Company",
+      "phone": "Phone",
+      "campaign": "Campaign",
+      "status": "Status",
+      "skipped": "Skipped",
+      "numbers": "Numbers",
+      "agent": "Agent",
+      "saved": "Saved"
+    },
+    "moreNumbers": "and {count} more",
+    "alreadyInCampaign": "{count, plural, one {1 was already in it} other {# were already in it}}",
+    "calendarFailedNote": "The meeting stands in Ringee. Your connected calendar did not take it.",
+    "checkCalendar": "Check calendars",
+    "open": {
+      "callback": "Open in Callbacks",
+      "meeting": "Open in Meetings",
+      "call": "Open the call",
+      "contact": "Open the contact",
+      "campaign": "Open the campaign",
+      "agent": "Open the agent",
+      "dnc": "Open the list"
+    },
+    "numbers": {
+      "calls": "calls",
+      "conversations": "conversations",
+      "meetings": "meetings booked",
+      "answerRate": "answered"
+    }
+  },
+  "offers": {
+    "call": "Call {name}",
+    "pages": {
+      "ai_agents": "Open AI Agents",
+      "call": "Open Call",
+      "contacts": "Open Contacts",
+      "lists": "Open Lists",
+      "activities": "Open Activities",
+      "callbacks": "Open Callbacks",
+      "meetings": "Open Meetings",
+      "campaigns": "Open Campaigns",
+      "dnc": "Open DNC",
+      "ai_voice_agents": "Open AI Voice Agents",
+      "integrations": "Open Integrations",
+      "numbers": "Open phone numbers",
+      "billing": "Open Billing",
+      "settings": "Open Settings"
+    }
+  },
+  "approval": {
+    "needsOk": "Needs your OK",
+    "working": "On it",
+    "cancel": "Cancel",
+    "keep": "Keep it",
+    "askAgain": "Ask again",
+    "declined": "Cancelled. Nothing was changed.",
+    "expired": "This waited too long, so nothing was done.",
+    "failed": "Not done: {what}",
+    "interrupted": "It never reported back. Check whether it happened before you ask again.",
+    "available": "{amount} available.",
+    "rows": {
+      "to": "To",
+      "from": "From",
+      "agent": "Agent",
+      "voice": "Voice: {voice}",
+      "contacts": "Contacts",
+      "result": "Result",
+      "summary": "Summary",
+      "link": "Link"
+    },
+    "titles": {
+      "agent_call": "AI call to {who}",
+      "cancel_agent_call": "Cancel the AI call to {who}",
+      "delete_contact": "Delete {who}",
+      "cancel_meeting": "Cancel the meeting with {who}",
+      "activate_campaign": "Start {name}",
+      "remove_lead": "Take {who} out of {name}",
+      "release_dnc": "Allow calls to {who}",
+      "create_session": "New call session",
+      "update_session": "Change the call session",
+      "revoke_session": "Close the call session"
+    },
+    "notes": {
+      "agent_call": "A real call, paid with your credit.",
+      "agent_call_member": "A real call, paid with your organization's credit.",
+      "cancel_agent_call": "The agent will not make this call.",
+      "delete_contact": "This can't be undone.",
+      "cancel_meeting": "This can't be undone. The guest may get an email.",
+      "activate_campaign": "Its calls are real and paid with your credit.",
+      "remove_lead": "They stay in your contacts.",
+      "release_dnc": "Their number can be called again.",
+      "create_session": "Whoever has the link can call these contacts with your credit.",
+      "update_session": "The link stays the same.",
+      "revoke_session": "Its link stops working.",
+      "spendsCredit": "This spends your credit."
+    },
+    "accept": {
+      "agent_call": "Start call",
+      "cancel_agent_call": "Cancel the call",
+      "delete_contact": "Delete",
+      "cancel_meeting": "Cancel meeting",
+      "activate_campaign": "Start campaign",
+      "remove_lead": "Take out",
+      "release_dnc": "Allow calls",
+      "create_session": "Create session",
+      "update_session": "Save changes",
+      "revoke_session": "Close session",
+      "other": "Approve"
+    },
+    "done": {
+      "agent_call": "AI call to {who} requested",
+      "cancel_agent_call": "The AI call to {who} is cancelled",
+      "delete_contact": "{who} was deleted",
+      "cancel_meeting": "Meeting cancelled",
+      "activate_campaign": "{name} is running",
+      "remove_lead": "{who} is out of {name}",
+      "release_dnc": "{who} can be called again",
+      "create_session": "Call session ready",
+      "update_session": "Call session updated",
+      "revoke_session": "Call session closed",
+      "other": "Done: {title}"
+    },
+    "notCalled": "Cancelled. {who} was not called.",
+    "couldNotCall": "{who} was not called",
+    "campaign": "the campaign",
+    "copyLink": "Copy link",
+    "copied": "Copied",
+    "linkOnce": "Copy it now: it is shown only once.",
+    "call": {
+      "calling": "Calling {who}",
+      "keepWorking": "Keep working. I'll tell you here how it went.",
+      "ended": "The call with {who} ended",
+      "openActivities": "Open Activities",
+      "status": {
+        "created": "Queued",
+        "queued": "Queued",
+        "initiating": "Dialing",
+        "ringing": "Ringing",
+        "in_progress": "On the call",
+        "completed": "Call ended",
+        "no_answer": "No answer",
+        "busy": "Line busy",
+        "voicemail": "Voicemail",
+        "failed": "The call failed",
+        "cancelled": "Call cancelled",
+        "expired": "Not called"
+      }
+    }
+  }
+}

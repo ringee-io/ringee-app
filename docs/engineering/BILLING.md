@@ -1,6 +1,6 @@
 # Billing and credits
 
-Rules: `BILL-001`..`BILL-023` in [BUSINESS_RULES.md](BUSINESS_RULES.md).
+Rules: `BILL-001`..`BILL-024` in [BUSINESS_RULES.md](BUSINESS_RULES.md).
 
 Ringee is prepaid. Customers buy **credits** (USD) through Stripe and consume them
 per call minute, per message, per transcription minute, per AI token and per
@@ -66,6 +66,7 @@ a failure. Side effects are gated on the returned boolean (`BILL-004`).
 | Caller-ID verification       | `caller-id-verification:<numberId>:<requestedAt>`                          |
 | Auto-reload (Stripe side)    | `autoreload:<settingsId>:<minute>`                                         |
 | AI chat / summary / pipeline | `incurredCostDebitRef(...)` — unique per invocation                        |
+| Assistant reply / summary    | `incurredCostDebitRef("ai-assistant:<conversationId>", …)` — one per reply |
 
 `ref` is **required**. Two shapes, and picking the wrong one is a real bug:
 
@@ -135,6 +136,25 @@ the call before the debit (`AiVoiceAgentCall.amdChargedCredits`, beside
 `amdCostUsd`), so a retry debits the claimed amount rather than one repriced at
 a later margin, and `amdDebitedAt` marks the debit as done. The agent settings
 quote the same function, so the shown price is the charged price (BILL-021).
+
+## What a message to the assistant costs
+
+The floating assistant is the one thing sold with no margin (`BILL-024`): the
+workspace pays what Claude charges for the tokens, to the hundred-millionth of a
+dollar. A message is usually several replies of the model — one that asks for the
+tools, one that answers — and each is its own `CreditDebit`, kept on its
+`AiMessage` with the model, the tokens and `costCredits`.
+
+`pricing.ts` holds the prices. Haiku 5.5 has two, by the size of the whole prompt
+(input, cache reads and cache writes together): the second is five times the
+first and starts past 100,000 tokens. A conversation is summarized long before
+that, which is one more reply and is charged like one.
+
+The instructions and the tools are the same for everybody with the same role, in
+the same order, so Claude reads them from its cache at a tenth of the price.
+Whatever changes — the date, the page, the person's role — travels in the latest
+message. Putting any of it in the instructions makes every message pay for them
+in full.
 
 ## Auto-reload and monthly funding
 

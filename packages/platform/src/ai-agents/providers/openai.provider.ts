@@ -4,6 +4,7 @@ import { apiConfiguration } from "@ringee/configuration";
 import type {
   AiMessageInput,
   AiProvider,
+  AiReplayMessage,
   AiStreamEvent,
   AiStreamRequest,
   AiSummarizeRequest,
@@ -25,11 +26,11 @@ export class OpenAiProvider implements AiProvider {
   }
 
   async *stream(req: AiStreamRequest): AsyncIterable<AiStreamEvent> {
-    const model = apiConfiguration.OPENAI_DEFAULT_MODEL;
+    const model = req.model ?? apiConfiguration.OPENAI_DEFAULT_MODEL;
 
     const messages: ChatMessage[] = [
       { role: "system", content: req.system },
-      ...req.messages.map(toOpenAiMessage),
+      ...req.messages.filter(isOwnMessage).map(toOpenAiMessage),
     ];
 
     const tools = req.tools?.map(toOpenAiTool);
@@ -182,7 +183,7 @@ export class OpenAiProvider implements AiProvider {
         // temperature: 0.2,
         messages: [
           { role: "system", content: req.system },
-          ...req.messages.map(toOpenAiMessage),
+          ...req.messages.filter(isOwnMessage).map(toOpenAiMessage),
         ],
       },
       { signal: req.signal },
@@ -195,7 +196,16 @@ export class OpenAiProvider implements AiProvider {
   }
 }
 
-function toOpenAiMessage(m: AiMessageInput): ChatMessage {
+/** A replay is another provider's own reply: this adapter produces none. */
+function isOwnMessage(
+  m: AiMessageInput,
+): m is Exclude<AiMessageInput, AiReplayMessage> {
+  return !("replay" in m);
+}
+
+function toOpenAiMessage(
+  m: Exclude<AiMessageInput, AiReplayMessage>,
+): ChatMessage {
   if (m.role === "tool") {
     return {
       role: "tool",

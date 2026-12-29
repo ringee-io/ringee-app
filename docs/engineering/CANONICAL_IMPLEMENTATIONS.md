@@ -302,6 +302,7 @@ pick the one matching your runtime.
 | Public API key guard          | `apps/backend/src/api/guards/custom-integration-api-key.guard.ts`              |
 | Public API pacing             | `apps/backend/src/api/guards/public-api-rate-limit.guard.ts` (HOOK-006)        |
 | Client idempotency key        | `clientIdempotencyKey` / `VoiceAgentCallService.startCallForClient` (HOOK-008) |
+| Scope of a person's own key   | `personalClientScope`, for MCP and the assistant                               |
 | Call as an event carries it   | `CustomIntegrationOutboundService.getCallDetail` / `resolveCallId` (HOOK-010)  |
 | Outbound webhook signing      | `platform/src/custom-integrations/webhook-signing.util.ts`                     |
 | Event catalogue (in & out)    | `platform/src/custom-integrations/event-spec.ts`                               |
@@ -333,6 +334,24 @@ pick the one matching your runtime.
 | One day of activity (calls, callbacks, meetings) | `DashboardService.getDayActivity`; windows from `dayWindow` / `resolveDashboardRange` (`dashboard-range.ts`) |
 | An AI pipeline's results for one context         | `PipelineResultsService.getResults` — `services/ai-pipeline/`                                                |
 | Importing lead search results                    | `LeadSearchService.importFromJob` (picks from the job's own snapshot)                                        |
+
+## The assistant (the floating bar)
+
+Not AI Agents (`services/ai-agents`), which finds new leads. The two share the
+conversation tables, the ticketed event stream and the Claude adapter; each has
+its own turns, tools, billing and privacy rule.
+
+| Responsibility                                  | Owner                                                                                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Running one operation, for MCP or the assistant | `runTool` / `parseToolInput` — `apps/backend/src/mcp/mcp.tool-runner.ts` (MCP-012)                                 |
+| Which operations it is offered, and exclusions  | `McpAssistantTools`, `ASSISTANT_EXCLUDED_TOOLS` — `apps/backend/src/assistant/`, behind the `ASSISTANT_TOOLS` port |
+| Who may use one, and what waits for an OK       | `mayUse` / `needsApproval` — `services/assistant/assistant-policy.ts`                                              |
+| The person's authority right now                | `AssistantAuthorityService`                                                                                        |
+| A turn: replies, tools, stop, limits            | `AssistantTurnService`; one per conversation, `AssistantTurnLockService`                                           |
+| Approvals and undo                              | `AssistantActionsService`; what is shown of each, `AssistantCardsService`; taking it back, `AssistantUndoService`  |
+| Charging a reply (BILL-024)                     | `AssistantBillingService`                                                                                          |
+| Suggestions, from the person's own data         | `AssistantSuggestionsService`                                                                                      |
+| The bar, the chat and where it shows            | `apps/frontend/src/features/assistant` (`placeOf` in `lib/page.ts`)                                                |
 
 ## Provider registries
 

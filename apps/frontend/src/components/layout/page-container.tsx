@@ -8,16 +8,19 @@ export default function PageContainer({
   children: React.ReactNode;
   scrollable?: boolean;
 }) {
+  // Either way, the end of the page can be scrolled clear of the assistant.
   return (
     <>
       {scrollable ? (
         <ScrollArea className='h-[calc(100dvh-52px-var(--dashboard-banner-height,0px))]'>
-          <div className='mb-24 flex flex-1 p-4 md:mb-0 md:px-6'>
+          <div className='mb-[max(6rem,var(--assistant-air,0px))] flex flex-1 p-4 md:mb-[var(--assistant-air,0px)] md:px-6'>
             {children}
           </div>
         </ScrollArea>
       ) : (
-        <div className='flex flex-1 p-4 md:px-6'>{children}</div>
+        <div className='mb-[var(--assistant-air,0px)] flex flex-1 p-4 md:px-6'>
+          {children}
+        </div>
       )}
     </>
   );

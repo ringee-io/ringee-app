@@ -138,7 +138,7 @@ export function OnboardingGuide() {
         onClick={toggleMinimized}
         variant='outline'
         size='sm'
-        className='fixed right-4 bottom-[100px] z-50 gap-2 shadow-lg transition-all duration-200 hover:shadow-xl'
+        className='fixed right-4 bottom-[max(100px,var(--assistant-clear,0px))] z-50 gap-2 shadow-lg transition-all duration-200 hover:shadow-xl max-md:bottom-[max(100px,calc(var(--assistant-clear,0px)+52px))] [body[data-assistant=open]_&]:z-20'
       >
         <Sparkles className='text-primary h-4 w-4' />
         <span className='text-xs font-medium'>
@@ -153,7 +153,7 @@ export function OnboardingGuide() {
   }
 
   return (
-    <Card className='border-border/50 bg-background/95 fixed right-4 bottom-[100px] z-50 shadow-2xl backdrop-blur-sm'>
+    <Card className='border-border/50 bg-background/95 fixed right-4 bottom-[max(100px,var(--assistant-clear,0px))] z-50 shadow-2xl backdrop-blur-sm max-md:bottom-[max(100px,calc(var(--assistant-clear,0px)+52px))] [body[data-assistant=open]_&]:z-20'>
       {/* Header */}
       <CardHeader className='px-4 pt-3 pb-2'>
         <div className='mb-2 flex items-center justify-between'>

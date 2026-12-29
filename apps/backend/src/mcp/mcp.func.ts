@@ -36,6 +36,7 @@ import {
   VoiceAgentService,
   LeadQualificationService,
   callRecordingData,
+  personalClientScope,
 } from "@ringee/services";
 import {
   type ExecutionContext,
@@ -1709,7 +1710,7 @@ export class McpFunc {
       {
         // A personal key acts as its user in the active workspace. Different
         // keys and transports for that principal replay the same operation.
-        scope: `personal:${ctx.userId}:${ctx.organizationId ?? "personal"}`,
+        scope: personalClientScope(ctx),
         idempotencyKey: input.idempotencyKey,
         dispatchSource: "agent_mcp",
         introduceAsAi: options?.introduceAsAi,

@@ -1,6 +1,6 @@
 # Workspaces, authentication and authorization
 
-Rules: `WRK-001`..`WRK-007`, `AUTH-001`..`AUTH-003` in
+Rules: `WRK-001`..`WRK-008`, `AUTH-001`..`AUTH-003` in
 [BUSINESS_RULES.md](BUSINESS_RULES.md).
 
 ## The tenancy model
@@ -86,6 +86,11 @@ the lock (`WRK-005`).
 filters. `scope: "personal"` forces `userId`-only filtering even for an admin.
 Only an admin may set `filterMemberId`; `getAgentPerformance` returns `[]`
 outright for a non-admin.
+
+### Private to one person
+
+A conversation with the floating assistant belongs to its user, not to the
+organization: an administrator does not open it either (`WRK-008`).
 
 ## Non-Clerk identities
 

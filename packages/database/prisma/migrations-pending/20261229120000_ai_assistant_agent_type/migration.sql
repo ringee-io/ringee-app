@@ -1,0 +1,14 @@
+-- The floating assistant (WRK-008, BILL-024) stores its conversations in
+-- AiConversation / AiMessage / AiToolEvent, told apart by this agent type.
+--
+-- Apply it BEFORE deploying the API. Until it exists nobody can talk to the
+-- assistant, and AI Agents cannot list its own conversations either, because
+-- it leaves these ones out by name. Applying it early changes nothing: no
+-- column, index or row is touched, and no code before that reads the value.
+--
+-- Going back to an earlier API: its Prisma client does not know the value, and
+-- AI Agents' list fails in a workspace where somebody used the assistant.
+-- Archive those conversations first; an earlier API does not list them then:
+--   UPDATE "AiConversation" SET "archivedAt" = now()
+--   WHERE "agent" = 'assistant' AND "archivedAt" IS NULL;
+ALTER TYPE "AiAgentType" ADD VALUE IF NOT EXISTS 'assistant';

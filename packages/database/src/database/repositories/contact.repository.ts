@@ -1,6 +1,13 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
-import { Prisma, Contact, Call, CallOutcome } from "@prisma/client";
+import {
+  Prisma,
+  Contact,
+  Call,
+  CallbackStatus,
+  CallOutcome,
+  MeetingStatus,
+} from "@prisma/client";
 import {
   OwnershipContext,
   buildOwnershipFilter,
@@ -874,6 +881,51 @@ export class ContactRepository {
     if (count === 0) return null;
     return this.prisma.contact.findFirst({
       where: { id, ...ownershipFilter },
+    });
+  }
+
+  /**
+   * Soft-deletes a live contact of the workspace that nobody changed after
+   * `asOf`, its `updatedAt` then, and that was never put to use: nobody called
+   * or wrote to them, they are in no campaign, list or call session, and no
+   * later note, callback or meeting stands. What was deleted or cancelled does
+   * not count, and neither does a call to that number linked to nobody: it was
+   * there before the contact and stays as it was. False when nothing was
+   * deleted.
+   */
+  async softDeleteIfUnused(
+    ctx: OwnershipContext,
+    id: string,
+    asOf: Date,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      // Linking anything to a contact holds its row as well, so nobody starts
+      // using this one between the check and the delete.
+      await tx.$queryRaw`
+        SELECT "id" FROM "Contact"
+        WHERE "id" = ${id}::uuid AND ${workspaceOwnershipSql(ctx)}
+        FOR UPDATE
+      `;
+      const { count } = await tx.contact.updateMany({
+        where: {
+          id,
+          updatedAt: asOf,
+          deletedAt: null,
+          ...buildOwnershipFilter(ctx),
+          calls: { none: {} },
+          aiVoiceAgentCalls: { none: {} },
+          messages: { none: {} },
+          campaignLeads: { none: {} },
+          listEntries: { none: {} },
+          callSessionItems: { none: {} },
+          // One it was created with is part of it.
+          notes: { none: { deletedAt: null, createdAt: { gt: asOf } } },
+          callbacks: { none: { status: { not: CallbackStatus.cancelled } } },
+          meetings: { none: { status: { not: MeetingStatus.cancelled } } },
+        },
+        data: { deletedAt: new Date() },
+      });
+      return count === 1;
     });
   }
 

@@ -1,13 +1,12 @@
 import "reflect-metadata";
-import { Injectable, Logger } from "@nestjs/common";
-import { OwnershipContext } from "@ringee/platform";
+import { BadRequestException, Injectable } from "@nestjs/common";
+import { type ExecutionContext, toOwnershipContext } from "@ringee/platform";
 import { McpFunc } from "./mcp.func";
+import { parseToolInput, runTool, type ToolRun } from "./mcp.tool-runner";
 import { MCP_TOOL_METADATA, McpToolEntry, McpToolMeta } from "./mcp.tools";
 
 @Injectable()
 export class McpToolsRepository {
-  private readonly logger = new Logger(McpToolsRepository.name);
-
   constructor(private readonly mainMcp: McpFunc) {}
 
   /**
@@ -27,36 +26,32 @@ export class McpToolsRepository {
     );
   }
 
+  /**
+   * Runs a tool for a caller that is not an MCP client: the same function, the
+   * same refusals, and the same schema the MCP SDK checks for its clients.
+   * What the tool refuses comes back as `refused`; an unknown tool and an
+   * unexpected failure throw.
+   */
   async exec(
-    ctx: OwnershipContext,
+    execution: ExecutionContext,
     toolName: string,
     input: unknown,
-  ): Promise<unknown> {
-    const entry = this.getEntries().find(
-      (meta) => meta.data.toolName === toolName,
+  ): Promise<ToolRun> {
+    const entry = this.find(toolName);
+    if (!entry) throw new Error(`Tool "${toolName}" not found.`);
+    const parsed = parseToolInput(entry.data.zod, input);
+    if (!parsed.ok) throw new BadRequestException(parsed.error);
+    return runTool(
+      this.mainMcp,
+      entry,
+      toOwnershipContext(execution),
+      parsed.input,
+      execution,
     );
+  }
 
-    if (!entry) {
-      this.logger.error(`Tool "${toolName}" not found.`);
-      throw new Error(`Tool "${toolName}" not found.`);
-    }
-
-    const fnName = entry.func as string;
-    const fn = (this.mainMcp as unknown as Record<string, unknown>)[fnName];
-
-    if (typeof fn !== "function") {
-      throw new Error(`"${fnName}" is not a callable tool handler`);
-    }
-
-    try {
-      const result = await (fn as Function).call(this.mainMcp, ctx, input);
-      this.logger.log(`Tool "${toolName}" executed (user=${ctx.userId})`);
-      return result;
-    } catch (error) {
-      this.logger.error(
-        `Error executing "${toolName}": ${(error as Error).message}`,
-      );
-      throw error;
-    }
+  /** The registered tool with this name, or undefined. */
+  find(toolName: string): McpToolEntry | undefined {
+    return this.getEntries().find((entry) => entry.data.toolName === toolName);
   }
 }

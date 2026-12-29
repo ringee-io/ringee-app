@@ -257,7 +257,7 @@ export function VoiceAgentsRail() {
         aria-expanded={open}
         aria-controls={PANEL_ID}
         aria-label={label}
-        className='bg-background focus-visible:ring-ring fixed right-4 bottom-4 z-40 flex h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium shadow-lg outline-none focus-visible:ring-2 md:hidden'
+        className='bg-background focus-visible:ring-ring fixed right-4 bottom-[max(1rem,var(--assistant-clear,0px))] z-40 flex h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium shadow-lg outline-none focus-visible:ring-2 md:hidden'
       >
         {t('titleShort')}
         <OperationalCount count={operational} />
