@@ -12,8 +12,8 @@ import {
   fromDateInputValue
 } from '../lib/date-presets';
 
-/** A year is typed digit by digit, and "0002-12-10" is a date to the browser. */
-const WHOLE_DATE = /^2\d{3}-\d{2}-\d{2}$/;
+/** The browser pads a year with zeros while it is typed: "0002", then "2026". */
+const WHOLE_DATE = /^[1-9]\d{3}-\d{2}-\d{2}$/;
 
 function DateInput({
   value,

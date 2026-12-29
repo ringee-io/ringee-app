@@ -130,7 +130,8 @@ export interface AssistantUsageStats {
   topics: { topic: string; conversations: number; people: number }[];
   pages: { page: string | null; messages: number; people: number }[];
   tools: {
-    toolName: string;
+    /** Null for the names that are not one of the assistant's tools. */
+    toolName: string | null;
     calls: number;
     people: number;
     failed: number;

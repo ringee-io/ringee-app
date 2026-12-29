@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import {
   AssistantUsageRepository,
   type AssistantUsageApprovalRow,
@@ -13,6 +13,8 @@ import {
   type AssistantUsageTotals,
 } from "@ringee/database";
 import { safeTimeZone } from "./assistant-context.service";
+import { INTERFACE_TOOLS } from "./assistant-interface-tools";
+import { ASSISTANT_TOOLS, type AssistantToolsPort } from "./assistant.types";
 
 export interface AssistantUsageStats {
   /** `timeZone` is the one the days are in. */
@@ -41,7 +43,10 @@ const MAX_RANGE_MS = 5 * 366 * 24 * 60 * 60 * 1000;
  */
 @Injectable()
 export class AssistantUsageService {
-  constructor(private readonly usage: AssistantUsageRepository) {}
+  constructor(
+    private readonly usage: AssistantUsageRepository,
+    @Inject(ASSISTANT_TOOLS) private readonly tools: AssistantToolsPort,
+  ) {}
 
   /** `timeZone` is the reader's: it decides where each day starts. */
   async getStats(
@@ -52,6 +57,9 @@ export class AssistantUsageService {
     if (end.getTime() - start.getTime() > MAX_RANGE_MS)
       throw new BadRequestException("Choose a range of five years at most.");
     const window = { start, end, timeZone: safeTimeZone(timeZone) };
+    const known = [...this.tools.list(), ...INTERFACE_TOOLS].map(
+      ({ name }) => name,
+    );
     const [
       totals,
       reach,
@@ -73,7 +81,7 @@ export class AssistantUsageService {
       this.usage.endings(window),
       this.usage.topics(window),
       this.usage.pages(window),
-      this.usage.tools(window),
+      this.usage.tools(window, known),
       this.usage.approvals(window),
       this.usage.people(window),
     ]);

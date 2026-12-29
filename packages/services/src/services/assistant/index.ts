@@ -9,6 +9,7 @@ import { AssistantSummaryService } from "./assistant-summary.service";
 import { AssistantTurnLockService } from "./assistant-turn-lock.service";
 import { AssistantTurnService } from "./assistant-turn.service";
 import { AssistantUndoService } from "./assistant-undo.service";
+import { AssistantUsageService } from "./assistant-usage.service";
 import { AssistantService } from "./assistant.service";
 
 export * from "./assistant.types";
@@ -21,8 +22,7 @@ export * from "./assistant-usage.service";
 /**
  * Registered by the backend's AssistantModule and not by ServicesModule: they
  * need `ASSISTANT_TOOLS`, which only the API can provide, and the worker that
- * shares ServicesModule has no assistant. `AssistantUsageService` only counts
- * what they left written, so it is in ServicesModule like any other.
+ * shares ServicesModule has no assistant.
  */
 export const ASSISTANT_PROVIDERS: Provider[] = [
   AssistantService,
@@ -36,4 +36,5 @@ export const ASSISTANT_PROVIDERS: Provider[] = [
   AssistantSummaryService,
   AssistantSuggestionsService,
   AssistantUndoService,
+  AssistantUsageService,
 ];

@@ -65,7 +65,8 @@ export interface AssistantUsagePageRow {
 }
 
 export interface AssistantUsageToolRow {
-  toolName: string;
+  /** Null for the names that are not one of the assistant's tools. */
+  toolName: string | null;
   calls: number;
   people: number;
   failed: number;
@@ -271,14 +272,19 @@ export class AssistantUsageRepository {
   /**
    * What it did on its own. A step that never got to run is not counted, nor
    * one that only asked for an OK: those are in `approvals`.
+   *
+   * A step keeps the name as Claude called it, and one that Claude made up can
+   * carry what somebody wrote. Only the `known` ones are returned by name.
    */
   tools(
     window: AssistantUsageWindow,
+    known: readonly string[],
     limit = 40,
   ): Promise<AssistantUsageToolRow[]> {
     const state = Prisma.sql`m."toolPayload" #>> '{step,state}'`;
     return this.prisma.$queryRaw<AssistantUsageToolRow[]>(Prisma.sql`
-      SELECT m."toolName",
+      SELECT CASE WHEN m."toolName" = ANY(${[...known]}::text[])
+                  THEN m."toolName" END AS "toolName",
              COUNT(*)::int AS calls,
              COUNT(DISTINCT c."userId")::int AS people,
              COUNT(*) FILTER (WHERE ${state} = 'failed')::int AS failed
@@ -286,7 +292,7 @@ export class AssistantUsageRepository {
         AND m."toolName" IS NOT NULL
         AND ${state} IS DISTINCT FROM 'skipped'
         AND m."toolPayload" #>> '{step,kind}' IS DISTINCT FROM 'prepare_approval'
-      GROUP BY m."toolName"
+      GROUP BY 1
       ORDER BY 2 DESC, 1
       LIMIT ${limit}
     `);

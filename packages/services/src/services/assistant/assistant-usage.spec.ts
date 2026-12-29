@@ -14,6 +14,7 @@ import {
   admin,
   build,
   calls,
+  FakeTools,
   PRIYA,
   says,
 } from "../../../test/assistant-harness";
@@ -49,6 +50,7 @@ describe("What the assistant leaves written, where the backoffice looks", () => 
           input: { contactId: PRIYA, content: "Wants 12 seats" },
         },
         { name: "offer_call", input: { contactId: PRIYA } },
+        { name: "remind_priya_of_12_seats", input: {} },
         {
           name: "delete_contact",
           input: { contactId: PRIYA, confirmPhoneNumber: "+13055550164" },
@@ -84,6 +86,8 @@ describe("What the assistant leaves written, where the backoffice looks", () => 
       ["add_contact_note", "save_note", "done"],
       ["delete_contact", "prepare_approval", "done"],
       ["offer_call", "offer", "done"],
+      // Kept as Claude called it, which is why the report has a list of names.
+      ["remind_priya_of_12_seats", "read", "failed"],
     ]);
 
     const written = (kind: string) =>
@@ -128,6 +132,7 @@ describe("What the assistant leaves written, where the backoffice looks", () => 
 describe("The assistant's usage, for the backoffice", () => {
   it("asks for one window, in a zone the database can be given", async () => {
     const asked: unknown[] = [];
+    let known: unknown;
     const answers: Record<string, unknown> = {
       totals: { people: 2, messages: 5 },
       reach: { callers: 8, callersUsingIt: 1 },
@@ -138,12 +143,16 @@ describe("The assistant's usage, for the backoffice", () => {
       new Proxy(
         {},
         {
-          get: (_target, name: string) => async (window: unknown) => {
-            asked.push(window);
-            return answers[name] ?? [name];
-          },
+          get:
+            (_target, name: string) =>
+            async (window: unknown, names: unknown) => {
+              asked.push(window);
+              if (name === "tools") known = names;
+              return answers[name] ?? [name];
+            },
         },
       ) as never,
+      new FakeTools(),
     );
     const start = new Date("2026-12-01T04:00:00.000Z");
     const end = new Date("2026-12-31T03:59:59.999Z");
@@ -169,13 +178,19 @@ describe("The assistant's usage, for the backoffice", () => {
       people: ["people"],
     });
     for (const window of asked) assert.deepEqual(window, range);
+    // The names it may tell: the operations', and the two of the interface.
+    assert.deepEqual(known, [
+      ...new FakeTools().list().map(({ name }) => name),
+      "offer_call",
+      "open_page",
+    ]);
 
     const nowhere = await service.getStats(start, end, "Mars/Olympus");
     assert.equal(nowhere.range.timeZone, "UTC");
   });
 
   it("does not count day by day since a year typed halfway", async () => {
-    const service = new AssistantUsageService({} as never);
+    const service = new AssistantUsageService({} as never, new FakeTools());
     await assert.rejects(
       service.getStats(new Date("1902-12-01"), new Date("2026-12-31")),
       /five years/,

@@ -707,8 +707,8 @@ test('the backoffice counts its use in words, whole answers and whole days', () 
     ['Start AI voice agent call', 'Add to DNC', 'AI voice agents']
   );
   assert.deepEqual(
-    [usage.pageLabel(null), usage.endLabel(null)],
-    ['Unknown', 'Being written now']
+    [usage.pageLabel(null), usage.toolLabel(null), usage.endLabel(null)],
+    ['Unknown', 'Unknown action', 'Being written now']
   );
 
   // One that is still being written has not ended, well or badly.
@@ -733,6 +733,7 @@ test('the backoffice counts its use in words, whole answers and whole days', () 
 
   // The API's day is a date already: New York does not make it the day before.
   assert.equal(usage.dayLabel('2026-12-29'), 'Dec 29');
+  assert.equal(usage.fullDayLabel('2026-12-29'), 'Dec 29, 2026');
   assert.deepEqual([0, 0.0032, 1.4624].map(usage.creditLabel), [
     '$0.00',
     '$0.0032',

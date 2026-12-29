@@ -131,7 +131,8 @@ adapter.
   context, the card types, what was decided, and the ledger's `ai.assistant.*`.
   Rename one and change `AssistantUsageRepository` with it
   (`assistant-usage.spec.ts` fails first). It counts, and never returns a word
-  that anybody wrote (`WRK-008`).
+  that anybody wrote (`WRK-008`). The name on a step is one of those: Claude can
+  call a tool it made up, so only the names in `ASSISTANT_TOOLS` are returned.
 
 ## Campaigns and outbound
 

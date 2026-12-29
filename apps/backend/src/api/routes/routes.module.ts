@@ -8,6 +8,7 @@ import { SharedCallRateLimitGuard } from "../guards/shared-call-rate-limit.guard
 import { DemoRequestRateLimitGuard } from "../guards/demo-request-rate-limit.guard";
 import { ChatAuthController } from "./chat.auth.controller";
 import { WhatsappController } from "./whatsapp.controller";
+import { AssistantModule } from "../../assistant/assistant.module";
 import { McpModule } from "../../mcp/mcp.module";
 import {
   AiModule,
@@ -214,6 +215,7 @@ import { McpAuthGuard } from "../guards/mcp-auth.guard";
   ],
   imports: [
     McpModule,
+    AssistantModule,
     ChatModule,
     AiModule,
     TelephonyModule,

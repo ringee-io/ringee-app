@@ -35,6 +35,7 @@ describe(
     };
     /** Private words, wherever the assistant keeps some. */
     const SECRET = "Priya wants out";
+    const KNOWN = ["search_contacts", "create_callback", "list_calls"];
 
     const open = (
       userId: string,
@@ -202,6 +203,9 @@ describe(
       await step(bens.id, at("11T12:00:01.000"), "search_contacts", "done");
       await step(first.id, at("10T23:30:02.000"), "create_callback", "failed");
       await step(first.id, at("12T10:00:01.000"), "list_calls", "skipped");
+      // A tool that Claude made up, named after what it was told.
+      await step(first.id, at("12T10:00:01.000"), "note_Priya_out", "failed");
+      await step(bens.id, at("11T12:00:02.000"), "tell_Priya", "failed");
       await step(
         first.id,
         at("12T10:00:01.000"),
@@ -362,9 +366,24 @@ describe(
     });
 
     it("counts what ran: not what was skipped, waited for an OK or is AI Agents'", async () => {
-      assert.deepEqual(await usage.tools(window), [
+      const named = (await usage.tools(window, KNOWN)).filter(
+        (row) => row.toolName !== null,
+      );
+      assert.deepEqual(named, [
         { toolName: "search_contacts", calls: 2, people: 2, failed: 0 },
         { toolName: "create_callback", calls: 1, people: 1, failed: 1 },
+      ]);
+    });
+
+    it("tells no name that Claude made up: they are one row without it", async () => {
+      const unknown = { toolName: null, calls: 2, people: 2, failed: 2 };
+      const rows = await usage.tools(window, KNOWN);
+      assert.deepEqual(
+        rows.filter((row) => row.toolName === null),
+        [unknown],
+      );
+      assert.deepEqual(await usage.tools(window, []), [
+        { ...unknown, calls: 5, failed: 3 },
       ]);
     });
 
@@ -427,7 +446,7 @@ describe(
         usage.endings(window),
         usage.topics(window),
         usage.pages(window),
-        usage.tools(window),
+        usage.tools(window, KNOWN),
         usage.approvals(window),
         usage.changes(window),
         usage.credit(window),

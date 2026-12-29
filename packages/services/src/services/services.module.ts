@@ -184,7 +184,6 @@ import {
   McpUsageService,
   PersonalApiKeyService,
 } from "./mcp-access";
-import { AssistantUsageService } from "./assistant";
 import {
   CallSessionService,
   CallSessionAccessTokenService,
@@ -393,7 +392,6 @@ const servicesProviders = [
   // Backoffice (super admin)
   BackofficeService,
   BackofficeCampaignService,
-  AssistantUsageService,
   // Desk Phones (SIP Devices)
   ExternalCarrierService,
   SipDeviceService,

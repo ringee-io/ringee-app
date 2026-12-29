@@ -29,9 +29,11 @@ import {
   dayLabel,
   endLabel,
   foldTail,
+  fullDayLabel,
   pageLabel,
   secondsLabel,
   spokenName,
+  toolLabel,
   topicLabel,
   type RankedRow
 } from '../lib/assistant-usage';
@@ -322,7 +324,7 @@ function Days({ daily }: { daily: AssistantUsageStats['daily'] }) {
           <TableBody>
             {daily.map((row) => (
               <TableRow key={row.day}>
-                <TableCell>{dayLabel(row.day)}</TableCell>
+                <TableCell>{fullDayLabel(row.day)}</TableCell>
                 <TableCell className='text-right tabular-nums'>
                   {formatNumber(row.messages)}
                 </TableCell>
@@ -382,7 +384,7 @@ function DayChart({
           <ChartTooltip
             content={
               <ChartTooltipContent
-                labelFormatter={(day) => dayLabel(String(day))}
+                labelFormatter={(day) => fullDayLabel(String(day))}
               />
             }
           />
@@ -455,8 +457,8 @@ function Tools({ tools }: { tools: AssistantUsageStats['tools'] }) {
           </TableHeader>
           <TableBody>
             {shown.map((tool) => (
-              <TableRow key={tool.toolName}>
-                <TableCell>{spokenName(tool.toolName)}</TableCell>
+              <TableRow key={tool.toolName ?? ''}>
+                <TableCell>{toolLabel(tool.toolName)}</TableCell>
                 <TableCell className='text-right tabular-nums'>
                   {formatNumber(tool.calls)}
                 </TableCell>

@@ -38,19 +38,28 @@ export const topicLabel = (topic: string): string =>
 export const pageLabel = (page: string | null): string =>
   page ? spokenName(page) : 'Unknown';
 
+export const toolLabel = (tool: string | null): string =>
+  tool ? spokenName(tool) : 'Unknown action';
+
 export const endLabel = (end: string | null): string =>
   end === null
     ? 'Being written now'
     : (END_LABEL[end as TurnEnd] ?? spokenName(end));
 
 /** A day the API names (YYYY-MM-DD): it is a date, not a moment to convert. */
-export function dayLabel(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
+const dayText = (day: string, parts: Intl.DateTimeFormatOptions): string =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+    ...parts,
     timeZone: 'UTC'
   });
-}
+
+/** For an axis, where there is little room. */
+export const dayLabel = (day: string): string =>
+  dayText(day, { month: 'short', day: 'numeric' });
+
+/** With its year: a long range has the same day more than once. */
+export const fullDayLabel = (day: string): string =>
+  dayText(day, { month: 'short', day: 'numeric', year: 'numeric' });
 
 /** An answer costs a fraction of a cent, which two decimals would hide. */
 export function creditLabel(amount: number): string {
