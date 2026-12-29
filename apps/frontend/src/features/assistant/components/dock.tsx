@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { ChevronDown, Clock, SquarePen } from 'lucide-react';
@@ -25,6 +18,7 @@ import { useNews } from '../hooks/use-news';
 import { usePlace } from '../hooks/use-place';
 import {
   useFreeArea,
+  useMiddle,
   useNow,
   useOnlyThis,
   useSheet
@@ -50,16 +44,9 @@ const LAYERS =
 const isWritable = (element: Element) =>
   element.matches('input, textarea, select, [contenteditable="true"]');
 
-/** It looks the same over a light page: these are the dark theme's colors. */
-const DARK = {
-  // `.dark` turns the primary color near white; its buttons are green.
-  '--primary': 'var(--color-emerald-600)',
-  '--primary-foreground': 'var(--color-white)'
-} as CSSProperties;
-
 /**
- * The assistant on every page of the dashboard: a bar at the bottom of the
- * content that grows upwards into a chat, and a sheet on a phone. It is
+ * The assistant on every page of the dashboard: a bar at the bottom, in the
+ * middle, that grows upwards into a chat, and a sheet on a phone. It is
  * mounted once, in the layout, so the conversation goes on from page to page,
  * and while a call has the screen to itself.
  */
@@ -199,6 +186,7 @@ export function Dock({
     };
   }, [minimize, shown]);
 
+  useMiddle(root, { on: visible, sheet });
   useOnlyThis(root, asSheet);
   const free = useFreeArea(asSheet);
 
@@ -422,15 +410,12 @@ export function Dock({
           {said}
         </p>
         {asBar || shown ? (
-          <div
-            className='dark text-foreground [color-scheme:dark]'
-            style={DARK}
-          >
+          <>
             {asSheet ? (
               <div
                 aria-hidden
                 onClick={minimize}
-                className='animate-in fade-in-0 pointer-events-auto fixed inset-0 bg-black/60 duration-200 motion-reduce:animate-none'
+                className='animate-in fade-in-0 pointer-events-auto fixed inset-0 bg-black/50 duration-200 motion-reduce:animate-none dark:bg-black/60'
               />
             ) : null}
             <div
@@ -438,7 +423,7 @@ export function Dock({
                 'flex flex-col justify-end',
                 asSheet
                   ? 'fixed inset-x-0 h-dvh'
-                  : 'absolute inset-x-0 bottom-0 px-[21px] pb-[18px] max-lg:px-[12px] max-lg:pb-[12px] lg:[body[data-right-drawer=open]_&]:pr-[calc(var(--right-drawer-width)+21px)]'
+                  : 'absolute inset-x-0 bottom-0 pr-(--assistant-right) pb-[18px] pl-(--assistant-left) max-lg:pb-[12px]'
               )}
               style={
                 asSheet
@@ -468,7 +453,7 @@ export function Dock({
                       }
                     : null)}
                   className={cn(
-                    'border-input flex min-h-0 flex-col overflow-hidden rounded-2xl border bg-[color-mix(in_oklab,var(--popover)_45%,var(--card))] shadow-[0_20px_48px_-12px_rgb(0_0_0/0.7),0_2px_8px_rgb(0_0_0/0.35)] transition-colors motion-reduce:transition-none',
+                    'border-input flex min-h-0 flex-col overflow-hidden rounded-2xl border bg-[color-mix(in_oklab,var(--popover)_45%,var(--card))] shadow-[0_20px_48px_-12px_rgb(0_0_0/0.28),0_2px_8px_rgb(0_0_0/0.08)] transition-colors motion-reduce:transition-none dark:shadow-[0_20px_48px_-12px_rgb(0_0_0/0.7),0_2px_8px_rgb(0_0_0/0.35)]',
                     !shown && 'hover:border-foreground/28',
                     asSheet &&
                       'animate-in slide-in-from-bottom-4 rounded-t-[18px] rounded-b-none border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] duration-200 motion-reduce:animate-none'
@@ -531,7 +516,7 @@ export function Dock({
                       {problem ? (
                         <p
                           role='alert'
-                          className='shrink-0 px-[16px] pt-[2px] pb-[8px] text-[13px] leading-[1.45] text-red-300 max-lg:text-[14px]'
+                          className='shrink-0 px-[16px] pt-[2px] pb-[8px] text-[13px] leading-[1.45] text-red-600 max-lg:text-[14px] dark:text-red-300'
                         >
                           {t(`problems.${problem}`)}
                         </p>
@@ -565,7 +550,7 @@ export function Dock({
                 </div>
               </div>
             </div>
-          </div>
+          </>
         ) : null}
       </div>
     </CommandsProvider>

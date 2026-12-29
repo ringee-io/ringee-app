@@ -68,8 +68,8 @@ export default async function DashboardLayout({
               <div className='mt-1 flex flex-1 gap-4'>
                 <div className='flex w-full min-w-0 flex-col'>
                   <div className='min-w-0 flex-1'>{children}</div>
-                  {/* Centered on the page, not on the window: beside quick
-                      call and the voice agents, never over them. */}
+                  {/* In the middle of the window, and beside quick call and
+                      the voice agents, never over them. */}
                   <Assistant />
                 </div>
                 <DialerShortcutView

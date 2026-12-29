@@ -90,9 +90,14 @@ share only `useAiStream`.
 - `types.ts` mirrors the API's types, since server packages stay out of the
   bundle. `scripts/assistant.test.mjs` compares the two and checks that every
   step, card and page has its words.
-- It is always dark, whatever the theme. Its copy is only in English for now
-  (`locales/en/assistant.json`); the other locales fall back to it, and the
-  assistant itself answers in the person's language.
+- It goes in the middle of the window, not of the page beside the menu
+  (`useMiddle`), and never over the menu, quick call, the voice agents or a
+  drawer: next to one it moves over only what it has to.
+- It follows the dashboard's theme. A status color needs one shade for each:
+  what reads over black does not over white.
+- Its copy is only in English for now (`locales/en/assistant.json`); the other
+  locales fall back to it, and the assistant itself answers in the person's
+  language.
 
 ## Telephony in the browser
 

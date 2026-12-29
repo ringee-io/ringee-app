@@ -44,7 +44,7 @@ export function ListRow({
       type='button'
       onClick={onClick}
       className={cn(
-        'hover:bg-accent/50 focus-visible:bg-accent/50 flex min-h-[38px] w-full cursor-pointer items-center gap-[11px] rounded-md px-[8px] py-[6px] text-left text-[14px] leading-[1.4] max-lg:min-h-[50px] max-lg:py-[8px] max-lg:text-[15px]',
+        'hover:bg-accent focus-visible:bg-accent dark:hover:bg-accent/50 dark:focus-visible:bg-accent/50 flex min-h-[38px] w-full cursor-pointer items-center gap-[11px] rounded-md px-[8px] py-[6px] text-left text-[14px] leading-[1.4] max-lg:min-h-[50px] max-lg:py-[8px] max-lg:text-[15px]',
         FOCUS
       )}
     >
@@ -184,7 +184,7 @@ export function Home({
             type='button'
             onClick={() => fill(t(`${starter}Text`))}
             className={cn(
-              'border-input text-muted-foreground hover:bg-accent/50 hover:text-foreground h-[28px] cursor-pointer rounded-md border px-[10px] text-[12px] font-medium max-lg:h-[44px] max-lg:px-[14px] max-lg:text-[14px]',
+              'border-input text-muted-foreground hover:bg-accent dark:hover:bg-accent/50 hover:text-foreground h-[28px] cursor-pointer rounded-md border px-[10px] text-[12px] font-medium max-lg:h-[44px] max-lg:px-[14px] max-lg:text-[14px]',
               FOCUS
             )}
           >

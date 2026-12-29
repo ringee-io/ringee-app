@@ -57,7 +57,7 @@ function AboutChip({
         title={t('removeContact')}
         onClick={onRemove}
         className={cn(
-          'text-muted-foreground hover:bg-accent/60 hover:text-foreground grid size-[22px] shrink-0 cursor-pointer place-items-center rounded-[5px] max-lg:h-[34px] max-lg:w-[36px]',
+          'text-muted-foreground hover:bg-accent dark:hover:bg-accent/60 hover:text-foreground grid size-[22px] shrink-0 cursor-pointer place-items-center rounded-[5px] max-lg:h-[34px] max-lg:w-[36px]',
           TOUCH_AROUND,
           FOCUS
         )}
@@ -140,7 +140,7 @@ export function Composer({
         disabled: !written,
         onClick: onSend,
         className:
-          'bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-accent/60 disabled:text-muted-foreground'
+          'bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-accent dark:disabled:bg-accent/60 disabled:text-muted-foreground'
       };
 
   return (

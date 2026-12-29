@@ -105,9 +105,9 @@ export function GlanceDot({ tone }: { tone: Glance['tone'] }): ReactNode {
       className={cn(
         'mx-[2px] size-[8px] shrink-0 rounded-full',
         tone === 'waiting'
-          ? 'bg-amber-400 ring-[4px] ring-amber-400/20'
+          ? 'bg-amber-500 ring-[4px] ring-amber-500/25 dark:bg-amber-400 dark:ring-amber-400/20'
           : tone === 'problem'
-            ? 'bg-red-400'
+            ? 'bg-red-500 dark:bg-red-400'
             : 'bg-emerald-500'
       )}
     />
@@ -133,7 +133,7 @@ export function Peek({
     >
       <GlanceDot tone={glance.tone} />
       <span className='min-w-0 flex-1 truncate'>{glance.text}</span>
-      <span className='group-hover/peek:bg-accent/60 text-muted-foreground grid h-[26px] shrink-0 place-items-center rounded-md px-[10px] max-lg:h-[34px]'>
+      <span className='group-hover/peek:bg-accent dark:group-hover/peek:bg-accent/60 text-muted-foreground grid h-[26px] shrink-0 place-items-center rounded-md px-[10px] max-lg:h-[34px]'>
         {glance.verb}
       </span>
     </button>

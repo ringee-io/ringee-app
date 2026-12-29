@@ -31,7 +31,7 @@ export function NumbersCard({ card }: { card: Numbers }) {
       {figures.map(([key, value]) => (
         <div
           key={key}
-          className='bg-background/55 flex min-w-0 flex-col-reverse justify-end gap-[4px] rounded-lg px-[12px] py-[10px]'
+          className='bg-muted dark:bg-background/55 flex min-w-0 flex-col-reverse justify-end gap-[4px] rounded-lg px-[12px] py-[10px]'
         >
           <dt className='text-muted-foreground text-[12px] leading-[1.2] break-words'>
             {t(key)}

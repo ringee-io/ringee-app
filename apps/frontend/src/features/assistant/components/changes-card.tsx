@@ -301,9 +301,15 @@ export function ChangesCard({ actions }: { actions: ChangeAction[] }) {
       <CardHead
         icon={
           calendarFailed ? (
-            <CircleAlert className='text-amber-300' aria-hidden />
+            <CircleAlert
+              className='text-amber-600 dark:text-amber-300'
+              aria-hidden
+            />
           ) : undone ? null : (
-            <CircleCheck className='text-emerald-400' aria-hidden />
+            <CircleCheck
+              className='text-emerald-600 dark:text-emerald-400'
+              aria-hidden
+            />
           )
         }
         title={<span aria-live='polite'>{heading}</span>}

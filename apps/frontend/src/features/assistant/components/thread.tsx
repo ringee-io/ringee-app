@@ -31,9 +31,9 @@ function StepLine({ step }: { step: Step }) {
         {step.state === 'running' ? (
           <Spinner />
         ) : step.state === 'failed' ? (
-          <span className='size-[6px] rounded-full bg-red-300' />
+          <span className='size-[6px] rounded-full bg-red-500 dark:bg-red-300' />
         ) : (
-          <Check className='size-[14px] stroke-[2.5] text-emerald-400' />
+          <Check className='size-[14px] stroke-[2.5] text-emerald-600 dark:text-emerald-400' />
         )}
       </span>
       <span className='min-w-0 break-words'>{words.step(step)}</span>
@@ -147,7 +147,7 @@ const TurnView = memo(function TurnView({
     <article className='grid min-w-0 gap-[11px]' data-turn={turn.id}>
       <p
         dir='auto'
-        className='bg-accent/72 max-w-[82%] justify-self-end rounded-xl rounded-br-[4px] px-[12px] py-[7px] text-[14px] leading-[1.5] break-words whitespace-pre-wrap max-lg:max-w-[88%] max-lg:text-[15px]'
+        className='bg-accent dark:bg-accent/72 max-w-[82%] justify-self-end rounded-xl rounded-br-[4px] px-[12px] py-[7px] text-[14px] leading-[1.5] break-words whitespace-pre-wrap max-lg:max-w-[88%] max-lg:text-[15px]'
       >
         <span className='sr-only'>{t('you')}: </span>
         {turn.text}

@@ -370,6 +370,69 @@ test('it gives the bottom of the page to whoever writes there', () => {
     assert.equal(page.placeOf(path), place, path);
 });
 
+test('it is in the middle of the window, as near as what is around it allows', () => {
+  const { sidesOf } = lib('hooks/use-screen');
+  /** Where the room for the bar starts, how wide it is, and its middle. */
+  const roomIn = (page) => {
+    const { window, left = 0, right = window } = page;
+    const sides = sidesOf({ covered: 0, air: 21, ...page, left, right });
+    const from = left + sides.left;
+    const to = right - sides.right;
+    return { from, width: to - from, middle: (from + to) / 2 };
+  };
+
+  // The menu open or folded, quick call, and a drawer that leaves room.
+  for (const page of [
+    { window: 1440, left: 256 },
+    { window: 1440, left: 48 },
+    { window: 1280, left: 256, right: 960 },
+    { window: 1920, left: 256, covered: 460 }
+  ]) {
+    const { middle, width } = roomIn(page);
+    assert.equal(middle, page.window / 2, JSON.stringify(page));
+    assert.ok(width >= 560, JSON.stringify(page));
+  }
+
+  // The menu or a panel is in the way: whole, right beside it.
+  assert.deepEqual(roomIn({ window: 1060, left: 256 }), {
+    from: 277,
+    width: 560,
+    middle: 557
+  });
+  assert.deepEqual(roomIn({ window: 1440, left: 48, right: 896 }), {
+    from: 315,
+    width: 560,
+    middle: 595
+  });
+
+  // Narrower than the bar: all of the page, and none of what covers it.
+  assert.deepEqual(roomIn({ window: 390, air: 12 }), {
+    from: 12,
+    width: 366,
+    middle: 195
+  });
+  assert.deepEqual(roomIn({ window: 1152, left: 256, covered: 460 }), {
+    from: 277,
+    width: 394,
+    middle: 474
+  });
+});
+
+test('its colors are for the light theme as much as for the dark one', () => {
+  const folder = new URL('components/', FEATURE);
+  for (const name of fs.readdirSync(folder)) {
+    const source = read(new URL(name, folder));
+    // Never a theme of its own, whatever the page has.
+    assert.doesNotMatch(source, /['" ]dark['" ]|color-scheme/, name);
+    // What reads over black does not over white: it says a color for each.
+    for (const [classes] of source.matchAll(/'[^'\n]*'/g))
+      for (const [, kind, hue] of classes.matchAll(
+        /(?<![:\w-])(text|bg)-(red|amber|emerald)-[34]00\b/g
+      ))
+        assert.fail(`${name}: ${kind}-${hue} is only for the dark theme`);
+  }
+});
+
 test('the page only names what has the shape of an id', () => {
   assert.deepEqual(page.pageHintOf(`/dashboard/contact/${PRIYA.id}`), {
     path: `/dashboard/contact/${PRIYA.id}`,

@@ -311,7 +311,12 @@ export function ApprovalCard({
     return (
       <Card>
         <CardHead
-          icon={<CircleAlert className='text-red-300' aria-hidden />}
+          icon={
+            <CircleAlert
+              className='text-red-600 dark:text-red-300'
+              aria-hidden
+            />
+          }
           title={
             isCall
               ? t('couldNotCall', values)
@@ -352,9 +357,15 @@ export function ApprovalCard({
         <CardHead
           icon={
             talked ? (
-              <CircleCheck className='text-emerald-400' aria-hidden />
+              <CircleCheck
+                className='text-emerald-600 dark:text-emerald-400'
+                aria-hidden
+              />
             ) : (
-              <CircleAlert className='text-amber-300' aria-hidden />
+              <CircleAlert
+                className='text-amber-600 dark:text-amber-300'
+                aria-hidden
+              />
             )
           }
           title={t('call.ended', values)}
@@ -393,7 +404,12 @@ export function ApprovalCard({
   return (
     <Card>
       <CardHead
-        icon={<CircleCheck className='text-emerald-400' aria-hidden />}
+        icon={
+          <CircleCheck
+            className='text-emerald-600 dark:text-emerald-400'
+            aria-hidden
+          />
+        }
         title={t(`done.${approval.type}`, values)}
       />
       {action.joinUrl ? <SessionLink url={action.joinUrl} /> : null}

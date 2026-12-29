@@ -30,7 +30,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        'text-muted-foreground hover:bg-accent/60 hover:text-foreground aria-pressed:bg-accent/60 aria-pressed:text-foreground grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-md transition-colors motion-reduce:transition-none max-lg:size-[44px]',
+        'text-muted-foreground hover:bg-accent dark:hover:bg-accent/60 hover:text-foreground aria-pressed:bg-accent dark:aria-pressed:bg-accent/60 aria-pressed:text-foreground grid size-[28px] shrink-0 cursor-pointer place-items-center rounded-md transition-colors motion-reduce:transition-none max-lg:size-[44px]',
         '[&_svg]:size-[14px] max-lg:[&_svg]:size-[18px]',
         FOCUS,
         className
@@ -53,8 +53,8 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 const TONES = {
-  success: 'bg-emerald-500/15 text-emerald-400',
-  warning: 'bg-amber-500/15 text-amber-300',
+  success: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+  warning: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
   neutral: 'bg-muted text-muted-foreground'
 } as const;
 
@@ -165,7 +165,7 @@ export function Refusal({ children }: { children: ReactNode }) {
   return (
     <p
       role='alert'
-      className='border-t px-[14px] py-[9px] text-[12px] leading-[1.45] break-words text-red-300 max-lg:text-[13px]'
+      className='border-t px-[14px] py-[9px] text-[12px] leading-[1.45] break-words text-red-600 max-lg:text-[13px] dark:text-red-300'
     >
       {children}
     </p>
