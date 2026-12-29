@@ -11,7 +11,8 @@
     "manageOrganization": "Manage Organization",
     "createOrganization": "Create Organization",
     "createNewOrganization": "Create new Organization",
-    "subscriptionReady": "Subscription Ready"
+    "subscriptionReady": "Subscription Ready",
+    "opening": "Opening your organization…"
   },
   "create": {
     "title": "Create organization",
@@ -57,5 +58,14 @@
     "required": "Subscription Required",
     "requiredDescription": "You need an active subscription to create another organization.",
     "subscribeNow": "Subscribe Now"
+  },
+  "purchaseReturn": {
+    "paidTitle": "Payment successful 🎉",
+    "paidDescription": "You now have the Organization plan.",
+    "confirmingTitle": "Activating your plan…",
+    "confirmingDescription": "Your payment went through. In a few seconds you'll be able to create your organization.",
+    "delayedTitle": "Your plan is taking a little longer",
+    "delayedDescription": "Your payment went through, but its confirmation hasn't reached us yet. Don't pay again: as soon as it arrives you'll be able to create your organization.",
+    "checkAgain": "Check again"
   }
 }

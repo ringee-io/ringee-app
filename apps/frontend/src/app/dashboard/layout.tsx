@@ -29,10 +29,14 @@ export default async function DashboardLayout({
     redirect('/auth/sign-up/continue');
   }
 
+  // Saved per person, not per browser, so nobody starts from what somebody
+  // else left. On a first visit the sidebar is open and quick call is closed.
+  const sidebarCookie = `sidebar_state_${user?.id}`;
+  const quickDialCookie = `quick_dial_state_${user?.id}`;
+
   const cookieStore = await cookies();
-  const defaultOpen = cookieStore.get('sidebar_state')?.value === 'true';
-  const defaultDialerOpen =
-    cookieStore.get('quick_dial_state')?.value === 'true';
+  const defaultOpen = cookieStore.get(sidebarCookie)?.value !== 'false';
+  const defaultDialerOpen = cookieStore.get(quickDialCookie)?.value === 'true';
 
   return (
     <ClerkAppProvider>
@@ -40,7 +44,7 @@ export default async function DashboardLayout({
           instant the backoffice bans the account. */}
       <AccountLockdownProvider>
         <KBar>
-          <SidebarProvider defaultOpen={defaultOpen}>
+          <SidebarProvider defaultOpen={defaultOpen} cookieName={sidebarCookie}>
             <AppMainSidebar />
             {/* min-w-0: the page shrinks beside the voice agents strip
                 instead of pushing it off screen. */}
@@ -59,7 +63,10 @@ export default async function DashboardLayout({
               <CreditBalanceLoader />
               <div className='mt-1 flex gap-4'>
                 <div className='w-full min-w-0'>{children}</div>
-                <DialerShortcutView defaultOpen={defaultDialerOpen} />
+                <DialerShortcutView
+                  defaultOpen={defaultDialerOpen}
+                  cookieName={quickDialCookie}
+                />
               </div>
             </SidebarInset>
             {/* "Trigger AI Voice Agents": full height beside the header and the

@@ -11,7 +11,8 @@
     "manageOrganization": "Gerir organização",
     "createOrganization": "Criar organização",
     "createNewOrganization": "Criar nova organização",
-    "subscriptionReady": "Subscrição pronta"
+    "subscriptionReady": "Subscrição pronta",
+    "opening": "A abrir a sua organização…"
   },
   "create": {
     "title": "Criar organização",
@@ -57,5 +58,14 @@
     "required": "Subscrição necessária",
     "requiredDescription": "Precisa de uma subscrição ativa para criar outra organização.",
     "subscribeNow": "Subscrever agora"
+  },
+  "purchaseReturn": {
+    "paidTitle": "Pagamento concluído 🎉",
+    "paidDescription": "Já tem o plano Organização.",
+    "confirmingTitle": "A ativar o seu plano…",
+    "confirmingDescription": "O seu pagamento foi concluído. Dentro de alguns segundos poderá criar a sua organização.",
+    "delayedTitle": "O seu plano está a demorar um pouco mais",
+    "delayedDescription": "O seu pagamento foi concluído, mas a confirmação ainda não nos chegou. Não pague de novo: assim que chegar, poderá criar a sua organização.",
+    "checkAgain": "Verificar novamente"
   }
 }
