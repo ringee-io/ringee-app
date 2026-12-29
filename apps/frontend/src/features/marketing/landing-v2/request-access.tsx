@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { captureClientEvent } from '@ringee/frontend-shared/lib/analytics/posthog';
+import {
+  analyticsVisitorId,
+  captureClientEvent
+} from '@ringee/frontend-shared/lib/analytics/posthog';
 import {
   RequestDemoForm,
   type RequestDemoIssue,
@@ -193,7 +196,12 @@ async function send(values: RequestDemoValues): Promise<Answer | Failure> {
     const response = await fetch(`${API_URL}/demo-requests`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...values, ...marketingAttribution() })
+      body: JSON.stringify({
+        ...values,
+        ...marketingAttribution(),
+        // The account this opens continues the visit that asked for it.
+        visitorId: analyticsVisitorId()
+      })
     });
     if (response.status === 429) return 'tooMany';
     if (!response.ok) return 'failed';

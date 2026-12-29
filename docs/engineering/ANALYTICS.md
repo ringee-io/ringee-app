@@ -15,7 +15,7 @@ never for a decision. Rules: `OBS-001`..`OBS-004` in
 | Delivery                  | Temporal schedule `ringee.product-analytics-drain` (60 s) → `ProductAnalyticsService.tick`                                                                               |
 | Backend error tracking    | `ProductAnalyticsService.captureException`; services reach it through `captureJourneyException` (`analytics/journey-exceptions.ts`)                                      |
 | Browser events            | `useAnalytics` (`packages/frontend-shared/src/hooks/use.analytics.ts`) → `lib/analytics/posthog.ts`; the only `posthog-js` import                                        |
-| Browser identity          | `useAnalyticsIdentity`, mounted once in `AppMainSidebar`, from `GET /api/analytics/identity`                                                                             |
+| Browser identity          | `useAnalyticsIdentity`, mounted once in `AppMainSidebar`, from `GET /api/analytics/identity`; `AnalyticsSignOut`, in `ClerkAppProvider`, ends it                         |
 | Pageviews (Web Analytics) | `PostHogPageviews` in the root layout — the only place `$pageview` is captured                                                                                           |
 | Uncaught browser errors   | Sentry (`instrumentation-client.ts`, `global-error.tsx`) — unchanged. PostHog exception autocapture is off, so the same exception is never reported twice inside PostHog |
 
@@ -60,19 +60,39 @@ the build system — a provisioning step, not wired here.
 
 - Human distinct id: the internal Ringee user UUID, on both client and server.
   The browser identifies with it after sign-in (`posthog.identify`), which links
-  the anonymous acquisition visits of that browser; sign-out resets it.
+  the anonymous acquisition visits of that browser.
+- **The person outlives the page.** They stay identified in that browser until
+  nobody is signed in (`AnalyticsSignOut`, mounted with every Clerk provider) or
+  somebody else is. Never call `posthog.reset()` for any other reason: it also
+  ends the session, and doing it on every load counted each reload as a visit.
 - Group `workspace`: `personal:<ownerId>` or `organization:<organizationId>`
   (`workspaceKeyOf`, disjoint key spaces). Every scoped event carries
   `workspace_key` and `workspace_type`, also after a workspace switch. Anonymous
   visits have no group — none is invented.
+- **The workspace is the page's.** A dashboard page asks the API for it, and
+  what it captures until the answer waits: at most 10 s, and no longer than the
+  page itself. Each event keeps the time it happened. The group PostHog kept
+  from an earlier page or another tab is never sent.
+- Before an account there is a visitor. An access request is filed under the
+  anonymous id its browser sent with it (`visitorId`), or under one of its own
+  (`access_request:<id>`) when the browser gave none, and the account it opens
+  takes that identity over (`visitor_identified`, PostHog's `$create_alias`).
+  Only a visitor's identity is ever merged: a merge cannot be undone.
 - AI and system facts use technical distinct ids (`ai:<workspace>`,
   `system:<workspace>`): they count as workspace results, never as human activity
   or acquisition.
+- Ringee's staff (the backoffice allowlist) carry `$internal_or_test_user`, which
+  is what PostHog's own "Internal / Test users" cohort looks for. Switch on
+  "Filter out internal and test users" in every insight.
 
 ## Backend facts (allowlisted in `event-contract.ts`)
 
 | Event                                        | Source                                                                          | Key (dedup)                                                             |
 | -------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `access_request_submitted`                   | `DemoRequestService.createRequest` (and its projector)                          | request id                                                              |
+| `access_request_approved`                    | projector: the request's account creation                                       | request id                                                              |
+| `visitor_identified`                         | projector: the account of a request has its user — a merge, not an event        | request id                                                              |
+| `organization_subscription_paid`             | paid Organization invoice (Stripe webhook), whoever the payer is                | invoice id                                                              |
 | `signup_completed`                           | projector: `User` rows                                                          | user id                                                                 |
 | `workspace_created`                          | projector: `Organization` rows (creator known)                                  | organization id                                                         |
 | `first_list_completed`                       | `OnboardingService.completeFirstList`                                           | user + workspace                                                        |
@@ -101,6 +121,17 @@ every row again, page by page across ticks, so no window is cut at one page;
 keys make every re-read a no-op. Retention prunes delivered and skipped facts
 after 30 days; `failed` ones stay for reconciliation.
 
+**A connected call is judged when its outcome is in.** A mailbox picks up like a
+person does, and the agent marks the voicemail after hanging up. The fact is
+stored at hangup, waits 30 minutes, and is read again from the call just before
+it leaves (`ProductAnalyticsService.drain`): a voicemail or a no answer is
+skipped, and `is_first_for_workspace` is decided then. An outcome saved later
+than that does not take the event back.
+
+Facts are sent with `$geoip_disable`: the request leaves from Ringee's servers,
+and PostHog would otherwise place the person there. A person's country comes
+from their browser alone.
+
 ## Browser events (allowlisted in `lib/analytics/events.ts`)
 
 Exposure and interaction only: `followup_invitation_shown/dismissed`,
@@ -112,6 +143,9 @@ Exposure and interaction only: `followup_invitation_shown/dismissed`,
 `credit_topup_opened`, plus `$pageview`/`$pageleave`. Autocapture, heatmaps,
 dead clicks, replay, surveys and flags are off.
 
+`lib/analytics/pages.ts` says which pages are measured. Shared calls (`/c/`),
+the backoffice, `/infra` and the `/zz-` previews send nothing at all.
+
 Public integration pages use `integration_action_clicked` (`integration`,
 `action`, `placement`, optional `template_id`) and
 `integration_access_request_submitted` (`integration`, `intent`). These carry
@@ -120,7 +154,34 @@ The submitted event follows a successful access-request response; a CTA click
 is only intent. A template download click records the browser's download action,
 not proof that the file finished downloading.
 
-### Organic access funnel
+### Acquisition funnel
+
+One person, from their first visit to their payment. In PostHog, a funnel by
+unique users with these steps:
+
+| Step            | Event                                                                        |
+| --------------- | ---------------------------------------------------------------------------- |
+| Visits the site | `$pageview`, `$pathname` not under `/dashboard`, `/auth` or `/cli`           |
+| Asks for access | `access_request_submitted` (`landing_path`, `acquisition_channel`)           |
+| Is approved     | `access_request_approved`, automatic or by hand                              |
+| Opens the app   | `$pageview`, `$pathname` under `/dashboard`                                  |
+| Talks to people | `human_call_connected`                                                       |
+| Pays            | an action with `credit_topup_confirmed` and `organization_subscription_paid` |
+
+Filter `environment = production` and leave out internal and test users.
+`signup_completed` is not "opens the app": the user of an approved request
+exists from the moment its account does, whether or not anybody signs in.
+
+The steps are one person's on any device. The browser that sends the request
+says which visitor it is; the account takes that visitor over on the server,
+and where it is opened in the same browser, `posthog.identify` says so too. What
+does not join: the first requests, all recorded under `system:global`, and the
+visit behind a request approved more than 30 days after it was sent, whose
+submission has been pruned.
+
+The visitor id is not stored with the request, and never refuses one: the API
+ignores whatever is not a visitor's id. The web app and the API can be deployed
+in either order.
 
 The site remembers only the first public path and a coarse acquisition
 channel for the current browser tab. When server analytics is enabled, the
@@ -128,8 +189,10 @@ access-request insert stores a canonical path and a bounded channel on the
 same row. Bots and duplicate requests are filtered before the insert. The
 submission and approval projectors both use rows with a stored channel, so
 they recover approvals that precede the worker's first run and preserve the
-original cohort during an outbox outage. The review has no analytics write in
-its path. A correction sent from the form is a new request with its own ID, so
+original cohort during an outbox outage. A submission is also recorded at once,
+because only the request itself knows its visitor: nothing waits for that write,
+and if it is lost the projector records the submission under the request's own
+identity. The review has no analytics write in its path. A correction sent from the form is a new request with its own ID, so
 a visitor who corrects their details counts once per submission.
 
 The accepted paths are generated from the marketing sitemap. If a sitemap
@@ -138,24 +201,22 @@ Deploy the `20261219170000_demo_request_acquisition` migration before updating
 the API and workers. Rows without a stored channel predate tracking or were
 created while it was disabled.
 
-Use `access_request_id` to join these three facts in PostHog:
+`access_request_id` tells the requests of one person apart and measures each one:
 
 1. `access_request_submitted` carries `landing_path` and
    `acquisition_channel`. Filter to `organic_search` for search acquisition.
 2. `access_request_approved` is projected from the account creation timestamp
    on the request, for both automatic and backoffice approval.
 3. `organization_subscription_paid` comes from a successful positive
-   Organization subscription invoice after account creation. The payer maps
-   back through the Clerk account that Ringee created for the request. Use the
-   earliest qualifying payment per request in the reporting window. Renewals
+   Organization subscription invoice, for every payer. One whose account Ringee
+   created for a request carries that request; the rest carry none. Use the
+   earliest qualifying payment in the reporting window. Renewals
    are separate invoices and provider retries reuse the original invoice key.
    A failed lookup or outbox insert returns HTTP 503 so Stripe retries the
    confirmed payment notification with its original timestamp.
 
-Exclude non-production events and count distinct request IDs at every step.
 Use the submission timestamp for the acquisition cohort and the difference
-between submission and approval to measure approval time. A payer with no
-linked approved request has no organic conversion in this funnel. GA4 can
+between submission and approval to measure approval time. GA4 can
 report landing-page sessions separately; the PostHog facts supply the outcome
 that GA4 cannot see from the browser alone.
 
@@ -181,8 +242,8 @@ The paid-credit ledger event measures confirmed credit revenue. Organization
 subscription payments use the access-request funnel above.
 
 Anonymous-to-signup attribution is supported when the same browser later signs
-in and the existing identity hook links it. Approval by email on another browser
-does not create a deterministic cross-device join. Referral source stays on the
+in and the existing identity hook links it, and on any device for an account
+opened by an access request (above). Referral source stays on the
 access request; do not send email or phone to analytics to bridge that gap.
 
 The first test call is measured in four separate steps, so an automatic
@@ -207,14 +268,21 @@ transcripts, recordings, credentials, tokens, full URLs. Enforced in code:
 - Per-event property allowlists on both sides; anything else is dropped before
   it is stored or sent. Strings that are not short codes are redacted.
 - URLs keep origin, a path whose personal/opaque segments are replaced, and only
-  `utm_*`/`ref`/click-id parameters (`sanitizeUrl`, also in the browser's
-  `before_send`); `$elements` chains are dropped.
+  `utm_*`/`ref`/click-id parameters (`sanitizeUrl`); `$elements` chains are
+  dropped. PostHog copies the page's address into many properties of its own
+  (`$session_entry_url`, `$prev_pageview_pathname`, the person's
+  `$initial_current_url`), so the browser's `before_send` sanitizes every
+  property named like an address, in the event and in what it sets on the
+  person, instead of a list of known ones.
 - Exceptions: message, nested causes and stack are redacted (quoted text,
   emails, digit runs ≥ 7, URLs beyond their host, known secret prefixes, long
   tokens, `key=value` with sensitive keys) and frame context lines and locals are
   removed (`scrubExceptionEvent`). Tests feed synthetic sensitive values
   (`sanitize.test.ts`, `product-analytics.service.spec.ts`).
-- `ip: false` and `disableGeoip` in both SDKs.
+- PostHog sees the address a request comes from, and no SDK option stops that
+  (`ip: false` has no effect). Keep **Discard client IP data** on in the project
+  settings: events are still placed by country, because that happens before the
+  address is discarded.
 
 ## Error tracking coverage
 
@@ -243,7 +311,9 @@ workspaces (a cohort maintained in PostHog).
 
 ### 1. Acquisition and first call
 
-- Funnel (persons): `$pageview` with `utm_source` set → `signup_completed` →
+- Acquisition (persons): the steps under "Acquisition funnel", 30-day window,
+  broken down by `acquisition_channel` or the person's initial referring domain.
+- Campaigns (persons): `$pageview` with `utm_source` set → `signup_completed` →
   `first_list_completed` → `human_call_connected` (`is_first_for_workspace`) →
   `credit_topup_confirmed` (`is_first_paid_topup = true`), 14-day window, broken
   down by `utm_source`. Report end to end, including people who never reached a

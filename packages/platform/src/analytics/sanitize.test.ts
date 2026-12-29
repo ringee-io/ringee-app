@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   BACKEND_ANALYTICS_FACTS,
+  accessRequestIdentity,
+  browserVisitorId,
+  isVisitorIdentity,
   technicalDistinctId,
   sizeBucket,
 } from "./event-contract";
@@ -251,6 +254,30 @@ describe("fact properties", () => {
     expect(
       sanitizePropertyValue(["2026-11-10-4155550100", "2026-11-10"]),
     ).toEqual(["2026-11-10"]);
+  });
+
+  it("tells a visitor from a user, a technical actor and anything a client makes up", () => {
+    const visitor = "01990000-1111-7222-8333-444444444444";
+    expect(browserVisitorId(visitor)).toBe(visitor);
+    // A Ringee id is version 4: nobody is named by sending one.
+    for (const other of [WORKSPACE_ID, "system:global", EMAIL, "", null, 7]) {
+      expect(browserVisitorId(other)).toBeNull();
+    }
+    expect(isVisitorIdentity(visitor)).toBe(true);
+    expect(isVisitorIdentity(accessRequestIdentity(WORKSPACE_ID))).toBe(true);
+    for (const known of [
+      WORKSPACE_ID,
+      "system:global",
+      `system:personal:${WORKSPACE_ID}`,
+    ]) {
+      expect(isVisitorIdentity(known)).toBe(false);
+    }
+    // Either kind reaches the provider as it is: a merge needs the exact id.
+    for (const id of [visitor, accessRequestIdentity(WORKSPACE_ID)]) {
+      expect(
+        sanitizeFactProperties("visitor_identified", { visitor_id: id }),
+      ).toEqual({ visitor_id: id });
+    }
   });
 
   it("names technical actors apart from people", () => {

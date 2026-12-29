@@ -13,6 +13,7 @@ import type {
   AnalyticsDeliveryResult,
   ProductAnalyticsProvider,
 } from "@ringee/platform";
+import { accessRequestIdentity } from "@ringee/platform";
 import {
   ProductAnalyticsService,
   analyticsEventUuid,
@@ -32,6 +33,8 @@ const ORG = {
   userId: "22222222-2222-4222-8222-222222222222",
   organizationId: "33333333-3333-4333-8333-333333333333",
 };
+/** As the browser's SDK names somebody who has not signed in. */
+const VISITOR = "01990000-1111-7222-8333-444444444444";
 
 function build(
   options: {
@@ -78,6 +81,12 @@ function build(
       marks.push({ kind: "failed", ids, ...input });
       return ids.length;
     },
+    markSkipped: async (ids: string[]) => {
+      if (ids.length) marks.push({ kind: "skipped", ids });
+      return ids.length;
+    },
+    callsById: async () => [],
+    distinctIdsByEventKey: async () => new Map(),
     skipDue: async () => 7,
     pruneSettled: async () => 0,
     hadEarlierConnectedCall: async () => options.earlierConnected ?? false,
@@ -209,6 +218,21 @@ describe("ProductAnalyticsService — producers", () => {
     );
     assert.equal(recorded[0]!.properties.is_first_for_workspace, true);
     assert.equal(recorded[0]!.properties.duration_bucket, "30s-2m");
+  });
+
+  it("keeps a connected call back until its outcome had time to be saved", async () => {
+    const { service, recorded } = build();
+    const before = Date.now();
+    await service.callEnded(call());
+    const waits = recorded[0]!.nextAttemptAt.getTime() - before;
+    assert.ok(waits >= 30 * 60_000 && waits < 31 * 60_000);
+    // The time of the call itself stays.
+    assert.equal(
+      recorded[0]!.occurredAt.toISOString(),
+      "2026-11-11T10:00:00.000Z",
+    );
+    await service.outcomeRecorded(PERSONAL, call({ outcome: "sale" }), null);
+    assert.equal(recorded[1]!.nextAttemptAt, undefined);
   });
 
   it("records AI activation with a technical identity and a stable replay key", async () => {
@@ -416,7 +440,7 @@ describe("ProductAnalyticsService — access acquisition", () => {
           upTo: Date,
         ) =>
           at < accountCreatedAt && accountCreatedAt <= upTo
-            ? [{ id: requestId, accountCreatedAt }]
+            ? [{ id: requestId, accountCreatedAt, userId: null }]
             : [],
         recordMany: async (rows: Row[]) => {
           if (failOnce && rows[0]?.event === "access_request_submitted") {
@@ -448,7 +472,107 @@ describe("ProductAnalyticsService — access acquisition", () => {
     );
   });
 
-  it("links payments to the approved request and keys retries by invoice", async () => {
+  it("files a request under the visitor who sent it", async () => {
+    const { service, recorded } = build();
+    const request = {
+      id: requestId,
+      createdAt: occurredAt,
+      landingPath: "/pricing",
+      acquisitionChannel: "organic_search",
+      // The rest of the row, contact details included, stays here.
+      email: "valeria@example.test",
+    };
+    await service.accessRequestSubmitted(request, VISITOR);
+    assert.equal(
+      recorded[0]!.eventKey,
+      `access_request_submitted:${requestId}`,
+    );
+    assert.equal(recorded[0]!.distinctId, VISITOR);
+    assert.equal(recorded[0]!.properties.actor_type, "human");
+    assert.equal(recorded[0]!.properties.landing_path, "/pricing");
+    assert.doesNotMatch(JSON.stringify(recorded[0]), /example\.test/);
+
+    // No id, or one that is not a visitor's: the request stands for them.
+    for (const sent of [undefined, "", "system:global", PERSONAL.userId]) {
+      recorded.length = 0;
+      await service.accessRequestSubmitted(request, sent);
+      assert.equal(recorded[0]!.distinctId, accessRequestIdentity(requestId));
+    }
+  });
+
+  /** One tick over an approved request and the user row of its account. */
+  async function projectApproval(submittedAs: string | null, userId: string) {
+    const cursors = new Map<string, ProductAnalyticsCursorPosition>();
+    const none = async () => [];
+    const { service, recorded } = build({
+      repo: {
+        getCursor: async (source: string) =>
+          cursors.get(source) ?? { at: new Date(0), id: null },
+        saveCursor: async (
+          source: string,
+          cursor: ProductAnalyticsCursorPosition,
+        ) => {
+          cursors.set(source, cursor);
+        },
+        organizationsAfter: none,
+        topupsAfter: none,
+        grantsAfter: none,
+        meetingActionsAfter: none,
+        remindersPlannedAfter: none,
+        objectiveEventsAfter: none,
+        linesAcquiredAfter: none,
+        submittedAccessRequestsAfter: none,
+        distinctIdsByEventKey: async (keys: string[]) =>
+          new Map(
+            submittedAs === null ? [] : keys.map((key) => [key, submittedAs]),
+          ),
+        usersAfter: async ({ at }: ProductAnalyticsCursorPosition) =>
+          at < occurredAt
+            ? [
+                {
+                  id: userId,
+                  createdAt: occurredAt,
+                  accessRequestId: requestId,
+                },
+              ]
+            : [],
+        approvedAccessRequestsAfter: async ({
+          at,
+        }: ProductAnalyticsCursorPosition) =>
+          at < occurredAt
+            ? [{ id: requestId, accountCreatedAt: occurredAt, userId }]
+            : [],
+      },
+    });
+    await service.project(new Date(occurredAt.getTime() + 60_000));
+    return (event: string) => recorded.filter((row) => row.event === event);
+  }
+
+  it("continues the visit in the account the request opened", async () => {
+    const facts = await projectApproval(VISITOR, ORG.userId);
+    assert.equal(facts("access_request_approved")[0]!.distinctId, VISITOR);
+    assert.equal(facts("signup_completed")[0]!.distinctId, ORG.userId);
+    // Found from the user and from the request, and one fact all the same.
+    const links = facts("visitor_identified");
+    assert.ok(links.length > 1);
+    assert.equal(new Set(links.map((row) => row.id)).size, 1);
+    assert.equal(links[0]!.distinctId, ORG.userId);
+    assert.equal(links[0]!.properties.visitor_id, VISITOR);
+  });
+
+  it("never merges an identity that is not a visitor's into the account", async () => {
+    // How submissions were recorded before they had a visitor, and a person.
+    for (const recordedAs of ["system:global", PERSONAL.userId, null]) {
+      const facts = await projectApproval(recordedAs, ORG.userId);
+      const own = accessRequestIdentity(requestId);
+      assert.equal(facts("access_request_approved")[0]!.distinctId, own);
+      for (const link of facts("visitor_identified")) {
+        assert.equal(link.properties.visitor_id, own);
+      }
+    }
+  });
+
+  it("files a payment under its payer, with the request that brought them", async () => {
     const { service, recorded } = build({
       repo: {
         approvedAccessRequestForUser: async (id: string) =>
@@ -467,13 +591,17 @@ describe("ProductAnalyticsService — access acquisition", () => {
     );
     await service.recordOrganizationSubscriptionPaid(
       "invoice-2",
-      "another-user",
+      ORG.userId,
       occurredAt,
     );
-    assert.equal(recorded.length, 2);
-    assert.equal(recorded[0]?.id, recorded[1]?.id);
-    assert.equal(recorded[0]?.properties.access_request_id, requestId);
-    assert.equal(recorded[0]?.properties.invoice_id, undefined);
+    const [paid, retried, invited] = recorded;
+    assert.equal(paid?.id, retried?.id);
+    assert.equal(paid?.distinctId, PERSONAL.userId);
+    assert.equal(paid?.properties.access_request_id, requestId);
+    assert.equal(paid?.properties.invoice_id, undefined);
+    // Somebody who never asked for access pays all the same.
+    assert.equal(invited?.distinctId, ORG.userId);
+    assert.equal("access_request_id" in invited!.properties, false);
   });
 
   it("lets the webhook retry payer lookup and outbox errors", async () => {
@@ -523,6 +651,66 @@ describe("ProductAnalyticsService — delivery", () => {
       "2026-11-11T09:00:00.000Z",
     );
     assert.equal(marks[0]!.kind, "sent");
+  });
+
+  /** A connected-call fact as `callEnded` left it, once its wait is over. */
+  const connected = (id: string) => ({
+    ...due[0]!,
+    id: analyticsEventUuid(`human_call_connected:${id}`),
+    event: "human_call_connected",
+    eventKey: `human_call_connected:${id}`,
+    properties: { is_first_for_workspace: true, duration_bucket: "unknown" },
+  });
+
+  it("leaves out a call marked as reaching nobody after it ended", async () => {
+    const claimed = ["voicemail", "no_answer", "sale", "none", "gone"].map(
+      (id) => connected(id),
+    );
+    const { service, batches, marks } = build({
+      claimed: [...due, ...claimed],
+      earlierConnected: true,
+      repo: {
+        callsById: async (ids: string[]) => {
+          assert.equal(ids.length, claimed.length);
+          return [
+            call({ id: "voicemail", outcome: "voicemail" }),
+            call({ id: "no_answer", outcome: "no_answer" }),
+            call({ id: "sale", outcome: "sale" }),
+            call({ id: "none", outcome: null }),
+          ];
+        },
+      },
+    });
+    const result = await service.drain();
+    assert.deepEqual(
+      batches[0]!.map((event) => event.uuid),
+      [due[0], claimed[2], claimed[3], claimed[4]].map((row) => row!.id),
+    );
+    assert.deepEqual(marks[0], {
+      kind: "skipped",
+      ids: [claimed[0]!.id, claimed[1]!.id],
+    });
+    assert.equal(result.sent, 4);
+    assert.equal(result.skipped, 2);
+    // Described as the call is now, not as it was when it ended...
+    assert.equal(batches[0]![1]!.properties.is_first_for_workspace, false);
+    assert.equal(batches[0]![1]!.properties.duration_bucket, "30s-2m");
+    // ...unless there is no call left to look at.
+    assert.deepEqual(batches[0]![3]!.properties, claimed[4]!.properties);
+  });
+
+  it("sends nothing when every claimed call was overruled", async () => {
+    const { service, batches, marks } = build({
+      claimed: [connected("voicemail")],
+      repo: {
+        callsById: async () => [
+          call({ id: "voicemail", outcome: "voicemail" }),
+        ],
+      },
+    });
+    assert.equal((await service.drain()).skipped, 1);
+    assert.equal(batches.length, 0);
+    assert.equal(marks.length, 1);
   });
 
   it("backs off on a retryable failure and never blocks the caller", async () => {

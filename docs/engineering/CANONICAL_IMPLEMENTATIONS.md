@@ -198,7 +198,8 @@ or second balance mutation path. Coverage limits are documented in
 | Backend facts and delivery   | `ProductAnalyticsService` (`services/analytics/`) + schedule `ringee.product-analytics-drain` |
 | Server exception capture     | `captureJourneyException` → `ProductAnalyticsService.captureException`                        |
 | Browser events               | `useAnalytics` (`frontend-shared/hooks/use.analytics.ts`) → `lib/analytics/posthog.ts`        |
-| Browser identity / pageviews | `useAnalyticsIdentity`; `PostHogPageviews` (root layout)                                      |
+| Browser identity / pageviews | `useAnalyticsIdentity`, `AnalyticsSignOut`; `PostHogPageviews` (root layout)                  |
+| Which pages are measured     | `frontend-shared/lib/analytics/pages.ts`                                                      |
 
 See [ANALYTICS.md](ANALYTICS.md).
 
