@@ -51,8 +51,9 @@
         "newUpdate": "Novo anúncio de produto",
         "title": "Novidade na barra lateral",
         "useCallSharingExample": "Usar o exemplo de compartilhar chamadas",
-        "appLink": "Link no Ringee (opcional)",
-        "invalidAppLink": "Insira um caminho do Ringee como /dashboard/activities.",
+        "link": "Link (opcional)",
+        "linkPlaceholder": "https://… ou /dashboard/activities",
+        "invalidLink": "Insira um link que comece com https:// ou um caminho do Ringee como /dashboard/activities.",
         "linkLabel": "Texto do link",
         "videoLink": "Link do YouTube (opcional)",
         "invalidVideoLink": "Insira um link válido para um vídeo do YouTube."

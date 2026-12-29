@@ -51,8 +51,9 @@
         "newUpdate": "Nieuwe productupdate",
         "title": "Update in de zijbalk",
         "useCallSharingExample": "Gebruik het voorbeeld voor gesprekken delen",
-        "appLink": "Link in Ringee (optioneel)",
-        "invalidAppLink": "Voer een Ringee-pad in, zoals /dashboard/activities.",
+        "link": "Link (optioneel)",
+        "linkPlaceholder": "https://… of /dashboard/activities",
+        "invalidLink": "Voer een link in die begint met https:// of een Ringee-pad zoals /dashboard/activities.",
         "linkLabel": "Linktekst",
         "videoLink": "YouTube-link (optioneel)",
         "invalidVideoLink": "Voer een geldige link naar een YouTube-video in."

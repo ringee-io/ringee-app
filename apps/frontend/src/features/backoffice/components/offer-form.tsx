@@ -494,11 +494,11 @@ export function OfferForm({
           {isSidebar && (
             <div className='grid gap-4 sm:grid-cols-2'>
               <div className='grid content-start gap-1.5'>
-                <Label htmlFor='offer-update-link'>{t('admin.appLink')}</Label>
+                <Label htmlFor='offer-update-link'>{t('admin.link')}</Label>
                 <Input
                   id='offer-update-link'
                   value={link}
-                  placeholder='/dashboard/activities'
+                  placeholder={t('admin.linkPlaceholder')}
                   disabled={!!jsonErrors.actionConfig}
                   aria-invalid={invalidLink}
                   aria-describedby={
@@ -513,7 +513,7 @@ export function OfferForm({
                     id='offer-update-link-error'
                     className='text-destructive text-xs'
                   >
-                    {t('admin.invalidAppLink')}
+                    {t('admin.invalidLink')}
                   </p>
                 )}
               </div>

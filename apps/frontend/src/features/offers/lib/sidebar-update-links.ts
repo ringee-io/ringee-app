@@ -6,13 +6,22 @@ const YOUTUBE_HOSTS = [
   'www.youtube-nocookie.com'
 ];
 
+/**
+ * Where an update sends people: a path inside Ringee, or a full `http(s)` link
+ * to another site. Anything else (`javascript:`, `//host`, `site.com` without
+ * its scheme) is `null` and never reaches an `href`.
+ */
 export function sidebarUpdateHref(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const path = value.trim();
-  if (!path.startsWith('/') || path.startsWith('//')) return null;
+  const link = value.trim();
+  const external = /^https?:\/\//i.test(link);
+  if (!external && (!link.startsWith('/') || link.startsWith('//'))) {
+    return null;
+  }
 
   try {
-    const url = new URL(path, UPDATE_ORIGIN);
+    const url = new URL(link, UPDATE_ORIGIN);
+    if (external) return url.href;
     if (url.origin !== UPDATE_ORIGIN || url.pathname.startsWith('//')) {
       return null;
     }
