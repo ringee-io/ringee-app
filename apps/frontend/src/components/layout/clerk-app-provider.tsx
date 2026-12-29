@@ -4,6 +4,7 @@ import { ui } from '@clerk/ui';
 import { dark } from '@clerk/ui/themes';
 import { useTheme } from 'next-themes';
 import React from 'react';
+import { AnalyticsSignOut } from '@/components/analytics/analytics-sign-out';
 
 /**
  * Client-side Clerk provider, scoped to the authenticated route groups
@@ -29,6 +30,7 @@ export default function ClerkAppProvider({
         theme: resolvedTheme === 'dark' ? dark : undefined
       }}
     >
+      <AnalyticsSignOut />
       {children}
     </ClerkProvider>
   );

@@ -7,9 +7,11 @@ import {
   CLIENT_ENVELOPE,
   type ClientAnalyticsEvent,
 } from "./events";
+import { isMeasuredPage, isWorkspacePage } from "./pages";
 import {
   redactText,
   sanitizeFrameUrl,
+  sanitizePath,
   sanitizeStackFrame,
   sanitizeUrl,
   sanitizeValue,
@@ -22,8 +24,12 @@ import {
  *   personal or management key ever reaches the browser.
  * - One identity with the backend: the internal user id, and the effective
  *   workspace as the `workspace` group — both from `GET /analytics/identity`.
- *   It lives in the page that applied it: one PostHog restored from an
- *   earlier page is dropped when the SDK loads (`ensureAnalytics`).
+ *   The person stays identified in this browser until they sign out or
+ *   somebody else signs in. Never drop them because a page loaded: `reset`
+ *   ends the session too, and each reload then counts as another visit.
+ * - The workspace is the page's own, not the one PostHog kept from an earlier
+ *   page or another tab (`scrubEvent`). A dashboard page learns it from the
+ *   API a moment after it loads, and what it captures until then waits.
  * - No autocapture, no session replay, no surveys, no flags, no automatic
  *   exception capture (Sentry owns uncaught errors in the browser): every
  *   event is an allowlisted one, and `before_send` sanitizes URLs once more.
@@ -50,16 +56,28 @@ export const ANALYTICS_WORKSPACE_GROUP = "workspace";
 export interface AnalyticsIdentity {
   distinctId: string;
   workspace: { key: string; type: "personal" | "organization" };
+  /** Ringee's own staff: left out of the numbers by PostHog's test filter. */
+  internal?: boolean;
+}
+
+/**
+ * How long a dashboard page's events wait for its workspace: all but one load
+ * in a hundred know it by then (1.3 s at the median, December 2026).
+ */
+const IDENTITY_WAIT_MS = 10_000;
+
+interface HeldEvent {
+  event: string;
+  properties: Record<string, unknown>;
+  at: Date;
 }
 
 let started = false;
-/**
- * The person and the workspace applied now. The workspace is dropped on its
- * own while the person switches workspace, so no event carries the one being
- * left before the next identity arrives.
- */
-let person: string | null = null;
+/** The workspace on screen; null outside the dashboard and until it is known. */
 let workspace: AnalyticsIdentity["workspace"] | null = null;
+/** What is waiting for the workspace; null when nothing has to. */
+let held: HeldEvent[] | null = null;
+let heldUntil: ReturnType<typeof setTimeout> | undefined;
 
 /** The envelope every event carries, as super properties. */
 function registerEnvelope(): void {
@@ -77,6 +95,41 @@ function resetPerson(): void {
   registerEnvelope();
 }
 
+/** Who this browser is identified as, on this page or an earlier one. */
+function identifiedPerson(): string | null {
+  return posthog.get_property("$user_state") === "identified"
+    ? posthog.get_distinct_id()
+    : null;
+}
+
+/** Captures an event, or keeps it until the page knows its workspace. */
+function emit(
+  event: string,
+  properties: Record<string, unknown>,
+  at?: Date,
+): void {
+  if (held) held.push({ event, properties, at: at ?? new Date() });
+  else posthog.capture(event, properties, at && { timestamp: at });
+}
+
+/** Sends what was waiting, each event at the time it happened. */
+function releaseHeld(leaving = false): void {
+  const events = held ?? [];
+  held = null;
+  clearTimeout(heldUntil);
+  try {
+    for (const { event, properties, at } of events) {
+      posthog.capture(event, properties, {
+        timestamp: at,
+        // A page being closed only delivers beacons.
+        ...(leaving && { transport: "sendBeacon" as const }),
+      });
+    }
+  } catch {
+    // Ignore: analytics is optional.
+  }
+}
+
 export function analyticsEnabled(): boolean {
   return typeof window !== "undefined" && Boolean(KEY);
 }
@@ -87,6 +140,8 @@ export function ensureAnalytics(): boolean {
   if (started) return true;
   started = true;
   try {
+    // Ahead of PostHog's own listener, which closes the page's last view.
+    window.addEventListener("pagehide", () => releaseHeld(true));
     posthog.init(KEY!, {
       api_host: HOST,
       // Pageviews are captured explicitly (PostHogPageviews), leaves too.
@@ -110,15 +165,8 @@ export function ensureAnalytics(): boolean {
       mask_all_text: true,
       mask_all_element_attributes: true,
       mask_personal_data_properties: true,
-      ip: false,
       before_send: scrubEvent,
     });
-    // A page starts without an identity: the person PostHog kept from an
-    // earlier page may have signed out since — outside the dashboard, or by
-    // the session expiring — and their workspace need not be this page's.
-    // The dashboard names the current one again (`useAnalyticsIdentity`);
-    // until it does, and if it cannot, events are anonymous.
-    if (posthog.get_property("$user_state") === "identified") posthog.reset();
     registerEnvelope();
   } catch {
     // Telemetry never breaks the page.
@@ -127,63 +175,76 @@ export function ensureAnalytics(): boolean {
 }
 
 /**
+ * The dashboard is asking whose page this is: from here on its events wait
+ * for the answer, and go out without a workspace if none comes in time.
+ */
+export function awaitAnalyticsIdentity(): void {
+  if (!ensureAnalytics()) return;
+  workspace = null;
+  if (held) return;
+  held = [];
+  heldUntil = setTimeout(releaseHeld, IDENTITY_WAIT_MS);
+}
+
+/**
  * Applies the identity the server derived: the same human id the backend
- * facts carry, and the effective workspace group. A different person on the
- * same browser resets the previous identity first.
+ * facts carry, and the effective workspace group.
  */
 export function applyAnalyticsIdentity(next: AnalyticsIdentity): void {
   if (!ensureAnalytics()) return;
   try {
-    const anotherPerson = person !== next.distinctId;
-    if (person && anotherPerson) resetPerson();
-    if (anotherPerson) posthog.identify(next.distinctId);
-    // A new person is grouped even in the same workspace: reset dropped it.
-    if (anotherPerson || workspace?.key !== next.workspace.key) {
+    const known = identifiedPerson();
+    if (known !== next.distinctId) {
+      // Identifying over somebody else would continue their session.
+      if (known) resetPerson();
+      posthog.identify(next.distinctId);
+    }
+    if (next.internal) posthog.setInternalOrTestUser();
+    // Announced once per browser; each event names it on its own.
+    if (posthog.getGroups()[ANALYTICS_WORKSPACE_GROUP] !== next.workspace.key) {
       posthog.group(ANALYTICS_WORKSPACE_GROUP, next.workspace.key, {
         workspace_type: next.workspace.type,
       });
     }
-    person = next.distinctId;
     workspace = next.workspace;
+    releaseHeld();
   } catch {
     // Ignore: analytics is optional.
   }
 }
 
 /**
- * Sign-out, another person, or the dashboard closing: the next events on
- * this browser are anonymous.
+ * Nobody is signed in: whoever this browser was identified as is not the
+ * author of what comes next. Does nothing for a visitor.
  */
 export function clearAnalyticsIdentity(): void {
-  if (!person && !workspace) return;
-  person = null;
-  workspace = null;
-  if (!started) return;
+  if (!ensureAnalytics()) return;
+  clearAnalyticsWorkspace();
   try {
-    resetPerson();
+    if (identifiedPerson()) resetPerson();
   } catch {
     // Ignore.
   }
+}
+
+/** The dashboard closed: the pages outside it belong to no workspace. */
+export function clearAnalyticsWorkspace(): void {
+  workspace = null;
+  releaseHeld();
 }
 
 /**
- * The same person switching workspace: they stay identified (no reset, which
- * would split their session), but events carry no workspace until the next
- * identity names the new one.
+ * The visitor this browser reports as, for a request the server records on
+ * their behalf. Undefined once somebody is identified here: what a new request
+ * leads to must not be taken for theirs.
  */
-export function clearAnalyticsWorkspace(): void {
-  if (!workspace) return;
-  workspace = null;
-  if (!started) return;
+export function analyticsVisitorId(): string | undefined {
+  if (!ensureAnalytics()) return undefined;
   try {
-    posthog.resetGroups();
+    return identifiedPerson() ? undefined : posthog.get_distinct_id();
   } catch {
-    // Ignore.
+    return undefined;
   }
-}
-
-export function currentAnalyticsIdentity(): AnalyticsIdentity | null {
-  return person && workspace ? { distinctId: person, workspace } : null;
 }
 
 /** One allowlisted interaction or exposure, with its workspace. */
@@ -203,29 +264,22 @@ export function captureClientEvent(
       const sanitized = sanitizeValue(value);
       if (sanitized !== undefined) clean[key] = sanitized;
     }
-    if (workspace) {
-      clean.workspace_key = workspace.key;
-      clean.workspace_type = workspace.type;
-    }
-    posthog.capture(event, clean);
+    emit(event, clean);
   } catch {
     // Ignore.
   }
 }
 
-/** A page view with a sanitized URL; called by `PostHogPageviews` only. */
-export function capturePageview(): void {
+/**
+ * A page view, with the address and time it had: the SDK may have loaded after
+ * the visitor moved on. Called by `PostHogPageviews` only.
+ */
+export function capturePageview(view: { url: string; at: Date }): void {
   if (!ensureAnalytics()) return;
   try {
-    posthog.capture("$pageview", {
-      $current_url: sanitizeUrl(window.location.href),
-      ...(workspace
-        ? {
-            workspace_key: workspace.key,
-            workspace_type: workspace.type,
-          }
-        : {}),
-    });
+    const { pathname } = new URL(view.url);
+    if (isWorkspacePage(pathname) && !workspace) awaitAnalyticsIdentity();
+    emit("$pageview", { $current_url: view.url, $pathname: pathname }, view.at);
   } catch {
     // Ignore.
   }
@@ -283,12 +337,6 @@ export function captureClientException(
       journey_step: bounded(context.journeyStep),
       severity: context.severity ?? "error",
       error_code: bounded(context.errorCode ?? normalizeCode(error)),
-      ...(workspace
-        ? {
-            workspace_key: workspace.key,
-            workspace_type: workspace.type,
-          }
-        : {}),
       ...correlation,
     });
   } catch {
@@ -318,29 +366,28 @@ function normalizeCode(error: unknown): string {
   return "unknown";
 }
 
-/** The last pass over every outgoing event: URLs and exception messages. */
+/**
+ * The last pass over every outgoing event, PostHog's own included: the pages
+ * nobody measures, addresses, exception messages and the workspace.
+ */
 function scrubEvent(event: CaptureResult | null): CaptureResult | null {
   if (!event) return event;
-  const properties = { ...(event.properties ?? {}) } as Record<string, unknown>;
-  for (const key of [
-    "$current_url",
-    "$referrer",
-    "$initial_referrer",
-    "$initial_current_url",
-    "$prev_pageview_pathname",
-  ]) {
-    const value = properties[key];
-    if (typeof value === "string" && value.startsWith("http")) {
-      properties[key] = sanitizeUrl(value);
+  if (!isMeasuredPage(window.location.pathname)) return null;
+  const properties: Record<string, unknown> = scrubAddresses(event.properties);
+  for (const key of ["$set", "$set_once"]) {
+    if (properties[key]) {
+      properties[key] = scrubAddresses(
+        properties[key] as Record<string, unknown>,
+      );
     }
   }
-  if (typeof properties.$pathname === "string") {
-    try {
-      properties.$pathname = new URL(
-        sanitizeUrl(`https://x${properties.$pathname}`),
-      ).pathname;
-    } catch {
-      properties.$pathname = "[path]";
+  // `$groupidentify` announces a group; any other event happens in one.
+  if (event.event !== "$groupidentify") {
+    delete properties.$groups;
+    if (workspace) {
+      properties.workspace_key = workspace.key;
+      properties.workspace_type = workspace.type;
+      properties.$groups = { [ANALYTICS_WORKSPACE_GROUP]: workspace.key };
     }
   }
   const list = properties.$exception_list;
@@ -362,7 +409,32 @@ function scrubEvent(event: CaptureResult | null): CaptureResult | null {
   // Snapshot of the DOM, chain of elements: never needed, never sent.
   delete properties.$elements;
   delete properties.$elements_chain;
-  return { ...event, properties } as CaptureResult;
+  return {
+    ...event,
+    properties,
+    ...(event.$set && { $set: scrubAddresses(event.$set) }),
+    ...(event.$set_once && { $set_once: scrubAddresses(event.$set_once) }),
+  } as CaptureResult;
+}
+
+/**
+ * A copy with every address sanitized. PostHog repeats the page's under many
+ * names (`$session_entry_url`, `$prev_pageview_pathname`, the person's
+ * `$initial_current_url`), so they are told by how the names end.
+ */
+function scrubAddresses(
+  properties: Record<string, unknown>,
+): Record<string, unknown> {
+  const clean = { ...properties };
+  for (const [key, value] of Object.entries(clean)) {
+    if (typeof value !== "string") continue;
+    if (/pathname$/i.test(key)) clean[key] = sanitizePath(value);
+    // A referrer may be `$direct`, or an app without a web address.
+    else if (/(?:url|referrer)$/i.test(key) && value.startsWith("http")) {
+      clean[key] = sanitizeUrl(value);
+    }
+  }
+  return clean;
 }
 
 /**

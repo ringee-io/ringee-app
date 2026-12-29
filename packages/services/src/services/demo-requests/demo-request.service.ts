@@ -51,6 +51,8 @@ export interface CreateDemoRequestInput {
   country?: string | null;
   landingPath?: string | null;
   acquisitionChannel?: string | null;
+  /** The browser's anonymous analytics id: whose visit this request continues. */
+  visitorId?: unknown;
   /** Honeypot — hidden on the form, so a value means a bot submitted it. */
   fax?: string | null;
 }
@@ -124,6 +126,7 @@ export class DemoRequestService {
       );
     if (!created) return this.answerRepeat(recent[0]);
 
+    void this.analytics.accessRequestSubmitted(created, input.visitorId);
     // Not waited for: the answer does not depend on it, and it may stall.
     void this.scheduleRevisit(created.id);
     const { request, progress } = await this.reviewNow(

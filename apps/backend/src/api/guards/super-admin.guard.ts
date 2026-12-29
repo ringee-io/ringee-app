@@ -50,6 +50,23 @@ export async function resolveSuperAdmin(clerkUserId: string): Promise<boolean> {
   }
 }
 
+/** A user as `@CurrentUser()` loads them: from Clerk, with their emails. */
+export interface UserWithEmails {
+  emails?: ReadonlyArray<{ email: string; status: string }>;
+}
+
+/**
+ * The same question for a user already loaded, without asking Clerk again. For
+ * labelling only: a route is guarded by `SuperAdminGuard`.
+ */
+export function isSuperAdminUser(user: UserWithEmails): boolean {
+  const allowlist = getSuperAdminEmails();
+  return (user.emails ?? []).some(
+    ({ email, status }) =>
+      status === "verified" && allowlist.includes(email.toLowerCase()),
+  );
+}
+
 /**
  * Route guard for the backoffice (super admin) area. Runs after the global
  * `ClerkAuthGuard` (which populates `request.clerkUserId`). Resolves the Clerk

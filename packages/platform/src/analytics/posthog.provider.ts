@@ -8,6 +8,7 @@ import {
   type ExceptionTelemetryContext,
   type ProductAnalyticsProvider,
 } from "./product-analytics.provider";
+import { isVisitorIdentity } from "./event-contract";
 import { scrubExceptionEvent } from "./exception-scrub";
 
 const BATCH_TIMEOUT_MS = 10_000;
@@ -55,13 +56,7 @@ export class PostHogProductAnalyticsProvider
     const body = JSON.stringify({
       api_key: this.config.token,
       historical_migration: false,
-      batch: events.map((event) => ({
-        event: event.event,
-        distinct_id: event.distinctId,
-        uuid: event.uuid,
-        timestamp: event.timestamp.toISOString(),
-        properties: { ...event.properties, $lib: "ringee-backend" },
-      })),
+      batch: events.map(toCapture),
     });
     if (body.length > MAX_BATCH_BYTES) {
       return { ok: false, retryable: false, code: "batch_too_large" };
@@ -132,6 +127,34 @@ export class PostHogProductAnalyticsProvider
     }
     return this.client;
   }
+}
+
+/** One fact as PostHog's capture endpoint takes it. */
+function toCapture(fact: AnalyticsWireEvent) {
+  const { visitor_id: visitorId, ...properties } = fact.properties;
+  const merges = fact.event === "visitor_identified";
+  return {
+    event: merges ? "$create_alias" : fact.event,
+    distinct_id: fact.distinctId,
+    uuid: fact.uuid,
+    timestamp: fact.timestamp.toISOString(),
+    properties: {
+      ...properties,
+      ...(merges
+        ? // PostHog leaves both persons as they are when the visitor already
+          // became somebody else, so this never joins two accounts.
+          { distinct_id: fact.distinctId, alias: visitorId }
+        : // A visitor is not a person yet, here as in the browser. Never on a
+          // merge: PostHog drops one that comes without person processing.
+          isVisitorIdentity(fact.distinctId) && {
+            $process_person_profile: false,
+          }),
+      $lib: "ringee-backend",
+      // The request comes from Ringee's servers: located by its address, every
+      // fact would happen in the data center and move its person there.
+      $geoip_disable: true,
+    },
+  };
 }
 
 /**

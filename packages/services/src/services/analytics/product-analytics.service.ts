@@ -9,11 +9,14 @@ import { createHash, randomUUID } from "crypto";
 import { apiConfiguration } from "@ringee/configuration";
 import {
   FollowUpActivationRepository,
+  Prisma,
   ProductAnalyticsRepository,
   isAnsweredCall,
   type Call,
+  type ConnectedCallEvidence,
   type NewProductAnalyticsEvent,
   type ProductAnalyticsCursorPosition,
+  type ProductAnalyticsEvent,
 } from "@ringee/database";
 import {
   ANALYTICS_WORKSPACE_GROUP,
@@ -21,7 +24,10 @@ import {
   CHECKOUT_ENTRY_POINTS,
   PRODUCT_ANALYTICS_PROVIDER,
   PRODUCT_ANALYTICS_SCHEMA_VERSION,
+  accessRequestIdentity,
+  browserVisitorId,
   durationBucket,
+  isVisitorIdentity,
   normalizeErrorCode,
   sanitizeFactProperties,
   sanitizePropertyValue,
@@ -53,9 +59,24 @@ export interface ProductAnalyticsFact {
   workspace: OwnershipContext | null;
   /** The human who acted, when the actor is human. */
   humanUserId?: string | null;
+  /**
+   * The visitor it belongs to, while there is no user yet: the id their
+   * browser reports with, or their access request's own identity.
+   */
+  visitorId?: string;
   /** Overrides the fact's default actor (e.g. an auto-reload is `system`). */
   actor?: AnalyticsActorType;
   properties?: Record<string, unknown>;
+  /** Not delivered before this: what it says can still turn out otherwise. */
+  notBefore?: Date;
+}
+
+/** An access request, as far as acquisition is concerned. */
+export interface AccessRequestSubmission {
+  id: string;
+  createdAt: Date;
+  landingPath: string | null;
+  acquisitionChannel: string | null;
 }
 
 /** Where an exception happened, in bounded vocabulary (Stage 4B §10). */
@@ -86,6 +107,12 @@ const PROJECTION_LAG_MS = 30_000;
  */
 const LOOKBACK_MS = 15 * 60_000;
 const RETENTION_MS = 30 * 24 * 60 * 60_000;
+/**
+ * How long a finished call waits before it counts as connected. A mailbox
+ * picks up like a person does, and only the outcome saved after hanging up
+ * tells them apart: 98% of the voicemails are marked within this long.
+ */
+const CALL_SETTLE_MS = 30 * 60_000;
 
 type ProjectionSource =
   | "signups"
@@ -187,7 +214,11 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Persist before acknowledging the signed payment delivery so failures replay. */
+  /**
+   * Whoever paid for the plan, with the access request that brought them when
+   * there was one. Persisted before the signed payment delivery is
+   * acknowledged, so failures replay.
+   */
   async recordOrganizationSubscriptionPaid(
     invoiceId: string,
     userId: string,
@@ -198,14 +229,14 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
       userId,
       occurredAt,
     );
-    if (!request) return;
     await this.repo.recordMany([
       this.toRow({
         event: "organization_subscription_paid",
         key: invoiceId,
         occurredAt,
         workspace: null,
-        properties: { access_request_id: request.id },
+        humanUserId: userId,
+        properties: { access_request_id: request?.id },
       }),
     ]);
   }
@@ -218,20 +249,24 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
     const eventKey = `${fact.event}:${fact.key}`;
     const id = analyticsEventUuid(eventKey);
     const distinctId =
-      actor === "human" && fact.humanUserId
+      fact.visitorId ??
+      (actor === "human" && fact.humanUserId
         ? fact.humanUserId
         : workspaceKey
           ? technicalDistinctId(
               actor === "human" ? "system" : actor,
               workspaceKey,
             )
-          : technicalDistinctId("system", "global");
+          : technicalDistinctId("system", "global"));
     const envelope: Record<string, unknown> = {
       schema_version: PRODUCT_ANALYTICS_SCHEMA_VERSION,
       event_id: id,
       occurred_at: fact.occurredAt.toISOString(),
       // A human fact without a known human is reported as the system's.
-      actor_type: actor === "human" && !fact.humanUserId ? "system" : actor,
+      actor_type:
+        actor === "human" && !fact.humanUserId && !fact.visitorId
+          ? "system"
+          : actor,
       environment: apiConfiguration.RINGEE_ENVIRONMENT,
       release_version: apiConfiguration.RINGEE_RELEASE,
       ...(fact.workspace
@@ -261,6 +296,7 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
       occurredAt: fact.occurredAt,
       properties,
       workspaceKey,
+      ...(fact.notBefore ? { nextAttemptAt: fact.notBefore } : {}),
     };
   }
 
@@ -285,51 +321,66 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
   // failures and do nothing while analytics is off.
 
   /**
-   * A call that ended connected (CALL-012), once per call, with whether it is
-   * the workspace's first for that operator. AI calls have their own fact and
-   * technical identity; they are never human activity. A greeting recorded
-   * as voicemail only later still counts here; the outcome fact carries the
-   * corrected `conversation`.
+   * A call that ended connected (CALL-012), once per call. It waits
+   * `CALL_SETTLE_MS` for the outcome, and `drain` judges it again before it
+   * leaves: marked as a voicemail in the meantime, it never counts.
    */
   async callEnded(call: Call): Promise<void> {
     if (!this.provider.enabled) return;
     try {
-      if (!call.answeredAt || !isAnsweredCall(call)) return;
-      const workspace = workspaceOfCall(call);
-      if (!workspace) return;
-      const isAi = call.source === AI_VOICE_AGENT_CALL_SOURCE;
-      const earlier = await this.repo.hadEarlierConnectedCall(
-        {
-          id: call.id,
-          userId: call.userId,
-          organizationId: call.organizationId,
-          answeredAt: call.answeredAt,
-        },
-        isAi ? "ai" : "human",
-      );
+      const fact = await this.connectedCall(call);
+      if (!fact) return;
       await this.record({
-        event: isAi ? "ai_call_connected" : "human_call_connected",
-        key: call.id,
-        occurredAt: call.answeredAt,
-        workspace,
-        ...(isAi ? {} : { humanUserId: call.userId }),
-        properties: {
-          direction: callDirection(call.direction),
-          is_first_for_workspace: !earlier,
-          duration_bucket: durationBucket(call.durationSeconds),
-          ...(isAi
-            ? {}
-            : {
-                call_surface: call.source ?? "web",
-                caller_id_kind: callerIdKind(call),
-              }),
-        },
+        ...fact,
+        notBefore: new Date(Date.now() + CALL_SETTLE_MS),
       });
     } catch (error) {
       this.logger.warn(
         `Connected-call fact not recorded: ${normalizeErrorCode(error)}`,
       );
     }
+  }
+
+  /**
+   * The fact of a call that reached a person, as the call stands now, with
+   * whether it is the workspace's first for that operator; null for any other.
+   * AI calls have their own fact and technical identity; they are never human
+   * activity.
+   */
+  private async connectedCall(
+    call: ConnectedCallEvidence,
+  ): Promise<ProductAnalyticsFact | null> {
+    if (!call.answeredAt || !isAnsweredCall(call)) return null;
+    const workspace = workspaceOfCall(call);
+    if (!workspace) return null;
+    const isAi = call.source === AI_VOICE_AGENT_CALL_SOURCE;
+    const earlier = await this.repo.hadEarlierConnectedCall(
+      {
+        id: call.id,
+        userId: call.userId,
+        organizationId: call.organizationId,
+        answeredAt: call.answeredAt,
+      },
+      isAi ? "ai" : "human",
+    );
+    return {
+      event: isAi ? "ai_call_connected" : "human_call_connected",
+      key: call.id,
+      occurredAt: call.answeredAt,
+      workspace,
+      ...(isAi ? {} : { humanUserId: call.userId }),
+      properties: {
+        direction: callDirection(call.direction),
+        is_first_for_workspace: !earlier,
+        duration_bucket: durationBucket(call.durationSeconds),
+        ...(isAi
+          ? {}
+          : {
+              call_surface: call.source ?? "web",
+              caller_id_kind: callerIdKind(call),
+            }),
+      },
+    };
   }
 
   /**
@@ -356,6 +407,18 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
         follow_up_state: followUpState ?? "none",
       },
     });
+  }
+
+  /**
+   * A visitor asked for access. Recorded right away because only the request
+   * they sent says which visitor they are; if this fails, the projector still
+   * records the submission, under the request's own identity.
+   */
+  async accessRequestSubmitted(
+    request: AccessRequestSubmission,
+    visitorId: unknown,
+  ): Promise<void> {
+    await this.record(submittedFact(request, browserVisitorId(visitorId)));
   }
 
   /** The first-list onboarding finished in this workspace (BILL-022). */
@@ -533,14 +596,29 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
     switch (source) {
       case "signups": {
         const rows = await this.repo.usersAfter(cursor, upTo, take);
+        const visitorOf = await this.visitorsOf(
+          rows.flatMap((row) => row.accessRequestId ?? []),
+        );
         return {
-          facts: rows.map((row) => ({
-            event: "signup_completed" as const,
-            key: row.id,
-            occurredAt: row.createdAt,
-            workspace: { userId: row.id, organizationId: null },
-            humanUserId: row.id,
-          })),
+          facts: rows.flatMap((row) => [
+            {
+              event: "signup_completed" as const,
+              key: row.id,
+              occurredAt: row.createdAt,
+              workspace: { userId: row.id, organizationId: null },
+              humanUserId: row.id,
+            },
+            ...(row.accessRequestId
+              ? [
+                  identifiedFact(
+                    row.accessRequestId,
+                    visitorOf(row.accessRequestId),
+                    row.id,
+                    row.createdAt,
+                  ),
+                ]
+              : []),
+          ]),
           last: lastOf(rows, (row) => row.createdAt),
         };
       }
@@ -551,17 +629,8 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
           take,
         );
         return {
-          facts: rows.map((row) => ({
-            event: "access_request_submitted" as const,
-            key: row.id,
-            occurredAt: row.createdAt,
-            workspace: null,
-            properties: {
-              access_request_id: row.id,
-              landing_path: row.landingPath,
-              acquisition_channel: row.acquisitionChannel,
-            },
-          })),
+          // Already recorded with its visitor, unless that failed.
+          facts: rows.map((row) => submittedFact(row, null)),
           last: lastOf(rows, (row) => row.createdAt),
         };
       }
@@ -571,17 +640,28 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
           upTo,
           take,
         );
-        const approvals = rows.flatMap(({ id, accountCreatedAt }) =>
-          accountCreatedAt ? [{ id, occurredAt: accountCreatedAt }] : [],
+        const approvals = rows.flatMap(({ id, accountCreatedAt, userId }) =>
+          accountCreatedAt
+            ? [{ id, occurredAt: accountCreatedAt, userId }]
+            : [],
         );
+        const visitorOf = await this.visitorsOf(approvals.map(({ id }) => id));
         return {
-          facts: approvals.map(({ id, occurredAt }) => ({
-            event: "access_request_approved" as const,
-            key: id,
-            occurredAt,
-            workspace: null,
-            properties: { access_request_id: id },
-          })),
+          facts: approvals.flatMap(({ id, occurredAt, userId }) => [
+            {
+              event: "access_request_approved" as const,
+              key: id,
+              occurredAt,
+              workspace: null,
+              visitorId: visitorOf(id),
+              properties: { access_request_id: id },
+            },
+            // The account and its user appear in either order, so sign-ups
+            // look for the request too. Whichever comes second finds both.
+            ...(userId
+              ? [identifiedFact(id, visitorOf(id), userId, occurredAt)]
+              : []),
+          ]),
           last: lastOf(approvals, (row) => row.occurredAt),
         };
       }
@@ -823,6 +903,26 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Who submitted each access request, as its submission was recorded. One
+   * recorded under anything but a visitor's identity (`system:global`, for the
+   * first ones) goes by the request's own: a wrong id here would merge
+   * somebody else into the account.
+   */
+  private async visitorsOf(
+    requestIds: string[],
+  ): Promise<(requestId: string) => string> {
+    const recorded = await this.repo.distinctIdsByEventKey(
+      requestIds.map((id) => `access_request_submitted:${id}`),
+    );
+    return (requestId) => {
+      const id = recorded.get(`access_request_submitted:${requestId}`);
+      return id && isVisitorIdentity(id)
+        ? id
+        : accessRequestIdentity(requestId);
+    };
+  }
+
   private async adoptionsByWorkspace(
     keys: string[],
   ): Promise<Map<string, Date>> {
@@ -844,7 +944,8 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
    * Ships due facts in bounded batches. A batch the provider refused as
    * invalid is not resent; transient failures back off exponentially up to a
    * bounded number of attempts, after which the row stays `failed` for
-   * reconciliation. With analytics off, due rows are skipped.
+   * reconciliation. With analytics off, due rows are skipped, and so is a
+   * call that turned out to have reached nobody.
    */
   async drain(now = new Date()): Promise<{
     sent: number;
@@ -867,8 +968,11 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
           take: DRAIN_BATCH,
         });
         if (!claimed.length) break;
+        const { facts, overruled } = await this.judgeCalls(claimed);
+        result.skipped += await this.repo.markSkipped(overruled, token);
+        if (!facts.length) continue;
         const delivery = await this.provider.sendBatch(
-          claimed.map((row) => ({
+          facts.map((row) => ({
             uuid: row.id,
             event: row.event,
             distinctId: row.distinctId,
@@ -876,12 +980,12 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
             properties: row.properties as Record<string, unknown>,
           })),
         );
-        const ids = claimed.map((row) => row.id);
+        const ids = facts.map((row) => row.id);
         if (delivery.ok) {
           result.sent += await this.repo.markSent(ids, token, new Date());
           continue;
         }
-        const attempts = Math.max(...claimed.map((row) => row.attemptCount));
+        const attempts = Math.max(...facts.map((row) => row.attemptCount));
         const giveUp = !delivery.retryable || attempts >= MAX_ATTEMPTS;
         const changed = await this.repo.markAttemptFailed(ids, token, {
           nextAttemptAt: new Date(now.getTime() + backoffMs(attempts)),
@@ -901,6 +1005,45 @@ export class ProductAnalyticsService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(`Analytics drain failed: ${normalizeErrorCode(error)}`);
     }
     return result;
+  }
+
+  /**
+   * Reads the calls behind connected-call facts again, now that their
+   * outcomes are in: the ones that still count are described as they are, and
+   * the ones marked as a voicemail or no answer are left out.
+   */
+  private async judgeCalls(rows: ProductAnalyticsEvent[]): Promise<{
+    facts: ProductAnalyticsEvent[];
+    /** Ids of the facts that no longer hold. */
+    overruled: string[];
+  }> {
+    const callIdOf = (row: ProductAnalyticsEvent) =>
+      row.event === "human_call_connected" || row.event === "ai_call_connected"
+        ? row.eventKey.slice(row.event.length + 1)
+        : null;
+    const ids = rows.flatMap((row) => callIdOf(row) ?? []);
+    if (!ids.length) return { facts: rows, overruled: [] };
+
+    const calls = new Map(
+      (await this.repo.callsById(ids)).map((call) => [call.id, call]),
+    );
+    const facts: ProductAnalyticsEvent[] = [];
+    const overruled: string[] = [];
+    for (const row of rows) {
+      const call = calls.get(callIdOf(row) ?? "");
+      if (!call) {
+        facts.push(row);
+        continue;
+      }
+      const fact = await this.connectedCall(call);
+      if (fact) {
+        const { properties } = this.toRow(fact);
+        facts.push({ ...row, properties: properties as Prisma.JsonObject });
+      } else {
+        overruled.push(row.id);
+      }
+    }
+    return { facts, overruled };
   }
 
   /** The projector then the drain — the orchestrator's single tick. */
@@ -981,6 +1124,42 @@ export function analyticsEventUuid(eventKey: string): string {
   hash[8] = (hash[8]! & 0x3f) | 0x80;
   const hex = hash.subarray(0, 16).toString("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** An access request sent, by the visitor when their browser said who. */
+function submittedFact(
+  request: AccessRequestSubmission,
+  visitorId: string | null,
+): ProductAnalyticsFact {
+  return {
+    event: "access_request_submitted",
+    key: request.id,
+    occurredAt: request.createdAt,
+    workspace: null,
+    visitorId: visitorId ?? accessRequestIdentity(request.id),
+    properties: {
+      access_request_id: request.id,
+      landing_path: request.landingPath,
+      acquisition_channel: request.acquisitionChannel,
+    },
+  };
+}
+
+/** The account opened for an access request makes its visitor that user. */
+function identifiedFact(
+  requestId: string,
+  visitorId: string,
+  userId: string,
+  occurredAt: Date,
+): ProductAnalyticsFact {
+  return {
+    event: "visitor_identified",
+    key: requestId,
+    occurredAt,
+    workspace: null,
+    humanUserId: userId,
+    properties: { visitor_id: visitorId },
+  };
 }
 
 /** The workspace a call belongs to, from its persisted ownership. */

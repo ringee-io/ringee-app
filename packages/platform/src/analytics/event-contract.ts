@@ -68,9 +68,11 @@ interface FactDefinition {
  * one; the rest are the closest existing domain events.
  */
 export const BACKEND_ANALYTICS_FACTS = {
-  // Acquisition and workspaces
+  // Acquisition and workspaces. A visitor has no account yet: what happens to
+  // their access request is filed under the id their browser reports with, so
+  // it continues the visit that led to it.
   access_request_submitted: {
-    actor: "system",
+    actor: "human",
     scoped: false,
     properties: ["access_request_id", "landing_path", "acquisition_channel"],
   },
@@ -79,8 +81,18 @@ export const BACKEND_ANALYTICS_FACTS = {
     scoped: false,
     properties: ["access_request_id"],
   },
+  /**
+   * The visitor behind an access request turned out to be this user. Nobody
+   * did anything: the provider adapter turns it into its own merge, and the
+   * two histories become one person's.
+   */
+  visitor_identified: {
+    actor: "human",
+    scoped: false,
+    properties: ["visitor_id"],
+  },
   organization_subscription_paid: {
-    actor: "system",
+    actor: "human",
     scoped: false,
     properties: ["access_request_id"],
   },
@@ -254,6 +266,42 @@ export function technicalDistinctId(
   workspaceKey: string,
 ): string {
   return `${actor}:${workspaceKey}`;
+}
+
+/**
+ * The id a browser reports a visitor with before anybody signs in: a version 7
+ * UUID, as the provider's SDK makes them. Ringee's own ids are version 4, so
+ * one of these never names a Ringee user.
+ */
+const BROWSER_VISITOR_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const ACCESS_REQUEST_IDENTITY = "access_request:";
+
+/** The visitor id a client sent with a request; null for anything else. */
+export function browserVisitorId(value: unknown): string | null {
+  return typeof value === "string" && BROWSER_VISITOR_ID.test(value)
+    ? value
+    : null;
+}
+
+/**
+ * Who an access request belongs to when the browser gave no visitor id
+ * (analytics blocked, or somebody already signed in there): an identity of its
+ * own, which the account takes over like any visitor's.
+ */
+export function accessRequestIdentity(accessRequestId: string): string {
+  return `${ACCESS_REQUEST_IDENTITY}${accessRequestId}`;
+}
+
+/**
+ * Whether a distinct id is a visitor's. Only these may be merged into a user:
+ * a merge cannot be undone, and any other id is a person or a technical actor.
+ */
+export function isVisitorIdentity(distinctId: string): boolean {
+  return (
+    BROWSER_VISITOR_ID.test(distinctId) ||
+    distinctId.startsWith(ACCESS_REQUEST_IDENTITY)
+  );
 }
 
 /** Coarse buckets keep counts useful without exposing exact sizes. */

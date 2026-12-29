@@ -121,6 +121,18 @@ describe("POST /api/demo-requests", () => {
     assert.deepEqual(state.received, []);
   });
 
+  it("never refuses a request for what its browser says about the visitor", async () => {
+    const visitorId = "01990000-1111-7222-8333-444444444444";
+    for (const sent of [visitorId, undefined, null, 7, "x".repeat(500), {}]) {
+      const response = await post({ ...FORM, visitorId: sent });
+      assert.equal(response.status, 201, JSON.stringify(sent));
+    }
+    assert.deepEqual(
+      { ...(state.received[0] as object) },
+      { ...FORM, visitorId },
+    );
+  });
+
   it("answers 429 to too many requests, from an address or for an email", async () => {
     state.requests = 31;
     const paced = await post(FORM);

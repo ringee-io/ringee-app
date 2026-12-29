@@ -3091,6 +3091,10 @@ so a retried producer, a re-projection or a resend is the same event. A business
 action that also resolves an objective counts once (its action id). Grants are
 never purchases; a paid top-up comes only from the completed ledger row.
 
+A connected call is a fact only once its outcome had time to be saved: it waits
+30 minutes and is judged again by `CALL-012` before it leaves, so a mailbox the
+agent marks in that time never counts as a conversation.
+
 ### OBS-003 — Workspace identity, human and machine actors kept apart
 
 The human distinct id is the internal user id on client and server; the group is
@@ -3098,10 +3102,22 @@ the effective workspace (`workspaceKeyOf`), carried on every scoped event. AI an
 system facts use technical ids and never count as human activity or acquisition.
 A key is correlation only, never authorization.
 
+A person stays identified in their browser until they sign out or somebody else
+signs in; a page load never ends their session. Somebody without an account is a
+visitor: their access request is filed under the id their browser reports with, or
+one of its own, and the account it opens takes that identity over. Nothing but a
+visitor's identity may be merged into a user, because a merge cannot be undone.
+
+- **Source of truth:** `isVisitorIdentity` (`event-contract.ts`),
+  `ProductAnalyticsService`, `lib/analytics/posthog.ts`, `AnalyticsSignOut`
+- **Risk if violated:** two customers become one in every report, or one person's
+  way from a visit to a payment is counted as several people's.
+
 ### OBS-004 — Only allowlisted, sanitized data leaves Ringee
 
 Per-event property allowlists on both sides; URLs, messages, causes and stacks
-are sanitized before export. Contact data, meeting titles, notes, transcripts,
+are sanitized before export, in every property that holds an address, the
+provider's own included. Contact data, meeting titles, notes, transcripts,
 recordings, credentials and sensitive URLs are never captured. Session replay,
 surveys and flags stay off until their own review (ANALYTICS.md).
 

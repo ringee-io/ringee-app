@@ -1,4 +1,5 @@
 import {
+  Allow,
   IsEmail,
   IsNotEmpty,
   IsOptional,
@@ -58,6 +59,14 @@ export class CreateDemoRequestDto {
   @IsString()
   @MaxLength(24)
   acquisitionChannel?: string;
+
+  /**
+   * The browser's anonymous analytics id: correlation only, never a claim. Not
+   * validated here, because analytics may not refuse a request; whatever is
+   * not a visitor's id is ignored where it is used.
+   */
+  @Allow()
+  visitorId?: unknown;
 
   /** Honeypot — hidden on the form, so only bots fill it. */
   @IsOptional()

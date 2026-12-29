@@ -63,6 +63,7 @@ function build(
   const worker: string[] = [];
   const revisits: Array<{ id: string; delayMs: number }> = [];
   const emails: Array<{ to: string; subject: string; html: string }> = [];
+  const submissions: Array<{ id: string; visitorId: unknown }> = [];
   const endings = [...(over.endings ?? [])];
   const patch = (id: string, data: Partial<DemoRequest>) =>
     Object.assign(rows.find((row) => row.id === id)!, data);
@@ -127,7 +128,15 @@ function build(
   const service = new DemoRequestService(
     repository as never,
     orchestrator as never,
-    { enabled: over.analytics ?? false } as never,
+    {
+      enabled: over.analytics ?? false,
+      accessRequestSubmitted: async (
+        request: DemoRequest,
+        visitorId: unknown,
+      ) => {
+        submissions.push({ id: request.id, visitorId });
+      },
+    } as never,
     review as never,
   );
   Object.assign(service, {
@@ -147,7 +156,7 @@ function build(
   });
 
   const to = (address: string) => emails.filter((sent) => sent.to === address);
-  return { service, rows, stored, reviews, worker, revisits, to };
+  return { service, rows, stored, submissions, reviews, worker, revisits, to };
 }
 
 const REQUESTER = "mluria@molusupply.com";
@@ -425,5 +434,26 @@ describe("DemoRequestService.createRequest", () => {
     assert.equal(stored[0].email, REQUESTER);
     assert.equal(stored[0].landingPath, null);
     assert.equal(stored[0].acquisitionChannel, "organic_search");
+  });
+
+  it("tells analytics which visitor each stored request is from", async () => {
+    const { service, stored, submissions } = build({
+      analytics: true,
+      endings: [NEEDS_INFO, APPROVED],
+    });
+    const visitorId = "01990000-1111-7222-8333-444444444444";
+
+    await service.createRequest({ ...FORM, visitorId });
+    await service.createRequest({ ...FORM, visitorId });
+    // A repeat of an approved request is not another one, and a bot is nobody.
+    await service.createRequest({ ...FORM, visitorId });
+    await service.createRequest({ ...FORM, visitorId, fax: "555" });
+
+    assert.deepEqual(submissions, [
+      { id: "request-1", visitorId },
+      { id: "request-2", visitorId },
+    ]);
+    // Correlation for analytics, not a fact about the request.
+    assert.equal("visitorId" in stored[0], false);
   });
 });

@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import {
   Prisma,
   ProductAnalyticsDeliveryStatus,
+  type Call,
   type ProductAnalyticsEvent,
 } from "@prisma/client";
 import { PrismaService } from "../prisma.service";
@@ -23,6 +24,8 @@ export interface NewProductAnalyticsEvent {
   occurredAt: Date;
   properties: Prisma.InputJsonObject;
   workspaceKey: string | null;
+  /** When it may first be delivered; at once unless the producer says so. */
+  nextAttemptAt?: Date;
 }
 
 /** How far a projector has read its evidence: a keyset position. */
@@ -95,7 +98,31 @@ export interface LineAcquiredEvidence extends WorkspaceColumns {
 export interface SignupEvidence {
   id: string;
   createdAt: Date;
+  /** The access request this account was created for, when there was one. */
+  accessRequestId: string | null;
 }
+
+export interface AccessApprovalEvidence {
+  id: string;
+  accountCreatedAt: Date | null;
+  /** The Ringee user of the account, once its row exists (LIFE-001). */
+  userId: string | null;
+}
+
+/** What a finished call says about having reached a person (CALL-012). */
+export type ConnectedCallEvidence = Pick<
+  Call,
+  | "id"
+  | "userId"
+  | "organizationId"
+  | "answeredAt"
+  | "outcome"
+  | "clientState"
+  | "source"
+  | "direction"
+  | "fromNumber"
+  | "durationSeconds"
+>;
 
 export interface OrganizationEvidence {
   id: string;
@@ -132,10 +159,23 @@ export class ProductAnalyticsRepository {
         occurredAt: row.occurredAt,
         properties: row.properties,
         workspaceKey: row.workspaceKey,
+        ...(row.nextAttemptAt ? { nextAttemptAt: row.nextAttemptAt } : {}),
       })),
       skipDuplicates: true,
     });
     return count;
+  }
+
+  /** The identity each of these facts was recorded under, by event key. */
+  async distinctIdsByEventKey(
+    eventKeys: string[],
+  ): Promise<Map<string, string>> {
+    if (!eventKeys.length) return new Map();
+    const rows = await this.prisma.productAnalyticsEvent.findMany({
+      where: { eventKey: { in: eventKeys } },
+      select: { eventKey: true, distinctId: true },
+    });
+    return new Map(rows.map((row) => [row.eventKey, row.distinctId]));
   }
 
   /**
@@ -179,6 +219,20 @@ export class ProductAnalyticsRepository {
         claimToken: null,
         claimedUntil: null,
         lastError: null,
+      },
+    });
+    return count;
+  }
+
+  /** Claimed facts that turned out not to hold: they are never delivered. */
+  async markSkipped(ids: string[], token: string): Promise<number> {
+    if (!ids.length) return 0;
+    const { count } = await this.prisma.productAnalyticsEvent.updateMany({
+      where: { id: { in: ids }, claimToken: token },
+      data: {
+        status: ProductAnalyticsDeliveryStatus.skipped,
+        claimToken: null,
+        claimedUntil: null,
       },
     });
     return count;
@@ -513,17 +567,33 @@ export class ProductAnalyticsRepository {
   }
 
   /** Ringee users in creation order — completed sign-ups. */
-  usersAfter(
+  async usersAfter(
     cursor: ProductAnalyticsCursorPosition,
     upTo: Date,
     take: number,
   ): Promise<SignupEvidence[]> {
-    return this.prisma.user.findMany({
+    const rows = await this.prisma.user.findMany({
       where: { createdAt: { lte: upTo }, ...after("createdAt", cursor) },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take,
-      select: { id: true, createdAt: true },
+      select: { id: true, createdAt: true, clerkId: true },
     });
+    const clerkIds = rows.flatMap((row) => row.clerkId ?? []);
+    const requests = clerkIds.length
+      ? await this.prisma.demoRequest.findMany({
+          where: {
+            clerkUserId: { in: clerkIds },
+            acquisitionChannel: { not: null },
+          },
+          select: { id: true, clerkUserId: true },
+        })
+      : [];
+    const requestOf = new Map(requests.map((row) => [row.clerkUserId, row.id]));
+    return rows.map(({ id, createdAt, clerkId }) => ({
+      id,
+      createdAt,
+      accessRequestId: (clerkId && requestOf.get(clerkId)) ?? null,
+    }));
   }
 
   submittedAccessRequestsAfter(
@@ -548,12 +618,12 @@ export class ProductAnalyticsRepository {
     });
   }
 
-  approvedAccessRequestsAfter(
+  async approvedAccessRequestsAfter(
     cursor: ProductAnalyticsCursorPosition,
     upTo: Date,
     take: number,
-  ) {
-    return this.prisma.demoRequest.findMany({
+  ): Promise<AccessApprovalEvidence[]> {
+    const rows = await this.prisma.demoRequest.findMany({
       where: {
         acquisitionChannel: { not: null },
         accountCreatedAt: { lte: upTo },
@@ -561,8 +631,16 @@ export class ProductAnalyticsRepository {
       },
       orderBy: [{ accountCreatedAt: "asc" }, { id: "asc" }],
       take,
-      select: { id: true, accountCreatedAt: true },
+      select: { id: true, accountCreatedAt: true, clerkUserId: true },
     });
+    const userOf = await this.userIdsByClerkId(
+      rows.map((row) => row.clerkUserId),
+    );
+    return rows.map(({ id, accountCreatedAt, clerkUserId }) => ({
+      id,
+      accountCreatedAt,
+      userId: (clerkUserId && userOf.get(clerkUserId)) ?? null,
+    }));
   }
 
   /** A Stripe payer is linked to a request only through the account created for it. */
@@ -591,21 +669,46 @@ export class ProductAnalyticsRepository {
       take,
       select: { id: true, createdAt: true, createdBy: true },
     });
-    const clerkIds = rows
-      .map((row) => row.createdBy)
-      .filter((id): id is string => Boolean(id));
-    const creators = clerkIds.length
-      ? await this.prisma.user.findMany({
-          where: { clerkId: { in: clerkIds } },
-          select: { id: true, clerkId: true },
-        })
-      : [];
+    const creatorOf = await this.userIdsByClerkId(
+      rows.map((row) => row.createdBy),
+    );
     return rows.map((row) => ({
       id: row.id,
       createdAt: row.createdAt,
-      creatorUserId:
-        creators.find((user) => user.clerkId === row.createdBy)?.id ?? null,
+      creatorUserId: (row.createdBy && creatorOf.get(row.createdBy)) ?? null,
     }));
+  }
+
+  /** The Ringee users behind these Clerk logins, for those that have a row. */
+  private async userIdsByClerkId(
+    clerkIds: Array<string | null>,
+  ): Promise<Map<string, string>> {
+    const known = clerkIds.flatMap((id) => id ?? []);
+    if (!known.length) return new Map();
+    const users = await this.prisma.user.findMany({
+      where: { clerkId: { in: known } },
+      select: { id: true, clerkId: true },
+    });
+    return new Map(users.map((user) => [user.clerkId!, user.id]));
+  }
+
+  /** These calls as they are now, for facts recorded when each one ended. */
+  callsById(ids: string[]): Promise<ConnectedCallEvidence[]> {
+    return this.prisma.call.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        userId: true,
+        organizationId: true,
+        answeredAt: true,
+        outcome: true,
+        clientState: true,
+        source: true,
+        direction: true,
+        fromNumber: true,
+        durationSeconds: true,
+      },
+    });
   }
 
   /**
