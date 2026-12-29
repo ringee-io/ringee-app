@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   Calendar,
   ChartNoAxesColumn,
@@ -31,7 +31,7 @@ const ICONS: Record<Topic, LucideIcon> = {
 /** Conversations to go back to, the latest first. */
 export function Past({ onOpen }: { onOpen: (id: string) => void }) {
   const t = useTranslations('assistant.past');
-  const locale = useTranslations('assistant')('locale');
+  const locale = useLocale();
   const api = useApi();
   const words = useWords();
   const [conversations, setConversations] = useState<

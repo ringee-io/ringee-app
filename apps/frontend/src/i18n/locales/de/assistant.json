@@ -1,0 +1,498 @@
+{
+  "name": "Ringee-Assistent",
+  "title": "Ringee",
+  "open": "Ringee fragen",
+  "newConversation": "Neue Unterhaltung",
+  "history": "Letzte Unterhaltungen",
+  "minimize": "Minimieren",
+  "minimizeHint": "Minimieren (Esc)",
+  "you": "Du",
+  "when": "{date} um {time}",
+  "theirTime": "{time} in {place}",
+  "composer": {
+    "label": "Frag Ringee oder erzähl, was passiert ist",
+    "ask": "Was ist passiert? Oder frag",
+    "reply": "Antworte oder frag weiter",
+    "send": "Senden",
+    "stop": "Stoppen",
+    "stopping": "Wird gestoppt",
+    "onPage": "auf dieser Seite",
+    "removeContact": "Diesen Kontakt aus der Nachricht entfernen"
+  },
+  "home": {
+    "now": "Jetzt für dich",
+    "loading": "Dein Tag wird angesehen",
+    "starters": "Einen Satz beginnen",
+    "trust": "Ringee fragt, bevor es anruft oder löscht. Die Antworten verbrauchen Guthaben.",
+    "tags": {
+      "answer": "Antwort",
+      "callback": "Rückruf",
+      "asksFirst": "Fragt vorher"
+    },
+    "briefCallback": "Briefe mich zu {name} vor dem Rückruf um {time}",
+    "briefOverdueCallback": "Briefe mich zu {name} vor meinem Rückruf",
+    "briefMeeting": "Briefe mich zu {name} vor unserem Meeting um {time}",
+    "briefLaterMeeting": "Briefe mich zu {name} vor unserem Meeting am {date}",
+    "briefContact": "Briefe mich zu {name}",
+    "returnMissedCall": "Erinnere mich daran, {name} morgen um 10 Uhr zurückzurufen",
+    "agentCall": "Lass einen KI-Agenten {name} anrufen, um ein Meeting zu buchen",
+    "today": "Wie läuft es heute bei mir?",
+    "week": "Wie liefen meine Anrufe diese Woche?",
+    "whoNext": "Wen sollte ich als Nächstes anrufen?",
+    "interested": "Finde Kontakte, die Interesse gezeigt haben",
+    "abilities": "Was kannst du für mich tun?",
+    "logCall": "Anruf erfassen…",
+    "logCallText": "Gesprochen mit ",
+    "bookMeeting": "Meeting buchen mit…",
+    "bookMeetingText": "Buche eine Demo mit ",
+    "findContacts": "Kontakte finden, die…",
+    "findContactsText": "Finde Kontakte, die ",
+    "checkCampaign": "Kampagne ansehen…",
+    "checkCampaignText": "Wie läuft die Kampagne "
+  },
+  "past": {
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "earlier": "Früher",
+    "loading": "Deine Unterhaltungen werden geladen",
+    "empty": "Hier erscheinen deine Unterhaltungen.",
+    "failed": "Deine Unterhaltungen konnten nicht geladen werden.",
+    "untitled": "Unterhaltung"
+  },
+  "thread": {
+    "label": "Unterhaltung",
+    "loading": "Unterhaltung wird geöffnet",
+    "thinking": "Denkt nach",
+    "stoppedAfterSteps": "Gestoppt. Nur die Schritte oben wurden ausgeführt.",
+    "stoppedNothing": "Gestoppt. Es wurde nichts geändert.",
+    "retry": "Erneut versuchen",
+    "ends": {
+      "refusal": "Dabei kann ich nicht helfen.",
+      "length": "Die Antwort war zu lang und wurde abgeschnitten.",
+      "step_limit": "Das brauchte zu viele Schritte, deshalb habe ich aufgehört.",
+      "insufficient_credit": "Das Guthaben ist aufgebraucht, deshalb habe ich hier aufgehört.",
+      "timeout": "Das hat zu lange gedauert, deshalb habe ich aufgehört.",
+      "interrupted": "Ich wurde unterbrochen, bevor ich fertig war.",
+      "error": "Etwas ist schiefgelaufen und ich habe aufgehört."
+    }
+  },
+  "peek": {
+    "needsOk": "{what}: braucht dein OK",
+    "several": "{count, plural, one {# Aktion wartet} other {# Aktionen warten}} auf dein OK",
+    "answer": "Deine Antwort ist fertig",
+    "unfinished": "Ich konnte es nicht abschließen",
+    "review": "Prüfen",
+    "view": "Ansehen"
+  },
+  "status": {
+    "ready": "Ringee hat geantwortet",
+    "waiting": "Wartet auf dein OK"
+  },
+  "problems": {
+    "failed": "Deine Nachricht wurde nicht gesendet. Prüfe deine Verbindung und versuche es erneut.",
+    "unavailable": "Der Assistent ist gerade nicht verfügbar. Versuche es gleich noch einmal.",
+    "busy": "Ich bin noch mit der letzten Nachricht beschäftigt. Versuche es gleich noch einmal.",
+    "gone": "Diese Unterhaltung ist nicht mehr verfügbar.",
+    "open": "Die Unterhaltung konnte nicht geöffnet werden. Versuche es erneut.",
+    "stop": "Es konnte nicht gestoppt werden. Versuche es erneut.",
+    "action": "Das ging gerade nicht. Versuche es erneut."
+  },
+  "credit": {
+    "title": "Dein Guthaben ist aufgebraucht",
+    "admin": "Lade es auf, um weiterzufragen. Deine Unterhaltung bleibt hier.",
+    "memberTitle": "Das Guthaben deiner Organisation ist aufgebraucht",
+    "member": "Bitte einen Administrator, es aufzuladen. Deine Unterhaltung bleibt hier.",
+    "add": "Guthaben aufladen"
+  },
+  "steps": {
+    "summary": "{count, plural, one {# Schritt erledigt} other {# Schritte erledigt}}",
+    "summaryFailed": "{count, plural, one {# Schritt} other {# Schritte}}, {failed} nicht erledigt",
+    "find_contacts": {
+      "now": "Kontakt wird gesucht",
+      "nameCompany": "Gefunden: <b>{name}</b>, {company}",
+      "name": "Gefunden: <b>{name}</b>",
+      "count": "{count, plural, =0 {Niemanden gefunden} other {<b>{count, plural, one {# Kontakt} other {# Kontakte}}</b> gefunden}}",
+      "done": "Deine Kontakte durchsucht",
+      "failed": "Deine Kontakte konnten nicht durchsucht werden"
+    },
+    "read_contact": {
+      "now": "Kontakt wird gelesen",
+      "name": "Gelesen, was du über <b>{name}</b> weißt",
+      "done": "Kontakt gelesen",
+      "failed": "Der Kontakt konnte nicht gelesen werden"
+    },
+    "save_contact": {
+      "now": "Kontakt wird gespeichert",
+      "name": "<b>{name}</b> gespeichert",
+      "done": "Kontakt gespeichert",
+      "failed": "Der Kontakt konnte nicht gespeichert werden"
+    },
+    "save_note": {
+      "now": "Notiz wird hinzugefügt",
+      "done": "Notiz hinzugefügt",
+      "failed": "Die Notiz konnte nicht hinzugefügt werden"
+    },
+    "save_outcome": {
+      "now": "Ergebnis wird gespeichert",
+      "outcome": "Ergebnis gespeichert: <b>{outcome}</b>",
+      "done": "Ergebnis gespeichert",
+      "failed": "Das Ergebnis konnte nicht gespeichert werden"
+    },
+    "read_calls": {
+      "now": "Deine Anrufe werden gelesen",
+      "count": "{count, plural, =0 {Keine Anrufe gefunden} other {<b>{count, plural, one {# Anruf} other {# Anrufe}}</b> gelesen}}",
+      "done": "Deine Anrufe gelesen",
+      "failed": "Deine Anrufe konnten nicht gelesen werden"
+    },
+    "read_call": {
+      "now": "Anruf wird gelesen",
+      "nameAt": "Anruf gelesen: <b>{name}</b>, <b>{at}</b>",
+      "at": "Anruf gelesen: <b>{at}</b>",
+      "done": "Anruf gelesen",
+      "failed": "Der Anruf konnte nicht gelesen werden"
+    },
+    "read_day": {
+      "now": "Der Tag wird gelesen",
+      "count": "{count, plural, =0 {Tag gelesen, noch keine Anrufe} other {Tag gelesen, <b>{count, plural, one {# Anruf} other {# Anrufe}}</b>}}",
+      "done": "Tag gelesen",
+      "failed": "Der Tag konnte nicht gelesen werden"
+    },
+    "read_analytics": {
+      "now": "Zahlen werden berechnet",
+      "done": "Zahlen berechnet",
+      "failed": "Die Zahlen konnten nicht berechnet werden"
+    },
+    "read_callbacks": {
+      "now": "Deine Rückrufe werden geprüft",
+      "count": "{count, plural, =0 {Keine Rückrufe gefunden} other {<b>{count, plural, one {# Rückruf} other {# Rückrufe}}</b> geprüft}}",
+      "done": "Deine Rückrufe geprüft",
+      "failed": "Deine Rückrufe konnten nicht geprüft werden"
+    },
+    "schedule_callback": {
+      "now": "Rückruf wird geplant",
+      "at": "Rückruf geplant: <b>{at}</b>",
+      "done": "Rückruf geplant",
+      "failed": "Der Rückruf konnte nicht geplant werden"
+    },
+    "move_callback": {
+      "now": "Rückruf wird verschoben",
+      "at": "Rückruf verschoben: <b>{at}</b>",
+      "done": "Rückruf verschoben",
+      "failed": "Der Rückruf konnte nicht verschoben werden"
+    },
+    "cancel_callback": {
+      "now": "Rückruf wird abgesagt",
+      "done": "Rückruf abgesagt",
+      "failed": "Der Rückruf konnte nicht abgesagt werden"
+    },
+    "complete_callback": {
+      "now": "Rückruf wird abgeschlossen",
+      "done": "Rückruf als erledigt markiert",
+      "failed": "Der Rückruf konnte nicht abgeschlossen werden"
+    },
+    "read_meetings": {
+      "now": "Deine Meetings werden geprüft",
+      "count": "{count, plural, =0 {Keine Meetings gefunden} other {<b>{count, plural, one {# Meeting} other {# Meetings}}</b> geprüft}}",
+      "done": "Deine Meetings geprüft",
+      "failed": "Deine Meetings konnten nicht geprüft werden"
+    },
+    "book_meeting": {
+      "now": "Meeting wird gebucht",
+      "at": "Meeting gebucht: <b>{at}</b>",
+      "done": "Meeting gebucht",
+      "failed": "Das Meeting konnte nicht gebucht werden"
+    },
+    "change_meeting": {
+      "now": "Meeting wird geändert",
+      "done": "Meeting geändert",
+      "failed": "Das Meeting konnte nicht geändert werden"
+    },
+    "read_campaigns": {
+      "now": "Deine Kampagnen werden geprüft",
+      "count": "{count, plural, =0 {Keine Kampagnen gefunden} other {<b>{count, plural, one {# Kampagne} other {# Kampagnen}}</b> geprüft}}",
+      "done": "Kampagne geprüft",
+      "failed": "Deine Kampagnen konnten nicht geprüft werden"
+    },
+    "read_leads": {
+      "now": "Kontakte der Kampagne werden gelesen",
+      "count": "{count, plural, =0 {Niemanden in der Kampagne gefunden} other {<b>{count, plural, one {# Kontakt} other {# Kontakte}}</b> der Kampagne gelesen}}",
+      "done": "Kontakte der Kampagne gelesen",
+      "failed": "Die Kontakte der Kampagne konnten nicht gelesen werden"
+    },
+    "change_campaign": {
+      "now": "Kampagne wird geändert",
+      "done": "Kampagne geändert",
+      "failed": "Die Kampagne konnte nicht geändert werden"
+    },
+    "check_dnc": {
+      "now": "Sperrliste wird geprüft",
+      "done": "Sperrliste geprüft",
+      "failed": "Die Sperrliste konnte nicht geprüft werden"
+    },
+    "read_dnc": {
+      "now": "Sperrliste wird gelesen",
+      "done": "Sperrliste gelesen",
+      "failed": "Die Sperrliste konnte nicht gelesen werden"
+    },
+    "add_dnc": {
+      "now": "Wird auf die Sperrliste gesetzt",
+      "done": "Auf die Sperrliste gesetzt",
+      "failed": "Konnte nicht auf die Sperrliste gesetzt werden"
+    },
+    "read_lists": {
+      "now": "Deine Listen werden gelesen",
+      "done": "Deine Listen gelesen",
+      "failed": "Deine Listen konnten nicht gelesen werden"
+    },
+    "read_options": {
+      "now": "Begriffe deines Workspace werden geprüft",
+      "done": "Begriffe deines Workspace geprüft",
+      "failed": "Die Begriffe deines Workspace konnten nicht geprüft werden"
+    },
+    "read_sessions": {
+      "now": "Deine Anrufsitzungen werden geprüft",
+      "done": "Deine Anrufsitzungen geprüft",
+      "failed": "Deine Anrufsitzungen konnten nicht geprüft werden"
+    },
+    "read_agents": {
+      "now": "Deine KI-Agenten werden angesehen",
+      "count": "{count, plural, =0 {Keine KI-Agenten gefunden} other {<b>{count, plural, one {# KI-Agent} other {# KI-Agenten}}</b> angesehen}}",
+      "done": "Deine KI-Agenten angesehen",
+      "failed": "Deine KI-Agenten konnten nicht angesehen werden"
+    },
+    "read_agent_calls": {
+      "now": "Deine KI-Anrufe werden geprüft",
+      "done": "Deine KI-Anrufe geprüft",
+      "failed": "Deine KI-Anrufe konnten nicht geprüft werden"
+    },
+    "change_agent": {
+      "now": "Agent wird gespeichert",
+      "done": "Agent gespeichert",
+      "failed": "Der Agent konnte nicht gespeichert werden"
+    },
+    "read_insights": {
+      "now": "Ergebnisse deiner Leads werden gelesen",
+      "done": "Ergebnisse deiner Leads gelesen",
+      "failed": "Die Ergebnisse deiner Leads konnten nicht gelesen werden"
+    },
+    "read_account": {
+      "now": "Dein Workspace wird geprüft",
+      "done": "Deinen Workspace geprüft",
+      "failed": "Dein Workspace konnte nicht geprüft werden"
+    },
+    "prepare_approval": {
+      "now": "Wird für dein OK vorbereitet",
+      "name": "Bereit für dein OK: <b>{name}</b>",
+      "done": "Bereit für dein OK",
+      "failed": "Es konnte nicht vorbereitet werden"
+    },
+    "offer": {
+      "now": "Ein Button wird vorbereitet",
+      "done": "Einen Button vorbereitet",
+      "failed": "Der Button konnte nicht vorbereitet werden"
+    },
+    "read": {
+      "now": "Wird nachgesehen",
+      "done": "Nachgesehen",
+      "failed": "Es konnte nicht nachgesehen werden"
+    },
+    "write": {
+      "now": "Wird gespeichert",
+      "done": "Gespeichert",
+      "failed": "Es konnte nicht gespeichert werden"
+    }
+  },
+  "cards": {
+    "someone": "diese Person",
+    "undo": "Rückgängig",
+    "undoAll": "Alles rückgängig",
+    "undone": "Rückgängig gemacht",
+    "undoLabel": "Rückgängig machen: {what}",
+    "changeTime": "Zeit ändern",
+    "changeTimeText": "Verschieb ihn auf ",
+    "things": "{count, plural, one {# Eintrag gespeichert} other {# Einträge gespeichert}}",
+    "thingsUndone": "Rückgängig gemacht. Es wurde nichts gespeichert.",
+    "titles": {
+      "callback_scheduled": "Rückruf geplant",
+      "callback_moved": "Rückruf verschoben",
+      "callback_cancelled": "Rückruf abgesagt",
+      "callback_completed": "Rückruf erledigt",
+      "outcome_saved": "Anruf erfasst",
+      "note_saved": "Notiz gespeichert",
+      "contact_created": "Kontakt erstellt",
+      "contact_updated": "Kontakt aktualisiert",
+      "meeting_booked": "Meeting gebucht",
+      "meeting_updated": "Meeting aktualisiert",
+      "dnc_added": "{count, plural, =0 {Bereits auf der Sperrliste} other {Auf die Sperrliste gesetzt}}",
+      "campaign_status": "Kampagne aktualisiert",
+      "campaign_leads_added": "{count, plural, =0 {Niemand Neues für die Kampagne} one {# Kontakt zur Kampagne hinzugefügt} other {# Kontakte zur Kampagne hinzugefügt}}",
+      "agent_saved": "Agent gespeichert",
+      "calendarFailed": "Gebucht, aber nicht in deinem Kalender"
+    },
+    "undoneTitles": {
+      "callback_scheduled": "Rückgängig gemacht. Der Rückruf ist entfernt.",
+      "callback_moved": "Rückgängig gemacht. Der Rückruf hat wieder seine alte Zeit.",
+      "note_saved": "Rückgängig gemacht. Die Notiz wurde entfernt.",
+      "contact_created": "Rückgängig gemacht. Der Kontakt wurde entfernt.",
+      "dnc_added": "Rückgängig gemacht. Anrufe sind wieder möglich."
+    },
+    "rows": {
+      "who": "Wer",
+      "when": "Wann",
+      "why": "Grund",
+      "where": "Wo",
+      "what": "Was",
+      "note": "Notiz",
+      "outcome": "Ergebnis",
+      "callback": "Rückruf",
+      "meeting": "Meeting",
+      "contact": "Kontakt",
+      "company": "Firma",
+      "phone": "Telefon",
+      "campaign": "Kampagne",
+      "status": "Status",
+      "skipped": "Doppelt",
+      "numbers": "Nummern",
+      "agent": "Agent",
+      "saved": "Erledigt"
+    },
+    "moreNumbers": "und {count} weitere",
+    "alreadyInCampaign": "{count, plural, one {# war schon dabei} other {# waren schon dabei}}",
+    "calendarFailedNote": "Das Meeting steht in Ringee. Dein verbundener Kalender hat es nicht übernommen.",
+    "checkCalendar": "Kalender prüfen",
+    "open": {
+      "callback": "In Rückrufe öffnen",
+      "meeting": "In Meetings öffnen",
+      "call": "Anruf öffnen",
+      "contact": "Kontakt öffnen",
+      "campaign": "Kampagne öffnen",
+      "agent": "Agent öffnen",
+      "dnc": "Liste öffnen"
+    },
+    "numbers": {
+      "calls": "Anrufe",
+      "conversations": "Gespräche",
+      "meetings": "gebuchte Meetings",
+      "answerRate": "angenommen"
+    }
+  },
+  "offers": {
+    "call": "{name} anrufen",
+    "pages": {
+      "ai_agents": "KI-Agenten öffnen",
+      "call": "Anrufe öffnen",
+      "contacts": "Kontakte öffnen",
+      "lists": "Listen öffnen",
+      "activities": "Aktivitäten öffnen",
+      "callbacks": "Rückrufe öffnen",
+      "meetings": "Meetings öffnen",
+      "campaigns": "Kampagnen öffnen",
+      "dnc": "DNC öffnen",
+      "ai_voice_agents": "AI Voice Agents öffnen",
+      "integrations": "Integrationen öffnen",
+      "numbers": "Telefonnummern öffnen",
+      "billing": "Abrechnung öffnen",
+      "settings": "Einstellungen öffnen"
+    }
+  },
+  "approval": {
+    "needsOk": "Wartet auf dein OK",
+    "working": "Läuft",
+    "cancel": "Abbrechen",
+    "keep": "Behalten",
+    "askAgain": "Erneut fragen",
+    "declined": "Abgebrochen. Es wurde nichts geändert.",
+    "expired": "Das hat zu lange gewartet, deshalb wurde nichts getan.",
+    "failed": "Nicht erledigt: {what}",
+    "interrupted": "Es kam keine Rückmeldung. Prüfe, ob es geschehen ist, bevor du erneut fragst.",
+    "available": "{amount} verfügbar.",
+    "rows": {
+      "to": "An",
+      "from": "Von",
+      "agent": "Agent",
+      "voice": "Stimme: {voice}",
+      "contacts": "Kontakte",
+      "result": "Ergebnis",
+      "summary": "Kurzinfo",
+      "link": "Link"
+    },
+    "titles": {
+      "agent_call": "KI-Anruf an {who}",
+      "cancel_agent_call": "KI-Anruf an {who} absagen",
+      "delete_contact": "{who} löschen",
+      "cancel_meeting": "Meeting absagen: {who}",
+      "activate_campaign": "{name} starten",
+      "remove_lead": "{who} aus {name} entfernen",
+      "release_dnc": "Anrufe an {who} erlauben",
+      "create_session": "Neue Anrufsitzung",
+      "update_session": "Anrufsitzung ändern",
+      "revoke_session": "Anrufsitzung schließen"
+    },
+    "notes": {
+      "agent_call": "Ein echter Anruf, bezahlt mit deinem Guthaben.",
+      "agent_call_member": "Ein echter Anruf, bezahlt mit dem Guthaben deiner Organisation.",
+      "cancel_agent_call": "Der Agent wird diesen Anruf nicht machen.",
+      "delete_contact": "Das lässt sich nicht rückgängig machen.",
+      "cancel_meeting": "Das lässt sich nicht rückgängig machen. Der Gast erhält eventuell eine E-Mail.",
+      "activate_campaign": "Die Anrufe sind echt und werden mit deinem Guthaben bezahlt.",
+      "remove_lead": "In deinen Kontakten bleibt der Eintrag erhalten.",
+      "release_dnc": "Diese Nummer kann wieder angerufen werden.",
+      "create_session": "Wer den Link hat, kann diese Kontakte mit deinem Guthaben anrufen.",
+      "update_session": "Der Link bleibt derselbe.",
+      "revoke_session": "Der Link funktioniert dann nicht mehr.",
+      "spendsCredit": "Das verbraucht dein Guthaben."
+    },
+    "accept": {
+      "agent_call": "Anruf starten",
+      "cancel_agent_call": "Anruf absagen",
+      "delete_contact": "Löschen",
+      "cancel_meeting": "Meeting absagen",
+      "activate_campaign": "Kampagne starten",
+      "remove_lead": "Entfernen",
+      "release_dnc": "Anrufe erlauben",
+      "create_session": "Sitzung erstellen",
+      "update_session": "Änderungen speichern",
+      "revoke_session": "Sitzung schließen",
+      "other": "Genehmigen"
+    },
+    "done": {
+      "agent_call": "KI-Anruf an {who} angefordert",
+      "cancel_agent_call": "KI-Anruf an {who} abgesagt",
+      "delete_contact": "Gelöscht: {who}",
+      "cancel_meeting": "Meeting abgesagt",
+      "activate_campaign": "{name} läuft",
+      "remove_lead": "Aus {name} entfernt: {who}",
+      "release_dnc": "Anrufe wieder erlaubt: {who}",
+      "create_session": "Anrufsitzung bereit",
+      "update_session": "Anrufsitzung aktualisiert",
+      "revoke_session": "Anrufsitzung geschlossen",
+      "other": "Erledigt: {title}"
+    },
+    "notCalled": "Abgebrochen. Kein Anruf an {who}.",
+    "couldNotCall": "Kein Anruf an {who}",
+    "campaign": "dieser Kampagne",
+    "copyLink": "Link kopieren",
+    "copied": "Kopiert",
+    "linkOnce": "Kopiere ihn jetzt: Er wird nur einmal angezeigt.",
+    "call": {
+      "calling": "Ruft an: {who}",
+      "keepWorking": "Arbeite ruhig weiter. Ich sage dir hier, wie es lief.",
+      "ended": "Anruf an {who} beendet",
+      "openActivities": "Aktivitäten öffnen",
+      "status": {
+        "created": "In Warteschlange",
+        "queued": "In Warteschlange",
+        "initiating": "Wählt",
+        "ringing": "Klingelt",
+        "in_progress": "Im Gespräch",
+        "completed": "Anruf beendet",
+        "no_answer": "Keine Antwort",
+        "busy": "Besetzt",
+        "voicemail": "Mailbox",
+        "failed": "Anruf fehlgeschlagen",
+        "cancelled": "Anruf abgesagt",
+        "expired": "Nicht angerufen"
+      }
+    }
+  }
+}

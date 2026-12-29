@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Phone } from 'lucide-react';
 import { Button } from '@ringee/frontend-shared/components/ui/button';
 import { useOrgRole } from '@ringee/frontend-shared/hooks/use-org-role';
@@ -20,10 +20,11 @@ type Numbers = Extract<DoneCard, { type: 'numbers' }>;
 /** The figures an answer is about, as the dashboard counts them. */
 export function NumbersCard({ card }: { card: Numbers }) {
   const t = useTranslations('assistant.cards.numbers');
+  const locale = useLocale();
   const figures = [
-    ['calls', card.calls.toLocaleString()],
-    ['conversations', card.conversations.toLocaleString()],
-    ['meetings', card.meetings.toLocaleString()],
+    ['calls', card.calls.toLocaleString(locale)],
+    ['conversations', card.conversations.toLocaleString(locale)],
+    ['meetings', card.meetings.toLocaleString(locale)],
     ['answerRate', `${Math.round(card.answerRate)}%`]
   ] as const;
   return (

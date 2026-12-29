@@ -17,14 +17,35 @@ const React = native('react');
 const { renderToStaticMarkup } = native('react-dom/server');
 
 const read = (url) => fs.readFileSync(url, 'utf8');
-const messages = Object.fromEntries(
-  ['assistant', 'calls', 'campaigns'].map((name) => [
-    name,
-    JSON.parse(read(new URL(`i18n/locales/en/${name}.json`, SRC)))
-  ])
-);
-const useTranslations = (namespace) =>
-  createTranslator({ locale: 'en', messages, namespace, timeZone: 'UTC' });
+const LOCALES = new URL('i18n/locales/', SRC);
+/** The ones that have their own words. The regional ones inherit them. */
+const LANGUAGES = fs
+  .readdirSync(LOCALES)
+  .filter((locale) => /^[a-z]{2}$/.test(locale));
+const wordsIn = (locale, name) =>
+  JSON.parse(read(new URL(`${locale}/${name}.json`, LOCALES)));
+
+/** `next-intl` for somebody who reads that language. */
+function intlFor(locale) {
+  const messages = Object.fromEntries(
+    ['assistant', 'calls', 'campaigns'].map((name) => [
+      name,
+      wordsIn(locale, name)
+    ])
+  );
+  return {
+    useLocale: () => locale,
+    useTranslations: (namespace) =>
+      createTranslator({
+        locale,
+        messages,
+        namespace,
+        timeZone: 'UTC',
+        onError: (error) => assert.fail(`${locale}: ${error.message}`)
+      })
+  };
+}
+const { useTranslations } = intlFor('en');
 
 /** The feature's own modules, with a stand-in for whatever is given. */
 function feature(standIns = {}) {
@@ -595,6 +616,80 @@ test('there are words for everything the server can say', () => {
   );
 });
 
+/** Every message of a file, by its key: `steps.read_day.now`. */
+const flat = (node, path = '') =>
+  typeof node === 'string'
+    ? [[path, node]]
+    : Object.entries(node).flatMap(([key, child]) =>
+        flat(child, path ? `${path}.${key}` : key)
+      );
+
+test('it says the same in every language of the dashboard', () => {
+  assert.ok(LANGUAGES.length > 1);
+  const english = flat(wordsIn('en', 'assistant'));
+  const keys = english.map(([key]) => key).sort();
+  const values = Object.fromEntries(
+    [...english.join().matchAll(/\{(\w+)\}/g)].map(([, name]) => [
+      name,
+      `‹${name}›`
+    ])
+  );
+  /** What a message says besides its words: whose, when, how many, in bold. */
+  const saidWith = (t, key, count) =>
+    t
+      .markup(key, {
+        ...values,
+        count,
+        failed: 3,
+        b: (chunks) => `<b>${chunks}</b>`
+      })
+      .match(/‹\w+›|<\/?b>|\d+/g)
+      ?.sort();
+
+  const inEnglish = useTranslations('assistant');
+  for (const locale of LANGUAGES) {
+    const t = intlFor(locale).useTranslations('assistant');
+    const words = flat(wordsIn(locale, 'assistant'));
+    assert.deepEqual(words.map(([key]) => key).sort(), keys, locale);
+    for (const [key, text] of words) {
+      const name = `${locale}: ${key}`;
+      // A number of them is only asked of what counts something.
+      for (const count of text.includes('plural') ? [0, 1, 2, 5, 21] : [2])
+        assert.deepEqual(
+          saidWith(t, key, count),
+          saidWith(inEnglish, key, count),
+          name
+        );
+      // The person goes on writing right after these.
+      if (/Text$/.test(key)) assert.match(text, /\S $/, name);
+      else assert.equal(text, text.trim(), name);
+      // Its column is this wide, and a longer word breaks in the middle.
+      if (/\.rows\./.test(key) && !text.includes('{'))
+        assert.ok(text.length <= 11, name);
+    }
+  }
+});
+
+test('dates and numbers go in the language of the words beside them', () => {
+  const cardIn = (locale) =>
+    show(
+      ADMIN,
+      'components/changes-card',
+      'ChangesCard',
+      { actions: [actionOf({ card: callbackCard() })] },
+      { locale }
+    ).text;
+  assert.match(cardIn('es'), /^Devolución agendada .* vie, 6 nov a las 10:00 /);
+  assert.match(cardIn('de'), /^Rückruf geplant .* Fr\., 6\. Nov\. um 10:00 /);
+
+  const card = { calls: 12345, conversations: 1, meetings: 0, answerRate: 41 };
+  const figures = (locale) =>
+    show(ADMIN, 'components/answer-cards', 'NumbersCard', { card }, { locale })
+      .text;
+  assert.match(figures('en'), /12,345/);
+  assert.match(figures('de'), /12\.345/);
+});
+
 test('every page it offers exists', () => {
   for (const path of Object.values(page.PAGE_PATHS))
     assert.ok(
@@ -643,10 +738,10 @@ const MEMBER = {
 };
 
 /** What a component writes, for somebody, as plain text. */
-function show(role, path, name, props, commands = {}) {
+function show(role, path, name, props, { locale = 'en', ...commands } = {}) {
   const element = React.createElement;
   const load = feature({
-    'next-intl': { useTranslations },
+    'next-intl': intlFor(locale),
     'next/link': {
       __esModule: true,
       default: ({ href, children }) => element('a', { href }, children)

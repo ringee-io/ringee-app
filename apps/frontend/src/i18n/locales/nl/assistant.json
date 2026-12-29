@@ -1,0 +1,498 @@
+{
+  "name": "Ringee-assistent",
+  "title": "Ringee",
+  "open": "Vraag Ringee",
+  "newConversation": "Nieuw gesprek",
+  "history": "Recente gesprekken",
+  "minimize": "Minimaliseren",
+  "minimizeHint": "Minimaliseren (Esc)",
+  "you": "Jij",
+  "when": "{date} om {time}",
+  "theirTime": "{time} in {place}",
+  "composer": {
+    "label": "Vraag Ringee iets of vertel wat er gebeurde",
+    "ask": "Wat gebeurde er? Of vraag iets",
+    "reply": "Antwoord of vraag iets anders",
+    "send": "Versturen",
+    "stop": "Stoppen",
+    "stopping": "Bezig met stoppen",
+    "onPage": "op deze pagina",
+    "removeContact": "Dit contact uit het bericht halen"
+  },
+  "home": {
+    "now": "Nu voor jou",
+    "loading": "Je dag wordt bekeken",
+    "starters": "Begin een zin",
+    "trust": "Ringee vraagt het voordat het belt of verwijdert. Antwoorden kosten tegoed.",
+    "tags": {
+      "answer": "Antwoord",
+      "callback": "Terugbellen",
+      "asksFirst": "Vraagt het eerst"
+    },
+    "briefCallback": "Praat me bij over {name} voordat ik om {time} terugbel",
+    "briefOverdueCallback": "Praat me bij over {name} voordat ik terugbel",
+    "briefMeeting": "Praat me bij over {name} voor onze afspraak om {time}",
+    "briefLaterMeeting": "Praat me bij over {name} voor onze afspraak op {date}",
+    "briefContact": "Praat me bij over {name}",
+    "returnMissedCall": "Herinner me eraan om {name} morgen om 10 uur ’s ochtends terug te bellen",
+    "agentCall": "Laat een AI-agent {name} bellen om een afspraak te maken",
+    "today": "Hoe gaat het vandaag?",
+    "week": "Hoe gingen mijn gesprekken deze week?",
+    "whoNext": "Wie kan ik nu het best bellen?",
+    "interested": "Zoek contacten die interesse hebben getoond",
+    "abilities": "Wat kun je voor me doen?",
+    "logCall": "Gesprek vastleggen…",
+    "logCallText": "Gesproken met ",
+    "bookMeeting": "Afspraak maken met…",
+    "bookMeetingText": "Plan een demo met ",
+    "findContacts": "Contacten zoeken die…",
+    "findContactsText": "Zoek contacten die ",
+    "checkCampaign": "Campagne bekijken…",
+    "checkCampaignText": "Hoe loopt de campagne "
+  },
+  "past": {
+    "today": "Vandaag",
+    "yesterday": "Gisteren",
+    "earlier": "Eerder",
+    "loading": "Je gesprekken worden geladen",
+    "empty": "Hier verschijnen je gesprekken.",
+    "failed": "Je gesprekken konden niet worden geladen.",
+    "untitled": "Gesprek"
+  },
+  "thread": {
+    "label": "Gesprek",
+    "loading": "Het gesprek wordt geopend",
+    "thinking": "Aan het nadenken",
+    "stoppedAfterSteps": "Gestopt. Alleen de stappen hierboven zijn gedaan.",
+    "stoppedNothing": "Gestopt. Er is niets gewijzigd.",
+    "retry": "Opnieuw proberen",
+    "ends": {
+      "refusal": "Daar kan ik niet bij helpen.",
+      "length": "Het antwoord was te lang en is afgekapt.",
+      "step_limit": "Dit kostte te veel stappen, dus ik ben gestopt.",
+      "insufficient_credit": "Het tegoed is op, dus ik ben hier gestopt.",
+      "timeout": "Dit duurde te lang, dus ik ben gestopt.",
+      "interrupted": "Ik werd onderbroken voordat ik klaar was.",
+      "error": "Er ging iets mis en ik ben gestopt."
+    }
+  },
+  "peek": {
+    "needsOk": "{what}: wacht op akkoord",
+    "several": "{count, plural, one {# actie wacht} other {# acties wachten}} op je akkoord",
+    "answer": "Je antwoord is klaar",
+    "unfinished": "Ik kon het niet afmaken",
+    "review": "Bekijken",
+    "view": "Bekijken"
+  },
+  "status": {
+    "ready": "Ringee heeft geantwoord",
+    "waiting": "Wacht op je akkoord"
+  },
+  "problems": {
+    "failed": "Je bericht is niet verstuurd. Controleer je verbinding en probeer het opnieuw.",
+    "unavailable": "De assistent is nu niet beschikbaar. Probeer het zo opnieuw.",
+    "busy": "Ik ben nog bezig met het vorige bericht. Probeer het zo opnieuw.",
+    "gone": "Dat gesprek is niet meer beschikbaar.",
+    "open": "Het gesprek kon niet worden geopend. Probeer het opnieuw.",
+    "stop": "Stoppen is niet gelukt. Probeer het opnieuw.",
+    "action": "Dit lukte nu niet. Probeer het opnieuw."
+  },
+  "credit": {
+    "title": "Je tegoed is op",
+    "admin": "Voeg tegoed toe om verder te vragen. Je gesprek blijft hier staan.",
+    "memberTitle": "Het tegoed van je organisatie is op",
+    "member": "Vraag een beheerder om tegoed toe te voegen. Je gesprek blijft hier staan.",
+    "add": "Tegoed toevoegen"
+  },
+  "steps": {
+    "summary": "{count, plural, one {# stap gedaan} other {# stappen gedaan}}",
+    "summaryFailed": "{count, plural, one {# stap} other {# stappen}}, {failed} niet gelukt",
+    "find_contacts": {
+      "now": "Contact zoeken",
+      "nameCompany": "<b>{name}</b> gevonden, {company}",
+      "name": "<b>{name}</b> gevonden",
+      "count": "{count, plural, =0 {Niemand gevonden} other {<b>{count, plural, one {# contact} other {# contacten}}</b> gevonden}}",
+      "done": "Je contacten doorzocht",
+      "failed": "Je contacten doorzoeken is niet gelukt"
+    },
+    "read_contact": {
+      "now": "Contact lezen",
+      "name": "Gelezen wat je weet over <b>{name}</b>",
+      "done": "Contact gelezen",
+      "failed": "Het contact lezen is niet gelukt"
+    },
+    "save_contact": {
+      "now": "Contact opslaan",
+      "name": "<b>{name}</b> opgeslagen",
+      "done": "Contact opgeslagen",
+      "failed": "Het contact opslaan is niet gelukt"
+    },
+    "save_note": {
+      "now": "Notitie toevoegen",
+      "done": "Notitie toegevoegd",
+      "failed": "De notitie toevoegen is niet gelukt"
+    },
+    "save_outcome": {
+      "now": "Resultaat opslaan",
+      "outcome": "Resultaat opgeslagen: <b>{outcome}</b>",
+      "done": "Resultaat opgeslagen",
+      "failed": "Het resultaat opslaan is niet gelukt"
+    },
+    "read_calls": {
+      "now": "Je gesprekken lezen",
+      "count": "{count, plural, =0 {Geen gesprekken gevonden} other {<b>{count, plural, one {# gesprek} other {# gesprekken}}</b> gelezen}}",
+      "done": "Je gesprekken gelezen",
+      "failed": "Je gesprekken lezen is niet gelukt"
+    },
+    "read_call": {
+      "now": "Gesprek lezen",
+      "nameAt": "Gesprek gelezen: <b>{name}</b>, <b>{at}</b>",
+      "at": "Gesprek gelezen: <b>{at}</b>",
+      "done": "Gesprek gelezen",
+      "failed": "Het gesprek lezen is niet gelukt"
+    },
+    "read_day": {
+      "now": "De dag lezen",
+      "count": "{count, plural, =0 {Dag gelezen, nog geen gesprekken} other {Dag gelezen, <b>{count, plural, one {# gesprek} other {# gesprekken}}</b>}}",
+      "done": "Dag gelezen",
+      "failed": "De dag lezen is niet gelukt"
+    },
+    "read_analytics": {
+      "now": "Cijfers berekenen",
+      "done": "Cijfers berekend",
+      "failed": "De cijfers berekenen is niet gelukt"
+    },
+    "read_callbacks": {
+      "now": "Je terugbelverzoeken bekijken",
+      "count": "{count, plural, =0 {Geen terugbelverzoeken gevonden} other {<b>{count, plural, one {# terugbelverzoek} other {# terugbelverzoeken}}</b> bekeken}}",
+      "done": "Je terugbelverzoeken bekeken",
+      "failed": "Je terugbelverzoeken bekijken is niet gelukt"
+    },
+    "schedule_callback": {
+      "now": "Terugbelverzoek plannen",
+      "at": "Terugbelverzoek gepland: <b>{at}</b>",
+      "done": "Terugbelverzoek gepland",
+      "failed": "Het terugbelverzoek plannen is niet gelukt"
+    },
+    "move_callback": {
+      "now": "Terugbelverzoek verplaatsen",
+      "at": "Terugbelverzoek verplaatst: <b>{at}</b>",
+      "done": "Terugbelverzoek verplaatst",
+      "failed": "Het terugbelverzoek verplaatsen is niet gelukt"
+    },
+    "cancel_callback": {
+      "now": "Terugbelverzoek annuleren",
+      "done": "Terugbelverzoek geannuleerd",
+      "failed": "Het terugbelverzoek annuleren is niet gelukt"
+    },
+    "complete_callback": {
+      "now": "Terugbelverzoek afronden",
+      "done": "Terugbelverzoek als gedaan gemarkeerd",
+      "failed": "Het terugbelverzoek afronden is niet gelukt"
+    },
+    "read_meetings": {
+      "now": "Je afspraken bekijken",
+      "count": "{count, plural, =0 {Geen afspraken gevonden} other {<b>{count, plural, one {# afspraak} other {# afspraken}}</b> bekeken}}",
+      "done": "Je afspraken bekeken",
+      "failed": "Je afspraken bekijken is niet gelukt"
+    },
+    "book_meeting": {
+      "now": "Afspraak maken",
+      "at": "Afspraak gemaakt: <b>{at}</b>",
+      "done": "Afspraak gemaakt",
+      "failed": "De afspraak maken is niet gelukt"
+    },
+    "change_meeting": {
+      "now": "Afspraak wijzigen",
+      "done": "Afspraak gewijzigd",
+      "failed": "De afspraak wijzigen is niet gelukt"
+    },
+    "read_campaigns": {
+      "now": "Je campagnes bekijken",
+      "count": "{count, plural, =0 {Geen campagnes gevonden} other {<b>{count, plural, one {# campagne} other {# campagnes}}</b> bekeken}}",
+      "done": "Campagne bekeken",
+      "failed": "Je campagnes bekijken is niet gelukt"
+    },
+    "read_leads": {
+      "now": "Contacten van de campagne lezen",
+      "count": "{count, plural, =0 {Niemand in de campagne gevonden} other {<b>{count, plural, one {# contact} other {# contacten}}</b> van de campagne gelezen}}",
+      "done": "Contacten van de campagne gelezen",
+      "failed": "De contacten van de campagne lezen is niet gelukt"
+    },
+    "change_campaign": {
+      "now": "Campagne wijzigen",
+      "done": "Campagne gewijzigd",
+      "failed": "De campagne wijzigen is niet gelukt"
+    },
+    "check_dnc": {
+      "now": "Niet bellen-lijst controleren",
+      "done": "Niet bellen-lijst gecontroleerd",
+      "failed": "De Niet bellen-lijst controleren is niet gelukt"
+    },
+    "read_dnc": {
+      "now": "Niet bellen-lijst lezen",
+      "done": "Niet bellen-lijst gelezen",
+      "failed": "De Niet bellen-lijst lezen is niet gelukt"
+    },
+    "add_dnc": {
+      "now": "Aan de Niet bellen-lijst toevoegen",
+      "done": "Aan de Niet bellen-lijst toegevoegd",
+      "failed": "Aan de Niet bellen-lijst toevoegen is niet gelukt"
+    },
+    "read_lists": {
+      "now": "Je lijsten lezen",
+      "done": "Je lijsten gelezen",
+      "failed": "Je lijsten lezen is niet gelukt"
+    },
+    "read_options": {
+      "now": "Termen van je werkruimte bekijken",
+      "done": "Termen van je werkruimte bekeken",
+      "failed": "De termen van je werkruimte bekijken is niet gelukt"
+    },
+    "read_sessions": {
+      "now": "Je belsessies bekijken",
+      "done": "Je belsessies bekeken",
+      "failed": "Je belsessies bekijken is niet gelukt"
+    },
+    "read_agents": {
+      "now": "Je AI-agenten bekijken",
+      "count": "{count, plural, =0 {Geen AI-agenten gevonden} other {<b>{count, plural, one {# AI-agent} other {# AI-agenten}}</b> bekeken}}",
+      "done": "Je AI-agenten bekeken",
+      "failed": "Je AI-agenten bekijken is niet gelukt"
+    },
+    "read_agent_calls": {
+      "now": "Je AI-gesprekken bekijken",
+      "done": "Je AI-gesprekken bekeken",
+      "failed": "Je AI-gesprekken bekijken is niet gelukt"
+    },
+    "change_agent": {
+      "now": "Agent opslaan",
+      "done": "Agent opgeslagen",
+      "failed": "De agent opslaan is niet gelukt"
+    },
+    "read_insights": {
+      "now": "Resultaten van je leads lezen",
+      "done": "Resultaten van je leads gelezen",
+      "failed": "De resultaten van je leads lezen is niet gelukt"
+    },
+    "read_account": {
+      "now": "Je werkruimte bekijken",
+      "done": "Je werkruimte bekeken",
+      "failed": "Je werkruimte bekijken is niet gelukt"
+    },
+    "prepare_approval": {
+      "now": "Klaarzetten voor je akkoord",
+      "name": "Klaar voor je akkoord: <b>{name}</b>",
+      "done": "Klaar voor je akkoord",
+      "failed": "Klaarzetten is niet gelukt"
+    },
+    "offer": {
+      "now": "Een knop klaarzetten",
+      "done": "Een knop klaargezet",
+      "failed": "De knop klaarzetten is niet gelukt"
+    },
+    "read": {
+      "now": "Aan het opzoeken",
+      "done": "Opgezocht",
+      "failed": "Opzoeken is niet gelukt"
+    },
+    "write": {
+      "now": "Aan het opslaan",
+      "done": "Opgeslagen",
+      "failed": "Opslaan is niet gelukt"
+    }
+  },
+  "cards": {
+    "someone": "dit contact",
+    "undo": "Ongedaan maken",
+    "undoAll": "Alles ongedaan maken",
+    "undone": "Ongedaan gemaakt",
+    "undoLabel": "Ongedaan maken: {what}",
+    "changeTime": "Tijd wijzigen",
+    "changeTimeText": "Verplaats het naar ",
+    "things": "{count, plural, one {# ding opgeslagen} other {# dingen opgeslagen}}",
+    "thingsUndone": "Ongedaan gemaakt. Er is niets opgeslagen.",
+    "titles": {
+      "callback_scheduled": "Terugbelverzoek gepland",
+      "callback_moved": "Terugbelverzoek verplaatst",
+      "callback_cancelled": "Terugbelverzoek geannuleerd",
+      "callback_completed": "Terugbelverzoek gedaan",
+      "outcome_saved": "Gesprek vastgelegd",
+      "note_saved": "Notitie opgeslagen",
+      "contact_created": "Contact aangemaakt",
+      "contact_updated": "Contact bijgewerkt",
+      "meeting_booked": "Afspraak gemaakt",
+      "meeting_updated": "Afspraak bijgewerkt",
+      "dnc_added": "{count, plural, =0 {Staat al op de Niet bellen-lijst} other {Aan de Niet bellen-lijst toegevoegd}}",
+      "campaign_status": "Campagne bijgewerkt",
+      "campaign_leads_added": "{count, plural, =0 {Niemand nieuw voor de campagne} one {# contact aan de campagne toegevoegd} other {# contacten aan de campagne toegevoegd}}",
+      "agent_saved": "Agent opgeslagen",
+      "calendarFailed": "Gemaakt, maar niet in je agenda"
+    },
+    "undoneTitles": {
+      "callback_scheduled": "Ongedaan gemaakt. Het terugbelverzoek is weg.",
+      "callback_moved": "Ongedaan gemaakt. Het terugbelverzoek staat weer op zijn oude tijd.",
+      "note_saved": "Ongedaan gemaakt. De notitie is verwijderd.",
+      "contact_created": "Ongedaan gemaakt. Het contact is verwijderd.",
+      "dnc_added": "Ongedaan gemaakt. Bellen kan weer."
+    },
+    "rows": {
+      "who": "Wie",
+      "when": "Wanneer",
+      "why": "Reden",
+      "where": "Waar",
+      "what": "Wat",
+      "note": "Notitie",
+      "outcome": "Resultaat",
+      "callback": "Terugbellen",
+      "meeting": "Afspraak",
+      "contact": "Contact",
+      "company": "Bedrijf",
+      "phone": "Telefoon",
+      "campaign": "Campagne",
+      "status": "Status",
+      "skipped": "Dubbel",
+      "numbers": "Nummers",
+      "agent": "Agent",
+      "saved": "Opgeslagen"
+    },
+    "moreNumbers": "en nog {count}",
+    "alreadyInCampaign": "{count, plural, one {# zat er al in} other {# zaten er al in}}",
+    "calendarFailedNote": "De afspraak staat in Ringee. Je gekoppelde agenda heeft hem niet overgenomen.",
+    "checkCalendar": "Agenda’s controleren",
+    "open": {
+      "callback": "Openen in Terugbellen",
+      "meeting": "Openen in Meetings",
+      "call": "Gesprek openen",
+      "contact": "Contact openen",
+      "campaign": "Campagne openen",
+      "agent": "Agent openen",
+      "dnc": "Lijst openen"
+    },
+    "numbers": {
+      "calls": "telefoontjes",
+      "conversations": "gesprekken",
+      "meetings": "geboekte afspraken",
+      "answerRate": "opgenomen"
+    }
+  },
+  "offers": {
+    "call": "{name} bellen",
+    "pages": {
+      "ai_agents": "AI-agenten openen",
+      "call": "Gesprekken openen",
+      "contacts": "Contacten openen",
+      "lists": "Lijsten openen",
+      "activities": "Activiteiten openen",
+      "callbacks": "Terugbellen openen",
+      "meetings": "Meetings openen",
+      "campaigns": "Campagnes openen",
+      "dnc": "DNC openen",
+      "ai_voice_agents": "AI Voice Agents openen",
+      "integrations": "Integraties openen",
+      "numbers": "Telefoonnummers openen",
+      "billing": "Facturering openen",
+      "settings": "Instellingen openen"
+    }
+  },
+  "approval": {
+    "needsOk": "Wacht op je akkoord",
+    "working": "Bezig",
+    "cancel": "Annuleren",
+    "keep": "Behouden",
+    "askAgain": "Opnieuw vragen",
+    "declined": "Geannuleerd. Er is niets gewijzigd.",
+    "expired": "Dit wachtte te lang, dus er is niets gedaan.",
+    "failed": "Niet gedaan: {what}",
+    "interrupted": "Er kwam geen reactie terug. Controleer of het is gebeurd voordat je het opnieuw vraagt.",
+    "available": "{amount} beschikbaar.",
+    "rows": {
+      "to": "Naar",
+      "from": "Van",
+      "agent": "Agent",
+      "voice": "Stem: {voice}",
+      "contacts": "Contacten",
+      "result": "Resultaat",
+      "summary": "Overzicht",
+      "link": "Link"
+    },
+    "titles": {
+      "agent_call": "AI-gesprek met {who}",
+      "cancel_agent_call": "AI-gesprek met {who} annuleren",
+      "delete_contact": "{who} verwijderen",
+      "cancel_meeting": "Afspraak met {who} annuleren",
+      "activate_campaign": "{name} starten",
+      "remove_lead": "{who} uit {name} halen",
+      "release_dnc": "Gesprekken met {who} toestaan",
+      "create_session": "Nieuwe belsessie",
+      "update_session": "Belsessie wijzigen",
+      "revoke_session": "Belsessie sluiten"
+    },
+    "notes": {
+      "agent_call": "Een echt gesprek, betaald met je tegoed.",
+      "agent_call_member": "Een echt gesprek, betaald met het tegoed van je organisatie.",
+      "cancel_agent_call": "De agent voert dit gesprek niet.",
+      "delete_contact": "Dit kan niet ongedaan worden gemaakt.",
+      "cancel_meeting": "Dit kan niet ongedaan worden gemaakt. De gast krijgt mogelijk een e-mail.",
+      "activate_campaign": "De gesprekken zijn echt en worden met je tegoed betaald.",
+      "remove_lead": "Blijft in je contacten staan.",
+      "release_dnc": "Dit nummer kan weer worden gebeld.",
+      "create_session": "Wie de link heeft, kan deze contacten met jouw tegoed bellen.",
+      "update_session": "De link blijft hetzelfde.",
+      "revoke_session": "De link werkt dan niet meer.",
+      "spendsCredit": "Dit kost tegoed."
+    },
+    "accept": {
+      "agent_call": "Gesprek starten",
+      "cancel_agent_call": "Gesprek annuleren",
+      "delete_contact": "Verwijderen",
+      "cancel_meeting": "Afspraak annuleren",
+      "activate_campaign": "Campagne starten",
+      "remove_lead": "Eruit halen",
+      "release_dnc": "Gesprekken toestaan",
+      "create_session": "Sessie aanmaken",
+      "update_session": "Wijzigingen opslaan",
+      "revoke_session": "Sessie sluiten",
+      "other": "Goedkeuren"
+    },
+    "done": {
+      "agent_call": "AI-gesprek met {who} aangevraagd",
+      "cancel_agent_call": "AI-gesprek met {who} geannuleerd",
+      "delete_contact": "Verwijderd: {who}",
+      "cancel_meeting": "Afspraak geannuleerd",
+      "activate_campaign": "{name} loopt",
+      "remove_lead": "Uit {name} gehaald: {who}",
+      "release_dnc": "Bellen kan weer: {who}",
+      "create_session": "Belsessie klaar",
+      "update_session": "Belsessie bijgewerkt",
+      "revoke_session": "Belsessie gesloten",
+      "other": "Gedaan: {title}"
+    },
+    "notCalled": "Geannuleerd. Geen gesprek met {who}.",
+    "couldNotCall": "Het gesprek met {who} ging niet door",
+    "campaign": "deze campagne",
+    "copyLink": "Link kopiëren",
+    "copied": "Gekopieerd",
+    "linkOnce": "Kopieer hem nu: hij wordt maar één keer getoond.",
+    "call": {
+      "calling": "Belt nu: {who}",
+      "keepWorking": "Werk gerust door. Ik vertel je hier hoe het ging.",
+      "ended": "Het gesprek met {who} is afgelopen",
+      "openActivities": "Activiteiten openen",
+      "status": {
+        "created": "In wachtrij",
+        "queued": "In wachtrij",
+        "initiating": "Kiezen",
+        "ringing": "Gaat over",
+        "in_progress": "In gesprek",
+        "completed": "Gesprek beëindigd",
+        "no_answer": "Geen gehoor",
+        "busy": "Bezet",
+        "voicemail": "Voicemail",
+        "failed": "Gesprek mislukt",
+        "cancelled": "Gesprek geannuleerd",
+        "expired": "Niet gebeld"
+      }
+    }
+  }
+}

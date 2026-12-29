@@ -1,7 +1,7 @@
 'use client';
 
 import { createElement, useMemo, type ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { formatForDisplay } from '@ringee/dialer-core/phone';
 import { useEnumLabels } from '@/features/call-detail/lib/labels';
 import { dateText, isSameDay, theirTime, timeText } from '../lib/format';
@@ -20,11 +20,11 @@ const isCode = (value: string) => /^[a-z]+(_[a-z]+)*$/.test(value);
  */
 export function useWords() {
   const t = useTranslations('assistant');
+  const locale = useLocale();
   const labels = useEnumLabels();
 
   return useMemo(() => {
-    // Dates go in the language of the texts beside them.
-    const zone = { locale: t('locale') };
+    const zone = { locale };
     const time = (at: string) => timeText(new Date(at), zone);
     const date = (at: string) => dateText(new Date(at), new Date(), zone);
     const isToday = (at: string) => isSameDay(new Date(at), new Date(), zone);
@@ -79,5 +79,5 @@ export function useWords() {
           { ...stepValues(step), b: (chunks) => chunks }
         )
     };
-  }, [labels, t]);
+  }, [labels, locale, t]);
 }

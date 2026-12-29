@@ -95,9 +95,12 @@ share only `useAiStream`.
   drawer: next to one it moves over only what it has to.
 - It follows the dashboard's theme. A status color needs one shade for each:
   what reads over black does not over white.
-- Its copy is only in English for now (`locales/en/assistant.json`); the other
-  locales fall back to it, and the assistant itself answers in the person's
-  language.
+- Its copy (`assistant.json`) is in every base locale, with dates and numbers in
+  `useLocale()`. The same script checks that each one says the same names,
+  times and counts as `en`. The labels of a card's rows have 74px, about 11
+  letters: a longer word breaks in the middle. The suggestions and the beginnings
+  of a sentence are sent as the person's own words, so they are written as
+  someone talking to it.
 
 ## Telephony in the browser
 
