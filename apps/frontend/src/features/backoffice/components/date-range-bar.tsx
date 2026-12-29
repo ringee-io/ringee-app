@@ -12,6 +12,34 @@ import {
   fromDateInputValue
 } from '../lib/date-presets';
 
+/** A year is typed digit by digit, and "0002-12-10" is a date to the browser. */
+const WHOLE_DATE = /^2\d{3}-\d{2}-\d{2}$/;
+
+function DateInput({
+  value,
+  onChange,
+  ...props
+}: Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange'> & {
+  value: Date;
+  onChange: (value: string) => void;
+}) {
+  // What is being typed stays as it is: a date put back over it loses digits.
+  const [typing, setTyping] = useState<string | null>(null);
+  return (
+    <Input
+      type='date'
+      value={typing ?? toDateInputValue(value)}
+      onChange={(e) => {
+        setTyping(e.target.value);
+        if (WHOLE_DATE.test(e.target.value)) onChange(e.target.value);
+      }}
+      onBlur={() => setTyping(null)}
+      className='w-full min-w-0 sm:w-auto'
+      {...props}
+    />
+  );
+}
+
 export function DateRangeBar({
   value,
   onChange,
@@ -45,32 +73,22 @@ export function DateRangeBar({
 
       {active === 'custom' && (
         <div className='grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:w-auto'>
-          <Input
-            type='date'
-            value={toDateInputValue(value.start)}
+          <DateInput
+            value={value.start}
             max={toDateInputValue(value.end)}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                start: fromDateInputValue(e.target.value)
-              })
+            onChange={(day) =>
+              onChange({ ...value, start: fromDateInputValue(day) })
             }
             aria-label='Start date'
-            className='w-full min-w-0 sm:w-auto'
           />
           <span className='text-muted-foreground text-sm'>to</span>
-          <Input
-            type='date'
-            value={toDateInputValue(value.end)}
+          <DateInput
+            value={value.end}
             min={toDateInputValue(value.start)}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                end: fromDateInputValue(e.target.value, true)
-              })
+            onChange={(day) =>
+              onChange({ ...value, end: fromDateInputValue(day, true) })
             }
             aria-label='End date'
-            className='w-full min-w-0 sm:w-auto'
           />
         </div>
       )}
