@@ -126,6 +126,12 @@ adapter.
   the person read, not the one configured when they answer.
 - `payload`, `toolPayload` and `agentState` are JSONB, which gives keys back in
   another order. Compare what is stored with `isDeepStrictEqual`, never as text.
+- The backoffice measures its use from these same rows, with SQL no type checker
+  follows into the JSON: how a turn ended, `step`, `topic`, the `page` in the
+  context, the card types, what was decided, and the ledger's `ai.assistant.*`.
+  Rename one and change `AssistantUsageRepository` with it
+  (`assistant-usage.spec.ts` fails first). It counts, and never returns a word
+  that anybody wrote (`WRK-008`).
 
 ## Campaigns and outbound
 

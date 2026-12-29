@@ -7,13 +7,6 @@ import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { Badge } from '@ringee/frontend-shared/components/ui/badge';
 import { Button } from '@ringee/frontend-shared/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from '@ringee/frontend-shared/components/ui/card';
-import {
   ChartConfig,
   ChartContainer,
   ChartLegend,
@@ -31,6 +24,7 @@ import {
   TableRow
 } from '@ringee/frontend-shared/components/ui/table';
 import { DateRangeBar } from './date-range-bar';
+import { Empty, SectionCard, StatCard } from './stat-bits';
 import {
   useBackofficeApi,
   type AgentAuthMethod,
@@ -94,61 +88,6 @@ function dailySeries(stats: AgentUsageStats) {
     });
   }
   return out;
-}
-
-function StatCard({
-  label,
-  value,
-  hint
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-}) {
-  return (
-    <Card className='gap-3 py-4 sm:gap-6 sm:py-6'>
-      <CardHeader className='px-4 pb-0 sm:px-6 sm:pb-2'>
-        <CardDescription className='text-xs sm:text-sm'>
-          {label}
-        </CardDescription>
-        <CardTitle className='text-xl sm:text-2xl'>{value}</CardTitle>
-        {hint && <p className='text-muted-foreground text-xs'>{hint}</p>}
-      </CardHeader>
-    </Card>
-  );
-}
-
-function SectionCard({
-  title,
-  description,
-  action,
-  children
-}: {
-  title: string;
-  description: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card className='gap-4 py-4 sm:gap-6 sm:py-6'>
-      <CardHeader className='flex flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6'>
-        <div>
-          <CardTitle>{title}</CardTitle>
-          <CardDescription>{description}</CardDescription>
-        </div>
-        {action}
-      </CardHeader>
-      <CardContent className='overflow-x-auto px-4 sm:px-6'>
-        {children}
-      </CardContent>
-    </Card>
-  );
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return (
-    <p className='text-muted-foreground py-6 text-center text-sm'>{children}</p>
-  );
 }
 
 function errorRate(errors: number, calls: number): string {

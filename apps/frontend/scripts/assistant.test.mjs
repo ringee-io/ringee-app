@@ -698,6 +698,64 @@ test('every page it offers exists', () => {
     );
 });
 
+test('the backoffice counts its use in words, whole answers and whole days', () => {
+  const usage = lib('../backoffice/lib/assistant-usage');
+  assert.deepEqual(
+    ['start_ai_voice_agent_call', 'add_to_dnc', 'ai voice agents'].map(
+      usage.spokenName
+    ),
+    ['Start AI voice agent call', 'Add to DNC', 'AI voice agents']
+  );
+  assert.deepEqual(
+    [usage.pageLabel(null), usage.endLabel(null)],
+    ['Unknown', 'Being written now']
+  );
+
+  // One that is still being written has not ended, well or badly.
+  const ending = (end, messages) => ({
+    end,
+    messages,
+    medianSeconds: 6.47,
+    p90Seconds: 16.8
+  });
+  const answers = usage.answersOf([
+    ending('stop', 9),
+    ending('error', 1),
+    ending(null, 5)
+  ]);
+  assert.deepEqual([answers.full, answers.ended], [9, 10]);
+  assert.equal(usage.answersOf([ending(null, 5)]).medianSeconds, null);
+  assert.deepEqual([6.47, 16.8, 72].map(usage.secondsLabel), [
+    '6.5 s',
+    '17 s',
+    '1m 12s'
+  ]);
+
+  // The API's day is a date already: New York does not make it the day before.
+  assert.equal(usage.dayLabel('2026-12-29'), 'Dec 29');
+  assert.deepEqual([0, 0.0032, 1.4624].map(usage.creditLabel), [
+    '$0.00',
+    '$0.0032',
+    '$1.46'
+  ]);
+
+  const rows = [40, 20, 9, 5, 2].map((count) => ({
+    key: `${count}`,
+    label: `${count}`,
+    count
+  }));
+  assert.deepEqual(
+    usage.foldTail(rows, 2, 'Others').map((row) => [row.label, row.count]),
+    [
+      ['40', 40],
+      ['20', 20],
+      ['Others', 16]
+    ]
+  );
+  // A tail of one says its own name in the same room.
+  assert.equal(usage.foldTail(rows, 4, 'Others'), rows);
+});
+
 test('a step is said with the most it knows', () => {
   const t = useTranslations('assistant');
   const has = (key) => t.has(key);

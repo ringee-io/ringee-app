@@ -16,11 +16,13 @@ export { mayUse, needsApproval } from "./assistant-policy";
 export * from "./assistant.service";
 export * from "./assistant-actions.service";
 export * from "./assistant-suggestions.service";
+export * from "./assistant-usage.service";
 
 /**
  * Registered by the backend's AssistantModule and not by ServicesModule: they
  * need `ASSISTANT_TOOLS`, which only the API can provide, and the worker that
- * shares ServicesModule has no assistant.
+ * shares ServicesModule has no assistant. `AssistantUsageService` only counts
+ * what they left written, so it is in ServicesModule like any other.
  */
 export const ASSISTANT_PROVIDERS: Provider[] = [
   AssistantService,
